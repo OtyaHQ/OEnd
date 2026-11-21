@@ -12,7 +12,7 @@ test('Otya exposes a dedicated public account deletion request page', () => {
   assert.match(publicPage, /public account-deletion request page/)
   assert.match(publicPage, /Me → Otya Account → Delete account/)
   assert.match(publicPage, /mailto:support@otya\.site\?subject=Otya%20account%20deletion%20request/)
-  assert.match(publicPage, /no longer have the Android app installed/)
+  assert.match(publicPage, /even if you no longer have Omy Play installed/)
 })
 
 test('public deletion guidance is discoverable from privacy and legal navigation', () => {

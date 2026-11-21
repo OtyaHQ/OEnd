@@ -73,7 +73,7 @@ test('website brand tokens match the approved Otya cyan and blue identity', () =
   for (const color of ['#00BDEB', '#1677FF', '#08265C', '#050812', '#0A1020', '#10182A', '#213454', '#F7FAFF']) {
     assert.match(css, new RegExp(color.replace('#', '\\#'), 'i'), `${color} must remain in the canonical website palette`)
   }
-  assert.match(css, /background: #1677FF !important/)
+  assert.match(css, /\.cosmos-button,[\s\S]*?background: var\(--otya-blue\) !important/)
   assert.doesNotMatch(css, /--otya-red:/)
   assert.doesNotMatch(css, /--otya-yellow:/)
   assert.doesNotMatch(css, /#2979FF/i)
@@ -87,9 +87,10 @@ test('website, install surfaces and build pipeline use one Otya mark and name', 
   const brandReadme = read('public/brand/README.md')
   const layout = read('src/app/layout.tsx')
 
-  assert.match(component, /src="\/otya-app-icon\.webp"/)
+  assert.match(component, /src=\{product \? productAssets\[product\] : '\/otya-app-icon\.webp'\}/)
   assert.match(sync, /assets\.otya\.site\/brand\/otya\/v4\/otya-master-icon-512\.webp/)
-  assert.match(sync, /TARGET = 'public\/otya-app-icon\.webp'/)
+  assert.match(sync, /target: 'public\/otya-app-icon\.webp'/)
+  assert.match(sync, /sha256: '[a-f0-9]{64}'/)
   assert.equal(manifest.name, 'Otya')
   assert.equal(manifest.short_name, 'Otya')
   assert.match(manifest.description, /One ecosystem\. Endless possibilities\./i)
