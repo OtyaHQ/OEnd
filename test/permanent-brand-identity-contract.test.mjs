@@ -78,8 +78,6 @@ test('the site and its generated Open Graph card use the owner-approved permanen
   assert.match(social, /#173BFF/)
   assert.match(social, /One ecosystem\. Endless possibilities\./)
   assert.match(social, /Innovate \| Connect \| Grow/)
-  assert.match(social, /One ecosystem\. Endless possibilities\./)
-  assert.match(social, /Innovate \| Connect \| Grow/)
   assert.doesNotMatch(social, /#7C3AED|petersmartlink\.com|Otya Media/)
   assert.match(stylesheet, /--otya-cyan: #27E8FF/i)
   assert.match(stylesheet, /--otya-blue: #126BFF/i)
