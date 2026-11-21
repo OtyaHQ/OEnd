@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     url: `${SITE_URL}/shop`,
-    title: 'Otya | Visit our physical shop',
+    title: 'Opoint | Visit our physical shop',
     description: 'Phones and accessories, electronics, and mobile-money agency services in Mbirizi, Lwengo, Uganda.',
   },
 }
