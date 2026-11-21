@@ -14,6 +14,16 @@ enabled = true
 head_sampling_rate = 0.1
 [observability.issues]
 enabled = true
+[[secrets_store_secrets]]
+binding = "OTYA_AI_CORE_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "OTYA_AI_CORE_SERVICE_TOKEN"
+
+[[secrets_store_secrets]]
+binding = "OTYA_O_MAIL_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "OTYA_O_MAIL_SERVICE_TOKEN"
+
 [vars]
 ENVIRONMENT = "production"
 APP_NAME = "O"
