@@ -278,7 +278,8 @@ jobs:
           if [ -n "${CONNECTOR_ENCRYPTION_KEY:-}" ]; then printf '%s' "$CONNECTOR_ENCRYPTION_KEY" | npx wrangler secret put CONNECTOR_ENCRYPTION_KEY; fi
           # Core is the sole Telegram transport owner. Remove only legacy
           # transport secrets after O exists; preserve all other secrets.
-          printf '%s\n' '{"TELEGRAM_BOT_TOKEN":null,"TELEGRAM_WEBHOOK_SECRET":null}' | npx wrangler secret bulk
+          # Legacy Telegram secrets are retained until OEnd cutover is verified.
+          # Remove them in a separate post-cutover cleanup, never in bootstrap.
 
   deploy-oend:
     name: Deploy OEnd
