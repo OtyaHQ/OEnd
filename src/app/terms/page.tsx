@@ -5,18 +5,17 @@ import { SiteFooter } from '@/components/SiteFooter'
 
 export const metadata: Metadata = {
   title: 'Terms | Otya',
-  description: 'Terms for using Otya accounts, Next and connected services.',
+  description: 'Terms for using Otya accounts, Omy Play, Opoint and connected services.',
   alternates: { canonical: 'https://otya.site/terms' },
 }
 
 const SECTIONS = [
   ['Acceptance', 'By accessing or using Otya websites, accounts, applications or connected services, you agree to these Terms and applicable product-specific policies.'],
   ['Operator and legal identity', 'Otya is the public brand for the connected product family. The current individual operator/account holder for services still contracted in an individual capacity is Peter Katabira. Otya Holdings Limited is the intended parent entity and its URSB registration is in progress; it is not yet represented as an incorporated company or current merchant-account holder. Any move of merchant, settlement or provider accounts to the company will occur only after incorporation and the provider’s formal approval.'],
-  ['Otya account', 'One Otya account may be used across connected Otya services. Product-specific data and permissions remain separately scoped. Core local Otya playback does not require an account.'],
+  ['Otya account', 'One Otya account may be used across connected Otya services. Product-specific data and permissions remain separately scoped. Core local Omy Play playback does not require an account.'],
   ['Verification and sign-in', 'Otya may offer email, Google, Telegram, phone or other approved verification methods for sign-in, security and recovery. Third-party providers may apply their own terms to those integrations.'],
-  ['Services', 'Otya includes local music and video playback, nearby Transfer, Private, tools, Next, downloads, support, account services and other official Otya features made available through approved channels. The retired built-in Online Music/Jamendo catalog is not part of the current service.'],
+  ['Services', 'Otya includes local music and video playback, nearby Transfer, Private, tools, Omy Play downloads, Opoint shop services, support and account services and other official Otya features made available through approved channels. The retired built-in Online Music/Jamendo catalog is not part of the current service.'],
   ['Local media', 'You are responsible for media you store, play, organize, transfer or process with Otya and for complying with applicable copyright, privacy and other laws. Otya does not obtain ownership of your local media merely because the app accesses it for a feature you choose.'],
-  ['Next', 'Next may generate incorrect or incomplete information. Verify important information independently. Customer-facing Next does not receive access to private administrator systems.'],
   ['Prohibited use', 'Do not use Otya for fraud, abuse, unauthorized access, unlawful distribution, copyright infringement, interference with service operation, malware delivery or attempts to obtain secrets or bypass security controls.'],
   ['Software and updates', 'Features, availability and requirements may change over time. Updates may improve security, compatibility, performance and functionality.'],
   ['Third-party services', 'Optional features may interact with services such as Google, Telegram, Firebase, Resend and Cloudflare. Their terms and privacy practices may apply when you use those integrations.'],
