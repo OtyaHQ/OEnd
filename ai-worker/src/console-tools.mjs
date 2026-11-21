@@ -73,11 +73,14 @@ async function telegramCoreStatus() {
   }
 }
 
-function sharedEmailGatewayReady(env) {
-  return Boolean(
-    env.AUTH?.fetch
-    && String(env.OTYA_O_MAIL_SERVICE_TOKEN || '').length >= 32
-  )
+async function sharedEmailGatewayReady(env) {
+  const value = env.OTYA_O_MAIL_SERVICE_TOKEN
+  let token = ''
+  if (typeof value === 'string') token = value
+  else if (value && typeof value.get === 'function') {
+    try { token = String(await value.get() || '') } catch {}
+  }
+  return Boolean(env.AUTH?.fetch && token.length >= 32)
 }
 
 async function pluginRegistry(env) {
@@ -87,7 +90,7 @@ async function pluginRegistry(env) {
     telegramCoreStatus(),
   ])
   const firebase = control.firebase_remote_config
-  const emailGatewayReady = sharedEmailGatewayReady(env)
+  const emailGatewayReady = await sharedEmailGatewayReady(env)
 
   return [
     {
@@ -211,7 +214,7 @@ async function systemSnapshot(env) {
     browser: Boolean(env.BROWSER),
     push: Boolean(env.PUSH_QUEUE?.send),
     core_data_api: Array.isArray(core.queueDelivery),
-    email: sharedEmailGatewayReady(env),
+    email: await sharedEmailGatewayReady(env),
     email_transport: 'OID (shared Resend gateway)',
     direct_email_provider_key_required: false,
     control_plane: await controlPlaneStatus(env),
