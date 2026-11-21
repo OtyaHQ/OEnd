@@ -57,6 +57,11 @@ binding = "TELEGRAM_WEBHOOK_SECRET"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "TELEGRAM_WEBHOOK_SECRET"
 
+[[secrets_store_secrets]]
+binding = "OTYA_AI_CORE_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "OTYA_AI_CORE_SERVICE_TOKEN"
+
 [[r2_buckets]]
 binding     = "R2"
 bucket_name = "otya-player-releases"
