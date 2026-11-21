@@ -107,8 +107,19 @@ async function readCrashGroups(db, window, limit) {
   `, window, limit);
 }
 
+async function resolveSecretStoreValue(value) {
+  if (typeof value === "string") return value;
+  if (!value || typeof value.get !== "function") return "";
+  try {
+    const secret = await value.get();
+    return typeof secret === "string" ? secret : "";
+  } catch {
+    return "";
+  }
+}
+
 export async function handleAiInternalRequest(request, env) {
-  const expected = String(env?.OTYA_AI_CORE_SERVICE_TOKEN || "");
+  const expected = await resolveSecretStoreValue(env?.OTYA_AI_CORE_SERVICE_TOKEN);
   const provided = String(request.headers.get("x-otya-ai-core-token") || "");
   if (expected.length < 32 || !constantTimeEqual(expected, provided)) {
     return response({ error: "unauthorized" }, 401);
