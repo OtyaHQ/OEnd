@@ -65,17 +65,14 @@ jobs:
             exit 1
           fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: github.event_name != 'push'
         with: { node-version: '22.23.4', package-manager-cache: false }
       - name: Validate and audit web/backend runtime
-        if: github.event_name != 'push'
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
           node scripts/npm-audit-retry.mjs --omit=dev --audit-level=high
           npm run check
       - name: Validate and audit auth worker runtime
-        if: github.event_name != 'push'
         working-directory: auth-worker
         run: |
           set -euo pipefail
@@ -84,7 +81,6 @@ jobs:
           npm test
           npx tsc --noEmit
       - name: Validate and audit Next worker runtime
-        if: github.event_name != 'push'
         working-directory: ai-worker
         run: |
           set -euo pipefail
@@ -93,8 +89,6 @@ jobs:
           npm test
           npm run check
       - name: Track upstream build-tool advisories
-        if: github.event_name != 'push'
-        continue-on-error: true
         shell: bash
         run: |
           failures=0
@@ -102,7 +96,7 @@ jobs:
           (cd auth-worker && node ../scripts/npm-audit-retry.mjs --audit-level=high) || failures=1
           (cd ai-worker && node ../scripts/npm-audit-retry.mjs --audit-level=high) || failures=1
           if [ "$failures" -ne 0 ]; then
-            echo '::warning::Build/dev-tool advisories remain upstream-tracked in Otya-Server issue #166. Runtime high-severity audits above remain blocking.'
+            echo '::error::High-severity development/build dependency advisories remain unresolved.'
             exit 1
           fi
 
