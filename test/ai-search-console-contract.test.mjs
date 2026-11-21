@@ -10,7 +10,10 @@ test('OTYA AI Search stays a private read-only owner Console tool', () => {
   const ownerConsole = read('ai-worker/src/owner-console.mjs')
   const entry = read('ai-worker/src/scheduled-entry.mjs')
 
-  assert.match(wrangler, /\[\[ai_search\]\][\s\S]*binding\s*=\s*"AI_SEARCH"[\s\S]*instance_name\s*=\s*"o-knowledge"/)
+  assert.match(wrangler, /\[\[ai_search\]\][\s\S]*binding\s*=\s*"AI_SEARCH"[\s\S]*instance_name\s*=\s*"otya-knowledge"/)
+  assert.match(wrangler, /AI_SEARCH_STATUS = "paused_pending_provider_review"/)
+  assert.match(consoleTools, /env\.AI_SEARCH_STATUS === 'paused_pending_provider_review' \? 'degraded' : 'connected'/)
+  assert.match(consoleTools, /Cloudflare has paused the existing private AI Search instance pending content-signal review/)
   assert.match(consoleTools, /async function knowledgeSearch\(env, query\)/)
   assert.match(consoleTools, /env\.AI_SEARCH\.search\(/)
   assert.match(consoleTools, /'knowledge_search'/)
