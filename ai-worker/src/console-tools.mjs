@@ -126,10 +126,14 @@ async function pluginRegistry(env) {
       id: 'o-knowledge',
       name: 'OTYA Knowledge',
       category: 'Knowledge',
-      status: env.AI_SEARCH?.search ? 'connected' : 'setup_required',
+      status: env.AI_SEARCH?.search
+        ? env.AI_SEARCH_STATUS === 'paused_pending_provider_review' ? 'degraded' : 'connected'
+        : 'setup_required',
       capabilities: ['private product knowledge search', 'docs retrieval', 'release/support context'],
       write: false,
-      setup_hint: 'Bound directly to the existing private Cloudflare AI Search instance. No public search endpoint is exposed.',
+      setup_hint: env.AI_SEARCH_STATUS === 'paused_pending_provider_review'
+        ? 'Cloudflare has paused the existing private AI Search instance pending content-signal review. Search remains unavailable; do not index, recreate or re-enable it until Cloudflare clears the restriction.'
+        : 'Bound directly to the approved private Cloudflare AI Search instance. No public search endpoint is exposed.',
     },
     {
       id: 'firebase-remote-config',
