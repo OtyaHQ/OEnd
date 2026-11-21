@@ -23,8 +23,8 @@ test('admin assistant uses the approved Otya identity while generic loading stay
 test('website metadata and visual tokens match the approved Otya brand', () => {
   const layout=read('src/app/layout.tsx'), css=read('src/app/brand-overrides.css'), manifest=read('public/manifest.json'), webmanifest=read('public/site.webmanifest'), sync=read('scripts/sync-brand-assets.mjs'), download=read('src/app/download/omy-play/DownloadButtons.tsx')
   assert.doesNotMatch(layout,/const APP_VERSION =|softwareVersion:/)
-  assert.match(layout,/identifier: 'com\\.otya\\.omyplay'/)
-  assert.doesNotMatch(layout,/com\\.otyaplayer\\.app/)
+  assert.ok(layout.includes("identifier: 'com.otya.omyplay'"))
+  assert.equal(layout.includes('com.otyaplayer.app'), false)
   assert.match(layout,/const OTYA_MARK = 'https:\/\/assets\.otya\.site\/brand\/otya\/v4\/otya-master-icon-512\.webp'/)
   assert.match(layout,/brand-overrides\.css/)
   assert.match(layout,/#08265C/)
