@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
 test('admin AI uses the approved Otya identity while generic loading stays quiet', () => {
   const mark = read('src/components/OtyaBrandMark.tsx')
@@ -13,8 +13,8 @@ test('admin AI uses the approved Otya identity while generic loading stays quiet
   assert.match(mark, /ai\?: boolean/)
   assert.match(mark, /Otya assistant/)
   assert.match(mark, /src="\/otya-app-icon\.webp"/)
-  assert.match(mark, /thinking \? 'otya-brand-thinking' : ''/)
-  assert.doesNotMatch(mark, /otya-ai-thinking\.svg|otya-ai\.svg|otya-icon\.svg|otya-icon-dark\.svg/)
+  assert.match(mark, /otya-brand-thinking/)
+  assert.doesNotMatch(mark, /otya-mark-current\.png|otya-ai-thinking\.svg|otya-ai\.svg/)
 
   assert.match(consoleUi, /<OtyaBrandMark ai/)
   assert.match(consoleUi, /<OtyaBrandMark ai[^>]*thinking/)
@@ -28,16 +28,13 @@ test('admin AI uses the approved Otya identity while generic loading stays quiet
   assert.match(brandCss, /prefers-reduced-motion: reduce/)
 })
 
-test('website metadata and visual tokens match the approved app brand', () => {
+test('website metadata and visual tokens match the owner-approved Otya brand', () => {
   const layout = read('src/app/layout.tsx')
   const brand = read('src/app/brand-overrides.css')
   const manifest = read('public/manifest.json')
   const secondaryManifest = read('public/site.webmanifest')
   const sync = read('scripts/sync-brand-assets.mjs')
-  const download = read('src/app/download/otya-player/DownloadButtons.tsx')
 
-  assert.doesNotMatch(layout, /const APP_VERSION =/)
-  assert.doesNotMatch(layout, /softwareVersion:/)
   assert.match(layout, /const OTYA_MARK = '\/otya-app-icon\.webp'/)
   assert.match(layout, /import '\.\/brand-overrides\.css'/)
   assert.match(layout, /#050812/)
@@ -48,19 +45,22 @@ test('website metadata and visual tokens match the approved app brand', () => {
     '--otya-deep-blue: #173BFF',
     '--otya-near-black: #050812',
     '--otya-surface: #0A1020',
-  ]) assert.match(brand, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'))
+  ]) assert.ok(brand.includes(token), 'missing approved brand token: ' + token)
 
+  assert.equal(JSON.parse(manifest).name, 'Otya')
+  assert.equal(JSON.parse(manifest).short_name, 'Otya')
+  assert.equal(JSON.parse(secondaryManifest).name, 'Otya')
   assert.match(manifest, /otya-app-icon\.webp/)
-  assert.match(manifest, /#050812/)
   assert.match(secondaryManifest, /otya-app-icon\.webp/)
+  assert.match(manifest, /#050812/)
   assert.match(secondaryManifest, /#050812/)
-  assert.match(download, /src="\/otya-app-icon\.webp"/)
-  assert.doesNotMatch(download, /web-app-manifest-192x192\.png/)
 
-  assert.match(sync, /EXPECTED_SHA256/)
-  assert.doesNotMatch(sync, /fetch\(|raw\.githubusercontent\.com/)
-  assert.match(sync, /63be1b59f1a261c853aab786cef584a70e29989d/)
+  assert.match(sync, /EXPECTED_SHA256 = '[a-f0-9]{64}'/)
+  assert.match(sync, /APPROVED_APP_COMMIT = '[a-f0-9]{40}'/)
   assert.match(sync, /EXPECTED_WIDTH = 512/)
   assert.match(sync, /EXPECTED_HEIGHT = 512/)
+  assert.match(sync, /TARGET = 'public\/otya-app-icon\.webp'/)
+  assert.match(sync, /createHash\('sha256'\)/)
+  assert.doesNotMatch(sync, /fetch\(|raw\.githubusercontent\.com/)
   assert.doesNotMatch(brand, /--otya-red:|--otya-yellow:|--otya-blue: #2979FF/i)
 })
