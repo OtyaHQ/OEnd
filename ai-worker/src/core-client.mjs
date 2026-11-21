@@ -22,7 +22,12 @@ export async function coreRequest(env, path, options = {}) {
   const allowed = method === "GET" ? READ_PATHS : method === "POST" ? WRITE_PATHS : null;
   if (!allowed?.has(relativePath)) throw new Error("core_api_path_not_allowed");
   if (!env?.CORE || typeof env.CORE.fetch !== "function") throw new Error("core_service_unavailable");
-  const token = String(env.OTYA_AI_CORE_SERVICE_TOKEN || "");
+  const tokenValue = env.OTYA_AI_CORE_SERVICE_TOKEN;
+  const token = typeof tokenValue === "string"
+    ? tokenValue
+    : tokenValue && typeof tokenValue.get === "function"
+      ? String(await tokenValue.get().catch(() => ""))
+      : "";
   if (token.length < 32) throw new Error("core_service_auth_not_configured");
 
   const target = new URL("https://otya-end/internal/ai/" + relativePath);
