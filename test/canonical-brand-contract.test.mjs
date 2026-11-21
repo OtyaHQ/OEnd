@@ -8,7 +8,6 @@ const activeBrandConsumers = [
   'src/components/OtyaBrandMark.tsx',
   'src/app/otya-player/page.tsx',
   'src/app/layout.tsx',
-  'auth-worker/src/resend.ts',
   'public/otya-ai.svg',
   'public/manifest.json',
   'public/otya-icon.svg',
@@ -26,12 +25,18 @@ test('website, admin wrappers and account email use one canonical Otya mark', ()
     assert.match(source, /otya-app-icon\.webp/)
   }
 
+  const email = read('auth-worker/src/resend.ts')
+  assert.match(email, /OTYA_LOGO_URL = 'https:\/\/otya\.site\/otya-app-icon\.webp'/)
+
   const sync = read('scripts/sync-brand-assets.mjs')
-  assert.match(sync, /https:\/\/assets\.otya\.site\/brand\/otya\/v4\/otya-master-icon-512\.webp/)
-  assert.match(sync, /sha256: '[a-f0-9]{64}'/)
-  assert.match(sync, /target: 'public\/otya-app-icon\.webp'/)
-  assert.match(sync, /target: 'public\/otya-master-lockup\.webp'/)
-  assert.match(sync, /target: 'public\/otya-company-footer\.webp'/)
+  assert.match(sync, /APPROVED_APP_COMMIT = '[a-f0-9]{40}'/)
+  assert.match(sync, /EXPECTED_SHA256 = '[a-f0-9]{64}'/)
+  assert.match(sync, /EXPECTED_WIDTH = 512/)
+  assert.match(sync, /EXPECTED_HEIGHT = 512/)
+  assert.match(sync, /TARGET = 'public\/otya-app-icon\.webp'/)
+  assert.match(sync, /createHash\('sha256'\)/)
+  assert.match(sync, /readVp8Dimensions/)
+  assert.doesNotMatch(sync, /fetch\(|raw\.githubusercontent\.com/)
   assert.match(sync, /RETIRED_GENERATED_TARGETS/)
   assert.match(sync, /public\/otya-mark-current\.png/)
   assert.doesNotMatch(sync, /TARGET = 'public\/otya-mark-current\.png'/)
