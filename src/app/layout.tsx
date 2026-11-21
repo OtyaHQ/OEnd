@@ -15,12 +15,12 @@ export const metadata: Metadata = {
     template: '%s | Otya',
   },
   description:
-    'Explore Otya digital products, account services, official support and Otya shop services in Mbirizi, Lwengo, Uganda.',
+    'Explore Otya digital products, account services, official support and Opoint shop services in Mbirizi, Lwengo, Uganda.',
   keywords: [
     'Otya',
     'Omy Play',
     'Omy Play Android',
-    'Otya shop',
+    'Opoint shop',
     'Otya ecosystem',
     'Mbirizi physical shop',
     'Lwengo mobile money agency',
