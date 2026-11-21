@@ -2,7 +2,9 @@
 
 These SVG files are reusable source templates for website, launch, update and store assets.
 
-The canonical product mark is the current owner-approved Otya mark from the OtyaPlayer app. The server synchronizes that exact mark before development, build, preview and deployment so the website, favicons and install surfaces do not drift from the app.
+The canonical mark is the owner-approved Otya artwork, pinned by its source commit and SHA-256 checksum. The build verifies the exact asset before publishing it to website, favicon and install surfaces.
+
+The public brand line is “One ecosystem. Endless possibilities.” and “Innovate | Connect | Grow.”
 
 The product palette is cyan → electric blue → deep blue. Red and yellow are functional status/compatibility colors, not the primary Otya identity.
 
