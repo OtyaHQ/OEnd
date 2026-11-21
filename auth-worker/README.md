@@ -1,6 +1,6 @@
-# OTYA Auth — Cloudflare Worker
+# Otya ID — Cloudflare Worker
 
-Authentication service for **OTYA**. It powers registration, login, Google sign-in, email verification, password recovery, optional phone verification, linked identities, JWT issuance, consent and account security.
+Shared identity and account-security service for **Otya ID**. It powers registration, login, Google sign-in, email verification, password recovery, optional phone verification, linked identities, JWT issuance, consent and account security.
 
 ## Architecture
 
@@ -38,7 +38,7 @@ OTYA supports two Telegram verification paths:
 Configure the callback:
 
 ```text
-https://petersmartlink.com/auth/telegram/callback
+https://otya.site/auth/telegram/callback
 ```
 
 Optional secrets:
@@ -111,4 +111,4 @@ Do not collect date of birth, gender, physical address, national ID/passport dat
 
 ## Branding
 
-The public product is **OTYA**. The account is a supporting part of OTYA, not a separate product. Otya is the public product brand. For provider accounts still contracted in an individual's name, the verified account holder remains the legal account identity until incorporation and formal provider approval.
+The public identity product is **Otya ID**. The account is a supporting part of Otya, not a separate product. Otya is the public product brand. For provider accounts still contracted in an individual's name, the verified account holder remains the legal account identity until incorporation and formal provider approval.
