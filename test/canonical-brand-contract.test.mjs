@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
 const activeBrandConsumers = [
   'src/components/OtyaBrandMark.tsx',
@@ -22,22 +22,18 @@ const activeBrandConsumers = [
 test('website, admin wrappers and account email use one canonical Otya mark', () => {
   for (const path of activeBrandConsumers) {
     const source = read(path)
-    assert.doesNotMatch(source, /otya-mark-current\.png/, `${path} still references the retired mark`)
-    assert.match(source, /otya-app-icon\.webp/, `${path} must resolve to the canonical WebP`)
+    assert.doesNotMatch(source, /otya-mark-current\.png/)
+    assert.match(source, /otya-app-icon\.webp/)
   }
 
   const sync = read('scripts/sync-brand-assets.mjs')
-  assert.match(sync, /assets\/branding\/otya_app_icon\.webp/)
-  assert.match(sync, /APPROVED_APP_COMMIT = '63be1b59f1a261c853aab786cef584a70e29989d'/)
-  assert.match(sync, /EXPECTED_WIDTH = 512/)
-  assert.match(sync, /EXPECTED_HEIGHT = 512/)
-  assert.match(sync, /TARGET = 'public\/otya-app-icon\.webp'/)
-
-  // The old path may appear only as a deletion target so dirty workspaces cannot
-  // publish stale branding. It must never be the source or active destination.
+  assert.match(sync, /https:\/\/assets\.otya\.site\/brand\/otya\/v4\/otya-master-icon-512\.webp/)
+  assert.match(sync, /sha256: '[a-f0-9]{64}'/)
+  assert.match(sync, /target: 'public\/otya-app-icon\.webp'/)
+  assert.match(sync, /target: 'public\/otya-master-lockup\.webp'/)
+  assert.match(sync, /target: 'public\/otya-company-footer\.webp'/)
   assert.match(sync, /RETIRED_GENERATED_TARGETS/)
   assert.match(sync, /public\/otya-mark-current\.png/)
-  assert.doesNotMatch(sync, /SOURCE[^\n]*otya_mark_current\.png/)
   assert.doesNotMatch(sync, /TARGET = 'public\/otya-mark-current\.png'/)
 })
 
