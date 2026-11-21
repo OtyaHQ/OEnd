@@ -39,7 +39,8 @@ test('OEnd is the sole Telegram transport credential owner in production', () =>
   assert.doesNotMatch(deploy,/secrets\.TELEGRAM_BOT_TOKEN/)
   assert.doesNotMatch(deploy,/secrets\.TELEGRAM_WEBHOOK_SECRET/)
   assert.doesNotMatch(deploy,/wrangler secret put TELEGRAM_BOT_TOKEN/)
-  assert.match(deploy,/"TELEGRAM_BOT_TOKEN":null,"TELEGRAM_WEBHOOK_SECRET":null/)
+  assert.match(deploy,/Legacy Telegram secrets are retained until OEnd cutover is verified/)
+  assert.doesNotMatch(deploy,/wrangler secret delete TELEGRAM_BOT_TOKEN|wrangler secret delete TELEGRAM_WEBHOOK_SECRET|TELEGRAM_BOT_TOKEN.*:null|TELEGRAM_WEBHOOK_SECRET.*:null/)
 })
 test('O console reports Telegram health from OEnd, not local bot secrets', () => {
   const consoleTools=read('ai-worker/src/console-tools.mjs')
