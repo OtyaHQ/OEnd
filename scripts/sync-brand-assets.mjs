@@ -75,8 +75,8 @@ async function sync() {
     <g fill="#F7FAFF" font-family="Arial,Helvetica,sans-serif">
       <text x="88" y="164" font-size="26" font-weight="700" letter-spacing="6">OTYA</text>
       <text x="88" y="300" font-size="108" font-weight="800" letter-spacing="-5">Otya</text>
-      <text x="94" y="370" font-size="34" fill="#D5E6FF">One connected product family.</text>
-      <text x="94" y="525" font-size="24" fill="#9FB7D7">Digital products. Real-world services. Built in Uganda.</text>
+      <text x="94" y="370" font-size="34" fill="#D5E6FF">One ecosystem. Endless possibilities.</text>
+      <text x="94" y="525" font-size="24" fill="#9FB7D7">Innovate | Connect | Grow</text>
     </g>
   </svg>`)
   const composed = await sharp(socialCard)
