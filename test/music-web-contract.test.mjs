@@ -13,7 +13,8 @@ test('Otya navigation uses the approved brand mark and current public product ro
   assert.match(mark,/otya-app-icon\.webp/)
   assert.doesNotMatch(mark,/otya-mark-current\.png|otya-icon\.svg|otya-icon-dark\.svg|otya-ai\.svg/)
   assert.match(sync,/assets\.otya\.site\/brand\/otya\/v4\/otya-master-icon-512\.webp/)
-  assert.match(sync,/EXPECTED_SHA256/)
+  assert.match(sync,/sha256: '[a-f0-9]{64}'/)
+  assert.match(sync,/target: 'public\/otya-app-icon\.webp'/)
   assert.doesNotMatch(nav,/web-app-manifest-192x192\.png/)
 })
 test('Music web page describes the local product and has no streaming catalog runtime', () => {
