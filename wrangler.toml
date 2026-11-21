@@ -1,4 +1,4 @@
-# Production release gate: deploy only after the mainline validation workflow succeeds.
+# Canonical production topology: OID, O, OEnd, Opoint and Omy Play. Release only after the mainline validation workflow succeeds.
 name = "oend"
 main = "src/production-router.mjs"
 compatibility_date = "2026-11-09"
