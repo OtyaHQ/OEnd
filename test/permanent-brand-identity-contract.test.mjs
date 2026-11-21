@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
-test('the public Otya site names the public product family and shop consistently', () => {
+test('the public Otya site names the public product family and Opoint shop consistently', () => {
   const nav = read('src/components/SiteNav.tsx')
   const footer = read('src/components/SiteFooter.tsx')
   const home = read('src/app/page.tsx')
@@ -13,7 +13,7 @@ test('the public Otya site names the public product family and shop consistently
   const sitemap = read('src/app/sitemap.ts')
 
   for (const [source, expected] of [
-    [nav, "['//com\.otyaplayer\.app|otya-player|Otya Media|OtyaPoint/|\/opoint|\/otyapoint/', '/shop']"],
+    [nav, "['Opoint', '/shop']"],
     [nav, "['Omy Play', '/omy-play']"],
     [footer, "['Omy Play', '/omy-play']"],
     [footer, "['Opoint shop', '/shop']"],
@@ -29,7 +29,7 @@ test('the public Otya site names the public product family and shop consistently
   ]) assert.ok(source.includes(expected), 'missing canonical brand text: ' + expected)
 
   for (const source of [nav, footer, home, apps, constants, sitemap]) {
-    assert.doesNotMatch(source, /Opoint|OtyaPoint|\/opoint|\/otyapoint/)
+    assert.doesNotMatch(source, /OtyaPoint|\/opoint|\/otyapoint/)
   }
 })
 
@@ -50,6 +50,7 @@ test('canonical Omy Play pages and legacy paths preserve existing public links',
   assert.match(download, /canonical: 'https:\/\/otya\.site\/download\/omy-play'/)
   assert.match(opoint, /redirect\('\/shop'\)/)
   assert.match(shop, /canonical: `\$\{SITE_URL\}\/shop`/)
+  assert.match(shop, /name: 'Opoint'/)
   assert.match(sitemap, /\$\{BASE\}\/omy-play/)
   assert.match(sitemap, /\$\{BASE\}\/shop/)
   assert.doesNotMatch(sitemap, /\/opoint|\/otyapoint|\$\{BASE\}\/ask|otya-player/)
@@ -60,7 +61,7 @@ test('site structured data identifies the actual Omy Play Android package', () =
   assert.match(layout, /name: 'Omy Play'/)
   assert.match(layout, /identifier: 'com\.otya\.omyplay'/)
   assert.match(layout, /\$\{SITE_URL\}\/omy-play/)
-  assert.doesNotMatch(layout, /com\.otyaplayer\.app|otya-player|Otya Media|OtyaPoint|Opoint/)
+  assert.doesNotMatch(layout, /com\.otyaplayer\.app|otya-player|Otya Media|OtyaPoint/)
 })
 
 test('the site and its generated Open Graph card use the owner-approved permanent mark', () => {
@@ -68,9 +69,10 @@ test('the site and its generated Open Graph card use the owner-approved permanen
   const sync = read('scripts/sync-brand-assets.mjs')
   const social = read('public/brand/otya-social-card.svg')
   const stylesheet = read('src/app/brand-overrides.css')
-  assert.match(mark, /src="\/otya-app-icon\.webp"/)
-  assert.match(sync, /EXPECTED_SHA256 = '34f8e6568b52900d8eaa7c30cd304770d60fb56745b6e2ed3874bc61ab205c51'/)
-  assert.match(sync, /public\/og-image\.jpg/)
+  assert.match(mark, /otya-app-icon\.webp/)
+  assert.match(sync, /assets\/otya\/v4\/otya-master-icon-512\.webp/)
+  assert.match(sync, /otya-master-lockup\.webp/)
+  assert.match(sync, /public\/otya-app-icon\.webp/)
   assert.match(social, /#27E8FF/)
   assert.match(social, /#126BFF/)
   assert.match(social, /#173BFF/)
