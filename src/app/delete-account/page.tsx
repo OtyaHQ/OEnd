@@ -18,7 +18,7 @@ export default function DeleteAccountPage() {
       <header className="mb-7">
         <div className="otya-kicker mb-2">Otya · Account deletion</div>
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-[-.04em]">Delete your Otya account</h1>
-        <p className="mt-3 text-sm sm:text-base leading-7 otya-muted">This is Otya's public account-deletion request page. You can request deletion of your Otya account even if you no longer have Omy Play installed.</p>
+        <p className="mt-3 text-sm sm:text-base leading-7 otya-muted">This is Otya&apos;s public account-deletion request page. You can request deletion of your Otya account even if you no longer have Omy Play installed.</p>
       </header>
 
       <section className="rounded-[24px] border p-5 sm:p-6" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
