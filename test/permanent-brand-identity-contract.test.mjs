@@ -13,14 +13,14 @@ test('the public Otya site names the public product family and shop consistently
   const sitemap = read('src/app/sitemap.ts')
 
   for (const [source, expected] of [
-    [nav, "['Shop', '/shop']"],
+    [nav, "['//com\.otyaplayer\.app|otya-player|Otya Media|OtyaPoint/|\/opoint|\/otyapoint/', '/shop']"],
     [nav, "['Omy Play', '/omy-play']"],
     [footer, "['Omy Play', '/omy-play']"],
-    [footer, "['Otya shop', '/shop']"],
+    [footer, "['Opoint shop', '/shop']"],
     [home, 'Omy Play'],
-    [home, 'Otya shop'],
+    [home, 'Opoint'],
     [apps, 'Omy Play'],
-    [apps, 'Otya shop'],
+    [apps, 'Opoint'],
     [apps, 'Otya Help'],
     [constants, "player: 'Omy Play'"],
     [constants, "ai: 'O'"],
