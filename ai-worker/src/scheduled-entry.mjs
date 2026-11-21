@@ -45,9 +45,14 @@ function withAiGateway(env){
   }
 }
 
+async function resolveSecretStoreValue(value){
+  if(typeof value==='string')return value
+  if(!value||typeof value.get!=='function')return ''
+  try{const secret=await value.get();return typeof secret==='string'?secret:''}catch{return ''}
+}
 async function email(env,subject,text,idempotencyKey){
   if(!env.AUTH?.fetch)throw new Error('OID email service is unavailable')
-  const serviceToken=String(env.OTYA_O_MAIL_SERVICE_TOKEN||'')
+  const serviceToken=await resolveSecretStoreValue(env.OTYA_O_MAIL_SERVICE_TOKEN)
   if(serviceToken.length<32)throw new Error('OTYA_O_MAIL_SERVICE_TOKEN is not configured on O')
   if(typeof idempotencyKey!=='string'||!idempotencyKey.trim()||idempotencyKey.length>256)throw new Error('A stable email idempotency key is required')
   const response=await env.AUTH.fetch(new Request('https://oid/internal/notifications/o/ops-report',{
@@ -74,9 +79,10 @@ async function operationsSnapshot(env,window='-24 hours'){
   let supportActions=0
   try{const row=await env.DB.prepare("SELECT COUNT(*) AS count FROM ai_support_audit WHERE created_at>=datetime('now', ?1)").bind(window).first();supportActions=Number(row?.count||0)}catch{}
   const metrics=core.metrics||{}
+  const mailToken=await resolveSecretStoreValue(env.OTYA_O_MAIL_SERVICE_TOKEN)
   return{
     generated_at:core.generatedAt||new Date().toISOString(),
-    services:{private_database:Boolean(env.DB),private_kv:Boolean(env.KV),ai:Boolean(env.AI?.run),email:Boolean(env.AUTH?.fetch&&String(env.OTYA_O_MAIL_SERVICE_TOKEN||'').length>=32),core_data_api:Array.isArray(core.queueDelivery)},
+    services:{private_database:Boolean(env.DB),private_kv:Boolean(env.KV),ai:Boolean(env.AI?.run),email:Boolean(env.AUTH?.fetch&&mailToken.length>=32),core_data_api:Array.isArray(core.queueDelivery)},
     users:Number(metrics.users||0),devices:Number(metrics.devices||0),active_devices:Number(metrics.activeDevices24h||0),
     downloads:Number(metrics.downloads||0),crashes:Number(metrics.crashes||0),feedback:Number(metrics.feedback||0),
     support_actions:supportActions,queue_delivery_failures:Number(metrics.failedQueueEvents||0),
