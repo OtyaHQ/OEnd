@@ -30,7 +30,7 @@ type ProductionEnv = Record<string, unknown> & AdminMfaEnv & TelegramLoginEnv & 
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
   OPOINT_INVITE_SERVICE_TOKEN?: string | { get(): Promise<string> }
-  OTYA_O_MAIL_SERVICE_TOKEN?: string
+  OTYA_O_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
   PREVERIFIED_GOOGLE_PAYLOAD?: GoogleTokenPayload
 }
 
@@ -181,10 +181,11 @@ async function handleOtyaNextOpsEmail(request: Request, env: ProductionEnv): Pro
   const url = new URL(request.url)
   if (url.pathname !== '/internal/notifications/o/ops-report') return null
   if (request.method !== 'POST') return authError('Method not allowed', 405)
+  const expectedServiceSecret = await resolveSecretStoreValue(env.OTYA_O_MAIL_SERVICE_TOKEN)
   if (request.headers.get('x-otya-service') !== 'o'
     || !(await matchesInternalServiceSecret(
       request.headers.get('x-otya-service-token') || '',
-      env.OTYA_O_MAIL_SERVICE_TOKEN || '',
+      expectedServiceSecret,
     ))) return authError('Service not allowed', 403)
 
   const rawBody = await request.text()
