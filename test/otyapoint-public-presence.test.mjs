@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
-test('Otya is the public identity of the physical shop', () => {
+test('/OtyaPoint|\/opoint|\/otyapoint/ is the public identity of the physical shop', () => {
   const navigation = read('src/components/SiteNav.tsx')
   const home = read('src/components/HomeStart.tsx')
   const products = read('src/app/apps/page.tsx')
@@ -22,9 +22,9 @@ test('Otya is the public identity of the physical shop', () => {
   }
 })
 
-test('Otya shop page describes the real physical shop without invented contact details', () => {
+test('Opoint shop page describes the real physical shop without invented contact details', () => {
   const page = read('src/app/shop/page.tsx')
-  assert.match(page, /name: 'Otya'/)
+  assert.match(page, //name: 'Opoint'//)
   assert.match(page, /Old Market area/)
   assert.match(page, /Mbirizi/)
   assert.match(page, /Lwengo District/)
@@ -33,7 +33,7 @@ test('Otya shop page describes the real physical shop without invented contact d
   assert.match(page, /Mobile-money agency/)
   assert.match(page, /google\.com\/maps\/search/)
   assert.match(page, /support@otya\.site/)
-  assert.doesNotMatch(page, /Opoint|OtyaPoint|tel:|wa\.me|openingHours|telephone:/i)
+  assert.doesNotMatch(page, /OtyaPoint|tel:|wa\.me|openingHours|telephone:/i)
 })
 
 test('legacy private application names never become a public storefront', () => {
