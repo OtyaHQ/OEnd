@@ -9,7 +9,7 @@ import { getKV } from '@/lib/d1'
 export const metadata: Metadata = {
   title: 'Omy Play — Offline Music & Video for Android',
   description:
-    'Omy Play by Omy Play is an offline-first Android music and video app for local media, nearby Send, Private media, playlists, subtitles and practical media tools.',
+    'Omy Play by Otya is an offline-first Android music and video app for local media, nearby Send, Private media, playlists, subtitles and practical media tools.',
   keywords: [
     'Otya',
     'Omy Play',
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary',
     title: 'Omy Play — Offline Music & Video for Android',
-    description: 'Official Otya by Otya for local Android music and video.',
+    description: 'Official Omy Play by Otya for local Android music and video.',
     images: ['/otya-app-icon.webp'],
   },
 }
