@@ -14,11 +14,11 @@ export function isAllowedOpointProxyRequest({ method, origin, requestOrigin, sec
   return true
 }
 
-/** Convert a Next catch-all route into a fixed /api path without traversal. */
+/** Convert a Next catch-all route into the Opoint Worker's fixed /v1 path without traversal. */
 export function opointUpstreamPath(parts) {
   if (!Array.isArray(parts) || parts.length === 0) return null
   if (parts.some(part => typeof part !== 'string' || !part || part === '.' || part === '..' || part.includes('/') || part.includes(String.fromCharCode(92)))) {
     return null
   }
-  return '/api/' + parts.map(part => encodeURIComponent(part)).join('/')
+  return '/' + parts.map(part => encodeURIComponent(part)).join('/')
 }

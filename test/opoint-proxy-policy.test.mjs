@@ -50,8 +50,8 @@ test('rejects cross-site requests and unsupported mutation methods', () => {
 })
 
 test('constructs fixed API paths and rejects traversal or empty segments', () => {
-  assert.equal(opointUpstreamPath(['products']), '/api/products')
-  assert.equal(opointUpstreamPath(['staff', 'invitations']), '/api/staff/invitations')
+  assert.equal(opointUpstreamPath(['v1', 'products']), '/v1/products')
+  assert.equal(opointUpstreamPath(['v1', 'staff', 'invitations']), '/v1/staff/invitations')
   assert.equal(opointUpstreamPath([]), null)
   assert.equal(opointUpstreamPath(['..']), null)
   assert.equal(opointUpstreamPath(['products/../../auth']), null)
