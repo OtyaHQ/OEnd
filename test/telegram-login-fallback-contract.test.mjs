@@ -2,60 +2,53 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 
-const wrapper = readFileSync(new URL('../auth-worker/src/production-entrypoint-miniapp.ts', import.meta.url), 'utf8')
-const primaryLogin = readFileSync(new URL('../auth-worker/src/telegram-primary-login.ts', import.meta.url), 'utf8')
-const telegramAccount = readFileSync(new URL('../auth-worker/src/telegram-account.ts', import.meta.url), 'utf8')
-const miniAuth = readFileSync(new URL('../auth-worker/src/telegram-miniapp.ts', import.meta.url), 'utf8')
-const proxy = readFileSync(new URL('../src/app/api/auth/telegram/[...path]/route.ts', import.meta.url), 'utf8')
-const config = readFileSync(new URL('../next.config.mjs', import.meta.url), 'utf8')
-const router = readFileSync(new URL('../src/production-router.mjs', import.meta.url), 'utf8')
-const wrangler = readFileSync(new URL('../auth-worker/wrangler.toml', import.meta.url), 'utf8')
-const secretWorkflowUrl = new URL('../.github/workflows/telegram-auth-secret.yml', import.meta.url)
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+const wrapper = read('auth-worker/src/production-entrypoint-miniapp.ts')
+const telegram = read('auth-worker/src/telegram-login.ts')
+const miniAuth = read('auth-worker/src/telegram-miniapp.ts')
+const proxy = read('src/app/api/auth/telegram/[...path]/route.ts')
+const config = read('next.config.mjs')
+const router = read('src/production-router.mjs')
+const wrangler = read('auth-worker/wrangler.toml')
 
-test('Telegram browser Sign-In is first-class OIDC while Mini App uses Secrets Store HMAC', () => {
-  assert.match(wrapper, /TELEGRAM_MINIAPP_BOT_TOKEN/)
-  assert.match(wrapper, /handleTelegramPrimaryLogin/)
+test('Telegram is not wired as a primary Otya login provider', () => {
+  assert.match(wrapper, /handleTelegramMiniApp/)
+  assert.doesNotMatch(wrapper, /handleTelegramPrimaryLogin/)
   assert.match(wrapper, /createRefreshSafeKv/)
-  assert.match(wrapper, /AUTH_KV:\s*createRefreshSafeKv\(rawEnv\.AUTH_KV\)/)
-  assert.match(wrapper, /handleTelegramPrimaryLogin\(request, authEnv\)/)
+  assert.match(wrapper, /AUTH_KV: createRefreshSafeKv\(rawEnv\.AUTH_KV\)/)
   assert.match(wrapper, /return worker\.fetch\(request, authEnv\)/)
-  assert.doesNotMatch(wrapper, /return worker\.fetch\(request, env\)/)
-  assert.match(primaryLogin, /STATE_PREFIX = 'telegram_primary_oidc:'/)
-  assert.match(primaryLogin, /code_challenge_method', 'S256'/)
-  assert.match(primaryLogin, /claims\.nonce !== nonce/)
-  assert.match(telegramAccount, /provider_subject = \?/)
-  assert.match(primaryLogin, /createOrGetTelegramUser/)
-  assert.match(telegramAccount, /INSERT INTO linked_identities/)
-  assert.match(primaryLogin, /createOrGetTelegramUser/)
-  assert.doesNotMatch(primaryLogin, /identity\.invalid/)
-  assert.match(miniAuth, /WebAppData/)
-  assert.match(miniAuth, /TELEGRAM_BOT_TOKEN\?\.get/)
-  assert.match(miniAuth, /constantTimeHexEqual/)
-  assert.match(miniAuth, /authDate < now - MAX_AGE_SECONDS/)
-  assert.match(miniAuth, /createOrGetTelegramUser/)
-  assert.match(miniAuth, /created_or_logged_in/)
-  assert.doesNotMatch(miniAuth, /OTYA_ACCOUNT_REQUIRED/)
+  assert.match(telegram, /telegramSignInDisabled/)
+  assert.match(telegram, /url\.searchParams\.get\('mode'\) === 'login'/)
+  assert.doesNotMatch(telegram, /issueBrowserTokens|generateRefreshToken|signJwt\(/)
 })
 
-test('Telegram OIDC login-start persists PKCE state in KV without D1 access', () => {
-  const startBlock = primaryLogin.slice(primaryLogin.indexOf('async function start'), primaryLogin.indexOf('async function callback'))
-  assert.match(startBlock, /AUTH_KV\.put/)
-  assert.match(startBlock, /code_challenge_method', 'S256'/)
-  assert.doesNotMatch(startBlock, /AUTH_DB|ensureSchema/)
+test('new Telegram sign-in requests and legacy callback states fail closed', () => {
+  const startGuard = telegram.indexOf("if (isStart && url.searchParams.get('mode') === 'login') return telegramSignInDisabled()")
+  const providerSetup = telegram.indexOf('const oidcConfigured')
+  assert.notEqual(startGuard, -1)
+  assert.ok(startGuard < providerSetup, 'login modes must be rejected before provider setup or state creation')
+  assert.match(telegram, /if \(stored\.mode === 'login'\) return telegramSignInDisabled\(\)/)
+  assert.match(telegram, /TELEGRAM_SIGN_IN_DISABLED/)
 })
 
-test('Telegram web session is shared securely with Space and tokens stay out of JSON', () => {
-  assert.match(proxy, /AUTH_PREFIX\s*=\s*'\/auth\/telegram\/'/)
-  assert.match(proxy, /\.AUTH as AuthService/)
-  assert.match(proxy, /__Secure-otya_access/)
-  assert.match(proxy, /__Secure-otya_refresh/)
-  assert.match(proxy, /COOKIE_DOMAIN = '\.otya\.site'/)
-  assert.match(proxy, /SPACE_URL = 'https:\/\/space\.otya\.site\/'/)
-  assert.match(proxy, /delete safe\.access_token/)
-  assert.match(proxy, /delete safe\.refresh_token/)
+test('Telegram Mini App requires an authenticated Otya account and cannot mint sessions', () => {
+  assert.match(miniAuth, /currentUserId\(request, env\)/)
+  assert.match(miniAuth, /OTYA_ACCOUNT_REQUIRED/)
+  assert.match(miniAuth, /INSERT INTO linked_identities/)
+  assert.doesNotMatch(miniAuth, /createOrGetTelegramUser|created_or_logged_in|generateRefreshToken|signJwt\(|issueSession/)
+  assert.match(miniAuth, /TELEGRAM_ALREADY_LINKED/)
+  assert.match(proxy, /withoutTokens\(data\)/)
+  assert.doesNotMatch(proxy, /REFRESH_COOKIE|REFRESH_MAX_AGE|response\.cookies\.set\(ACCESS_COOKIE/)
 })
 
-test('Google and Telegram browser origins are enforced around the generated OpenNext worker', () => {
+test('Telegram identity linking cannot move a provider identity between Otya accounts', () => {
+  assert.match(telegram, /const userId = await requireUser\(request, env\)/)
+  assert.match(telegram, /existingIdentity\.user_id !== userId/)
+  assert.match(miniAuth, /identity\.user_id !== userId/)
+  assert.match(miniAuth, /conflicting\.provider_subject !== providerSubject/)
+})
+
+test('Google and Telegram origins remain constrained around generated OpenNext', () => {
   assert.match(config, /https:\/\/accounts\.google\.com/)
   assert.match(config, /https:\/\/telegram\.org/)
   assert.match(config, /frame-ancestors 'none'/)
@@ -68,9 +61,9 @@ test('Google and Telegram browser origins are enforced around the generated Open
   assert.doesNotMatch(router, /unsafe-eval/)
 })
 
-test('auth reads Telegram bot credential from Cloudflare Secrets Store without GitHub duplication', () => {
+test('Telegram bot credentials stay in Cloudflare Secrets Store', () => {
   assert.match(wrangler, /\[\[secrets_store_secrets\]\]/)
   assert.match(wrangler, /binding\s*=\s*"TELEGRAM_MINIAPP_BOT_TOKEN"/)
   assert.match(wrangler, /secret_name\s*=\s*"TELEGRAM_BOT_TOKEN"/)
-  assert.equal(existsSync(secretWorkflowUrl), false)
+  assert.equal(existsSync(new URL('../.github/workflows/telegram-auth-secret.yml', import.meta.url)), false)
 })
