@@ -47,7 +47,7 @@ const created = spawnSync(npx, [
   cwd: process.cwd(),
   env: process.env,
   encoding: 'utf8',
-  input: `${generated}\\n`,
+  input: `${generated}\n`,
   maxBuffer: 1024 * 1024,
 })
 
