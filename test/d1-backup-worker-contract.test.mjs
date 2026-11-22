@@ -37,7 +37,11 @@ test("each unique scheduled cron selects exactly one production database", () =>
   }
   assert.equal(resolveBackupTarget({ schedule: { cron: "0 0 * * *" } }), null);
   assert.equal(resolveBackupTarget({ payload: { databaseName: "otya-end-db" } })?.name, "otya-end-db");
+  assert.equal(resolveBackupTarget({ payload: JSON.stringify({ databaseName: "otya-end-db" }) })?.name, "otya-end-db");
+  assert.equal(resolveBackupTarget({ params: JSON.stringify({ databaseName: "otya-end-db" }) })?.name, "otya-end-db");
+  assert.equal(resolveBackupTarget({ databaseName: "otya-end-db" })?.name, "otya-end-db");
   assert.equal(resolveBackupTarget({ payload: { databaseName: "other-db" } }), null);
+  assert.equal(resolveBackupTarget({ payload: "{not-json" }), null);
 });
 
 test("each database run stays below the Free-plan subrequest budget", () => {
