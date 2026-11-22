@@ -1,5 +1,5 @@
-import { generateRefreshToken, signJwt, verifyJwt } from './crypto'
-import { assertSchemaReady, getUserById, type D1Database, type UserRow } from './db'
+import { verifyJwt } from './crypto'
+import { assertSchemaReady, getUserById, type D1Database } from './db'
 import { adminTelegramPending, markAdminTelegramComplete } from './admin-mfa'
 
 interface KVNamespaceLike {
@@ -57,8 +57,6 @@ const OIDC_JWKS = 'https://oauth.telegram.org/.well-known/jwks.json'
 const DEFAULT_REDIRECT = 'https://otya.site/api/auth/telegram/callback'
 const DEFAULT_WIDGET_REDIRECT = 'https://otya.site/api/auth/telegram/widget/callback'
 const STATE_TTL = 10 * 60
-const ACCESS_TOKEN_TTL_SECS = 15 * 60
-const REFRESH_TOKEN_TTL_SECS = 30 * 24 * 60 * 60
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -69,6 +67,14 @@ function json(data: unknown, status = 200): Response {
       'X-Content-Type-Options': 'nosniff',
     },
   })
+}
+
+function telegramSignInDisabled(): Response {
+  return json({
+    error: 'Telegram sign-in is disabled',
+    code: 'TELEGRAM_SIGN_IN_DISABLED',
+    message: 'Sign in to your Otya Account with email or Google first. Telegram can only be linked to an existing authenticated Otya account.',
+  }, 410)
 }
 
 function randomUrlSafe(bytes = 32): string {
@@ -195,20 +201,6 @@ async function validateWidgetPayload(url: URL, botToken: string): Promise<Telegr
   }
 }
 
-async function issueBrowserTokens(user: UserRow, env: TelegramLoginEnv) {
-  const now = Math.floor(Date.now() / 1000)
-  const accessToken = await signJwt({
-    sub: user.id,
-    email: user.email,
-    iat: now,
-    exp: now + ACCESS_TOKEN_TTL_SECS,
-  }, env.AUTH_JWT_SECRET)
-  const refreshToken = generateRefreshToken()
-  await env.AUTH_KV.put(`rt:${refreshToken}`, user.id, { expirationTtl: REFRESH_TOKEN_TTL_SECS })
-  await env.AUTH_KV.put(`rt_user:${user.id}:${refreshToken}`, '1', { expirationTtl: REFRESH_TOKEN_TTL_SECS })
-  return { accessToken, refreshToken }
-}
-
 async function applyVerifiedPhone(env: TelegramLoginEnv, userId: string, claims: TelegramClaims): Promise<string | null> {
   const phone = claims.phone_number_verified === true ? normalizePhone(claims.phone_number) : null
   if (!phone) return null
@@ -232,36 +224,11 @@ async function completeTelegramIdentity(
   providerUsername?: string,
   claims?: TelegramClaims,
 ): Promise<Response> {
+  if (stored.mode === 'login') return telegramSignInDisabled()
+
   const existingIdentity = await env.AUTH_DB.prepare(
     'SELECT user_id FROM linked_identities WHERE provider = ? AND provider_subject = ? LIMIT 1',
   ).bind('telegram', providerSubject).first<{ user_id: string }>()
-
-  if (stored.mode === 'login') {
-    if (!existingIdentity?.user_id) {
-      return Response.redirect('https://otya.site/sign-in?telegram=not-linked', 302)
-    }
-    const user = await getUserById(env.AUTH_DB, existingIdentity.user_id)
-    if (!user) return Response.redirect('https://otya.site/sign-in?telegram=account-missing', 302)
-    await env.AUTH_DB.prepare(
-      `UPDATE linked_identities SET provider_username = ?, last_used_at = datetime('now') WHERE provider = 'telegram' AND provider_subject = ?`,
-    ).bind(providerUsername ?? null, providerSubject).run()
-    if (claims) await applyVerifiedPhone(env, user.id, claims)
-    const tokens = await issueBrowserTokens(user, env)
-    return json({
-      ok: true,
-      telegram_login: true,
-      access_token: tokens.accessToken,
-      refresh_token: tokens.refreshToken,
-      user: {
-        id: user.id,
-        otya_id: user.otya_id,
-        email: user.email,
-        name: user.name,
-        avatar_url: user.avatar_url,
-        is_verified: user.is_verified,
-      },
-    })
-  }
 
   const userId = stored.userId
   if (!userId) throw new Error('Telegram state is missing the OTYA account')
@@ -312,6 +279,7 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
   const isOidcCallback = url.pathname === '/auth/telegram/callback'
   const isWidgetCallback = url.pathname === '/auth/telegram/widget/callback'
   if (!isStart && !isOidcCallback && !isWidgetCallback) return null
+  if (isStart && url.searchParams.get('mode') === 'login') return telegramSignInDisabled()
 
   const oidcConfigured = Boolean(env.TELEGRAM_LOGIN_CLIENT_ID && env.TELEGRAM_LOGIN_CLIENT_SECRET)
   const widgetConfigured = Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_LOGIN_BOT_USERNAME)
@@ -324,9 +292,9 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
   if (isStart) {
     if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
     const requested = url.searchParams.get('mode')
-    const mode: TelegramMode = requested === 'login' ? 'login' : requested === 'admin' ? 'admin' : 'link'
-    const userId = mode === 'login' ? null : await requireUser(request, env)
-    if (mode !== 'login' && !userId) return json({ error: 'Sign in to OTYA first' }, 401)
+    const mode: TelegramMode = requested === 'admin' ? 'admin' : 'link'
+    const userId = await requireUser(request, env)
+    if (!userId) return json({ error: 'Sign in to OTYA first' }, 401)
     if (mode === 'admin' && userId && !(await adminTelegramPending(env, userId))) {
       return json({ error: 'Verify your admin email code first.' }, 401)
     }
@@ -376,6 +344,7 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
     if (!storedRaw) return Response.redirect('https://otya.site/sign-in?telegram=expired', 302)
     try {
       const stored = JSON.parse(storedRaw) as StoredTelegramState
+      if (stored.mode === 'login') return telegramSignInDisabled()
       const payload = await validateWidgetPayload(url, env.TELEGRAM_BOT_TOKEN!)
       return await completeTelegramIdentity(env, stored, payload.id, payload.username)
     } catch (error) {
@@ -394,6 +363,7 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
 
   try {
     const stored = JSON.parse(storedRaw) as StoredTelegramState
+    if (stored.mode === 'login') return telegramSignInDisabled()
     if (!stored.verifier || !stored.nonce) throw new Error('Telegram OIDC state is incomplete')
     const redirectUri = env.TELEGRAM_LOGIN_REDIRECT_URI || DEFAULT_REDIRECT
     const basic = btoa(`${env.TELEGRAM_LOGIN_CLIENT_ID}:${env.TELEGRAM_LOGIN_CLIENT_SECRET}`)
