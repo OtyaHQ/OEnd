@@ -17,7 +17,8 @@ test('password-reset verification is bounded across distributed IPs', () => {
   assert.match(source, /secure_otp_attempt:reset:\$\{email\}:\$\{ip\}/)
   assert.match(source, /secure_otp_attempt_global:reset:\$\{email\}/)
   assert.match(source, /if \(!ipAllowed \|\| !emailAllowed\)/)
-  assert.match(source, /delete\(`secure_otp_attempt_global:reset:\$\{email\}`\)/)
+  assert.match(source, /clearRateLimitBuckets\(env, \[/)
+  assert.match(source, /secure_otp_attempt_global:reset:\$\{email\}/)
 })
 
 test('failed password-reset delivery removes the unusable reset code', () => {
@@ -61,11 +62,26 @@ test('Cloudflare OTP edge rate limit has a bounded namespace and period', () => 
   assert.match(config, /period = 60/)
 })
 
-test('edge rate limit outages fail open only to existing durable KV abuse controls', () => {
+test('edge burst limits have an atomic HMAC-keyed D1 quota fallback and bounded cleanup', () => {
   const helper = source.slice(source.indexOf('async function edgeBurstAllowed'), source.indexOf('function toHex'))
   assert.match(helper, /catch \(error\)/)
   assert.match(helper, /return true/)
   assert.match(helper, /secondary burst-control layer/)
   assert.match(source, /MAX_SENDS_PER_IP = 12/)
   assert.match(source, /MAX_ATTEMPTS_PER_EMAIL = 16/)
+  assert.match(source, /async function rateLimitBucketKey/)
+  assert.match(source, /otya-otp-rate-limit:/)
+  assert.match(source, /INSERT INTO auth_otp_rate_limits/)
+  assert.match(source, /ON CONFLICT\(bucket_key\) DO UPDATE/)
+  assert.match(source, /RETURNING request_count/)
+  assert.match(source, /DELETE FROM auth_otp_rate_limits WHERE bucket_key = \?/)
+  assert.match(source, /export async function cleanupOtpRateLimits/)
+})
+
+test('OID schedules expiry cleanup for privacy-minimal OTP quota buckets', () => {
+  const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
+  const entry = readFileSync(new URL('../src/production-entrypoint.ts', import.meta.url), 'utf8')
+  assert.match(config, /crons = \["0 \* \* \* \*"\]/)
+  assert.match(entry, /async scheduled\(/)
+  assert.match(entry, /cleanupOtpRateLimits/)
 })
