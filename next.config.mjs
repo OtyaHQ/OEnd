@@ -76,6 +76,12 @@ const nextConfig = {
     unoptimized: true,
   },
   trailingSlash: true,
+  async redirects() {
+    return [
+      { source: '/og-image.jpg', destination: '/otya-release-card.jpg', permanent: true },
+      { source: '/og-image.svg', destination: '/otya-release-card.jpg', permanent: true },
+    ]
+  },
   async headers() {
     return [
       {

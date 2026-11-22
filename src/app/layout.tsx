@@ -6,7 +6,7 @@ import './brand-overrides.css'
 const manrope = Manrope({ subsets: ['latin'], display: 'swap', variable: '--font-otya' })
 const SITE_URL = 'https://otya.site'
 const ADSENSE_ID = 'ca-pub-2517163652161686'
-const OTYA_MARK = 'https://assets.otya.site/brand/otya/v4/otya-master-icon-512.webp'
+const OTYA_MARK = `${SITE_URL}/otya-app-icon.webp`
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -118,7 +118,7 @@ const schemaOrg = {
       publisher: { '@id': `${SITE_URL}/#organization` },
       description:
         'Omy Play is an offline-first Android music and video app for local media, nearby transfer, Watch Together, Private media, playlists, subtitles and practical media tools.',
-      image: 'https://assets.otya.site/brand/otya/v4/icons/omy-play.webp',
+      image: `${SITE_URL}/otya-product-omy-play.webp`,
       featureList: [
         'Local music playback',
         'Local video playback',

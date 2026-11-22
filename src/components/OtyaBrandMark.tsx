@@ -12,11 +12,11 @@ type Props = {
 /** Canonical Otya identity shared with the Android app. */
 export function OtyaBrandMark({ size = 36, thinking = false, ai = false, className = '', label, product }: Props) {
   const productAssets = {
-    opoint: 'https://assets.otya.site/brand/otya/v4/icons/opoint.webp',
-    'omy-play': 'https://assets.otya.site/brand/otya/v4/icons/omy-play.webp',
-    'otya-os': 'https://assets.otya.site/brand/otya/v4/icons/otya-os.webp',
-    ohub: 'https://assets.otya.site/brand/otya/v4/icons/ohub.webp',
-    oid: 'https://assets.otya.site/brand/otya/v4/icons/oid.webp',
+    opoint: '/otya-product-opoint.webp',
+    'omy-play': '/otya-product-omy-play.webp',
+    'otya-os': '/otya-product-otya-os.webp',
+    ohub: '/otya-product-ohub.webp',
+    oid: '/otya-product-oid.webp',
   } as const
   const accessibleLabel = label ?? (product ? product : ai ? 'O owner workspace' : 'Otya')
   return <img
