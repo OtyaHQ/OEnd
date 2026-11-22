@@ -30,12 +30,14 @@ test('the explicitly authorized OID deployment inspects and applies D1 migration
 const repair = readFileSync(new URL('../scripts/repair-remote-schema.sh', import.meta.url), 'utf8')
 
 test('OID repair reconciles the already-materialized username migration safely', () => {
-  const ledgerReconciliation = repair.indexOf("Reconcile Wrangler's ledger")
   const usernameIndex = repair.indexOf('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_ci')
-  assert.ok(usernameIndex >= 0)
-  assert.ok(ledgerReconciliation > usernameIndex, 'ledger reconciliation must follow schema and index creation')
   const ledgerTable = repair.indexOf('CREATE TABLE IF NOT EXISTS d1_migrations')
-  assert.ok(ledgerTable > usernameIndex && ledgerTable < ledgerReconciliation, 'ledger must exist before its applied migration is reconciled')
+  const ledgerGuard = repair.indexOf('has_column d1_migrations name')
+  const migrationInsert = repair.indexOf('INSERT OR IGNORE INTO d1_migrations(name)')
+  assert.ok(usernameIndex >= 0)
+  assert.ok(ledgerTable > usernameIndex, 'the username schema must be repaired before ledger reconciliation')
+  assert.ok(ledgerGuard > ledgerTable, 'the ledger table must exist before its schema is checked')
+  assert.ok(migrationInsert > ledgerGuard, 'the migration is marked only after ledger compatibility is checked')
   assert.match(repair, /CREATE TABLE IF NOT EXISTS d1_migrations\s*\([\s\S]*?id INTEGER PRIMARY KEY AUTOINCREMENT,[\s\S]*?name TEXT UNIQUE,[\s\S]*?applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL/)
   assert.match(repair, /has_column d1_migrations name/)
   assert.match(repair, /INSERT OR IGNORE INTO d1_migrations\(name\)/)
