@@ -37,16 +37,14 @@ function preflight(request, origin) {
   headers.set('cache-control', 'private, no-store, max-age=0')
   return new Response(null, { status: 204, headers })
 }
-function applyGatewayHeaders(response) {
+function applyGatewayHeaders(response, origin = '') {
   const headers = new Headers(response.headers)
   headers.set('x-otya-api-version', '1')
   headers.set('cache-control', 'private, no-store, max-age=0')
   headers.set('x-content-type-options', 'nosniff')
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
-}
-function applyCors(response, origin) {
-  const headers = new Headers(applyGatewayHeaders(response).headers)
-  for (const [name, value] of corsHeaders(origin)) headers.set(name, value)
+  if (origin) {
+    for (const [name, value] of corsHeaders(origin)) headers.set(name, value)
+  }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 /**
@@ -84,7 +82,7 @@ export async function dispatchVersionedApiRequest(request, env) {
   }
   try {
     const response = await binding.fetch(new Request(upstream, init))
-    return origin ? applyCors(response, origin) : applyGatewayHeaders(response)
+    return applyGatewayHeaders(response, origin)
   } catch (error) {
     console.error('[otya-api-gateway]', route.binding, error instanceof Error ? error.name : 'UnknownError')
     const response = json({ error: 'upstream_unavailable' }, 503)
