@@ -51,6 +51,7 @@ test('Otya Account web sign-in offers passwordless email codes and keeps existin
   assert.match(signIn, /totp_code: secondFactor\.trim\(\)/)
   assert.match(signIn, /recovery_code: secondFactor\.trim\(\)/)
   assert.match(signIn, /TWO_FACTOR_REQUIRED/)
+  assert.match(signIn, /TWO_FACTOR_UNAVAILABLE/)
   assert.match(proxy, /'login\/otp\/request'/)
   assert.match(proxy, /'login\/otp\/verify'/)
   assert.match(proxy, /const sessionCreatingEntry = \['login', 'register', 'google', 'login\/otp\/verify'\]/)
