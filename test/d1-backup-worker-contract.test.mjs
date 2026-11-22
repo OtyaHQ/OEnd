@@ -53,6 +53,9 @@ test("all exports stay within the 512 MiB per-database safety boundary", () => {
   assert.equal(MAX_BACKUP_BYTES, 536870912);
   assert.ok(worker.includes("MAX_BACKUP_BYTES"));
   assert.ok(worker.includes("pipeThrough(new TransformStream"));
+  assert.ok(worker.includes("new FixedLengthStream(expectedBytes)"));
+  assert.ok(worker.includes('response.headers.get("content-length")'));
+  assert.ok(worker.includes("pipeTo(fixedLengthBody.writable)"));
 });
 
 test("backup object keys are unique, scoped and reject unsafe input", () => {
