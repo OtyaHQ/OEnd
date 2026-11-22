@@ -98,3 +98,16 @@ test("the GitHub scheduled backup remains a rollback until backend acceptance pa
   assert.ok(legacyWorkflow.includes("cron: '15 4 * * *'"));
   assert.ok(legacyWorkflow.includes("OTYA_D1_BACKUP_API_TOKEN"));
 });
+
+
+test("R2 verification and manifest use the validated Content-Length consistently", () => {
+  assert.ok(worker.includes("stored.size !== expectedBytes"));
+  assert.ok(worker.includes("bytes: expectedBytes"));
+  assert.ok(!worker.includes("stored.size !== bytes"));
+  assert.ok(!/^\\s+bytes,$/m.test(worker));
+});
+
+test("D1 export polling keeps waiting for non-terminal responses", () => {
+  assert.ok(worker.includes('if (payload.status === "complete") return { status: "complete" }'));
+  assert.ok(worker.includes("Treat any"));
+});
