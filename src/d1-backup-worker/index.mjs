@@ -57,8 +57,9 @@ async function waitForExport({ endpoint, apiToken, bookmark, databaseName, step 
       });
 
       if (payload.status === "complete") return { status: "complete" };
-      if (payload.status === "active") return { status: "active" };
-      throw new Error(`D1 export returned an unknown state for ${databaseName}.`);
+      // Cloudflare documents complete/error as terminal states. Treat any
+      // non-terminal response as still active, matching Wrangler polling behavior.
+      return { status: "active" };
     });
 
     if (result.status === "complete") return;
@@ -134,7 +135,7 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
   }
 
   const stored = await bucket.head(objectKey);
-  if (!stored || stored.size !== bytes || stored.etag !== uploaded.etag) {
+  if (!stored || stored.size !== expectedBytes || stored.etag !== uploaded.etag) {
     throw new Error(`D1 backup R2 read-after-write verification failed for ${target.name}.`);
   }
 
@@ -150,7 +151,7 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     exportBookmark: bookmark,
     sourceFilename: download.filename,
     objectKey,
-    bytes,
+    bytes: expectedBytes,
     r2Etag: stored.etag,
     verification: "R2_HEAD_SIZE_AND_ETAG_MATCH",
     restoreCertified: false,
@@ -164,7 +165,7 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     database: target.name,
     product: target.product,
     objectKey,
-    bytes,
+    bytes: expectedBytes,
     etag: stored.etag,
     legacyDatabase: target.legacy === true,
   };
