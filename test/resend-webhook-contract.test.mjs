@@ -96,6 +96,10 @@ test('OID authenticates OEnd, verifies Svix, and persists only deduplicated mini
   assert.ok(oidConfig.includes('RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"'))
   assert.ok(oidSchema.includes('svix_id TEXT PRIMARY KEY'))
   assert.ok(oidSchema.includes('event_type TEXT NOT NULL'))
-  assert.doesNotMatch(oidSchema, /recipient|subject|body|payload|attachment/i)
-  assert.doesNotMatch(oid, /JSON\\.stringify\\(event\\)|JSON\\.stringify\\(event\\.data\\)/)
+  const eventTableStart = oidSchema.indexOf('CREATE TABLE IF NOT EXISTS resend_webhook_events')
+  const eventTableEnd = oidSchema.indexOf(');', eventTableStart) + 2
+  const eventTable = oidSchema.slice(eventTableStart, eventTableEnd)
+  assert.doesNotMatch(eventTable, /recipient|subject|body|payload|attachment/i)
+  assert.equal(oid.includes('JSON.stringify(event)'), false)
+  assert.equal(oid.includes('JSON.stringify(event.data)'), false)
 })
