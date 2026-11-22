@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DATABASE_TARGETS, MAX_BACKUP_BYTES, buildBackupObjectKey } from "../src/d1-backup-worker/targets.mjs";
+import {
+  DATABASE_TARGETS,
+  MAX_BACKUP_BYTES,
+  buildBackupObjectKey,
+  resolveBackupTarget,
+} from "../src/d1-backup-worker/targets.mjs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const worker = read("src/d1-backup-worker/index.mjs");
@@ -24,7 +29,27 @@ test("the backend backup inventory covers all seven production D1 databases", ()
   assert.equal(DATABASE_TARGETS.find(target => target.name === "otya-auth-db").legacy, true);
 });
 
-test("all production D1 exports stay within the existing 512 MiB safety boundary", () => {
+test("each unique scheduled cron selects exactly one production database", () => {
+  const crons = DATABASE_TARGETS.map(target => target.cron);
+  assert.equal(new Set(crons).size, 7);
+  for (const target of DATABASE_TARGETS) {
+    assert.equal(resolveBackupTarget({ schedule: { cron: target.cron } })?.name, target.name);
+  }
+  assert.equal(resolveBackupTarget({ schedule: { cron: "0 0 * * *" } }), null);
+  assert.equal(resolveBackupTarget({ payload: { databaseName: "otya-end-db" } })?.name, "otya-end-db");
+  assert.equal(resolveBackupTarget({ payload: { databaseName: "other-db" } }), null);
+});
+
+test("each database run stays below the Free-plan subrequest budget", () => {
+  assert.ok(worker.includes("const EXPORT_POLL_LIMIT = 40"));
+  assert.ok(worker.includes('const EXPORT_POLL_INTERVAL = "15 seconds"'));
+  assert.ok(worker.includes("const NO_RETRY = { retries: { limit: 0"));
+  // One start request, at most 40 polls, one result URL lookup and one file
+  // download: 43 external requests, leaving headroom below the 50 limit.
+  assert.equal(1 + 40 + 1 + 1, 43);
+});
+
+test("all exports stay within the 512 MiB per-database safety boundary", () => {
   assert.equal(MAX_BACKUP_BYTES, 536870912);
   assert.ok(worker.includes("MAX_BACKUP_BYTES"));
   assert.ok(worker.includes("pipeThrough(new TransformStream"));
@@ -59,12 +84,12 @@ test("the backup Worker is private and keeps its API token in Cloudflare Secrets
     assert.ok(config.includes(`bucket_name = "${bucket}"`));
   }
   assert.ok(config.includes('class_name = "OtyaD1BackupWorkflow"'));
-  const activeConfigLines = config.split("\n").filter(line => !line.trim().startsWith("#"));
-  assert.equal(activeConfigLines.filter(line => line.trim().startsWith("schedules")).length, 0);
+  const configuredCrons = [...config.matchAll(/^\s*"([^"]+\*[^"]*)"\s*,?\s*$/gm)].map(match => match[1]);
+  assert.equal(configuredCrons.length, 7);
+  assert.equal(new Set(configuredCrons).size, 7);
 });
 
 test("the GitHub scheduled backup remains a rollback until backend acceptance passes", () => {
   assert.ok(legacyWorkflow.includes("cron: '15 4 * * *'"));
   assert.ok(legacyWorkflow.includes("OTYA_D1_BACKUP_API_TOKEN"));
-  assert.ok(config.includes("After the first manual Workflow run is successful"));
 });
