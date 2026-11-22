@@ -209,6 +209,30 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           bash scripts/repair-remote-schema.sh
+      - name: Ensure OEnd-to-OID webhook credential exists in Cloudflare Secrets Store
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
+          store_id="a1df6b906c6e4c1da6e7687330ea0f9c"
+          secrets_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/secrets_store/stores/$store_id/secrets"
+          inventory="$(curl --fail --silent --show-error "${secrets_url}?per_page=100" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")"
+          printf '%s' "$inventory" | jq -e '.success == true and (.result | type == "array")' >/dev/null
+          if printf '%s' "$inventory" | jq -e '.result | any(.[]; .name == "RESEND_WEBHOOK_SERVICE_TOKEN")' >/dev/null; then
+            echo "Dedicated webhook service credential already exists; value remains write-only."
+          else
+            token="$(openssl rand -hex 48)"
+            payload="$(jq -nc --arg value "$token" --arg comment "Dedicated OEnd-to-OID service-binding credential for authenticated Resend webhook forwarding." '[{name:"RESEND_WEBHOOK_SERVICE_TOKEN",value:$value,comment:$comment,scopes:["workers"]}]')"
+            created="$(curl --fail --silent --show-error --request POST "$secrets_url" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload")"
+            printf '%s' "$created" | jq -e '.success == true' >/dev/null
+            unset token payload
+            echo "Created the dedicated Workers-scoped webhook service credential."
+          fi
+          verified="$(curl --fail --silent --show-error "$secrets_url?per_page=100" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")"
+          printf '%s' "$verified" | jq -e '.success == true and any(.result[]; .name == "RESEND_WEBHOOK_SERVICE_TOKEN" and ((.scopes // []) | index("workers") != null))' >/dev/null
+          echo "Cloudflare Secrets Store preflight passed."
       - name: Configure and deploy OID
         working-directory: auth-worker
         env:
@@ -237,7 +261,8 @@ jobs:
           npx wrangler deploy
           settings="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/oid/settings")"
           printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "AUTH_DB" and .type == "d1" and .database_id == "0501d1c1-7f7f-4760-9486-b594bae6436f")' >/dev/null
-          echo "OID is bound to the canonical otya-id-db identity store."
+          printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "RESEND_WEBHOOK_SERVICE_TOKEN" and .type == "secrets_store_secret" and .secret_name == "RESEND_WEBHOOK_SERVICE_TOKEN")' >/dev/null
+          echo "OID is bound to the canonical otya-id-db and dedicated webhook service credential."
 
   deploy-o:
     name: Deploy O
@@ -341,6 +366,7 @@ jobs:
           assert_service AI_SUPPORT o
           assert_service OPOINT_API opoint
           assert_service OMY_PLAY_API omy-play
+          printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "RESEND_WEBHOOK_SERVICE_TOKEN" and .type == "secrets_store_secret" and .secret_name == "RESEND_WEBHOOK_SERVICE_TOKEN")' >/dev/null
           # A Worker workflow binding does not replace the account-level Workflow resource.
           # Create it idempotently after the deployed entrypoint class is available.
           workflow_url="$base/workflows/oend-release"
