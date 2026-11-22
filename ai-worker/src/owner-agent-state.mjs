@@ -30,8 +30,10 @@ export function isOwnerChatRequest(request, pathname) {
 }
 
 export async function consumeOwnerChatQuota(storage, now = Date.now()) {
-  return storage.transaction(async transaction => {
-    const current = await transaction.get(CHAT_QUOTA_KEY)
+  // SQLite-backed Durable Objects include ctx.storage operations directly in
+  // the active transaction. Avoid the legacy transaction-scoped KV object.
+  return storage.transaction(async () => {
+    const current = await storage.get(CHAT_QUOTA_KEY)
     const validWindow = current
       && Number.isFinite(current.windowStartedAt)
       && now - current.windowStartedAt >= 0
@@ -46,7 +48,7 @@ export async function consumeOwnerChatQuota(storage, now = Date.now()) {
         windowSeconds: CHAT_WINDOW_MS / 1000,
       }
     }
-    await transaction.put(CHAT_QUOTA_KEY, {
+    await storage.put(CHAT_QUOTA_KEY, {
       windowStartedAt,
       count: count + 1,
     })
