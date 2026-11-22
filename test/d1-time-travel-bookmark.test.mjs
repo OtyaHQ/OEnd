@@ -48,6 +48,11 @@ function fakeBucket({ wrongSize = false, wrongEtag = false } = {}) {
         etag: wrongEtag ? "different-etag" : object.etag,
       };
     },
+    async get(key) {
+      const object = objects.get(key);
+      if (!object) return null;
+      return { text: async () => object.body };
+    },
   };
 }
 
@@ -80,6 +85,7 @@ test("bookmark capture reads primary, records a Time Travel bookmark and verifie
   assert.equal(result.backupMode, "CLOUDFLARE_D1_TIME_TRAVEL_BOOKMARK");
   assert.equal(result.bookmark, "bookmark-123");
   assert.equal(result.restoreCertified, false);
+  assert.match(result.sha256, /^[a-f0-9]{64}$/);
   assert.ok(result.recoveryExpiresAt);
   const stored = bucket.objects.get(result.objectKey);
   assert.ok(stored);
@@ -89,6 +95,7 @@ test("bookmark capture reads primary, records a Time Travel bookmark and verifie
   assert.equal(manifest.restoreCertified, false);
   assert.match(manifest.restoreCommand, /wrangler d1 time-travel restore otya-end-db --bookmark=bookmark-123/);
   assert.equal(stored.options.httpMetadata.contentType, "application/json; charset=utf-8");
+  assert.equal(stored.options.customMetadata.manifestSha256, result.sha256);
 });
 
 test("bookmark capture fails closed if D1 returns no bookmark", async () => {
