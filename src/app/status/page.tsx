@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: 'Otya Status',
   description: 'Live public availability information for Otya services.',
   robots: { index: true, follow: true },
-  alternates: { canonical: 'https://status.otya.site' },
+  alternates: { canonical: 'https://otya.site/status' },
 }
 
 export default function StatusPage() {
@@ -45,7 +45,7 @@ export default function StatusPage() {
           <div className="mt-5 grid gap-2 sm:grid-cols-3">
             <Link href="https://otya.site" className="rounded-2xl bg-[color:var(--cosmos-surface)] px-4 py-3 text-sm font-black">Website</Link>
             <Link href="https://otya.site/download/omy-play" className="rounded-2xl bg-[color:var(--cosmos-surface)] px-4 py-3 text-sm font-black">Downloads & updates</Link>
-            <Link href="https://docs.otya.site" className="rounded-2xl bg-[color:var(--cosmos-surface)] px-4 py-3 text-sm font-black">Documentation</Link>
+            <Link href="https://otya.site/docs" className="rounded-2xl bg-[color:var(--cosmos-surface)] px-4 py-3 text-sm font-black">Documentation</Link>
           </div>
         </section>
 

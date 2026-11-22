@@ -1,0 +1,87 @@
+const ROUTES = Object.freeze([
+  { prefix: '/v1/auth', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/auth' },
+  { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
+  { prefix: '/v1/omy-play', binding: 'OMY_PLAY_API', origin: 'https://omy-play.internal', upstreamPrefix: '/omy-play' },
+])
+const ALLOWED_ORIGINS = new Set(['https://otya.site', 'https://space.otya.site'])
+const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'])
+const ALLOWED_HEADERS = new Set(['accept', 'authorization', 'content-type', 'x-request-id'])
+const json = (body, status = 200) => new Response(JSON.stringify(body), {status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store, max-age=0','x-content-type-options':'nosniff','x-otya-api-version':'1'}})
+function vary(headers, value) {
+  const values = new Set((headers.get('vary') || '').split(',').map(x => x.trim()).filter(Boolean))
+  values.add(value)
+  headers.set('vary', [...values].join(', '))
+}
+export function resolveVersionedApiRoute(pathname) {
+  if (typeof pathname !== 'string') return null
+  return ROUTES.find(route => pathname === route.prefix || pathname.startsWith(route.prefix + '/')) ?? null
+}
+function corsHeaders(origin) {
+  const headers = new Headers({
+    'access-control-allow-origin': origin,
+    'access-control-expose-headers': 'x-otya-request-id, x-request-id, x-otya-api-version',
+    'x-otya-api-version': '1',
+  })
+  vary(headers, 'Origin')
+  return headers
+}
+function preflight(request, origin) {
+  const method = (request.headers.get('access-control-request-method') || '').toUpperCase()
+  if (!ALLOWED_METHODS.has(method)) return json({ error: 'cors_method_not_allowed' }, 403)
+  const requestedHeaders = (request.headers.get('access-control-request-headers') || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean)
+  if (requestedHeaders.some(header => !ALLOWED_HEADERS.has(header))) return json({ error: 'cors_header_not_allowed' }, 403)
+  const headers = corsHeaders(origin)
+  headers.set('access-control-allow-methods', [...ALLOWED_METHODS].join(', '))
+  headers.set('access-control-allow-headers', [...ALLOWED_HEADERS].join(', '))
+  headers.set('access-control-max-age', '600')
+  headers.set('cache-control', 'private, no-store, max-age=0')
+  return new Response(null, { status: 204, headers })
+}
+function applyCors(response, origin) {
+  const headers = new Headers(response.headers)
+  for (const [name, value] of corsHeaders(origin)) headers.set(name, value)
+  headers.set('cache-control', 'private, no-store, max-age=0')
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+/**
+ * External clients use one host and three versioned route groups. Browser UIs
+ * continue using OEnd's same-origin /api BFF and HttpOnly sessions. Product
+ * Workers are called only via internal Cloudflare service bindings.
+ */
+export async function dispatchVersionedApiRequest(request, env) {
+  const incoming = new URL(request.url)
+  const route = resolveVersionedApiRoute(incoming.pathname)
+  if (!route) return json({ error: 'api_route_not_found' }, 404)
+  const origin = request.headers.get('origin') || ''
+  if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: 'origin_not_allowed' }, 403)
+  if (request.method === 'OPTIONS') {
+    if (!origin) return json({ error: 'cors_origin_required' }, 400)
+    return preflight(request, origin)
+  }
+  if (!ALLOWED_METHODS.has(request.method)) return json({ error: 'method_not_allowed' }, 405)
+  const binding = env?.[route.binding]
+  if (!binding?.fetch) return json({ error: 'service_unavailable' }, 503)
+  const suffix = incoming.pathname.slice(route.prefix.length)
+  const upstream = new URL(route.origin)
+  upstream.pathname = route.upstreamPrefix + suffix
+  upstream.search = incoming.search
+  const headers = new Headers(request.headers)
+  // Public API requests are bearer-token based; browser cookies are not forwarded.
+  headers.delete('cookie')
+  headers.set('x-forwarded-host', incoming.hostname)
+  headers.set('x-forwarded-proto', 'https')
+  headers.set('x-otya-gateway-version', '1')
+  const init = { method: request.method, headers, redirect: 'manual' }
+  if (request.method !== 'GET' && request.method !== 'HEAD' && request.body) {
+    init.body = request.body
+    init.duplex = 'half'
+  }
+  try {
+    const response = await binding.fetch(new Request(upstream, init))
+    return origin ? applyCors(response, origin) : response
+  } catch (error) {
+    console.error('[otya-api-gateway]', route.binding, error instanceof Error ? error.name : 'UnknownError')
+    const response = json({ error: 'upstream_unavailable' }, 503)
+    return origin ? applyCors(response, origin) : response
+  }
+}

@@ -6,14 +6,15 @@ const wrangler = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf
 const nextConfig = readFileSync(new URL('../next.config.mjs', import.meta.url), 'utf8')
 const status = readFileSync(new URL('../src/app/status/page.tsx', import.meta.url), 'utf8')
 const statusClient = readFileSync(new URL('../src/app/status/StatusClient.tsx', import.meta.url), 'utf8')
-test('documentation product links and Help preserve their canonical destinations', () => {
-  assert.ok(router.includes('publicDestinations.has(publicPath)'))
-  assert.ok(router.includes("'/shop'"))
-  assert.ok(router.includes("'/opoint'"))
-  assert.ok(router.includes("'/omy-play'"))
-  assert.ok(router.includes("'/download/omy-play'"))
-  assert.ok(router.includes('redirectToHost(url, APP_HOST, url.pathname)'))
-  assert.ok(router.includes("redirectToHost(url, DOCS_HOST, '/help/')"))
+test('www, Docs and Status links converge on one canonical website origin', () => {
+  assert.ok(router.includes("host === 'www.otya.site'"))
+  assert.ok(router.includes("host === DOCS_HOST"))
+  assert.ok(router.includes("host === STATUS_HOST"))
+  assert.ok(router.includes("redirectToHost(url, APP_HOST, url.pathname, 308)"))
+  assert.ok(router.includes("url.pathname === '/' || url.pathname === '/docs'"))
+  assert.ok(router.includes("url.pathname === '/' || url.pathname === '/status'"))
+  assert.ok(router.includes("dispatchSurface(request, url, env, ctx, '/docs/')"))
+  assert.ok(router.includes("dispatchSurface(request, url, env, ctx, '/status/')"))
 })
 test('only canonical Otya public hostnames are bound to OEnd', () => {
   for (const hostname of ['otya.site','www.otya.site','docs.otya.site','status.otya.site','space.otya.site','api.otya.site']) assert.ok(wrangler.includes('pattern = "' + hostname + '"'))
@@ -37,15 +38,15 @@ test('the old O owner URL redirects into the private O console in Space', () => 
   assert.ok(router.includes("url.pathname === '/ask' || url.pathname === '/ask/'"))
   assert.ok(router.includes("redirectToHost(url, SPACE_HOST, '/admin/ai/')"))
 })
-test('Docs root, Help and Status remain distinct surfaces', () => {
+test('Docs and Status are served on apex paths while legacy subdomains redirect', () => {
   assert.ok(router.includes("host === DOCS_HOST"))
-  assert.ok(router.includes("url.pathname === '/' || url.pathname === '/docs'"))
+  assert.ok(router.includes("host === STATUS_HOST"))
+  assert.ok(router.includes("redirectToHost(url, APP_HOST, canonicalPath, 308)"))
   assert.ok(router.includes("dispatchSurface(request, url, env, ctx, '/docs/')"))
   assert.ok(router.includes("dispatchSurface(request, url, env, ctx, '/help/')"))
-  assert.ok(router.includes("host === STATUS_HOST"))
   assert.ok(router.includes("dispatchSurface(request, url, env, ctx, '/status/')"))
-  assert.ok(!router.includes("redirectToHost(url, APP_HOST, '/help')"))
-  assert.ok(!router.includes("redirectToHost(url, APP_HOST, '/status')"))
+  assert.ok(!router.includes("redirectToHost(url, DOCS_HOST"))
+  assert.ok(!router.includes("redirectToHost(url, STATUS_HOST"))
 })
 test('surface rewrites preserve browser hostname and Next trailing slash policy', () => {
   assert.ok(nextConfig.includes('trailingSlash: true'))
@@ -55,12 +56,13 @@ test('surface rewrites preserve browser hostname and Next trailing slash policy'
   assert.ok(!router.includes('target.hostname = APP_HOST'))
   for (const path of ['/space/','/account/','/sign-in/','/docs/']) assert.ok(router.includes("dispatchSurface(request, url, env, ctx, '" + path + "')"))
 })
-test('legacy apex paths converge to clean subdomains without losing intent', () => {
+test('legacy public hostnames converge on apex paths while account sessions stay isolated', () => {
   for (const path of ['/docs','/help','/status','/account','/admin']) assert.ok(router.includes("url.pathname === '" + path + "'"))
-  assert.ok(router.includes("redirectToHost(url, DOCS_HOST, '/')"))
-  assert.ok(router.includes("redirectToHost(url, STATUS_HOST, '/')"))
+  assert.ok(router.includes("redirectToHost(url, APP_HOST, canonicalPath, 308)"))
   assert.ok(router.includes("redirectToHost(url, SPACE_HOST, '/account/')"))
   assert.ok(router.includes("redirectToHost(url, SPACE_HOST, url.pathname)"))
+  assert.ok(router.includes("dispatchSurface(request, url, env, ctx, '/docs/')"))
+  assert.ok(router.includes("dispatchSurface(request, url, env, ctx, '/status/')"))
 })
 test('custom surfaces keep HTTPS and generated OpenNext routing explicit', () => {
   assert.ok(router.includes("target.protocol = 'https:'"))

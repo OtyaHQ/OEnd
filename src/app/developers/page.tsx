@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 }
 
 const resources = [
-  ['Documentation', 'Product behavior, account setup, troubleshooting and supported integration guidance.', 'https://docs.otya.site'],
-  ['Service status', 'Current operational state and incident information for public services.', 'https://status.otya.site'],
+  ['Documentation', 'Product behavior, account setup, troubleshooting and supported integration guidance.', 'https://otya.site/docs'],
+  ['Service status', 'Current operational state and incident information for public services.', 'https://otya.site/status'],
   ['Security', 'Responsible security guidance and safe ways to report a security concern.', '/help#security'],
   ['Contact', 'Reach OtyaHQ for product, support or developer questions.', '/contact'],
 ] as const

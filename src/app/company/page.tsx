@@ -69,7 +69,7 @@ export default function CompanyPage() {
             <div className="mt-4 grid gap-3 text-sm">
               <Link href="/apps" className="font-bold">Products →</Link>
               <Link href="/developers" className="font-bold">Developer resources →</Link>
-              <Link href="https://docs.otya.site" className="font-bold">Documentation →</Link>
+              <Link href="https://otya.site/docs" className="font-bold">Documentation →</Link>
               <Link href="/contact" className="font-bold">Contact →</Link>
             </div>
           </div>

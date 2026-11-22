@@ -153,7 +153,7 @@ export default function SpaceHomePage() {
         <div className="flex flex-col gap-2 text-sm font-black">
           <a href="https://otya.site/privacy">Privacy Policy</a>
           <a href="https://otya.site/terms">Terms of Service</a>
-          <a href="https://docs.otya.site">Otya Help & Docs</a>
+          <a href="https://otya.site/docs">Otya Help & Docs</a>
           <Link href={settingsHref}>Account preferences</Link>
         </div>
       </SpaceCard>

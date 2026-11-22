@@ -1,12 +1,14 @@
 import openNextWorker from '../.open-next/worker.js'
 import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
+import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
 export { OtyaReleaseWorkflow } from './telegram-entrypoint.mjs'
 
 const APP_HOST = 'otya.site'
-const DOCS_HOST = 'docs.otya.site'
-const STATUS_HOST = 'status.otya.site'
-const SPACE_HOST = 'space.otya.site'
+const API_HOST = 'api.otya.site'
+const DOCS_HOST = 'docs.otya.site' // compatibility hostname; redirects to /docs on the apex
+const STATUS_HOST = 'status.otya.site' // compatibility hostname; redirects to /status on the apex
+const SPACE_HOST = 'space.otya.site' // isolated account/session surface
 
 const CANONICAL_CSP = [
   "default-src 'self'",
@@ -168,6 +170,23 @@ async function routeOtyaRequest(request, env, ctx) {
     const url = new URL(request.url)
     const host = url.hostname.toLowerCase()
 
+    // Canonical website origin: www, Docs and Status remain compatibility
+    // hostnames but redirect permanently to paths on the apex.
+    if (host === 'www.otya.site') return redirectToHost(url, APP_HOST, url.pathname, 308)
+    if (host === DOCS_HOST) {
+      const canonicalPath = url.pathname === '/' || url.pathname === '/docs' ? '/docs/' : url.pathname
+      return redirectToHost(url, APP_HOST, canonicalPath, 308)
+    }
+    if (host === STATUS_HOST) {
+      const canonicalPath = url.pathname === '/' || url.pathname === '/status' || url.pathname === '/status/' ? '/status/' : url.pathname
+      return redirectToHost(url, APP_HOST, canonicalPath, 308)
+    }
+
+    // One versioned public API gateway; products are reached only by
+    // private Cloudflare service bindings.
+    if (host === API_HOST && (url.pathname === '/v1' || url.pathname.startsWith('/v1/'))) {
+      return dispatchVersionedApiRequest(request, env)
+    }
 
     if (url.pathname.startsWith('/api/together/')) {
       if (!env.KV || !env.AUTH?.fetch) {
@@ -205,42 +224,15 @@ async function routeOtyaRequest(request, env, ctx) {
       return dispatchSurface(request, url, env, ctx)
     }
 
-    if (host === DOCS_HOST) {
-      if (url.pathname === '/' || url.pathname === '/docs' || url.pathname === '/docs/') return dispatchSurface(request, url, env, ctx, '/docs/')
-      if (url.pathname === '/help' || url.pathname === '/help/') return dispatchSurface(request, url, env, ctx, '/help/')
-      // Shared navigation and documentation links target public product pages,
-      // not another copy of the documentation index.
-      const publicPath = url.pathname.replace(/\/$/, '')
-      const publicDestinations = new Set([
-        '/apps', '/shop', '/opoint', '/omy-play', '/download/omy-play', '/music',
-        '/developers', '/company', '/contact', '/privacy', '/terms',
-        '/delete-account',
-      ])
-      if ((request.method === 'GET' || request.method === 'HEAD') && publicDestinations.has(publicPath)) {
-        return redirectToHost(url, APP_HOST, url.pathname)
-      }
-      if (isSharedAppAssetPath(url.pathname)) return dispatchSurface(request, url, env, ctx)
-      if (request.method === 'GET' || request.method === 'HEAD') return redirectToHost(url, DOCS_HOST, '/')
-      return dispatchSurface(request, url, env, ctx)
-    }
-
-    if (host === STATUS_HOST) {
-      if (url.pathname === '/api/status' || url.pathname === '/api/status/') return dispatchSurface(request, url, env, ctx, '/api/status/')
-      if (url.pathname === '/' || url.pathname === '/status' || url.pathname === '/status/') return dispatchSurface(request, url, env, ctx, '/status/')
-      if (isSharedAppAssetPath(url.pathname)) return dispatchSurface(request, url, env, ctx)
-      if (request.method === 'GET' || request.method === 'HEAD') return redirectToHost(url, STATUS_HOST, '/')
-      return dispatchSurface(request, url, env, ctx)
-    }
-
     if (request.method === 'GET' || request.method === 'HEAD') {
       if (host === APP_HOST && (url.pathname === '/account' || url.pathname === '/account/')) return redirectToHost(url, SPACE_HOST, '/account/')
       if (host === APP_HOST && (url.pathname === '/sign-in' || url.pathname === '/sign-in/')) return redirectToHost(url, SPACE_HOST, '/sign-in/')
       if (host === APP_HOST && (url.pathname === '/admin' || url.pathname.startsWith('/admin/'))) return redirectToHost(url, SPACE_HOST, url.pathname)
       if (host === APP_HOST && (url.pathname === '/ask' || url.pathname === '/ask/')) return redirectToHost(url, SPACE_HOST, '/admin/ai/')
       if (host === APP_HOST && url.pathname === '/download/otya-player') return redirectToHost(url, APP_HOST, '/download/omy-play', 308)
-      if (host === APP_HOST && (url.pathname === '/help' || url.pathname === '/help/')) return redirectToHost(url, DOCS_HOST, '/help/')
-      if (host === APP_HOST && (url.pathname === '/docs' || url.pathname === '/docs/')) return redirectToHost(url, DOCS_HOST, '/')
-      if (host === APP_HOST && (url.pathname === '/status' || url.pathname === '/status/')) return redirectToHost(url, STATUS_HOST, '/')
+      if (host === APP_HOST && (url.pathname === '/help' || url.pathname === '/help/')) return dispatchSurface(request, url, env, ctx, '/help/')
+      if (host === APP_HOST && (url.pathname === '/docs' || url.pathname === '/docs/')) return dispatchSurface(request, url, env, ctx, '/docs/')
+      if (host === APP_HOST && (url.pathname === '/status' || url.pathname === '/status/')) return dispatchSurface(request, url, env, ctx, '/status/')
     }
 
     return dispatchOpenNext(request, env, ctx)

@@ -415,7 +415,7 @@ export default function SignInPage() {
           </div>
         </div>}
       </div>
-      <div className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs otya-muted"><Link href="https://otya.site/terms">Terms</Link><Link href="https://otya.site/privacy">Privacy</Link><Link href="https://docs.otya.site">Help & Docs</Link></div>
+      <div className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs otya-muted"><Link href="https://otya.site/terms">Terms</Link><Link href="https://otya.site/privacy">Privacy</Link><Link href="https://otya.site/docs">Help & Docs</Link></div>
     </section>
   </main>
 }

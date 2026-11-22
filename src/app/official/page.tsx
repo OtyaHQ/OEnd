@@ -69,7 +69,7 @@ export default function OfficialLinksPage() {
           <Link href="/company">About Otya</Link>
           <Link href="/help">Help</Link>
           <Link href="/contact">Contact</Link>
-          <Link href="https://docs.otya.site">Documentation</Link>
+          <Link href="https://otya.site/docs">Documentation</Link>
         </div>
       </section>
     </main>

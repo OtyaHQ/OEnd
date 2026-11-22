@@ -6,7 +6,7 @@ import { SiteFooter } from '@/components/SiteFooter'
 export const metadata: Metadata = {
   title: 'Documentation | Otya',
   description: 'Official documentation for Omy Play, Otya accounts, Space, security and supported Otya services.',
-  alternates: { canonical: 'https://docs.otya.site' },
+  alternates: { canonical: 'https://otya.site/docs' },
 }
 
 const sections = [
@@ -28,7 +28,7 @@ const sections = [
   {
     title: 'Trust & operations',
     description: 'Use official support, public service status and legal information without exposing private production internals.',
-    links: [['Service status', 'https://status.otya.site'], ['Privacy', '/privacy'], ['Terms', '/terms']],
+    links: [['Service status', 'https://otya.site/status'], ['Privacy', '/privacy'], ['Terms', '/terms']],
   },
 ] as const
 

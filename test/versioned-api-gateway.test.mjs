@@ -1,0 +1,82 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { dispatchVersionedApiRequest, resolveVersionedApiRoute } from '../src/lib/api-gateway.mjs'
+
+test('the versioned public API has one route group per internal product service', () => {
+  assert.equal(resolveVersionedApiRoute('/v1/auth/me')?.binding, 'AUTH')
+  assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
+  assert.equal(resolveVersionedApiRoute('/v1/omy-play/health')?.binding, 'OMY_PLAY_API')
+  assert.equal(resolveVersionedApiRoute('/v1/authentication/me'), null)
+  assert.equal(resolveVersionedApiRoute('/v1/opointing/products'), null)
+})
+
+test('Opoint gateway forwards bearer auth, strips browser cookies and maps the stable path', async () => {
+  let forwarded
+  const request = new Request('https://api.otya.site/v1/opoint/products?limit=10', {
+    method: 'GET',
+    headers: { Authorization: 'Bearer test-access-token', Cookie: '__Secure-otya_access=never-forward', Origin: 'https://otya.site' },
+  })
+  const response = await dispatchVersionedApiRequest(request, {
+    OPOINT_API: { async fetch(upstream) { forwarded = upstream; return new Response('unauthorized', { status: 401 }) } },
+  })
+  assert.equal(response.status, 401)
+  assert.equal(new URL(forwarded.url).origin, 'https://opoint.internal')
+  assert.equal(new URL(forwarded.url).pathname, '/v1/products')
+  assert.equal(new URL(forwarded.url).search, '?limit=10')
+  assert.equal(forwarded.headers.get('authorization'), 'Bearer test-access-token')
+  assert.equal(forwarded.headers.get('cookie'), null)
+  assert.equal(forwarded.headers.get('x-otya-gateway-version'), '1')
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://otya.site')
+  assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
+})
+
+test('Omy Play paths use the same gateway and preserve JSON bodies', async () => {
+  let forwarded
+  const request = new Request('https://api.otya.site/v1/omy-play/devices/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: 'test' }),
+  })
+  const response = await dispatchVersionedApiRequest(request, {
+    OMY_PLAY_API: { async fetch(upstream) { forwarded = upstream; return new Response('ok', { status: 201 }) } },
+  })
+  assert.equal(response.status, 201)
+  assert.equal(new URL(forwarded.url).pathname, '/omy-play/devices/register')
+  assert.deepEqual(await forwarded.json(), { device: 'test' })
+  assert.equal(response.headers.get('x-otya-api-version'), '1')
+})
+
+test('OID public API is one /v1/auth route group', async () => {
+  let forwarded
+  const response = await dispatchVersionedApiRequest(
+    new Request('https://api.otya.site/v1/auth/me'),
+    { AUTH: { async fetch(request) { forwarded = request; return new Response('unauthorized', { status: 401 }) } } },
+  )
+  assert.equal(response.status, 401)
+  assert.equal(new URL(forwarded.url).pathname, '/auth/me')
+})
+
+test('CORS preflight permits only approved Otya origins and headers', async () => {
+  let called = false
+  const env = { OPOINT_API: { async fetch() { called = true; return new Response('unexpected') } } }
+  const good = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/opoint/products', {
+    method: 'OPTIONS', headers: { Origin: 'https://space.otya.site', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization,content-type' },
+  }), env)
+  assert.equal(good.status, 204)
+  assert.equal(good.headers.get('access-control-allow-origin'), 'https://space.otya.site')
+  assert.equal(good.headers.get('access-control-allow-credentials'), null)
+  assert.equal(called, false)
+  const denied = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/opoint/products', {
+    method: 'OPTIONS', headers: { Origin: 'https://untrusted.example', 'Access-Control-Request-Method': 'GET' },
+  }), env)
+  assert.equal(denied.status, 403)
+  const badHeader = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/opoint/products', {
+    method: 'OPTIONS', headers: { Origin: 'https://otya.site', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'x-unapproved-header' },
+  }), env)
+  assert.equal(badHeader.status, 403)
+})
+
+test('unknown versioned API paths fail closed and absent private bindings return 503', async () => {
+  const unknown = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/system/private'))
+  assert.equal(unknown.status, 404)
+  const missing = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/opoint/products'), {})
+  assert.equal(missing.status, 503)
+})

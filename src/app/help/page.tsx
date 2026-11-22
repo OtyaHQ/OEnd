@@ -38,7 +38,7 @@ export default function HelpPage() {
             <OtyaBrandMark size={40}/>
             <span><strong className="block text-base">OID</strong><span className="text-xs otya-muted">Sign in, create an account or recover access</span></span>
           </Link>
-          <Link href="https://docs.otya.site" className="rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/75 dark:bg-white/[.025] p-5 min-h-28 flex flex-col justify-between">
+          <Link href="https://otya.site/docs" className="rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/75 dark:bg-white/[.025] p-5 min-h-28 flex flex-col justify-between">
             <OtyaBrandMark size={40}/>
             <span><strong className="block text-base">Documentation</strong><span className="text-xs otya-muted">Read official Otya setup, playback, Send and account guidance</span></span>
           </Link>
@@ -76,8 +76,8 @@ export default function HelpPage() {
         </section>
 
         <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
-          <Link href="https://status.otya.site">Status</Link>
-          <Link href="https://docs.otya.site">Documentation</Link>
+          <Link href="https://otya.site/status">Status</Link>
+          <Link href="https://otya.site/docs">Documentation</Link>
           <Link href="/privacy">Privacy</Link>
         </div>
       </section>
