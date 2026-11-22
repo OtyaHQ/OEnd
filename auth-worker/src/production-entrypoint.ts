@@ -281,6 +281,7 @@ async function handleOtyaSupportReply(request: Request, env: ProductionEnv): Pro
       subject,
       text: content,
       headers: { 'In-Reply-To': messageId, References: messageId },
+      skipTemplate: true,
       tags: [
         { name: 'source', value: 'otya-ai-support' },
         { name: 'mode', value: 'admin-approved' },
