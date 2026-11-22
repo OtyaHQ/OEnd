@@ -36,7 +36,10 @@ test('material identity transitions are audited without request bodies or creden
   assert.doesNotMatch(events, /request\.json\(/)
   assert.doesNotMatch(events, /Authorization/)
   assert.doesNotMatch(events, /password_hash/)
-  assert.doesNotMatch(events, /otp/i)
+  assert.match(events, /email_otp_login_requested/)
+  assert.match(events, /email_otp_login_verified/)
+  assert.doesNotMatch(events, /otp[_-](?:code|secret|digest|value)/i)
+  assert.doesNotMatch(events, /code_digest|plaintext_code|recipient_email|email_address/i)
   assert.doesNotMatch(events, /cf-connecting-ip/i)
 })
 
