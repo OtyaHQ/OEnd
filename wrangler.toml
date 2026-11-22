@@ -5,7 +5,6 @@ compatibility_date = "2026-11-09"
 compatibility_flags = ["nodejs_compat"]
 keep_vars = true
 workers_dev = false
-tags = ["OEnd", "production"]
 routes = [
   { pattern = "otya.site", custom_domain = true },
   { pattern = "www.otya.site", custom_domain = true },
