@@ -30,7 +30,7 @@ The Workflow exports databases sequentially so it does not deliberately lock sev
 
 1. Starts an export with the D1 export API using D1-compatible dump format.
 2. Polls the export by its returned Time Travel bookmark until complete.
-3. obtains a fresh signed download URL and streams the SQL file directly into the correct private R2 bucket.
+3. Obtains a fresh signed download URL and streams the SQL file directly into the correct private R2 bucket.
 4. Enforces the existing 512 MiB per-database maximum while streaming.
 5. Checks the returned R2 object size and performs a read-after-write \`head()\` check for matching size and ETag.
 6. Writes a JSON manifest with the database, export bookmark, object key, byte count, ETag and verification type.
