@@ -70,7 +70,7 @@ test('Telegram Mini App validates raw initData and links only an already authent
 test('Mini App uses the existing Otya browser session and never issues new cookies', () => {
   assert.match(proxy, /endsWith\('\/miniapp'\)/)
   assert.match(proxy, /__Secure-otya_access/)
-  assert.match(proxy, /__Secure-otya_refresh/)
+  assert.doesNotMatch(proxy, /__Secure-otya_refresh|REFRESH_COOKIE/)
   assert.match(proxy, /COOKIE_DOMAIN = '\.otya\.site'/)
   assert.match(proxy, /delete safe\.access_token/)
   assert.match(proxy, /delete safe\.refresh_token/)
