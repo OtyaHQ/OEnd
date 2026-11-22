@@ -68,7 +68,10 @@ export async function captureTimeTravelBookmark({
     certificationNote: "Bookmark metadata is stored in R2; D1 recovery remains subject to Cloudflare Time Travel retention. An isolated restore rehearsal is still required.",
   };
   const body = JSON.stringify(manifest);
-  const expectedBytes = new TextEncoder().encode(body).byteLength;
+  const bodyBytes = new TextEncoder().encode(body);
+  const expectedBytes = bodyBytes.byteLength;
+  const manifestSha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bodyBytes)),
+    byte => byte.toString(16).padStart(2, "0")).join("");
   const uploaded = await bucket.put(objectKey, body, {
     httpMetadata: { contentType: "application/json; charset=utf-8" },
     customMetadata: {
@@ -77,6 +80,7 @@ export async function captureTimeTravelBookmark({
       backupMode: manifest.backupMode,
       bookmark,
       capturedAt,
+      manifestSha256,
     },
   });
 
@@ -87,6 +91,17 @@ export async function captureTimeTravelBookmark({
   if (!stored || stored.size !== expectedBytes || stored.etag !== uploaded.etag) {
     throw new Error("Time Travel bookmark manifest read-after-write verification failed for " + target.name + ".");
   }
+  const readBack = await bucket.get(objectKey);
+  if (!readBack || typeof readBack.text !== "function") {
+    throw new Error("Time Travel bookmark manifest could not be read back for " + target.name + ".");
+  }
+  const readBackBody = await readBack.text();
+  const readBackBytes = new TextEncoder().encode(readBackBody);
+  const readBackSha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", readBackBytes)),
+    byte => byte.toString(16).padStart(2, "0")).join("");
+  if (readBackBody !== body || readBackSha256 !== manifestSha256) {
+    throw new Error("Time Travel bookmark manifest SHA-256 read-back verification failed for " + target.name + ".");
+  }
 
   return {
     database: target.name,
@@ -95,6 +110,7 @@ export async function captureTimeTravelBookmark({
     objectKey,
     bytes: expectedBytes,
     etag: stored.etag,
+    sha256: manifestSha256,
     bookmark,
     recoveryExpiresAt: expiresAt,
     legacyDatabase: target.legacy === true,
