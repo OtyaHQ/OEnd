@@ -31,7 +31,7 @@ const repair = readFileSync(new URL('../scripts/repair-remote-schema.sh', import
 
 test('OID repair reconciles the already-materialized username migration safely', () => {
   const ledgerReconciliation = repair.indexOf("Reconcile Wrangler's ledger")
-  const usernameIndex = repair.lastIndexOf('idx_users_username_ci')
+  const usernameIndex = repair.indexOf('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_ci')
   assert.ok(usernameIndex >= 0)
   assert.ok(ledgerReconciliation > usernameIndex, 'ledger reconciliation must follow schema and index creation')
   assert.match(repair, /has_column d1_migrations name/)
