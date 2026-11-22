@@ -62,7 +62,7 @@ test('email/password and Google sign-in retain fresh Turnstile protection; Teleg
 
   assert.doesNotMatch(signIn, /startTelegram|Continue with Telegram/)
   assert.doesNotMatch(telegramProxy, /mode=login|verifyTurnstileToken/)
-  assert.match(telegramProxy, "request.cookies.get(ACCESS_COOKIE)")
+  assert.ok(telegramProxy.includes('request.cookies.get(ACCESS_COOKIE)'))
 })
 
 test('website brand tokens match the approved Otya cyan and blue identity', () => {
