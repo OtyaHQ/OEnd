@@ -8,11 +8,14 @@ const exporter = read("scripts/export-core-auth-d1.mjs");
 
 test("the daily D1 workflow covers every production data owner", () => {
   assert.ok(workflow.includes("cron: '15 4 * * *'"));
-  for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "opoint-prod-db", "omy-play-prod-db"]) {
+  for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "omy-play-prod-db"]) {
     assert.ok(exporter.includes(name) || workflow.includes(name), "backup target missing: " + name);
   }
+  assert.ok(workflow.includes('name: "opoint-prod-db"'));
+  assert.ok(workflow.includes('id: "06ded416-1ae9-4f28-b50a-d408317ad60c"'));
   assert.ok(workflow.includes("https://github.com/OtyaHQ/OPoint.git"));
   assert.ok(workflow.includes("https://github.com/OtyaHQ/Omy_Play.git"));
+  assert.match(workflow,/if: github\.event_name == 'schedule' \\|\\| github\.event_name == 'workflow_dispatch'/);
   assert.ok(workflow.includes("wrangler.omy-play-production.toml"));
 });
 

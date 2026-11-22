@@ -31,4 +31,6 @@ The dedicated token needs **D1 Edit** for the five production databases because 
 
 ## Recovery acceptance
 
+The export job runs only on the daily schedule or a deliberate manual dispatch. A push to the backup source runs safeguards only, so ordinary commits do not repeatedly invoke remote database exports.
+
 A successful upload/read-back proves that a snapshot was stored intact; it does not yet certify that the application can be restored. A separate restore drill must import snapshots into disposable D1 databases, validate migration ledgers and key application invariants, and document recovery time and rollback steps before backups are called restore-certified.

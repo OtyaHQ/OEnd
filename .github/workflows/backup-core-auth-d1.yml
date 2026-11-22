@@ -38,7 +38,7 @@ jobs:
 
   export:
     name: Export, store and verify Core and Auth databases
-    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -157,6 +157,15 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 --branch main https://github.com/OtyaHQ/OPoint.git "$RUNNER_TEMP/OPoint"
+
+      - name: Verify OtyaPoint production export targets canonical D1
+        working-directory: ${{ runner.temp }}/OPoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'name: "opoint-prod-db"' scripts/export-d1-backup.mjs
+          grep -Fq 'id: "06ded416-1ae9-4f28-b50a-d408317ad60c"' scripts/export-d1-backup.mjs
+          grep -Fq 'database_name = "opoint-prod-db"' wrangler.toml
 
       - name: Verify OtyaPoint backup safeguards
         working-directory: ${{ runner.temp }}/OPoint
