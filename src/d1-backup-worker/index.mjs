@@ -1,6 +1,5 @@
 import { WorkflowEntrypoint } from "cloudflare:workers";
 import {
-  DATABASE_TARGETS,
   MAX_BACKUP_BYTES,
   buildBackupObjectKey,
   resolveBackupTarget,
@@ -205,9 +204,6 @@ export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
 
     const completed = [];
     const failures = [];
-
-    // Export sequentially to avoid locking several production D1 databases
-    // at the same time. A failure on one database does not skip the others.
 
     try {
       const endpoint = exportEndpoint(accountId.trim(), target.id);
