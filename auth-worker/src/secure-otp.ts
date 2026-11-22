@@ -52,12 +52,68 @@ function clientIp(request: Request): string {
     ?? 'unknown'
 }
 
-async function bump(kv: KVNamespaceLike, key: string, max: number, ttl: number): Promise<boolean> {
-  const raw = await kv.get(key)
-  const current = raw ? Number.parseInt(raw, 10) : 0
-  if (current >= max) return false
-  await kv.put(key, String(current + 1), { expirationTtl: ttl })
-  return true
+async function rateLimitBucketKey(env: SecureOtpEnv, key: string): Promise<string> {
+  const hmacKey = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(env.AUTH_JWT_SECRET),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const digest = await crypto.subtle.sign(
+    'HMAC',
+    hmacKey,
+    new TextEncoder().encode(`otya-otp-rate-limit:${key}`),
+  )
+  return `hmac-sha256:${toHex(new Uint8Array(digest))}`
+}
+
+/**
+ * Atomically consumes one quota unit in D1. Unlike KV get/put increments,
+ * the conditional UPSERT is serialized by SQLite and cannot lose concurrent
+ * increments. The bucket key is an HMAC so raw emails, user IDs and IPs are
+ * never stored in the quota table.
+ */
+async function bump(env: SecureOtpEnv, key: string, max: number, ttl: number): Promise<boolean> {
+  const bucketKey = await rateLimitBucketKey(env, key)
+  const now = Math.floor(Date.now() / 1000)
+  const cutoff = now - ttl
+  const row = await env.AUTH_DB.prepare(`
+    INSERT INTO auth_otp_rate_limits (bucket_key, window_started_at, request_count)
+    VALUES (?, ?, 1)
+    ON CONFLICT(bucket_key) DO UPDATE SET
+      window_started_at = CASE
+        WHEN auth_otp_rate_limits.window_started_at <= ? THEN excluded.window_started_at
+        ELSE auth_otp_rate_limits.window_started_at
+      END,
+      request_count = CASE
+        WHEN auth_otp_rate_limits.window_started_at <= ? THEN 1
+        ELSE auth_otp_rate_limits.request_count + 1
+      END,
+      updated_at = datetime('now')
+    WHERE auth_otp_rate_limits.window_started_at <= ?
+       OR auth_otp_rate_limits.request_count < ?
+    RETURNING request_count
+  `).bind(bucketKey, now, cutoff, cutoff, cutoff, max).first<{ request_count: number }>()
+  return row !== null
+}
+
+/** Clear successful-verification attempt buckets without retaining identifiers. */
+async function clearRateLimitBuckets(env: SecureOtpEnv, keys: string[]): Promise<void> {
+  const bucketKeys = await Promise.all(keys.map(key => rateLimitBucketKey(env, key)))
+  await Promise.all(bucketKeys.map(bucketKey =>
+    env.AUTH_DB.prepare('DELETE FROM auth_otp_rate_limits WHERE bucket_key = ?').bind(bucketKey).run(),
+  ))
+}
+
+export async function cleanupOtpRateLimits(
+  env: Pick<SecureOtpEnv, 'AUTH_DB'>,
+  now = Date.now(),
+): Promise<void> {
+  const cutoff = Math.floor(now / 1000) - 24 * 60 * 60
+  await env.AUTH_DB.prepare(
+    'DELETE FROM auth_otp_rate_limits WHERE window_started_at < ?',
+  ).bind(cutoff).run()
 }
 
 function rateLimited(): Response {
@@ -211,8 +267,8 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     if (!email || !email.includes('@')) return json({ ok: true, message: GENERIC_RESET_MESSAGE })
     const ip = clientIp(request)
     const [emailAllowed, ipAllowed] = await Promise.all([
-      bump(env.AUTH_KV, `secure_otp_send:reset:${email}`, MAX_SENDS, SEND_WINDOW_TTL),
-      bump(env.AUTH_KV, `secure_otp_send_ip:reset:${ip}`, MAX_SENDS_PER_IP, SEND_WINDOW_TTL),
+      bump(env, `secure_otp_send:reset:${email}`, MAX_SENDS, SEND_WINDOW_TTL),
+      bump(env, `secure_otp_send_ip:reset:${ip}`, MAX_SENDS_PER_IP, SEND_WINDOW_TTL),
     ])
     if (!emailAllowed || !ipAllowed) return json({ ok: true, message: GENERIC_RESET_MESSAGE })
     const user = await getUserByEmail(env.AUTH_DB, email)
@@ -239,8 +295,8 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     if (!email || !CODE_RE.test(code) || password.length < 8) return json({ error: 'Invalid or expired verification code.' }, 401)
     const ip = clientIp(request)
     const [ipAllowed, emailAllowed] = await Promise.all([
-      bump(env.AUTH_KV, `secure_otp_attempt:reset:${email}:${ip}`, MAX_ATTEMPTS, ATTEMPT_TTL),
-      bump(env.AUTH_KV, `secure_otp_attempt_global:reset:${email}`, MAX_ATTEMPTS_PER_EMAIL, ATTEMPT_TTL),
+      bump(env, `secure_otp_attempt:reset:${email}:${ip}`, MAX_ATTEMPTS, ATTEMPT_TTL),
+      bump(env, `secure_otp_attempt_global:reset:${email}`, MAX_ATTEMPTS_PER_EMAIL, ATTEMPT_TTL),
     ])
     if (!ipAllowed || !emailAllowed) {
       return json({ error: 'Too many reset attempts. Request a new code later.' }, 429)
@@ -255,8 +311,10 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     await updatePasswordHash(env.AUTH_DB, user.id, await hashPassword(password))
     await Promise.all([
       env.AUTH_KV.delete(`otp:${email}`),
-      env.AUTH_KV.delete(`secure_otp_attempt:reset:${email}:${ip}`),
-      env.AUTH_KV.delete(`secure_otp_attempt_global:reset:${email}`),
+      clearRateLimitBuckets(env, [
+        `secure_otp_attempt:reset:${email}:${ip}`,
+        `secure_otp_attempt_global:reset:${email}`,
+      ]),
       revokeRefreshTokens(env, user.id),
     ])
     return json({ ok: true, message: 'Password updated successfully. Please sign in again.' })
@@ -269,7 +327,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     if (!user.email) return json({ error: 'Add an email address to your OTYA Account before verifying email.', code: 'EMAIL_REQUIRED' }, 400)
     if (user.is_verified) return json({ ok: true, message: 'Email already verified.' })
     if (!env.RESEND_API_KEY) return json({ error: 'Verification email is temporarily unavailable.' }, 503)
-    if (!(await bump(env.AUTH_KV, `secure_otp_send:verify:${user.id}`, MAX_SENDS, SEND_WINDOW_TTL))) {
+    if (!(await bump(env, `secure_otp_send:verify:${user.id}`, MAX_SENDS, SEND_WINDOW_TTL))) {
       return json({ error: 'Too many verification codes requested. Try again later.' }, 429)
     }
     const code = generateOtp()
@@ -289,7 +347,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
   try { body = await request.json() as { otp?: string } } catch { return json({ error: 'Invalid JSON body' }, 400) }
   const code = String(body.otp ?? '').trim().toUpperCase()
   if (!CODE_RE.test(code)) return json({ error: 'Invalid or expired verification code.' }, 401)
-  if (!(await bump(env.AUTH_KV, `secure_otp_attempt:verify:${user.id}`, MAX_ATTEMPTS, ATTEMPT_TTL))) {
+  if (!(await bump(env, `secure_otp_attempt:verify:${user.id}`, MAX_ATTEMPTS, ATTEMPT_TTL))) {
     return json({ error: 'Too many verification attempts. Request a new code later.' }, 429)
   }
   const stored = await env.AUTH_KV.get(`verify_otp:${user.id}`)
@@ -301,7 +359,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
   ).bind(user.id).run()
   await Promise.all([
     env.AUTH_KV.delete(`verify_otp:${user.id}`),
-    env.AUTH_KV.delete(`secure_otp_attempt:verify:${user.id}`),
+    clearRateLimitBuckets(env, [`secure_otp_attempt:verify:${user.id}`]),
   ])
   return json({ ok: true, message: 'Email verified successfully.' })
 }
