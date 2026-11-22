@@ -218,8 +218,7 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           store_id="a1df6b906c6e4c1da6e7687330ea0f9c"
           secrets_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/secrets_store/stores/$store_id/secrets"
-          headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
-          inventory="$(curl --fail --silent --show-error "${secrets_url}?per_page=100" -H "${headers[0]#-H }" -H "${headers[1]#-H }")"
+          inventory="$(curl --fail --silent --show-error "${secrets_url}?per_page=100" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")"
           printf '%s' "$inventory" | jq -e '.success == true and (.result | type == "array")' >/dev/null
           if printf '%s' "$inventory" | jq -e '.result | any(.[]; .name == "RESEND_WEBHOOK_SERVICE_TOKEN")' >/dev/null; then
             echo "Dedicated webhook service credential already exists; value remains write-only."
