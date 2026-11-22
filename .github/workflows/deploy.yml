@@ -199,6 +199,19 @@ jobs:
         with: { node-version: '22.23.4', package-manager-cache: false }
       - working-directory: auth-worker
         run: npm ci --ignore-scripts
+      - name: Verify OID D1 Time Travel recovery bookmark
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
+          response="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/0501d1c1-7f7f-4760-9486-b594bae6436f/time_travel/bookmark")"
+          printf '%s' "$response" | jq -e '.success == true and (.result.bookmark | type == "string" and length > 0)' >/dev/null
+          echo "OID D1 Time Travel recovery bookmark is available."
+
       - name: Repair and verify preserved auth D1
         working-directory: auth-worker
         env:
