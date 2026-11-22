@@ -32,5 +32,6 @@ test("all database snapshots are uploaded privately and verified by read-back", 
   assert.ok(workflow.includes('ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d'));
   assert.ok(workflow.includes('test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"'));
   assert.ok(workflow.includes('test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"'));
-  assert.ok(workflow.includes("512 MiB"));
+  assert.ok(exporter.includes("512 * 1024 * 1024"));
+  assert.ok(workflow.includes("536870912"));
 });
