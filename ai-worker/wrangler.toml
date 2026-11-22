@@ -68,3 +68,5 @@ service = "oid"
 [[services]]
 binding = "CORE"
 service = "oend"
+
+# Owner-authorized release: validate and deploy canonical Otya runtime after Opoint gateway correction.
