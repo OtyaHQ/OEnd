@@ -5,6 +5,7 @@ import { gmailStatus, handleGmailConnector, listGmailMessages } from './gmail-co
 import { handleOwnerActions } from './owner-actions.mjs'
 import { sendOtyaOwnerReport } from './oid-mail-client.mjs'
 import { handleOwnerConsole } from './owner-console.mjs'
+import { ownerAgentFetch } from './owner-agent.mjs'
 
 const FAST_MODEL='@cf/meta/llama-3.1-8b-instruct-fast'
 const MAX_CHURN_SIGNALS=50
@@ -195,7 +196,7 @@ export default {
     const url=new URL(request.url)
     if(url.pathname.startsWith('/api/admin/ai/actions/')) return handleOwnerActions(request,runtimeEnv)
     if(url.pathname.startsWith('/api/admin/ai/support/')) return handleSupportEmailAdmin(request,runtimeEnv)
-    if(url.pathname.startsWith('/api/admin/ai/console/')) return handleOwnerConsole(request,runtimeEnv)
+    if(url.pathname.startsWith('/api/admin/ai/console/')) return ownerAgentFetch(request,runtimeEnv)
     if(url.pathname==='/api/admin/ai/connectors/status'||url.pathname.startsWith('/api/admin/ai/connectors/gmail/')||url.pathname==='/api/ai/oauth/google/callback') return handleGmailConnector(request,runtimeEnv)
     if(url.pathname==='/api/ai/chat')return json({error:'owner_only',message:'O is a private owner workspace.'},410)
     if(url.pathname.startsWith('/api/telegram/')) return new Response(JSON.stringify({error:'Telegram transport is owned by OEnd'}),{status:404,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
@@ -213,3 +214,5 @@ export default {
     ctx.waitUntil(task)
   }
 }
+
+export { OtyaOwnerAgent } from './owner-agent.mjs'
