@@ -1,6 +1,6 @@
 # Otya Ecosystem — Collaborator Handoff
 
-**Prepared:** 22 November 2026  
+**Prepared:** 23 November 2026  
 **Canonical home:** OtyaHQ/OEnd, internal documentation  
 **Status:** Working handoff; verify live repository, Cloudflare account and deployment state before acting.
 
@@ -35,16 +35,15 @@ Use these canonical names; do not invent replacements or casually rename deploye
 - **Omy Play** — local-first music and video application. Core playback must remain functional without the backend.
 - **OHub** — public developer and partner documentation surface. It must not contain private operations, credentials, internal infrastructure inventories or owner-only AI tools.
 
-The five currently accessible GitHub repositories confirmed on 22 November 2026 are:
+The five currently accessible GitHub repositories confirmed on 23 November 2026 are:
 
 1. `OtyaHQ/OEnd`
-2. `OtyaHQ/OID` is a product/service name hosted within OEnd according to the OEnd README; do not assume it is a separate repository.
-3. `OtyaHQ/O`
-4. `OtyaHQ/OPoint`
-5. `OtyaHQ/Omy_Play`
-6. `OtyaHQ/OHub`
+2. `OtyaHQ/O`
+3. `OtyaHQ/OPoint`
+4. `OtyaHQ/Omy_Play`
+5. `OtyaHQ/OHub`
 
-**Important repository inventory correction:** the live GitHub repository listing returned five repositories: `Omy_Play`, `OEnd`, `OHub`, `O`, and `OPoint`. It did not return a separate `OID` repository. Therefore the count is five, not six. All five reported `main` as their default branch.
+**OID is not a separate repository in the current GitHub inventory.** It is the identity service/Worker named `oid`, hosted within the Otya backend architecture. All five listed repositories report `main` as their default branch.
 
 ## 3. Existing architecture and source-of-truth rules
 
@@ -201,15 +200,35 @@ Those counts and statuses were snapshots from earlier tool calls, not guaranteed
 
 A previous audit found that OEnd's README described private service communication and approval-gated production workflows. It also noted that some architecture and route documentation was already in `main`. Treat existing code/docs as the first implementation source; do not duplicate.
 
-## 11. Current verified access snapshot (22 November 2026)
+## 11. Current verified access snapshot (23 November 2026)
 
-- GitHub account listing returned five repositories: `Omy_Play`, `OEnd`, `OHub`, `O`, `OPoint`.
-- All five listed `main` as their default branch.
-- `OHub/README.md` says OHub is the public developer/partner entry point and explicitly forbids private operational inventories, credentials, private endpoints and owner-only AI tools.
-- `OEnd/README.md` says OEnd is the shared backend/integration layer; OID identity is hosted there; O is private owner AI; Opoint financial ledgers remain isolated; Omy Play is local-first.
-- OEnd's README says production deployments are approval-gated and remote D1 migrations must not be applied merely because a migration file exists.
-- A separate OID repository was not present in the live repository listing at the time of this snapshot.
-- This handoff was created on a documentation branch for review; it has not yet been merged to `main`.
+**GitHub**
+
+- The live account listing returned five repositories: `Omy_Play`, `OEnd`, `OHub`, `O`, and `OPoint`; all five use `main` as their default branch.
+- Live branch lists contained 17 branches in Omy_Play, 77 in OEnd, 15 in OHub, 16 in O, and 48 in OPoint at the time of the audit. This includes `main`; branch counts are snapshots, not targets.
+- The `main` branch reported protected in Omy_Play and OEnd. OHub, O and OPoint did not report protection in the same check; configure and verify branch protection/rulesets before treating their main branches as protected.
+- Open work remained in OEnd, Omy_Play and OPoint. In particular, OEnd PR #335 is a draft release-preparation change with explicit production deployment gates; OPoint PR #166 is a draft workspace implementation; Omy_Play PR #179 is a draft with conflicts and overlapping Android/release workflow work. Do not merge these blindly.
+- OID is not a standalone repository in the live listing; it is deployed as the `oid` Worker.
+
+**Cloudflare production inventory**
+
+- The `otya.site` zone is active and not paused. Its apex, `www`, `docs`, `status`, `space` and `api` Worker custom hostnames are enabled and point to the `oend` Worker. The `api.otya.site/omy-play*` route separately points to the `omy-play` Worker.
+- Eight Workers were returned by the live account inventory: `o`, `oend`, `oid`, `omy-play`, `opoint`, `otya-auth`, `otya-core`, and `otya-next`. All eight had an active deployment assigned 100% traffic when queried.
+- Seven D1 databases, six R2 buckets and ten Queues were returned. Direct read-only SQLite catalog queries confirmed that the production D1 databases contain real table schemas; do not infer a missing schema from a zero table-count summary field.
+- The canonical O Worker binds to `o-prod-db`; OEnd binds to `otya-end-db`; OID binds to `otya-id-db`; Omy Play binds to `omy-play-prod-db`; OPoint binds to `opoint-prod-db`.
+- Legacy Workers `otya-auth`, `otya-core` and `otya-next` remain deployed. `otya-core` has hourly and five-minute Cron Triggers; `otya-next` has hourly, daily and weekly triggers. Do not delete these services or their databases until every scheduled task, binding, route and data dependency has been migrated and verified.
+- `otya-end-db` and `otya-store-db` returned matching application table sets and the same latest migration history in the read-only audit. This is evidence of likely duplication, not proof that their data is identical or that either database is safe to remove. Reconcile row-level data, consumers and rollback before any consolidation.
+- The three designated R2 backup buckets (`otya-core-backups`, `otya-auth-backups`, `otyapoint-backups`) returned no objects in the audit. Treat off-platform backup completion as unverified until the workflow uploads objects and verifies read-back.
+
+**Deployment and email**
+
+- OEnd's 22 November `main` deployment workflow passed validation but skipped its production authorization and deployment jobs. The same run's backup workflow passed safeguard validation but skipped database export and backup uploads. These runs do not prove a new production deployment or a completed backup.
+- The current production Workers still have active deployed versions, but their deployment timestamps do not prove that the newest repository commits are running.
+- The Resend domain `otya.site` is verified with sending enabled. Its webhook to `https://otya.site/webhooks/` is enabled, and the 20 most recent events returned successful delivery statuses.
+- Cloudflare account settings showed two-factor enforcement enabled.
+- DMARC currently uses `p=none`; it is monitoring-only. Do not switch to quarantine/reject until all legitimate senders and aligned SPF/DKIM paths have been inventoried and tested.
+
+This snapshot is read-only evidence from the connected account APIs. It is not a penetration test, restore test, complete source-code review or proof of end-to-end customer readiness.
 
 ## 12. Collaborator onboarding checklist
 
