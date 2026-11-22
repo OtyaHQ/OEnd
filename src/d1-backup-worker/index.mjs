@@ -193,13 +193,20 @@ export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
       : typeof scheduledTime === "string"
         ? Date.parse(scheduledTime)
         : Number.NaN;
-    const runDate = new Date(Number.isFinite(parsedScheduleTime) ? parsedScheduleTime : Date.now());
-    const dateUtc = runDate.toISOString().slice(0, 10);
-    const instanceId = String(event.instanceId || `manual-${Date.now()}`)
-      .replace(/[^A-Za-z0-9_-]/g, "")
-      .slice(0, 80);
-
-    if (!instanceId) throw new Error("Workflow instance ID is invalid.");
+    const eventTimestamp = event.timestamp instanceof Date
+      ? event.timestamp.getTime()
+      : typeof event.timestamp === "string"
+        ? Date.parse(event.timestamp)
+        : Number.NaN;
+    const runTimestamp = Number.isFinite(parsedScheduleTime) ? parsedScheduleTime : eventTimestamp;
+    if (!Number.isFinite(runTimestamp)) {
+      throw new Error("Workflow event timestamp is missing or invalid.");
+    }
+    const dateUtc = new Date(runTimestamp).toISOString().slice(0, 10);
+    const instanceId = typeof event.instanceId === "string" ? event.instanceId : "";
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(instanceId)) {
+      throw new Error("Workflow instance ID is missing or invalid.");
+    }
 
     const completed = [];
     const failures = [];
