@@ -42,7 +42,12 @@ bucket_name = "otyapoint-backups"
 name = "otya-d1-backup"
 binding = "OTYA_D1_BACKUP_WORKFLOW"
 class_name = "OtyaD1BackupWorkflow"
-
-# After the first manual Workflow run is successful, enable this in the same
-# cutover that removes the GitHub Actions backup schedule:
-# schedules = ["15 4 * * *"]
+schedules = [
+  "15 4 * * *",
+  "25 4 * * *",
+  "35 4 * * *",
+  "45 4 * * *",
+  "55 4 * * *",
+  "5 5 * * *",
+  "15 5 * * *",
+]
