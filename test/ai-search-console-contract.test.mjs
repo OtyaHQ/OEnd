@@ -19,9 +19,18 @@ test('OTYA AI Search stays a private read-only owner Console tool', () => {
   assert.match(consoleTools, /'knowledge_search'/)
   assert.match(consoleTools, /No public search endpoint is exposed/)
 
-  // The owner wrapper may add approval-gated write orchestration, but ordinary
-  // Console reads still delegate to the established internal Console handler.
+  // The owner wrapper retains approval-gated write orchestration. Requests
+  // cross the private OEnd -> OID gateway before they reach a per-owner DO.
+  const ownerRuntime = read('ai-worker/src/owner-agent.mjs')
+  const ownerRuntimeState = read('ai-worker/src/owner-agent-state.mjs')
   assert.match(ownerConsole, /handleConsoleAdmin\(request, env\)/)
-  assert.match(entry, /handleOwnerConsole\(request,runtimeEnv\)/)
+  assert.match(entry, /ownerAgentFetch\(request,runtimeEnv\)/)
+  assert.match(entry, /export \{ OtyaOwnerAgent \} from '\.\/owner-agent\.mjs'/)
+  assert.match(wrangler, /name = "OWNER_AGENT"[\s\S]*class_name = "OtyaOwnerAgent"/)
+  assert.match(wrangler, /\[exports\.OtyaOwnerAgent\][\s\S]*storage = "sqlite"/)
+  assert.match(ownerRuntime, /isOwnerAgentAuthorized\(request, this\.env\.INTERNAL_SECRET\)/)
+  assert.match(ownerRuntime, /handleOwnerConsole\(request, this\.env\)/)
+  assert.match(ownerRuntimeState, /CHAT_REQUEST_LIMIT = 30/)
+  assert.match(ownerRuntimeState, /one-instance-per-owner/)
   assert.doesNotMatch(entry, /\/api\/ai\/search/)
 })
