@@ -340,6 +340,19 @@ jobs:
           assert_service AI_SUPPORT o
           assert_service OPOINT_API opoint
           assert_service OMY_PLAY_API omy-play
+          # A Worker workflow binding does not replace the account-level Workflow resource.
+          # Create it idempotently after the deployed entrypoint class is available.
+          workflow_url="$base/workflows/oend-release"
+          workflow="$(curl --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$workflow_url")"
+          if ! printf '%s' "$workflow" | jq -e '.success == true and .result.name == "oend-release" and .result.script_name == "oend" and .result.class_name == "OtyaReleaseWorkflow"' >/dev/null; then
+            workflow_payload="$(jq -nc '{script_name:"oend",class_name:"OtyaReleaseWorkflow"}')"
+            curl --fail --silent --show-error -X PUT \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data "$workflow_payload" "$workflow_url" >/dev/null
+            workflow="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$workflow_url")"
+          fi
+          printf '%s' "$workflow" | jq -e '.success == true and .result.name == "oend-release" and .result.script_name == "oend" and .result.class_name == "OtyaReleaseWorkflow"' >/dev/null
           printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "DB" and .type == "d1" and .database_id == "8639040c-2365-45ea-9e49-8f6228116471")' >/dev/null
           # Idempotently attach the canonical hostnames to OEnd. Cloudflare keeps
           # the existing hostname and TLS identity while the origin Worker changes.

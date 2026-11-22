@@ -75,5 +75,8 @@ test('production cutover verifies canonical Worker bindings and host ownership',
   assert.ok(verify.includes('https://otya.site/api/security/turnstile/config'))
   assert.match(oend, /TURNSTILE_SITE_KEY/)
   assert.match(oend, /TURNSTILE_SECRET_KEY/)
+  assert.ok(oend.includes('workflows/oend-release'))
+  assert.ok(oend.includes('class_name:"OtyaReleaseWorkflow"'))
+  assert.ok(oend.includes('script_name:"oend"'))
   assert.match(oend, /oend-push-dlq/)
 })
