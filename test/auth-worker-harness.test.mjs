@@ -43,8 +43,8 @@ test('Telegram login fails closed when provider credentials are unavailable', as
   const response = await server.fetch('http://localhost/auth/telegram/start?mode=login', {
     method: 'POST',
   })
-  assert.equal(response.status, 503)
+  assert.equal(response.status, 410)
   const body = await response.json()
-  assert.equal(body.code, 'TELEGRAM_LOGIN_UNAVAILABLE')
-  assert.match(String(body.error ?? ''), /unavailable/i)
+  assert.equal(body.code, 'TELEGRAM_SIGN_IN_DISABLED')
+  assert.match(String(body.error ?? ''), /sign-in is disabled/i)
 })
