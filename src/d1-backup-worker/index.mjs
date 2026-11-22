@@ -103,24 +103,33 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     throw new Error(`D1 export download failed for ${target.name} (HTTP ${response.status}).`);
   }
 
-  const declaredBytes = Number(response.headers.get("content-length") || 0);
-  if (Number.isFinite(declaredBytes) && declaredBytes > MAX_BACKUP_BYTES) {
-    throw new Error(`D1 export exceeds the 512 MiB safety limit for ${target.name}.`);
+  const contentLength = response.headers.get("content-length") || "";
+  if (!/^\\d+$/.test(contentLength)) {
+    throw new Error(`D1 export omitted a valid Content-Length for ${target.name}; refusing an unbounded R2 stream.`);
+  }
+
+  const expectedBytes = Number(contentLength);
+  if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > MAX_BACKUP_BYTES) {
+    throw new Error(`D1 export has an invalid or oversized Content-Length for ${target.name}.`);
   }
 
   let bytes = 0;
-  const boundedBody = response.body.pipeThrough(new TransformStream({
+  const countedBody = response.body.pipeThrough(new TransformStream({
     transform(chunk, controller) {
       bytes += chunk.byteLength;
-      if (bytes > MAX_BACKUP_BYTES) {
-        throw new Error(`D1 export exceeds the 512 MiB safety limit for ${target.name}.`);
+      if (bytes > expectedBytes || bytes > MAX_BACKUP_BYTES) {
+        throw new Error(`D1 export exceeded its declared length or the 512 MiB safety limit for ${target.name}.`);
       }
       controller.enqueue(chunk);
     },
   }));
 
+  // R2 rejects generic TransformStream bodies because their size is unknown.
+  // FixedLengthStream declares the exact Content-Length and rejects truncation
+  // or excess bytes without buffering the SQL dump in memory.
+  const fixedLengthBody = new FixedLengthStream(expectedBytes);
   const objectKey = buildBackupObjectKey(target.name, dateUtc, instanceId);
-  const uploaded = await bucket.put(objectKey, boundedBody, {
+  const uploadPromise = bucket.put(objectKey, fixedLengthBody.readable, {
     httpMetadata: { contentType: "application/sql" },
     customMetadata: {
       database: target.name,
@@ -129,8 +138,10 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
       workflowInstance: instanceId,
     },
   });
+  const streamPromise = countedBody.pipeTo(fixedLengthBody.writable);
+  const [uploaded] = await Promise.all([uploadPromise, streamPromise]);
 
-  if (bytes < 1 || !uploaded || uploaded.size !== bytes) {
+  if (bytes !== expectedBytes || !uploaded || uploaded.size !== bytes) {
     throw new Error(`D1 backup upload size check failed for ${target.name}.`);
   }
 
