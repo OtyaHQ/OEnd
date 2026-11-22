@@ -67,8 +67,8 @@ export async function recordOwnerAgentRequest(storage, {
   durationMs,
   now = Date.now(),
 }) {
-  return storage.transaction(async transaction => {
-    const previous = await transaction.get(RUNTIME_KEY) || {}
+  return storage.transaction(async () => {
+    const previous = await storage.get(RUNTIME_KEY) || {}
     const next = {
       requestsTotal: Math.max(0, Number(previous.requestsTotal) || 0) + 1,
       lastActivityAt: new Date(now).toISOString(),
@@ -76,7 +76,7 @@ export async function recordOwnerAgentRequest(storage, {
       lastStatus: Math.max(100, Math.min(599, Number(status) || 500)),
       lastDurationMs: Math.max(0, Math.min(120_000, Number(durationMs) || 0)),
     }
-    await transaction.put(RUNTIME_KEY, next)
+    await storage.put(RUNTIME_KEY, next)
     return next
   })
 }
