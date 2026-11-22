@@ -1,0 +1,44 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+
+test('OID Resend webhook ingress is a private OEnd-only route', () => {
+  const source = read('src/production-entrypoint.ts')
+  const config = read('wrangler.toml')
+  assert.ok(source.includes("url.pathname !== '/internal/webhooks/resend'"))
+  assert.ok(source.includes("request.headers.get('x-otya-service') !== 'oend'"))
+  assert.ok(source.includes('RESEND_WEBHOOK_SERVICE_TOKEN'))
+  assert.ok(source.includes('matchesInternalServiceSecret'))
+  assert.ok(source.includes("request.headers.get('svix-id')"))
+  assert.ok(source.includes("request.headers.get('svix-timestamp')"))
+  assert.ok(source.includes("request.headers.get('svix-signature')"))
+  assert.ok(config.includes('binding = "RESEND_WEBHOOK_SERVICE_TOKEN"'))
+})
+
+test('OID webhook verifier enforces the raw Svix signature, time tolerance, body bound and event allowlist', () => {
+  const source = read('src/production-entrypoint.ts')
+  assert.ok(source.includes('RESEND_WEBHOOK_MAX_BODY_BYTES = 256 * 1024'))
+  assert.ok(source.includes('RESEND_WEBHOOK_TOLERANCE_SECONDS = 5 * 60'))
+  assert.ok(source.includes('HMAC'))
+  assert.ok(source.includes('SHA-256'))
+  assert.ok(source.includes('rawBody'))
+  assert.ok(source.includes('constantTimeBytesEqual'))
+  for (const name of ['email.sent','email.delivered','email.delivery_delayed','email.complained','email.bounced','email.failed','email.suppressed']) {
+    assert.ok(source.includes(name), 'missing operational event ' + name)
+  }
+})
+
+test('OID event persistence is idempotent and privacy-minimal', () => {
+  const source = read('src/production-entrypoint.ts')
+  const schema = read('schema.sql')
+  const repair = read('scripts/repair-remote-schema.sh')
+  assert.ok(source.includes('INSERT OR IGNORE INTO resend_webhook_events'))
+  assert.ok(schema.includes('svix_id TEXT PRIMARY KEY'))
+  assert.ok(schema.includes('event_type TEXT NOT NULL'))
+  assert.ok(repair.includes('CREATE TABLE IF NOT EXISTS resend_webhook_events'))
+  assert.ok(repair.includes('idx_resend_webhook_events_type_received'))
+  const table = schema.slice(schema.indexOf('CREATE TABLE IF NOT EXISTS resend_webhook_events'))
+  assert.equal(/recipient|subject|body|payload|attachment/i.test(table), false)
+})
