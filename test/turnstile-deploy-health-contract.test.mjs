@@ -16,8 +16,8 @@ test('OEnd deploy verifies public security disclosure and sanitized live status'
   assert.match(deploy,/https:\/\/otya\.site\/\.well-known\/security\.txt/)
   assert.match(deploy,/Contact: mailto:support@otya\.site/)
   assert.match(deploy,/https:\/\/status\.otya\.site\/api\/status/)
-  assert.match(deploy,/set\(components\) != \{'website', 'accounts', 'O'\}/)
-  assert.match(deploy,/public status component set changed unexpectedly/)
+  assert.match(deploy,/components \\| keys \\| sort/)
+  assert.match(deploy,/all\\(\\.components\\[\\]; \\. == \"operational\" or \\. == \"degraded\"\\)/)
   assert.match(deploy,/Core public trust surfaces are healthy and privacy-bounded/)
 })
 test('production verification stays tied to an explicitly authorized runtime deploy', () => {
