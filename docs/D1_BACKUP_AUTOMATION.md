@@ -30,7 +30,7 @@ When `D1_BACKUP_API_TOKEN` is not bound, the private Workflow:
 2. Starts a D1 Sessions API session with `first-primary`.
 3. Executes a read-only `SELECT 1` to obtain the current database bookmark through `session.getBookmark()`.
 4. Writes a JSON manifest with the bookmark, capture time, recovery window, expiry estimate, database identity, and restore command to the appropriate private R2 bucket.
-5. Verifies the uploaded manifest's stored size and ETag with R2 `head()`.
+5. Verifies the uploaded manifest's stored size and ETag with R2 `head()`, then reads the object back and compares its exact text and SHA-256 digest. The digest certifies the bookmark-manifest file only; it is not a digest or backup of the D1 database contents.
 
 This mode does not change database rows, create a SQL export, or bypass D1 permissions. The bookmark identifies a Cloudflare-managed Time Travel state; the data remains under Cloudflare's D1 retention policy. The manifest is explicitly marked `restoreCertified: false` until an isolated restore rehearsal passes.
 
