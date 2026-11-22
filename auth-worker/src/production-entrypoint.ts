@@ -233,6 +233,74 @@ async function handleOtyaNextOpsEmail(request: Request, env: ProductionEnv): Pro
   }
 }
 
+async function handleOtyaSupportReply(request: Request, env: ProductionEnv): Promise<Response | null> {
+  const url = new URL(request.url)
+  if (url.pathname !== '/internal/notifications/o/support-reply') return null
+  if (request.method !== 'POST') return authError('Method not allowed', 405)
+
+  const expectedServiceSecret = await resolveSecretStoreValue(env.OTYA_O_MAIL_SERVICE_TOKEN)
+  if (request.headers.get('x-otya-service') !== 'o'
+    || !(await matchesInternalServiceSecret(
+      request.headers.get('x-otya-service-token') || '',
+      expectedServiceSecret,
+    ))) return authError('Service not allowed', 403)
+
+  const rawBody = await request.text()
+  if (new TextEncoder().encode(rawBody).byteLength > 16 * 1024) return authError('Payload too large', 413)
+  let body: Record<string, unknown>
+  try {
+    const value = JSON.parse(rawBody)
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return authError('Invalid support reply payload', 400)
+    body = value as Record<string, unknown>
+  } catch {
+    return authError('Invalid JSON body', 400)
+  }
+
+  const to = typeof body.to === 'string' ? body.to.trim().toLowerCase() : ''
+  const subject = typeof body.subject === 'string'
+    ? body.subject.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 180)
+    : ''
+  const content = typeof body.text === 'string' ? body.text.trim() : ''
+  const messageId = typeof body.messageId === 'string' ? body.messageId.trim() : ''
+  const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : ''
+
+  if (!/^[^\s@<>]+@[^\s@<>]+\\.[^\s@<>]+$/.test(to) || to.length > 254) {
+    return authError('Invalid support reply recipient', 400)
+  }
+  if (!subject || !content || content.length > 8 * 1024) return authError('Invalid support reply content', 400)
+  // RFC 5322 Message-ID syntax is bounded and rejects header injection.
+  if (!/^<[^<>\s\r\n]{1,480}>$/.test(messageId)) return authError('Invalid original message ID', 400)
+  if (!/^[a-zA-Z0-9._:/-]{1,256}$/.test(idempotencyKey)) return authError('Invalid idempotency key', 400)
+  if (!env.RESEND_API_KEY) return authError('Email service is unavailable', 503)
+
+  try {
+    const emailId = await sendResendEmail(env.RESEND_API_KEY, {
+      from: 'Otya Support <support@otya.site>',
+      to: [to],
+      replyTo: 'support@otya.site',
+      subject,
+      text: content,
+      headers: { 'In-Reply-To': messageId, References: messageId },
+      skipTemplate: true,
+      tags: [
+        { name: 'source', value: 'otya-ai-support' },
+        { name: 'mode', value: 'admin-approved' },
+      ],
+      idempotencyKey,
+    })
+    return new Response(JSON.stringify({ accepted: true, emailId, to }), {
+      status: 202,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+    })
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'otya_support_reply_email_failed',
+      errorType: error instanceof Error ? error.name : 'UnknownError',
+    }))
+    return authError('Support reply could not be delivered', 502)
+  }
+}
+
 async function ensureIdentitySchema(env: ProductionEnv): Promise<Response | null> {
   try {
     if (!identitySchemaReady) {
@@ -363,6 +431,8 @@ export default {
     if (invitationResponse) return invitationResponse
     const opsEmailResponse = await handleOtyaNextOpsEmail(request, env)
     if (opsEmailResponse) return opsEmailResponse
+    const supportEmailResponse = await handleOtyaSupportReply(request, env)
+    if (supportEmailResponse) return supportEmailResponse
 
     if (url.pathname.startsWith('/auth/admin/')) {
       const response = await handleAdminMfa(request, env)

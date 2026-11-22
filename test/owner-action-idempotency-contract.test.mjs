@@ -20,11 +20,19 @@ test('owner external writes are atomically claimed in D1 before provider executi
   )
 })
 
-test('owner email uses a stable provider idempotency key and bounded provider call', () => {
+test('owner email uses a stable OID idempotency key and bounded private service call', () => {
   const source = read('ai-worker/src/owner-actions.mjs')
-  assert.match(source, /'Idempotency-Key': `otya-owner-\$\{action\.id\}`/)
-  assert.match(source, /PROVIDER_TIMEOUT_MS = 12000/)
-  assert.match(source, /AbortSignal\.timeout\(PROVIDER_TIMEOUT_MS\)/)
+  const client = read('ai-worker/src/oid-mail-client.mjs')
+  const oid = read('auth-worker/src/production-entrypoint.ts')
+
+  assert.match(source, /sendOtyaOwnerReport/)
+  assert.match(source, /idempotencyKey: `o\/owner-action\/\$\{action\.id\}`/)
+  assert.doesNotMatch(source, /RESEND_API_KEY|api\.resend\.com/)
+  assert.match(client, /OID_TIMEOUT_MS = 12_000/)
+  assert.match(client, /AbortSignal\.timeout\(OID_TIMEOUT_MS\)/)
+  assert.match(client, /idempotencyKey/)
+  assert.match(oid, /sendResendEmail\(env\.RESEND_API_KEY/)
+  assert.match(oid, /idempotencyKey,/)
 })
 
 test('owner action execution ledger is migration-owned and fails closed if D1 is unavailable', () => {

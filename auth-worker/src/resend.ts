@@ -10,6 +10,12 @@ export interface ResendEmail {
   replyTo?: string
   /** Stable per logical notification; reused on retries within Resend's window. */
   idempotencyKey?: string
+  /** Restricted provider headers used for a verified reply to an existing message. */
+  headers?: Record<string, string>
+  /** Provider tags for operational classification; never used for recipient authorization. */
+  tags?: Array<{ name: string; value: string }>
+  /** Force plain HTML/text rendering rather than matching an account-notice template. */
+  skipTemplate?: boolean
 }
 
 interface ResendResponse { id?: string; message?: string; name?: string; statusCode?: number }
@@ -90,17 +96,20 @@ async function postEmail(apiKey: string, payload: Record<string, unknown>, idemp
   }
 }
 
-function fallbackPayload(email:ResendEmail):Record<string,unknown>{return{from:email.from.replaceAll('OTYA','Otya'),to:email.to,subject:email.subject.replaceAll('OTYA','Otya'),text:email.text.replaceAll('OTYA','Otya'),html:renderEmailHtml(email.subject.replaceAll('OTYA','Otya'),email.text.replaceAll('OTYA','Otya')),reply_to:email.replyTo??OTYA_SUPPORT_EMAIL}}
+function fallbackPayload(email:ResendEmail):Record<string,unknown>{return{from:email.from.replaceAll('OTYA','Otya'),to:email.to,subject:email.subject.replaceAll('OTYA','Otya'),text:email.text.replaceAll('OTYA','Otya'),html:renderEmailHtml(email.subject.replaceAll('OTYA','Otya'),email.text.replaceAll('OTYA','Otya')),reply_to:email.replyTo??OTYA_SUPPORT_EMAIL,...(email.headers?{headers:email.headers}:{}),...(email.tags?{tags:email.tags}:{})}}
 
 export async function sendResendEmail(apiKey:string|undefined,email:ResendEmail):Promise<string>{
   if(!apiKey)throw new Error('RESEND_API_KEY is not configured')
-  const template=selectTemplate(email)
+  const template=email.skipTemplate ? null : selectTemplate(email)
   if (template) {
     try {
       const data = await postEmail(apiKey, {
         from: email.from.replaceAll('OTYA', 'Otya'), to: email.to,
         subject: email.subject.replaceAll('OTYA', 'Otya'),
-        template, reply_to: email.replyTo ?? OTYA_SUPPORT_EMAIL,
+        template,
+        ...(email.headers ? { headers: email.headers } : {}),
+        ...(email.tags ? { tags: email.tags } : {}),
+        reply_to: email.replyTo ?? OTYA_SUPPORT_EMAIL,
       }, email.idempotencyKey)
       return data.id!
     } catch (error) {

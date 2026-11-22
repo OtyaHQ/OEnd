@@ -1,6 +1,6 @@
 import { handleSupportEmailAdmin } from './support-email.mjs'
+import { sendOtyaOwnerReport } from './oid-mail-client.mjs'
 
-const RESEND_API = 'https://api.resend.com/emails'
 const OTYA_CORE_URL = 'https://otya.site'
 const ACTION_TTL_SECONDS = 15 * 60
 const PROVIDER_TIMEOUT_MS = 12000
@@ -110,27 +110,15 @@ async function executeTelegram(env, action) {
 }
 
 async function executeOwnerEmail(env, action) {
-  if (!env.RESEND_API_KEY) throw new Error('Resend is not configured')
-  const to = env.ADMIN_REPORT_EMAIL || 'otyahq@gmail.com'
-  const response = await fetch(RESEND_API, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': `otya-owner-${action.id}`,
-    },
-    body: JSON.stringify({
-      from: 'OTYA <noreply@otya.site>',
-      to: [to],
-      reply_to: 'support@otya.site',
-      subject: action.payload.subject,
-      text: action.payload.text,
-    }),
-    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+  const result = await sendOtyaOwnerReport(env, {
+    subject: action.payload.subject,
+    text: action.payload.text,
+    idempotencyKey: `o/owner-action/${action.id}`,
   })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(`Resend HTTP ${response.status}`)
-  return { provider: 'resend', email_id: data?.id ?? null, to }
+  return {
+    provider: 'resend',
+    email_id: result.emailId,
+  }
 }
 
 async function executeSupportReply(env, action) {
@@ -145,6 +133,7 @@ async function executeSupportReply(env, action) {
       email_id: action.payload.email_id,
       reply: action.payload.reply,
       risk: action.payload.risk,
+      idempotency_key: `o/support-reply/${action.id}`,
     }),
   }), env)
   const data = await response.json().catch(() => ({}))

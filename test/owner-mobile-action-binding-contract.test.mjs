@@ -24,5 +24,6 @@ test('Next mobile owner action endpoint binds approval to an exact action and tr
   assert.match(actions, /Action ID and approval token are required/)
   assert.match(actions, /action\.approval_token !== token/)
   assert.match(actions, /Owner action was already claimed/)
-  assert.match(actions, /Idempotency-Key.*otya-owner-/s)
+  assert.match(actions, /sendOtyaOwnerReport/)
+  assert.match(actions, /idempotencyKey: `o\/owner-action\/\$\{action\.id\}`/)
 })

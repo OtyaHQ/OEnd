@@ -2,11 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
-test('O shared email adapter has a bounded provider deadline', () => {
+test('O scheduled mail uses the shared OID adapter with a bounded provider deadline', () => {
   const source = read('ai-worker/src/scheduled-entry.mjs')
-  assert.match(source, /PROVIDER_TIMEOUT_MS=8000/)
-  assert.match(source, /signal:AbortSignal\.timeout\(PROVIDER_TIMEOUT_MS\)/)
-  assert.match(source, /OID email service is unavailable/)
+  const client = read('ai-worker/src/oid-mail-client.mjs')
+  assert.match(source, /sendOtyaOwnerReport/)
+  assert.match(source, /idempotencyKey/)
+  assert.doesNotMatch(source, /AUTH\.fetch|x-otya-service-token/)
+  assert.match(client, /OID_TIMEOUT_MS = 12_000/)
+  assert.match(client, /AbortSignal\.timeout\(OID_TIMEOUT_MS\)/)
 })
 test('O churn signals use OEnd-owned bounded candidates and deterministic local scoring', () => {
   const source = read('ai-worker/src/scheduled-entry.mjs')
