@@ -65,8 +65,26 @@ export const DATABASE_TARGETS = Object.freeze([
   }),
 ]);
 
+function parseWorkflowPayload(value) {
+  if (value && typeof value === "object" && !Array.isArray(value)) return value;
+  if (typeof value !== "string" || value.length === 0) return null;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function resolveBackupTarget(event) {
-  const requestedName = event?.payload?.databaseName;
+  // Cloudflare Workflow API triggers can expose params/payload as JSON text,
+  // while other trigger paths provide an already-parsed payload object.
+  // Accept both shapes and the direct form used by manual runners, but retain
+  // the exact target allowlist and schedule matching.
+  const payload = parseWorkflowPayload(event?.payload)
+    ?? parseWorkflowPayload(event?.params)
+    ?? (event && typeof event === "object" ? event : null);
+  const requestedName = payload?.databaseName;
   if (typeof requestedName === "string" && requestedName.length > 0) {
     return DATABASE_TARGETS.find(target => target.name === requestedName) ?? null;
   }
