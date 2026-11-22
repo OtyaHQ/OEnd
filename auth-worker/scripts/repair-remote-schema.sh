@@ -118,8 +118,16 @@ run_sql "CREATE INDEX IF NOT EXISTS idx_email_login_challenges_expiry ON email_l
 # schema repair above. Reconcile Wrangler's ledger only after verifying both
 # columns and the case-insensitive unique index exist. This prevents a later
 # migrations apply from repeating non-idempotent ALTER TABLE statements.
+# Wrangler tracks applied migrations in this standard metadata table.
+# Create it if this is the first migration run; leave any existing ledger intact.
+run_sql "CREATE TABLE IF NOT EXISTS d1_migrations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT UNIQUE,
+  applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+)"
+
 has_column d1_migrations name || {
-  echo 'D1 migration ledger is missing; refusing to reconcile migration history.' >&2
+  echo 'D1 migration ledger is incompatible; refusing to reconcile migration history.' >&2
   exit 1
 }
 
