@@ -114,4 +114,26 @@ run_sql "CREATE INDEX IF NOT EXISTS idx_auth_otp_rate_limits_window ON auth_otp_
 run_sql "CREATE TABLE IF NOT EXISTS email_login_challenges (user_id TEXT PRIMARY KEY, challenge_id TEXT NOT NULL UNIQUE, email_normalized TEXT NOT NULL, code_digest TEXT NOT NULL CHECK (length(code_digest) = 64 AND code_digest NOT GLOB '*[^0-9a-f]*'), attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count BETWEEN 0 AND 5), expires_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','CONSUMED','LOCKED','FAILED','EXPIRED')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, consumed_at TEXT, FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)"
 run_sql "CREATE INDEX IF NOT EXISTS idx_email_login_challenges_expiry ON email_login_challenges(status, expires_at)"
 
+# The original username migration is already fully materialized by the
+# schema repair above. Reconcile Wrangler's ledger only after verifying both
+# columns and the case-insensitive unique index exist. This prevents a later
+# migrations apply from repeating non-idempotent ALTER TABLE statements.
+has_column d1_migrations name || {
+  echo 'D1 migration ledger is missing; refusing to reconcile migration history.' >&2
+  exit 1
+}
+
+run_sql "INSERT OR IGNORE INTO d1_migrations(name)
+SELECT '20260905_add_username.sql'
+WHERE EXISTS (SELECT 1 FROM pragma_table_info('users') WHERE name = 'username')
+  AND EXISTS (SELECT 1 FROM pragma_table_info('users') WHERE name = 'username_changed_at')
+  AND EXISTS (
+    SELECT 1 FROM sqlite_master
+    WHERE type = 'index' AND name = 'idx_users_username_ci'
+  )"
+
+npx wrangler d1 execute "$DB_NAME" --remote --json \
+  --command "SELECT name FROM d1_migrations WHERE name = '20260905_add_username.sql'" \
+  | jq -e '.[0].results | any(.name == "20260905_add_username.sql")' >/dev/null
+
 echo 'Remote OTYA auth schema is compatible.'
