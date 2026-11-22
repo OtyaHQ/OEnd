@@ -258,18 +258,18 @@ async function handleOtyaSupportReply(request: Request, env: ProductionEnv): Pro
 
   const to = typeof body.to === 'string' ? body.to.trim().toLowerCase() : ''
   const subject = typeof body.subject === 'string'
-    ? body.subject.replace(/[\\u0000-\\u001f]/g, ' ').trim().slice(0, 180)
+    ? body.subject.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 180)
     : ''
   const content = typeof body.text === 'string' ? body.text.trim() : ''
   const messageId = typeof body.messageId === 'string' ? body.messageId.trim() : ''
   const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : ''
 
-  if (!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(to) || to.length > 254) {
+  if (!/^[^\s@<>]+@[^\s@<>]+\\.[^\s@<>]+$/.test(to) || to.length > 254) {
     return authError('Invalid support reply recipient', 400)
   }
   if (!subject || !content || content.length > 8 * 1024) return authError('Invalid support reply content', 400)
   // RFC 5322 Message-ID syntax is bounded and rejects header injection.
-  if (!/^<[^<>\\s\\r\\n]{1,480}>$/.test(messageId)) return authError('Invalid original message ID', 400)
+  if (!/^<[^<>\s\r\n]{1,480}>$/.test(messageId)) return authError('Invalid original message ID', 400)
   if (!/^[a-zA-Z0-9._:/-]{1,256}$/.test(idempotencyKey)) return authError('Invalid idempotency key', 400)
   if (!env.RESEND_API_KEY) return authError('Email service is unavailable', 503)
 
