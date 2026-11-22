@@ -38,8 +38,11 @@ test('public status API exposes only sanitized component state', () => {
 test('status host keeps the public status API same-origin', () => {
   const router = read('src/production-router.mjs')
   assert.match(router, /host === STATUS_HOST/)
-  assert.match(router, /url\.pathname === '\/api\/status' \|\| url\.pathname === '\/api\/status\/'/)
-  assert.match(router, /dispatchSurface\(request, url, env, ctx, '\/api\/status\/'\)/)
+  assert.match(router, /const STATUS_HOST = 'status\.otya\.site'/)
+  assert.match(router, /if \(host === STATUS_HOST\)/)
+  assert.match(router, /redirectToHost\(url, APP_HOST, canonicalPath, 308\)/)
+  assert.match(router, /url\.pathname === '\/status' \|\| url\.pathname === '\/status\/'/)
+  assert.match(router, /dispatchSurface\(request, url, env, ctx, '\/status\/'\)/)
   assert.match(read('next.config.mjs'), /trailingSlash: true/)
 })
 
