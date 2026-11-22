@@ -591,7 +591,7 @@ jobs:
           check "https://otya.site/api/omy-play/latest" "^(200|401)$"
           check "https://api.otya.site/api/opoint/v1/products" "^401$"
           check "https://otya.site/api/security/turnstile/config" "^200$"
-          check https://otya.site/webhooks/ '^405
+          check "https://otya.site/webhooks/" "^405$"
 
           curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 "https://otya.site/.well-known/security.txt" --output /tmp/otya-security.txt
           grep -Fxq "Contact: mailto:support@otya.site" /tmp/otya-security.txt
@@ -608,20 +608,3 @@ jobs:
           turnstile_config="$(curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 "https://otya.site/api/security/turnstile/config")"
           printf '%s' "$turnstile_config" | jq -e '.turnstile == true and (.siteKey | type == "string" and length > 0)' >/dev/null
           echo "Core public trust surfaces are healthy and privacy-bounded; Opoint and Turnstile are verified."
-
-
-          curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 "https://otya.site/.well-known/security.txt" --output /tmp/otya-security.txt
-          grep -Fxq "Contact: mailto:support@otya.site" /tmp/otya-security.txt
-          grep -Fxq "Canonical: https://otya.site/.well-known/security.txt" /tmp/otya-security.txt
-
-          curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 "https://status.otya.site/api/status" --output /tmp/otya-status.json
-          jq -e '
-            (.status == "operational" or .status == "degraded") and
-            (.checkedAt | type == "string" and length > 0) and
-            ((.components | keys | sort) == ["O", "accounts", "website"]) and
-            all(.components[]; . == "operational" or . == "degraded")
-          ' /tmp/otya-status.json >/dev/null
-
-          turnstile_config="$(curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 "https://otya.site/api/security/turnstile/config")"
-          printf '%s' "$turnstile_config" | jq -e '.turnstile == true and (.siteKey | type == "string" and length > 0)' >/dev/null
-          echo "Production trust surfaces, protected Opoint route and Turnstile are verified."

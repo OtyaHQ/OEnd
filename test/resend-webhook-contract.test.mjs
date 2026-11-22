@@ -59,7 +59,7 @@ test('future explicit OEnd deploys provision the existing Resend API key without
   assert.match(deploy, /deploy-oend:/)
   assert.match(deploy, /RESEND_API_KEY: \$\{\{ secrets\.RESEND_API_KEY \}\}/)
   assert.match(deploy, /wrangler secret put RESEND_API_KEY/)
-  assert.match(deploy, /check https:\/\/otya\.site\/webhooks\/ '\^405\$'/)
+  assert.ok(deploy.includes('check "https://otya.site/webhooks/" "^405$"'))
   assert.match(deploy, /github\.event_name == 'workflow_dispatch'/)
   assert.match(deploy, /github\.ref == 'refs\/heads\/main'/)
   assert.match(deploy, /CONFIRM.*DEPLOY|test "\$CONFIRM" = 'DEPLOY'/s)
