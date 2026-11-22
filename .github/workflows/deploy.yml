@@ -341,6 +341,17 @@ jobs:
           assert_service OPOINT_API opoint
           assert_service OMY_PLAY_API omy-play
           printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "DB" and .type == "d1" and .database_id == "8639040c-2365-45ea-9e49-8f6228116471")' >/dev/null
+          # Idempotently attach the canonical hostnames to OEnd. Cloudflare keeps
+          # the existing hostname and TLS identity while the origin Worker changes.
+          for hostname in otya.site www.otya.site docs.otya.site status.otya.site space.otya.site api.otya.site; do
+            payload="$(jq -nc --arg hostname "$hostname" '{hostname:$hostname,service:"oend",enabled:true,previews_enabled:false,override_existing_origin:true}')"
+            attached="$(curl --fail --silent --show-error -X PUT \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data "$payload" "$base/workers/domains")"
+            printf '%s' "$attached" | jq -e --arg hostname "$hostname" \
+              '.success == true and .result.hostname == $hostname and .result.service == "oend" and .result.enabled == true' >/dev/null
+          done
           domains="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/workers/domains")"
           for hostname in otya.site www.otya.site docs.otya.site status.otya.site space.otya.site api.otya.site; do
             printf '%s' "$domains" | jq -e --arg hostname "$hostname"               'any(.result[]; .hostname == $hostname and .service == "oend" and .enabled == true)' >/dev/null
