@@ -52,7 +52,7 @@ export function buildBackupObjectKey(databaseName, dateUtc, instanceId) {
   if (typeof databaseName !== "string" || !/^[a-z0-9-]+$/.test(databaseName)) {
     throw new TypeError("databaseName must be a lowercase database identifier");
   }
-  if (typeof dateUtc !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(dateUtc)) {
+  if (typeof dateUtc !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateUtc)) {
     throw new TypeError("dateUtc must use YYYY-MM-DD");
   }
   if (typeof instanceId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(instanceId)) {
