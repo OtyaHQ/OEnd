@@ -91,11 +91,13 @@ test('support reply requires a valid Message-ID and uses the restricted OID rout
   assert.equal(calls.length, 1)
 })
 
-test('O worker mail implementation contains no direct Resend credential or HTTP endpoint', () => {
+test('O worker email operations have no direct Resend credentials or HTTP endpoint', () => {
   const ownerActions = readFileSync(new URL('../src/owner-actions.mjs', import.meta.url), 'utf8')
   const supportEmail = readFileSync(new URL('../src/support-email.mjs', import.meta.url), 'utf8')
   const mailClient = readFileSync(new URL('../src/oid-mail-client.mjs', import.meta.url), 'utf8')
-  assert.doesNotMatch(ownerActions, /RESEND_API_KEY|api\\.resend\\.com/)
-  assert.doesNotMatch(supportEmail, /RESEND_API_KEY|api\\.resend\\.com/)
-  assert.match(mailClient, /env\\.AUTH\\.fetch/)
+  assert.equal(ownerActions.includes('RESEND_API_KEY'), false)
+  assert.equal(ownerActions.includes('https://api.resend.com'), false)
+  assert.equal(supportEmail.includes('RESEND_API_KEY'), false)
+  assert.equal(supportEmail.includes('https://api.resend.com'), false)
+  assert.ok(mailClient.includes('env.AUTH.fetch'))
 })
