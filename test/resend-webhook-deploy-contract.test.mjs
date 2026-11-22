@@ -15,9 +15,10 @@ test('production deploy provisions the OEnd-to-OID webhook token only in Cloudfl
   assert.doesNotMatch(deploy, /echo .*\$token|echo .*\$payload/)
 })
 
-test('OID deployment verifies the secret-store binding after deployment', () => {
+test('OID and OEnd deployments verify the secret-store binding after deployment', () => {
   assert.match(deploy, /name == "RESEND_WEBHOOK_SERVICE_TOKEN" and \.type == "secrets_store_secret"/)
   assert.match(deploy, /secret_name == "RESEND_WEBHOOK_SERVICE_TOKEN"/)
+  assert.match(deploy, /assert_service AUTH oid[\\s\\S]*?\.name == "RESEND_WEBHOOK_SERVICE_TOKEN"/)
 })
 
 test('new webhook verification remains disabled until signed-delivery cutover is proven', () => {
