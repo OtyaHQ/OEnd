@@ -11,13 +11,15 @@ test('production deployment verifies Turnstile remains usable after Cloudflare p
   assert.match(deploy,/TURNSTILE_SECRET_KEY/)
 })
 test('OEnd deploy verifies public security disclosure and sanitized live status', () => {
-  assert.match(deploy,/name: Verify core trust surfaces/)
+  assert.match(deploy,/name: Verify core trust surfaces and Smoke-test OTYA public surfaces/)
   assert.match(deploy,/needs\.plan-deploy\.outputs\.any_runtime == 'true'/)
   assert.match(deploy,/https:\/\/otya\.site\/\.well-known\/security\.txt/)
   assert.match(deploy,/Contact: mailto:support@otya\.site/)
   assert.match(deploy,/https:\/\/status\.otya\.site\/api\/status/)
-  assert.match(deploy,/components \\| keys \\| sort/)
+  assert.ok(deploy.includes('((.components | keys | sort) == ["O", "accounts", "website"])'))
   assert.ok(deploy.includes('all(.components[]; . == "operational" or . == "degraded")'))
+  assert.ok(deploy.includes('https://otya.site/.well-known/security.txt'))
+  assert.ok(deploy.includes('Contact: mailto:support@otya.site'))
   assert.match(deploy,/Core public trust surfaces are healthy and privacy-bounded/)
 })
 test('production verification stays tied to an explicitly authorized runtime deploy', () => {

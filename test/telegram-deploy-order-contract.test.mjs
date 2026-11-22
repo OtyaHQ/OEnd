@@ -26,5 +26,5 @@ test('Telegram Sign-In deep smoke stays manual while canonical deploy performs l
   assert.doesNotMatch(telegramSmoke, /grep -q 'authorization_url'/)
 
   assert.match(deploy, /verify-production:/)
-  assert.match(deploy, /Smoke-test OTYA public surfaces/)
+  assert.match(deploy, /Verify core trust surfaces and Smoke-test OTYA public surfaces/)
 })

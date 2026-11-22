@@ -23,7 +23,7 @@ test('Account and Google deep smoke is manual and independent of Telegram creden
   // Normal production deploys keep one lightweight built-in verification pass
   // rather than creating separate workflow_run fan-out records.
   assert.match(deploy, /verify-production:/)
-  assert.match(deploy, /Smoke-test OTYA public surfaces/)
+  assert.match(deploy, /Verify core trust surfaces and Smoke-test OTYA public surfaces/)
 })
 
 test('Telegram provider deep verification is manual and keeps the production security boundary', () => {
@@ -40,7 +40,7 @@ test('Telegram provider deep verification is manual and keeps the production sec
   assert.doesNotMatch(smoke, /grep -q 'authorization_url'/)
 
   assert.match(deploy, /verify-production:/)
-  assert.match(deploy, /Smoke-test OTYA public surfaces/)
+  assert.match(deploy, /Verify core trust surfaces and Smoke-test OTYA public surfaces/)
 })
 
 test('production auth deployment repairs preserved D1 before deploying the Worker', () => {
