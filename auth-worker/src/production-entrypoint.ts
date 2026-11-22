@@ -4,7 +4,7 @@ import { handleAdminMfa, type AdminMfaEnv } from './admin-mfa'
 import { handleTelegramLogin, type TelegramLoginEnv } from './telegram-login'
 import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
-import { handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
+import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
@@ -595,6 +595,11 @@ async function audited(request: Request, response: Response, env: ProductionEnv)
 }
 
 export default {
+  async scheduled(_controller: ScheduledController, env: ProductionEnv, context: ExecutionContext): Promise<void> {
+    if (!env.AUTH_DB) throw new Error('OID auth database binding is unavailable for OTP quota cleanup')
+    context.waitUntil(cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }))
+  },
+
   async fetch(request: Request, env: ProductionEnv): Promise<Response> {
     const url = new URL(request.url)
 

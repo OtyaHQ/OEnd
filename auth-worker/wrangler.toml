@@ -75,3 +75,8 @@ RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
 # reads the same centralized Secrets Store entry through a purpose-specific
 # local binding so the legacy Login Widget path cannot mistake the binding
 # object for a raw token. No secret value is duplicated in GitHub.
+
+
+[triggers]
+# Remove expired HMAC-only OTP quota windows once per hour.
+crons = ["0 * * * *"]

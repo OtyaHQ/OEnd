@@ -95,6 +95,15 @@ CREATE TABLE IF NOT EXISTS linked_identities (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_linked_identities_user ON linked_identities(user_id, provider);
+
+CREATE TABLE IF NOT EXISTS auth_otp_rate_limits (
+  bucket_key TEXT PRIMARY KEY,
+  window_started_at INTEGER NOT NULL,
+  request_count INTEGER NOT NULL CHECK (request_count > 0),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_auth_otp_rate_limits_window
+  ON auth_otp_rate_limits(window_started_at);
 `.trim()
 
 const USER_COLUMN_DEFS: Record<string, string> = {
@@ -198,6 +207,8 @@ const REQUIRED_SCHEMA_READS = [
    FROM user_products LIMIT 0`,
   `SELECT user_id, provider, provider_subject, provider_username, provider_email, linked_at, last_used_at
    FROM linked_identities LIMIT 0`,
+  `SELECT bucket_key, window_started_at, request_count, updated_at
+   FROM auth_otp_rate_limits LIMIT 0`,
 ] as const
 
 /** Read-only runtime readiness; DDL belongs to deployment repair. */
