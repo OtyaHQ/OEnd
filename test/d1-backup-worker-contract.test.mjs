@@ -104,7 +104,7 @@ test("R2 verification and manifest use the validated Content-Length consistently
   assert.ok(worker.includes("stored.size !== expectedBytes"));
   assert.ok(worker.includes("bytes: expectedBytes"));
   assert.ok(!worker.includes("stored.size !== bytes"));
-  assert.ok(!/^\\s+bytes,$/m.test(worker));
+  assert.ok(!worker.includes("    bytes,"));
 });
 
 test("D1 export polling keeps waiting for non-terminal responses", () => {
