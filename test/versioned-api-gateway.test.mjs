@@ -42,6 +42,8 @@ test('Omy Play paths use the same gateway and preserve JSON bodies', async () =>
   assert.equal(new URL(forwarded.url).pathname, '/omy-play/devices/register')
   assert.deepEqual(await forwarded.json(), { device: 'test' })
   assert.equal(response.headers.get('x-otya-api-version'), '1')
+  assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
 })
 
 test('OID public API is one /v1/auth route group', async () => {
