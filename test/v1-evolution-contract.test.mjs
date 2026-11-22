@@ -27,9 +27,17 @@ test('critical deployment stack is pinned instead of floating across deploys', (
   assert.equal(pkg.overrides.sharp, '0.35.5')
   assert.match(pkg.dependencies.next, /^16\./)
 
-  for (const path of ['package-lock.json', 'auth-worker/package-lock.json', 'ai-worker/package-lock.json']) {
-    const lock = JSON.parse(read(path))
-    assert.equal(lock.packages['node_modules/wrangler'].version, '4.159.0', `${path} must lock Wrangler 4.159.0`)
+  for (const prefix of ['', 'auth-worker/', 'ai-worker/']) {
+    const label = prefix === '' ? 'root' : prefix.slice(0, -1)
+    const manifest = JSON.parse(read(`${prefix}package.json`))
+    const lock = JSON.parse(read(`${prefix}package-lock.json`))
+    const expectedWrangler = manifest.devDependencies?.wrangler
+    assert.equal(typeof expectedWrangler, 'string', `${label} package.json must pin Wrangler`)
+    assert.equal(
+      lock.packages['node_modules/wrangler'].version,
+      expectedWrangler,
+      `${label} package-lock.json must match its package.json Wrangler pin`,
+    )
   }
 
   for (const path of ['wrangler.toml', 'auth-worker/wrangler.toml']) {
