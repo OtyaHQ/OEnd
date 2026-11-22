@@ -1,18 +1,24 @@
-# Otya ecosystem D1 backups
+# Otya ecosystem production D1 backups
 
-The central workflow backs up all three production D1 databases:
+The central GitHub Actions workflow is configured to back up all five active production D1 databases:
 
-- `otya-store-db` → private R2 bucket `otya-core-backups` (bucket location ENAM).
-- `otya-auth-db` → private R2 bucket `otya-auth-backups` (bucket location WEUR).
-- `otyapoint-db` → private R2 bucket `otyapoint-backups` (bucket location WEUR).
+| Production database | Product/service | Private R2 destination | Bucket location |
+|---|---|---|---|
+| `otya-end-db` | OEnd | `otya-core-backups` | ENAM |
+| `otya-id-db` | OID | `otya-auth-backups` | WEUR |
+| `o-prod-db` | O | `otya-core-backups` | ENAM |
+| `opoint-prod-db` | Opoint | `otyapoint-backups` | WEUR |
+| `omy-play-prod-db` | Omy Play | `otya-core-backups` | ENAM |
 
-The buckets are in the same Cloudflare account and use the default R2 jurisdiction. None has a public `r2.dev` domain or custom domain configured.
+All three R2 buckets have their managed `r2.dev` public endpoint disabled and no custom public hostname. The old legacy database snapshots remain in place; this workflow writes new database-specific object prefixes and does not overwrite or delete them.
 
 ## Workflow behavior
 
-`.github/workflows/backup-core-auth-d1.yml` runs daily at 04:15 UTC and can be manually dispatched from `main`. The script starts a consistent D1 polling export for each database, polls until Cloudflare provides a signed export URL, streams the SQL into a temporary runner file, calculates SHA-256, and emits object keys and checksums. The workflow uploads each dump to the matching private R2 bucket, downloads it again and verifies both checksum and byte count. Temporary SQL files are removed from the GitHub runner.
+`.github/workflows/backup-core-auth-d1.yml` is scheduled daily at 04:15 UTC, runs when its backup source files change, and can also be manually dispatched from `main`.
 
-The OtyaPoint stage clones its public `main` repository, runs the backup safeguards tests, exports the full D1 database with the pinned Wrangler CLI, stores the export in the private Point bucket and verifies read-back SHA-256 and byte count. The workflow does not change database schemas, migrate data, deploy Workers, or delete old backups. It does not expose signed URLs or secrets in logs. Retention is deliberately unlimited until an independent retention and restore policy is approved.
+OEnd, OID and O are exported using pinned Wrangler remote D1 exports from their canonical production configurations. Opoint uses its repository-owned export script and safeguards. Omy Play is exported using its production Wrangler configuration. Every snapshot has a 512 MiB safety limit, a SHA-256 digest and a unique dated R2 object key. The workflow uploads each SQL snapshot to its private R2 bucket, downloads it again, and verifies both the byte count and SHA-256 before reporting success. Temporary SQL files are removed from the GitHub runner.
+
+The workflow does not change database schemas, migrate application data, deploy Workers, or delete previous backups. Retention is deliberately unlimited until a separate retention and recovery policy is approved.
 
 ## Required GitHub Actions credentials
 
@@ -21,6 +27,8 @@ Configure repository secrets in **OtyaEnd → Settings → Secrets and variables
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN`
 
-The API token needs Cloudflare D1 Write for `otya-store-db`, `otya-auth-db` and `otyapoint-db` (D1 export locks the database while it exports), plus Workers R2 Storage Read and Workers R2 Storage Write for `otya-core-backups`, `otya-auth-backups` and `otyapoint-backups`. Scope it to this account and those buckets/databases where supported. Never use an account-global token or place it in Git, a Wrangler variable, logs, or chat.
+The token needs D1 export permission for the five production databases and R2 object read/write permission for the three destination buckets. Scope it to the Otya Cloudflare account and the specific D1 databases and buckets where Cloudflare supports resource-level scope. Avoid account-global tokens and never put credentials in Git, Worker variables, logs, or chat.
 
-The first scheduled/manual run is the acceptance step. A workflow file and empty R2 buckets do not prove that backups have succeeded. After a green run, perform a separate restore drill into disposable D1 databases and verify the migration ledger, tables, and application invariants before treating the backups as restore-certified.
+## Recovery acceptance
+
+A successful upload/read-back proves that a snapshot was stored intact; it does not yet certify that the application can be restored. A separate restore drill must import snapshots into disposable D1 databases, validate migration ledgers and key application invariants, and document recovery time and rollback steps before backups are called restore-certified.

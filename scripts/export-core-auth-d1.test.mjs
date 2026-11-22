@@ -14,7 +14,7 @@ async function withTempDir(fn) {
   try { await fn(dir); } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
-test("exports both databases using the official remote Wrangler D1 command", async () => {
+test("exports the three Otya-owned production databases using remote Wrangler D1", async () => {
   await withTempDir(async backupDir => {
     const calls = [];
     const result = await exportDatabases({
@@ -25,20 +25,25 @@ test("exports both databases using the official remote Wrangler D1 command", asy
         await writeFile(output, sql, { flag: "wx" });
       },
     });
-    assert.equal(result.length, 2);
-    assert.deepEqual(result.map(x => x.key), ["store", "auth"]);
-    assert.equal(result[0].bucket, "otya-core-backups");
-    assert.equal(result[1].bucket, "otya-auth-backups");
+    assert.equal(result.length, 3);
+    assert.deepEqual(result.map(x => x.key), ["end", "oid", "ai"]);
+    assert.deepEqual(result.map(x => x.database), ["otya-end-db", "otya-id-db", "o-prod-db"]);
+    assert.deepEqual(result.map(x => x.bucket), ["otya-core-backups", "otya-auth-backups", "otya-core-backups"]);
     assert.equal(result[0].bytes, Buffer.byteLength(sql));
     assert.equal(await readFile(result[1].filePath, "utf8"), sql);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
     assert.equal(calls[0].command, "npx");
     assert.ok(calls[0].args.includes("d1"));
     assert.ok(calls[0].args.includes("export"));
     assert.ok(calls[0].args.includes("--remote"));
     assert.equal(calls[0].options.env.CLOUDFLARE_API_TOKEN, apiToken);
     assert.equal(calls[0].args.includes(apiToken), false);
+    assert.equal(calls[0].args[4], "otya-end-db");
+    assert.equal(calls[0].args[calls[0].args.indexOf("--config") + 1], "wrangler.toml");
+    assert.equal(calls[1].args[4], "otya-id-db");
     assert.equal(calls[1].args[calls[1].args.indexOf("--config") + 1], "auth-worker/wrangler.toml");
+    assert.equal(calls[2].args[4], "o-prod-db");
+    assert.equal(calls[2].args[calls[2].args.indexOf("--config") + 1], "ai-worker/wrangler.toml");
   });
 });
 
@@ -78,7 +83,8 @@ test("rejects oversized exports and removes the unsafe temporary file", async ()
 
 test("database targets remain explicit and point to canonical Cloudflare configs", () => {
   assert.deepEqual(DATABASE_TARGETS.map(x => [x.name, x.config]), [
-    ["otya-store-db", "wrangler.toml"],
-    ["otya-auth-db", "auth-worker/wrangler.toml"],
+    ["otya-end-db", "wrangler.toml"],
+    ["otya-id-db", "auth-worker/wrangler.toml"],
+    ["o-prod-db", "ai-worker/wrangler.toml"],
   ]);
 });

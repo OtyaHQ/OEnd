@@ -9,8 +9,9 @@ const execFileAsync = promisify(execFile);
 const MAX_BACKUP_BYTES = 512 * 1024 * 1024;
 
 export const DATABASE_TARGETS = Object.freeze([
-  { key: "store", name: "otya-store-db", config: "wrangler.toml", bucket: "otya-core-backups" },
-  { key: "auth", name: "otya-auth-db", config: "auth-worker/wrangler.toml", bucket: "otya-auth-backups" },
+  { key: "end", name: "otya-end-db", config: "wrangler.toml", bucket: "otya-core-backups" },
+  { key: "oid", name: "otya-id-db", config: "auth-worker/wrangler.toml", bucket: "otya-auth-backups" },
+  { key: "ai", name: "o-prod-db", config: "ai-worker/wrangler.toml", bucket: "otya-core-backups" },
 ]);
 
 function requireText(value, name) {
