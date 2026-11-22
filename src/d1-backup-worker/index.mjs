@@ -104,7 +104,7 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
   }
 
   const contentLength = response.headers.get("content-length") || "";
-  if (!/^\\d+$/.test(contentLength)) {
+  if (!/^\d+$/.test(contentLength)) {
     throw new Error(`D1 export omitted a valid Content-Length for ${target.name}; refusing an unbounded R2 stream.`);
   }
 
