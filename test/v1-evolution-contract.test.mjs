@@ -17,19 +17,23 @@ test('critical deployment stack is pinned instead of floating across deploys', (
   assert.equal(pkg.dependencies.next, '16.4.6')
   assert.equal(pkg.dependencies.react, '19.3.1')
   assert.equal(pkg.dependencies['react-dom'], '19.3.1')
-  assert.equal(pkg.devDependencies['@opennextjs/cloudflare'], '1.20.16')
-  assert.equal(pkg.devDependencies['eslint-config-next'], '16.4.5')
-  assert.equal(pkg.devDependencies.eslint, '10.14.0')
-  assert.equal(pkg.devDependencies.wrangler, '4.159.0')
+  assert.equal(pkg.devDependencies['@opennextjs/cloudflare'], '1.20.17')
+  assert.equal(pkg.devDependencies['eslint-config-next'], '16.4.6')
+  assert.equal(pkg.devDependencies.eslint, '10.15.0')
+  assert.equal(pkg.devDependencies.wrangler, '4.165.0')
   assert.equal(pkg.devDependencies.typescript, '5.9.3')
-  assert.equal(pkg.devDependencies.postcss, '8.5.25')
-  assert.equal(pkg.overrides.postcss, '8.5.25')
+  assert.equal(pkg.devDependencies.postcss, '8.5.33')
+  assert.equal(pkg.overrides.postcss, '8.5.33')
   assert.equal(pkg.overrides.sharp, '0.35.5')
   assert.match(pkg.dependencies.next, /^16\./)
 
-  for (const path of ['package-lock.json', 'auth-worker/package-lock.json', 'ai-worker/package-lock.json']) {
+  for (const [path, version] of Object.entries({
+    'package-lock.json': '4.165.0',
+    'auth-worker/package-lock.json': '4.159.0',
+    'ai-worker/package-lock.json': '4.159.0',
+  })) {
     const lock = JSON.parse(read(path))
-    assert.equal(lock.packages['node_modules/wrangler'].version, '4.159.0', `${path} must lock Wrangler 4.159.0`)
+    assert.equal(lock.packages['node_modules/wrangler'].version, version, `${path} must lock Wrangler ${version}`)
   }
 
   for (const path of ['wrangler.toml', 'auth-worker/wrangler.toml']) {
