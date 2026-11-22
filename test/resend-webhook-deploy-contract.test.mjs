@@ -16,9 +16,11 @@ test('production deploy provisions the OEnd-to-OID webhook token only in Cloudfl
 })
 
 test('OID and OEnd deployments verify the secret-store binding after deployment', () => {
-  assert.match(deploy, /name == "RESEND_WEBHOOK_SERVICE_TOKEN" and \.type == "secrets_store_secret"/)
+  const bindingAssertion = 'name == "RESEND_WEBHOOK_SERVICE_TOKEN" and .type == "secrets_store_secret"'
+  assert.equal(deploy.split(bindingAssertion).length - 1, 2, 'OID and OEnd must both verify the dedicated binding')
   assert.match(deploy, /secret_name == "RESEND_WEBHOOK_SERVICE_TOKEN"/)
-  assert.match(deploy, /assert_service AUTH oid[\\s\\S]*?\.name == "RESEND_WEBHOOK_SERVICE_TOKEN"/)
+  assert.ok(deploy.includes('assert_service AUTH oid'))
+  assert.ok(deploy.includes('assert_service OMY_PLAY_API omy-play'))
 })
 
 test('new webhook verification remains disabled until signed-delivery cutover is proven', () => {
