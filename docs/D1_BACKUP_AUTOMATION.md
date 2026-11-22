@@ -34,8 +34,8 @@ The R2 HEAD size and ETag verification confirms that the object metadata matches
 
 ## Safe cutover sequence
 
-1. Create a dedicated Cloudflare API token with D1 Edit scoped to the seven production D1 databases only.
-2. Add it directly to the existing account Secrets Store as D1_BACKUP_API_TOKEN with Workers scope. Do not send the token through ChatGPT or GitHub.
+1. Obtain explicit acceptance for the account-wide D1 Edit scope. Cloudflare API tokens do not support per-D1-database resource scoping.
+2. Add the dedicated token directly to the existing account Secrets Store as D1_BACKUP_API_TOKEN with Workers scope. Bind it only to the private backup Worker. Do not send the token through ChatGPT or GitHub.
 3. After PR #351 passes review and is merged, deploy the private backup Worker with npx wrangler deploy --config wrangler.d1-backup.toml. The first deployment intentionally creates no recurring schedule.
 4. Trigger seven manual Workflow instances, one for each database, passing a databaseName payload. Confirm seven SQL objects and seven manifests exist in their intended private R2 buckets, then inspect per-database sizes and ETags.
 5. Only after all seven manual runs pass, add the seven staggered cron schedules below to the Wrangler configuration and deploy that config. Keep the GitHub Actions fallback until the scheduled backend runs are verified; then remove its export job and schedule while retaining source validation and tests in GitHub.
