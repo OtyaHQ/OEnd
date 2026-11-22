@@ -45,6 +45,7 @@ test('Otya Account web sign-in offers passwordless email codes and keeps existin
   const signIn = read('src/app/sign-in/page.tsx')
   const proxy = read('src/app/api/account-session/[...path]/route.ts')
   assert.match(signIn, /Email me a sign-in code/)
+  assert.match(signIn, /disabled=\{mode === 'twofactor' \|\| mode === 'reset' \|\| mode === 'verify' \|\| mode === 'email-otp'\}/)
   assert.match(signIn, /authFetch\('login\/otp\/request'/)
   assert.match(signIn, /authFetch\('login\/otp\/verify'/)
   assert.match(signIn, /totp_code: secondFactor\.trim\(\)/)
