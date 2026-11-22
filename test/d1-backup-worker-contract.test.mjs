@@ -41,7 +41,7 @@ test("backup object keys are unique, scoped and reject unsafe input", () => {
 test("the Worker streams D1 exports to private R2 and verifies stored size and ETag", () => {
   assert.ok(worker.includes('output_format: "polling"'));
   assert.ok(worker.includes("current_bookmark: bookmark"));
-  assert.ok(worker.includes("dump_options: { compatibility: \"d1\" }"));
+  assert.ok(worker.includes('dump_options: { compatibility: "d1" }'));
   assert.ok(worker.includes("bucket.put(objectKey"));
   assert.ok(worker.includes("bucket.head(objectKey)"));
   assert.ok(worker.includes("stored.etag !== uploaded.etag"));
@@ -59,7 +59,8 @@ test("the backup Worker is private and keeps its API token in Cloudflare Secrets
     assert.ok(config.includes(`bucket_name = "${bucket}"`));
   }
   assert.ok(config.includes('class_name = "OtyaD1BackupWorkflow"'));
-  assert.ok(!/^\\s*schedules\\s*=/.test(config.split("\\n").filter(line => !line.trim().startsWith("#")).join("\\n")));
+  const activeConfigLines = config.split("\n").filter(line => !line.trim().startsWith("#"));
+  assert.equal(activeConfigLines.filter(line => line.trim().startsWith("schedules")).length, 0);
 });
 
 test("the GitHub scheduled backup remains a rollback until backend acceptance passes", () => {
