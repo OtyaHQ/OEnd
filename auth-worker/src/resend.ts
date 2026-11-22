@@ -14,6 +14,8 @@ export interface ResendEmail {
   headers?: Record<string, string>
   /** Provider tags for operational classification; never used for recipient authorization. */
   tags?: Array<{ name: string; value: string }>
+  /** Force plain HTML/text rendering rather than matching an account-notice template. */
+  skipTemplate?: boolean
 }
 
 interface ResendResponse { id?: string; message?: string; name?: string; statusCode?: number }
@@ -98,7 +100,7 @@ function fallbackPayload(email:ResendEmail):Record<string,unknown>{return{from:e
 
 export async function sendResendEmail(apiKey:string|undefined,email:ResendEmail):Promise<string>{
   if(!apiKey)throw new Error('RESEND_API_KEY is not configured')
-  const template=selectTemplate(email)
+  const template=email.skipTemplate ? null : selectTemplate(email)
   if (template) {
     try {
       const data = await postEmail(apiKey, {
