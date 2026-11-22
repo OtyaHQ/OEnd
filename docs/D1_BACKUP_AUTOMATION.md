@@ -1,53 +1,67 @@
-# Otya ecosystem production D1 backups
+# Otya ecosystem production D1 recovery and backups
 
-## Current state and coverage
+## Recovery layers and current status
 
-The GitHub Actions backup workflow at .github/workflows/backup-core-auth-d1.yml remains active as a fallback while the new backend Workflow is introduced. Do not disable that fallback until the backend Worker has been deployed and a complete manual execution has been verified for all seven targets.
+Otya uses two recovery layers because D1 Time Travel and an exported SQL archive solve different problems.
 
-The Cloudflare account contains seven production D1 databases. The backup inventory includes the five canonical databases and both legacy databases because legacy Workers and their data have not yet been formally retired or reconciled.
+1. **Native D1 Time Travel** is Cloudflare-managed point-in-time recovery. It is always enabled for databases on the production storage subsystem. Cloudflare Free supports restores up to 7 days; Workers Paid supports up to 30 days. It is the first-line rollback mechanism for accidental writes and failed migrations.
+2. **R2 bookmark manifests** are small, private metadata records containing a verified D1 bookmark and an expiry estimate. They locate a restore point and retain evidence outside the database. They are not copies of the SQL data and do not extend Cloudflare's Time Travel retention.
+3. **Full SQL exports into private R2** provide portable, longer-term data archives. The D1 export REST API requires account-scoped D1 Write permission because it locks the database while the export runs. This permission cannot be restricted to individual database IDs through Cloudflare API-token resource policies.
 
-| Production database | Product/service | Private R2 destination | Daily UTC start |
-|---|---|---|---|
-| otya-end-db | OEnd | otya-core-backups | 04:15 |
-| otya-id-db | OID | otya-auth-backups | 04:25 |
-| o-prod-db | O | otya-core-backups | 04:35 |
-| opoint-prod-db | Opoint | otyapoint-backups | 04:45 |
-| omy-play-prod-db | Omy Play | otya-core-backups | 04:55 |
-| otya-store-db | Legacy Otya Core | otya-core-backups | 05:05 |
-| otya-auth-db | Legacy Otya Auth | otya-auth-backups | 05:15 |
+All five canonical and both legacy production databases report `version: production`; they use Time Travel, not the legacy alpha-only `D1Database.dump()` API or snapshot backup commands. A read-only Cloudflare bookmark request was successfully verified for all seven databases on 23 November 2026. The current account is on Workers Free, so the native restore window is 7 days.
 
-The starts are intentionally staggered at ten-minute intervals. Each scheduled Workflow instance backs up exactly one D1 database. This avoids the 50-subrequest Free-plan ceiling that a single multi-database instance could exceed. Each instance permits at most 40 status polls; including start, final signed-URL lookup and SQL download, the expected ceiling is 43 external requests for that backup. Polling steps are configured without automatic retries so a failed request cannot silently exceed the planned subrequest budget; the next scheduled run or a controlled manual retry can recover it.
+| Production database | Product/service | D1 binding in private backup Worker | Private R2 destination | Daily UTC start |
+|---|---|---|---|---|
+| otya-end-db | OEnd | OEND_DB | otya-core-backups | 04:15 |
+| otya-id-db | OID | OID_DB | otya-auth-backups | 04:25 |
+| o-prod-db | O | O_DB | otya-core-backups | 04:35 |
+| opoint-prod-db | Opoint | OPOINT_DB | otyapoint-backups | 04:45 |
+| omy-play-prod-db | Omy Play | OMY_PLAY_DB | otya-core-backups | 04:55 |
+| otya-store-db | Legacy Otya Core | LEGACY_CORE_DB | otya-core-backups | 05:05 |
+| otya-auth-db | Legacy Otya Auth | LEGACY_AUTH_DB | otya-auth-backups | 05:15 |
 
-The three backup R2 buckets are private. Their public r2.dev endpoints are disabled, and they have no public custom hostnames. The new unique object-key scheme does not overwrite or delete existing snapshots.
+The three private R2 buckets exist in the account: `otya-core-backups`, `otya-auth-backups`, and `otyapoint-backups`. They are the intended destination for bookmark manifests and any future full SQL exports. The backup Worker has no public route and uses native D1/R2 bindings.
 
-## Backend-owned architecture
+## Bookmark-only mode (no D1 API token required)
 
-The dedicated Worker configuration is wrangler.d1-backup.toml. It deploys a private Cloudflare Workflow named otya-d1-backup. The Worker has no public route, has workers_dev = false, and will use Workflow schedules rather than account Cron Triggers. Automatic schedules are intentionally absent from the initial deployment so all seven database targets can be verified manually before scheduled cutover.
+When `D1_BACKUP_API_TOKEN` is not bound, the private Workflow:
 
-The D1 export API token is read at runtime from the existing Cloudflare account Secrets Store through the D1_BACKUP_API_TOKEN binding. The token value must never be committed to source, placed in Wrangler vars, stored in GitHub Actions, written to logs, or pasted into chat. The account ID is non-secret configuration metadata.
+1. Resolves exactly one database target.
+2. Starts a D1 Sessions API session with `first-primary`.
+3. Executes a read-only `SELECT 1` to obtain the current database bookmark through `session.getBookmark()`.
+4. Writes a JSON manifest with the bookmark, capture time, recovery window, expiry estimate, database identity, and restore command to the appropriate private R2 bucket.
+5. Verifies the uploaded manifest's stored size and ETag with R2 `head()`, then reads the object back and compares its exact text and SHA-256 digest. The digest certifies the bookmark-manifest file only; it is not a digest or backup of the D1 database contents.
 
-Create a dedicated Cloudflare API token with D1 Write on the Otya Cloudflare account. Important scope limitation: Cloudflare API-token policies support User, Account and Zone resources, but not individual D1 database resources. D1 Write is therefore account-wide and can affect every D1 database in this account; it cannot truthfully be restricted to these seven database IDs. Treat this as a privileged credential and do not create it unless the account owner explicitly accepts that scope. Keep it separate from the Worker deployment token. R2 permissions are not required on this API token because the Worker receives access to the three private R2 buckets through native bucket bindings. Add the D1 token directly to the existing default_secrets_store as D1_BACKUP_API_TOKEN with Workers scope, and bind it only to the private otya-d1-backup Worker. Do not add it to GitHub, Wrangler vars, or any other Worker.
+This mode does not change database rows, create a SQL export, or bypass D1 permissions. The bookmark identifies a Cloudflare-managed Time Travel state; the data remains under Cloudflare's D1 retention policy. The manifest is explicitly marked `restoreCertified: false` until an isolated restore rehearsal passes.
 
-For each database, the Workflow starts a D1-compatible export, polls by its Time Travel bookmark, obtains a fresh signed SQL download URL, requires a valid Content-Length, and streams the SQL into the correct private R2 bucket through FixedLengthStream. This is required because R2 rejects generic TransformStream bodies with unknown length. The stream is checked against its declared byte count and the 512 MiB per-database maximum without buffering the full SQL dump in memory. The Worker then checks stored byte count and R2 ETag with a read-after-write head() call and writes a JSON manifest with the database, bookmark, object key, byte count and verification type.
+On the current Free plan, the manifest records a 7-day recovery window. When the account moves to Workers Paid, update `TIME_TRAVEL_RETENTION_DAYS` to `30` only after the account plan is actually upgraded and the live D1 limit is rechecked.
 
-The R2 HEAD size and ETag verification confirms that the object metadata matches the upload result. It is not a SHA-256 content digest and does not certify that the database can be restored. The manifest therefore explicitly records restoreCertified: false. A separate isolated restore drill remains mandatory before backups can be called restore-certified.
+## Full SQL export mode (longer-term archive)
 
-## Safe cutover sequence
+When a dedicated `D1_BACKUP_API_TOKEN` Secrets Store binding is added, the same Workflow switches to the existing full SQL export path:
 
-1. Obtain explicit acceptance for the account-wide D1 Write scope. Cloudflare API tokens do not support per-D1-database resource scoping.
-2. Add the dedicated token directly to the existing account Secrets Store as D1_BACKUP_API_TOKEN with Workers scope. Bind it only to the private backup Worker. Do not send the token through ChatGPT or GitHub.
-3. After PR #351 passes review and is merged, deploy the private backup Worker with npx wrangler deploy --config wrangler.d1-backup.toml. The first deployment intentionally creates no recurring schedule.
-4. Trigger seven manual Workflow instances, one for each database, passing a databaseName payload. Confirm seven SQL objects and seven manifests exist in their intended private R2 buckets, then inspect per-database sizes and ETags.
-5. Only after all seven manual runs pass, add the seven staggered cron schedules below to the Wrangler configuration and deploy that config. Keep the GitHub Actions fallback until the scheduled backend runs are verified; then remove its export job and schedule while retaining source validation and tests in GitHub.
-6. Perform a separate restore rehearsal into disposable D1 databases. Validate migration ledgers and critical application invariants, then document recovery time and rollback steps.
+- starts a D1-compatible export;
+- polls by the export bookmark;
+- obtains a fresh signed download URL only after completion;
+- requires numeric Content-Length and enforces the 512 MiB database limit;
+- streams without buffering the full SQL dump in memory, using `FixedLengthStream`;
+- uploads to private R2 and verifies stored size and ETag;
+- writes a manifest with `restoreCertified: false`.
 
-The recurring schedules to add after manual acceptance are:
-- 04:15 UTC — OEnd
-- 04:25 UTC — OID
-- 04:35 UTC — O
-- 04:45 UTC — Opoint
-- 04:55 UTC — Omy Play
-- 05:05 UTC — Legacy Otya Core
-- 05:15 UTC — Legacy Otya Auth
+Cloudflare's D1 export endpoint requires D1 Write, not D1 Read, because export locks the database while it completes. The permission group is account-wide and Cloudflare does not support scoping it to individual D1 database IDs. The connected API-token management path reports both D1 Read and D1 Write as non-selectable, so this programme does not create or reuse a broad token. No `D1_BACKUP_API_TOKEN` has been created or stored.
 
-The old GitHub Actions backup must remain a fallback until all seven manual backend runs succeed. Legacy D1 databases and their backup objects must not be deleted until their Workers are retired, data authority and webhook/event drift are reconciled, and a successful restore rehearsal is recorded.
+Do not add a token to GitHub Actions, Wrangler vars, a public Worker, or this repository. If Cloudflare exposes an approved token-provisioning path to the account owner, create a dedicated D1 Write token with a defined expiry, place it directly in the existing Workers-scoped Secrets Store, and bind it only to this private backup Worker. Keep it separate from the Worker deployment identity.
+
+## Workflow schedule and cutover
+
+The private Worker uses a Cloudflare Workflow. Workflow-binding schedules support up to 100 cron expressions per account and do not consume the separate Worker Cron Trigger slots. The seven staggered UTC times above remain the intended daily cadence.
+
+Schedules are intentionally absent from the initial configuration. First deploy the private Worker with the seven D1 bindings and three R2 bindings, manually capture one bookmark manifest for each database, inspect the R2 objects, and verify every manifest identifies the correct database and bookmark. Then add the seven staggered schedules in the Workflow binding, deploy the config, and verify one successful instance for every target.
+
+Keep the GitHub Actions SQL-export fallback unchanged until the full SQL export path is separately operational. The GitHub workflow may continue to fail its explicit credential preflight when its missing export token is absent; that must not be reported as a successful SQL backup. The bookmark-only path is a distinct recovery layer.
+
+## Restore and retirement safety
+
+To restore a database while its Time Travel bookmark remains within retention, review the manifest and use the documented `wrangler d1 time-travel restore <database> --bookmark=<bookmark>` procedure. A restore is destructive and overwrites the live database in place. Never run it against production as a test. Rehearse first with a disposable target database, validate the migration ledger and critical application invariants, and record recovery time.
+
+Keep all seven databases in coverage while legacy Workers still exist. Do not delete legacy databases, queues, R2 objects, secrets, or Workers until inbound routes, service bindings, scheduled tasks, consumers, and webhook-ledger drift are reconciled and a successful restore rehearsal is recorded.

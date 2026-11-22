@@ -79,15 +79,20 @@ test("the Worker streams D1 exports to private R2 and verifies stored size and E
   assert.ok(worker.includes("restoreCertified: false"));
 });
 
-test("the backup Worker is private and keeps its API token in Cloudflare Secrets Store", () => {
+test("the backup Worker is private and supports native Time Travel without D1 Write credentials", () => {
   assert.ok(config.includes('name = "otya-d1-backup"'));
   assert.ok(config.includes("workers_dev = false"));
   assert.ok(!config.includes("[[routes]]"));
   assert.ok(!config.includes("[triggers]"));
-  assert.ok(config.includes('binding = "D1_BACKUP_API_TOKEN"'));
-  assert.ok(config.includes('store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"'));
+  assert.equal(config.includes('binding = "D1_BACKUP_API_TOKEN"'), false, "bookmark-only mode must not require D1 Write");
+  for (const binding of ["OEND_DB", "OID_DB", "O_DB", "OPOINT_DB", "OMY_PLAY_DB", "LEGACY_CORE_DB", "LEGACY_AUTH_DB"]) {
+    assert.ok(config.includes('binding = "' + binding + '"'));
+  }
+  assert.ok(config.includes('TIME_TRAVEL_RETENTION_DAYS = "7"'));
+  assert.ok(worker.includes("captureTimeTravelBookmark"));
+  assert.ok(worker.includes("if (!apiToken)"));
   for (const bucket of ["otya-core-backups", "otya-auth-backups", "otyapoint-backups"]) {
-    assert.ok(config.includes(`bucket_name = "${bucket}"`));
+    assert.ok(config.includes('bucket_name = "' + bucket + '"'));
   }
   assert.ok(config.includes('class_name = "OtyaD1BackupWorkflow"'));
   const activeConfigLines = config.split("\n").filter(line => !line.trim().startsWith("#"));

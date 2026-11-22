@@ -1,4 +1,5 @@
 import { WorkflowEntrypoint } from "cloudflare:workers";
+import { captureTimeTravelBookmark } from "./time-travel.mjs";
 import {
   MAX_BACKUP_BYTES,
   buildBackupObjectKey,
@@ -174,13 +175,25 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
 export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
   async run(event, step) {
     const accountId = this.env.CLOUDFLARE_ACCOUNT_ID;
-    const apiToken = await this.env.D1_BACKUP_API_TOKEN.get();
+    const tokenBinding = this.env.D1_BACKUP_API_TOKEN;
+    let apiToken = null;
 
-    if (typeof accountId !== "string" || !accountId.trim()) {
-      throw new Error("CLOUDFLARE_ACCOUNT_ID is not configured.");
+    // A D1 Write token is optional. Without one, the Workflow captures a
+    // D1 Sessions API bookmark and stores a recovery manifest in private R2.
+    // Add the Secrets Store binding only when a dedicated D1 Write token has
+    // been safely provisioned for the full SQL export tier.
+    if (tokenBinding !== undefined) {
+      if (!tokenBinding || typeof tokenBinding.get !== "function") {
+        throw new Error("D1_BACKUP_API_TOKEN binding is invalid.");
+      }
+      apiToken = await tokenBinding.get();
+      if (typeof apiToken !== "string" || !apiToken.trim()) {
+        throw new Error("D1_BACKUP_API_TOKEN is bound but no active token is available.");
+      }
     }
-    if (typeof apiToken !== "string" || !apiToken.trim()) {
-      throw new Error("D1_BACKUP_API_TOKEN is not configured in Cloudflare Secrets Store.");
+
+    if (apiToken && (typeof accountId !== "string" || !accountId.trim())) {
+      throw new Error("CLOUDFLARE_ACCOUNT_ID is not configured for D1 SQL export.");
     }
 
     const target = resolveBackupTarget(event);
@@ -213,48 +226,65 @@ export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
     const failures = [];
 
     try {
-      const endpoint = exportEndpoint(accountId.trim(), target.id);
-      const started = await step.do(`start export ${target.name}`, NO_RETRY, async () => {
-        const result = await postExport({
-          endpoint,
-          apiToken,
-          databaseName: target.name,
-          body: {
-            output_format: "polling",
-            dump_options: { compatibility: "d1" },
-          },
-        });
-        if (typeof result.at_bookmark !== "string" || !result.at_bookmark) {
-          throw new Error(`D1 export did not return a bookmark for ${target.name}.`);
-        }
-        return { bookmark: result.at_bookmark };
-      });
-
-      await waitForExport({
-        endpoint,
-        apiToken,
-        bookmark: started.bookmark,
-        databaseName: target.name,
-        step,
-      });
-
       const bucket = this.env[target.bucketBinding];
       if (!bucket || typeof bucket.put !== "function" || typeof bucket.head !== "function") {
-        throw new Error(`Backup bucket binding ${target.bucketBinding} is unavailable.`);
+        throw new Error("Backup bucket binding " + target.bucketBinding + " is unavailable.");
       }
 
-      const result = await step.do(`store and verify ${target.name}`, NO_RETRY, () =>
-        uploadAndVerify({
-          target,
-          bucket,
+      if (!apiToken) {
+        const database = this.env[target.databaseBinding];
+        const retentionDays = Number(this.env.TIME_TRAVEL_RETENTION_DAYS || 7);
+        const stepName = "capture Time Travel bookmark " + target.name;
+        const result = await step.do(stepName, NO_RETRY, () =>
+          captureTimeTravelBookmark({
+            target,
+            database,
+            bucket,
+            dateUtc,
+            instanceId,
+            recoveryWindowDays: retentionDays,
+          }),
+        );
+        completed.push(result);
+      } else {
+        const endpoint = exportEndpoint(accountId.trim(), target.id);
+        const started = await step.do("start export " + target.name, NO_RETRY, async () => {
+          const result = await postExport({
+            endpoint,
+            apiToken,
+            databaseName: target.name,
+            body: {
+              output_format: "polling",
+              dump_options: { compatibility: "d1" },
+            },
+          });
+          if (typeof result.at_bookmark !== "string" || !result.at_bookmark) {
+            throw new Error("D1 export did not return a bookmark for " + target.name + ".");
+          }
+          return { bookmark: result.at_bookmark };
+        });
+
+        await waitForExport({
           endpoint,
           apiToken,
           bookmark: started.bookmark,
-          dateUtc,
-          instanceId,
-        }),
-      );
-      completed.push(result);
+          databaseName: target.name,
+          step,
+        });
+
+        const result = await step.do("store and verify " + target.name, NO_RETRY, () =>
+          uploadAndVerify({
+            target,
+            bucket,
+            endpoint,
+            apiToken,
+            bookmark: started.bookmark,
+            dateUtc,
+            instanceId,
+          }),
+        );
+        completed.push({ ...result, backupMode: "SQL_EXPORT_TO_R2" });
+      }
     } catch (error) {
       failures.push({
         database: target.name,
@@ -271,6 +301,7 @@ export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
       workflowInstance: instanceId,
       dateUtc,
       totalDatabases: 1,
+      backupMode: completed[0]?.backupMode ?? (apiToken ? "SQL_EXPORT_TO_R2" : "CLOUDFLARE_D1_TIME_TRAVEL_BOOKMARK"),
       completed,
       failures,
     };
@@ -282,12 +313,13 @@ export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
         completedCount: completed.length,
         failedCount: failures.length,
       }));
-      throw new Error(`D1 backup failed for ${target.name}.`);
+      throw new Error("D1 backup failed for " + target.name + ".");
     }
 
     console.log(JSON.stringify({
       event: "otya_d1_backup_completed",
       workflowInstance: instanceId,
+      backupMode: summary.backupMode,
       databaseCount: completed.length,
       totalBytes: completed.reduce((total, item) => total + item.bytes, 0),
     }));
