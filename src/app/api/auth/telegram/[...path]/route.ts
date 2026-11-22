@@ -8,12 +8,9 @@ export const dynamic = 'force-dynamic'
 const PUBLIC_PREFIX = '/api/auth/telegram/'
 const AUTH_PREFIX = '/auth/telegram/'
 const ACCESS_COOKIE = '__Secure-otya_access'
-const REFRESH_COOKIE = '__Secure-otya_refresh'
 const ADMIN_RETURN_COOKIE = 'otya_admin_return'
 const COOKIE_DOMAIN = '.otya.site'
 const SPACE_URL = 'https://space.otya.site/'
-const ACCESS_MAX_AGE = 15 * 60
-const REFRESH_MAX_AGE = 30 * 24 * 60 * 60
 const ADMIN_RETURN_MAX_AGE = 10 * 60
 
 type AuthService = { fetch(request: Request): Promise<Response> }
@@ -109,15 +106,10 @@ async function forward(request: NextRequest): Promise<Response> {
     const data = contentType.includes('application/json') ? await upstream.clone().json().catch(() => ({})) as Payload : null
 
     if (publicUrl.pathname.endsWith('/miniapp') && data) {
-      if (!upstream.ok) return NextResponse.json(data, { status: upstream.status, headers: { 'Cache-Control': 'no-store' } })
-      if (data.authenticated === true && data.access_token && data.refresh_token) {
-        const response = NextResponse.json(withoutTokens(data), { status: upstream.status })
-        response.cookies.set(ACCESS_COOKIE, data.access_token, cookieOptions(ACCESS_MAX_AGE))
-        response.cookies.set(REFRESH_COOKIE, data.refresh_token, cookieOptions(REFRESH_MAX_AGE))
-        response.headers.set('Cache-Control', 'no-store')
-        return response
-      }
-      return NextResponse.json(withoutTokens(data), { status: upstream.status, headers: { 'Cache-Control': 'no-store' } })
+      return NextResponse.json(withoutTokens(data), {
+        status: upstream.status,
+        headers: { 'Cache-Control': 'no-store' },
+      })
     }
 
     if (publicUrl.pathname.endsWith('/start') && upstream.ok && data) {
@@ -137,18 +129,11 @@ async function forward(request: NextRequest): Promise<Response> {
         response.headers.set('Cache-Control', 'no-store')
         return response
       }
-      if (data.telegram_login === true && data.access_token && data.refresh_token) {
-        const response = NextResponse.redirect(SPACE_URL, 302)
-        response.cookies.set(ACCESS_COOKIE, data.access_token, cookieOptions(ACCESS_MAX_AGE))
-        response.cookies.set(REFRESH_COOKIE, data.refresh_token, cookieOptions(REFRESH_MAX_AGE))
-        response.headers.set('Cache-Control', 'no-store')
-        return response
-      }
     }
     return upstream
   } catch (error) {
     console.error('[telegram-auth-proxy]', (error as Error)?.message)
-    return NextResponse.json({ error: 'Telegram Sign-In is temporarily unavailable', code: 'TELEGRAM_LOGIN_UNAVAILABLE' }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json({ error: 'Telegram account linking is temporarily unavailable', code: 'TELEGRAM_LOGIN_UNAVAILABLE' }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
   }
 }
 
