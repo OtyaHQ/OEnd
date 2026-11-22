@@ -8,8 +8,6 @@ updates:
       time: "05:00"
       timezone: "Africa/Kampala"
     open-pull-requests-limit: 8
-    labels:
-      - "dependencies"
     groups:
       backend-safe-updates:
         applies-to: version-updates
@@ -27,8 +25,6 @@ updates:
       time: "05:15"
       timezone: "Africa/Kampala"
     open-pull-requests-limit: 6
-    labels:
-      - "dependencies"
     groups:
       auth-worker-safe-updates:
         applies-to: version-updates
@@ -46,8 +42,6 @@ updates:
       time: "05:20"
       timezone: "Africa/Kampala"
     open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
     groups:
       next-worker-safe-updates:
         applies-to: version-updates
@@ -65,8 +59,6 @@ updates:
       time: "05:30"
       timezone: "Africa/Kampala"
     open-pull-requests-limit: 8
-    labels:
-      - "dependencies"
     groups:
       github-actions-safe-updates:
         applies-to: version-updates
