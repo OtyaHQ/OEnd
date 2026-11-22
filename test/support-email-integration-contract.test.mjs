@@ -20,7 +20,13 @@ test('support inbox follows Cloudflare Email Routing into Gmail while Resend sta
     assert.match(source, /listGmailMessages/)
   }
   assert.match(support, /to:\{\$\{SUPPORT_ADDRESS\} \$\{LEGACY_SUPPORT_ADDRESS\}\} in:inbox/)
-  assert.match(support, /resend\(env,'\/emails'/)
+  assert.match(support, /sendOtyaSupportReply/)
+  const mailClient = read('ai-worker/src/oid-mail-client.mjs')
+  const oid = read('auth-worker/src/production-entrypoint.ts')
+  assert.match(mailClient, /internal\/notifications\/o\/support-reply/)
+  assert.match(oid, /sendResendEmail\(env\.RESEND_API_KEY/)
+  assert.match(oid, /idempotencyKey,/)
+  assert.doesNotMatch(support, /api\.resend\.com|RESEND_API_KEY/)
   assert.doesNotMatch(consoleTools, /capabilities: \['support inbox', 'personal replies', 'transactional email'\]/)
 })
 
