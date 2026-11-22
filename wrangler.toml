@@ -1,4 +1,4 @@
-# Canonical production topology: OID, O, OEnd, Opoint and Omy Play. Release only after validation; reconcile hostnames, queue consumers and security bindings.
+# Canonical production topology: OID, O, OEnd, Opoint and Omy Play. Release only after full source validation and live security smoke checks.
 name = "oend"
 main = "src/production-router.mjs"
 compatibility_date = "2026-11-09"
