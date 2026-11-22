@@ -89,8 +89,8 @@ async function getFreshDownload({ endpoint, apiToken, bookmark, databaseName }) 
 }
 
 async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, dateUtc, instanceId }) {
-  // Refresh the signed URL inside the upload step. If Workflow retries this
-  // step, it obtains a fresh URL rather than reusing an expired one.
+  // Fetch the signed URL immediately before downloading so its one-hour
+  // validity window is not consumed while the export is still polling.
   const download = await getFreshDownload({
     endpoint,
     apiToken,
