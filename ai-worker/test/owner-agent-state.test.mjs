@@ -27,7 +27,7 @@ class MemoryDurableStorage {
   }
 
   async transaction(callback) {
-    const operation = this.serial.then(() => callback(this))
+    const operation = this.serial.then(() => callback())
     this.serial = operation.catch(() => undefined)
     return operation
   }
