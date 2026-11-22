@@ -32,7 +32,7 @@ function SpaceGlyph() { return <svg viewBox="0 0 24 24" className="h-4 w-4" fill
 function Brand() {
   return <Link href={OTYA.website} className="inline-flex items-center shrink-0" aria-label="Otya home — One ecosystem. Endless possibilities.">
     <img
-      src="https://assets.otya.site/brand/otya/v4/otya-master-lockup.webp"
+      src="/otya-master-lockup.webp"
       width={190}
       height={71}
       alt="Otya — One ecosystem. Endless possibilities."

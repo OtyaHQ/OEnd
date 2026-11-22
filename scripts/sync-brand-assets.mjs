@@ -103,6 +103,10 @@ async function sync() {
   )
 
   const byTarget = Object.fromEntries(downloaded.map(({ asset, bytes }) => [asset.target, bytes]))
+  await sharp(byTarget['public/otya-app-icon.webp'])
+    .resize(192, 192, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .webp({ quality: 95 })
+    .toFile(resolve(process.cwd(), 'public/otya-app-icon-192.webp'))
   const lockup = await sharp(byTarget['public/otya-master-lockup.webp']).resize({ width: 720 }).toBuffer()
   const footer = await sharp(byTarget['public/otya-company-footer.webp']).resize({ width: 720 }).toBuffer()
   const productCards = [

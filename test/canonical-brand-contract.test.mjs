@@ -55,7 +55,7 @@ test('public web manifests describe the canonical 512px WebP identity', () => {
   for (const path of ['public/manifest.json', 'public/site.webmanifest']) {
     const manifest = read(path)
     assert.match(manifest, /"name": "Otya"/)
-    assert.match(manifest, /otya-master-icon-512\.webp/)
+    assert.match(manifest, /otya-app-icon\.webp/)
     assert.match(manifest, /"sizes": "512x512"/)
     assert.match(manifest, /"type": "image\/webp"/)
   }
