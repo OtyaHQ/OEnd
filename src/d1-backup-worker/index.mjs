@@ -181,7 +181,12 @@ export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
     }
 
     const scheduledTime = event.schedule?.scheduledTime;
-    const runDate = new Date(Number.isFinite(scheduledTime) ? scheduledTime : Date.now());
+    const parsedScheduleTime = typeof scheduledTime === "number"
+      ? scheduledTime
+      : typeof scheduledTime === "string"
+        ? Date.parse(scheduledTime)
+        : Number.NaN;
+    const runDate = new Date(Number.isFinite(parsedScheduleTime) ? parsedScheduleTime : Date.now());
     const dateUtc = runDate.toISOString().slice(0, 10);
     const instanceId = String(event.instanceId || `manual-${Date.now()}`)
       .replace(/[^A-Za-z0-9_-]/g, "")
