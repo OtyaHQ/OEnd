@@ -46,3 +46,19 @@ test('OID repair reconciles the already-materialized username migration safely',
   assert.match(repair, /sqlite_master[\s\S]*idx_users_username_ci/)
   assert.match(repair, /any\(\.name == "20260905_add_username\.sql"\)/)
 })
+
+
+test('OID production migration requires a Time Travel recovery bookmark before schema repair', () => {
+  const start = workflow.indexOf('  deploy-oid:')
+  const end = workflow.indexOf('  deploy-o:', start)
+  assert.ok(start >= 0 && end > start)
+  const job = workflow.slice(start, end)
+  const bookmark = job.indexOf('Verify OID D1 Time Travel recovery bookmark')
+  const repair = job.indexOf('bash scripts/repair-remote-schema.sh')
+  const apply = job.indexOf('npx wrangler d1 migrations apply otya-id-db --remote')
+  assert.ok(bookmark >= 0, 'OID deployment must check its native recovery bookmark')
+  assert.ok(repair > bookmark, 'recovery must be verified before schema repair')
+  assert.ok(apply > repair, 'migrations must remain after the non-destructive repair')
+  assert.match(job, /d1\/database\/0501d1c1-7f7f-4760-9486-b594bae6436f\/time_travel\/bookmark/)
+  assert.match(job, /\.result\.bookmark \| type == "string" and length > 0/)
+})
