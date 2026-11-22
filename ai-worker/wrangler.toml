@@ -62,6 +62,14 @@ max_batch_size = 5
 max_batch_timeout = 30
 max_retries = 3
 dead_letter_queue = "o-jobs-dlq"
+
+[[durable_objects.bindings]]
+name = "OWNER_AGENT"
+class_name = "OtyaOwnerAgent"
+
+[exports.OtyaOwnerAgent]
+type = "durable-object"
+storage = "sqlite"
 [[services]]
 binding = "AUTH"
 service = "oid"
