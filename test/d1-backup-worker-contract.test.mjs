@@ -42,6 +42,8 @@ test("each unique scheduled cron selects exactly one production database", () =>
 
 test("each database run stays below the Free-plan subrequest budget", () => {
   assert.ok(worker.includes("const EXPORT_POLL_LIMIT = 40"));
+  assert.ok(worker.includes("event.timestamp instanceof Date"));
+  assert.ok(!worker.includes("manual-${Date.now()}"));
   assert.ok(worker.includes('const EXPORT_POLL_INTERVAL = "15 seconds"'));
   assert.ok(worker.includes("const NO_RETRY = { retries: { limit: 0"));
   // One start request, at most 40 polls, one result URL lookup and one file
