@@ -105,4 +105,9 @@ run_sql "CREATE INDEX IF NOT EXISTS idx_auth_security_events_user_created ON aut
 run_sql "CREATE TABLE IF NOT EXISTS resend_webhook_events (svix_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, email_id TEXT, message_id TEXT, event_created_at TEXT, received_at TEXT NOT NULL DEFAULT (datetime('now')))"
 run_sql "CREATE INDEX IF NOT EXISTS idx_resend_webhook_events_type_received ON resend_webhook_events(event_type, received_at DESC)"
 
+# Atomic OTP quotas use HMAC bucket keys only; scheduled OID cleanup removes
+# expired windows. This is schema-only and does not touch preserved user data.
+run_sql "CREATE TABLE IF NOT EXISTS auth_otp_rate_limits (bucket_key TEXT PRIMARY KEY, window_started_at INTEGER NOT NULL, request_count INTEGER NOT NULL CHECK (request_count > 0), updated_at TEXT NOT NULL DEFAULT (datetime('now')))"
+run_sql "CREATE INDEX IF NOT EXISTS idx_auth_otp_rate_limits_window ON auth_otp_rate_limits(window_started_at)"
+
 echo 'Remote OTYA auth schema is compatible.'
