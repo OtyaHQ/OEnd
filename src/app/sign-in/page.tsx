@@ -11,7 +11,7 @@ const TERMS_VERSION = '2026-11-21'
 const PRIVACY_VERSION = '2026-11-10'
 const DEFAULT_AFTER_AUTH = 'https://space.otya.site/'
 
-type Mode = 'signin' | 'register' | 'verify' | 'forgot' | 'reset' | 'twofactor' | 'owner' | 'owner-otp' | 'owner-telegram'
+type Mode = 'signin' | 'register' | 'verify' | 'forgot' | 'reset' | 'twofactor' | 'email-otp' | 'owner' | 'owner-otp' | 'owner-telegram'
 type Json = { error?: string; code?: string; message?: string; authenticated?: boolean; authorization_url?: string }
 type AdminState = { configured?: boolean; authenticated?: boolean; accountAdmin?: boolean; error?: string }
 type GoogleCredentialResponse = { credential?: string }
@@ -74,7 +74,7 @@ export default function SignInPage() {
   const registration = mode === 'register'
   const providerMode = mode === 'signin' || mode === 'register'
   const ownerMode = mode === 'owner' || mode === 'owner-otp' || mode === 'owner-telegram'
-  const securityMode = mode === 'signin' || mode === 'register' || mode === 'forgot' || mode === 'reset' || mode === 'twofactor'
+  const securityMode = mode === 'signin' || mode === 'register' || mode === 'forgot' || mode === 'reset' || mode === 'twofactor' || mode === 'email-otp'
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -262,6 +262,26 @@ export default function SignInPage() {
     finally { resetSecurityChallenge(); setBusy(false) }
   }
 
+  async function requestEmailLoginOtp(resend = false) {
+    if (!email.trim()) return setError('Enter your email address.')
+    if (!turnstileToken) return setError('Complete the Cloudflare security check before requesting a sign-in code.')
+    const securityToken = turnstileToken
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const response = await authFetch('login/otp/request', {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim(), turnstile_token: securityToken }),
+      })
+      const data = await response.json().catch(() => ({})) as Json
+      if (!response.ok) throw new Error(data.error || 'Could not request an email sign-in code.')
+      setOtp('')
+      if (!resend) { setSecondFactor(''); setUseRecovery(false) }
+      setMode('email-otp')
+      setNotice(data.message || 'If an eligible Otya account exists for this address, a sign-in code has been sent.')
+    } catch (cause) { setError((cause as Error).message) }
+    finally { resetSecurityChallenge(); setBusy(false) }
+  }
+
   async function resendVerification() {
     if (busy) return
     setBusy(true); setError(''); setNotice('')
@@ -280,7 +300,7 @@ export default function SignInPage() {
     if (!ownerMode && !email.trim()) return setError('Enter your email address.')
     if ((mode === 'signin' || mode === 'register' || mode === 'twofactor') && !password) return setError('Enter your password.')
     if (registration && (!terms || !privacy)) return setError('Accept the Terms and Privacy Policy to create your account.')
-    if (mode === 'verify' && !otp.trim()) return setError('Enter the verification code from your email.')
+    if ((mode === 'verify' || mode === 'email-otp') && !otp.trim()) return setError('Enter the verification code from your email.')
     if (mode === 'twofactor' && !secondFactor.trim()) return setError(useRecovery ? 'Enter a recovery code.' : 'Enter your authenticator code.')
     if (mode === 'reset' && (!otp.trim() || newPassword.length < 8)) return setError('Enter the reset code and a new password of at least 8 characters.')
     if (mode === 'reset' && newPassword !== confirmPassword) return setError('The new passwords do not match.')
@@ -290,6 +310,28 @@ export default function SignInPage() {
     const securityToken = protectedSubmit ? turnstileToken : ''
     setBusy(true); setError(''); setNotice('')
     try {
+      if (mode === 'email-otp') {
+        const response = await authFetch('login/otp/verify', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: email.trim(),
+            code: otp.trim().toUpperCase(),
+            turnstile_token: securityToken,
+            ...(!useRecovery && secondFactor.trim() ? { totp_code: secondFactor.trim() } : {}),
+            ...(useRecovery && secondFactor.trim() ? { recovery_code: secondFactor.trim() } : {}),
+          }),
+        })
+        const data = await response.json().catch(() => ({})) as Json
+        if (!response.ok) {
+          if (data.code === 'TWO_FACTOR_REQUIRED') throw new Error('This Otya account uses two-step verification. The email code was consumed; request a new sign-in code and enter your authenticator or recovery code with it.')
+          if (data.code === 'TWO_FACTOR_INVALID') throw new Error('The authenticator or recovery code was not accepted. Request a new email sign-in code and try again.')
+          if (data.code === 'TWO_FACTOR_UNAVAILABLE') throw new Error('Otya could not check your two-step verification right now. This email code has been consumed; request a fresh sign-in code when the service is available.')
+          throw new Error(data.error || 'The email sign-in code is invalid or expired.')
+        }
+        setOtp(''); setSecondFactor('')
+        await verifySessionAndOpen()
+        return
+      }
       if (mode === 'owner-otp') {
         const response = await adminFetch({ method: 'POST', body: JSON.stringify({ action: 'verify-otp', otp: otp.trim().toUpperCase() }) })
         const data = await response.json().catch(() => ({})) as AdminState
@@ -350,8 +392,8 @@ export default function SignInPage() {
     finally { if (protectedSubmit) resetSecurityChallenge(); setBusy(false) }
   }
 
-  const title = mode === 'register' ? 'Create your Otya account' : mode === 'verify' ? 'Verify your email' : mode === 'twofactor' ? 'Confirm it’s you' : mode === 'forgot' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : mode === 'owner-otp' ? 'Confirm owner access' : mode === 'owner-telegram' ? 'Confirm owner identity' : mode === 'owner' ? 'Owner access' : 'Sign in to Otya'
-  const subtitle = mode === 'verify' ? `Enter the 5-character code sent to ${email || 'your email'}.` : mode === 'twofactor' ? 'Use your authenticator or a recovery code.' : mode === 'forgot' ? 'Enter your email to request a reset code.' : mode === 'reset' ? 'Enter the code from your email and choose a new password.' : mode === 'owner-otp' ? 'This is the same Otya account. Enter the fresh code sent to its verified owner email.' : mode === 'owner-telegram' ? 'Finish the owner check with the Telegram identity linked to this same Otya account.' : mode === 'owner' ? 'Admin is a role inside this Otya account, not a second account.' : registration ? 'Create one account for Otya.' : 'One account opens your Otya Space.'
+  const title = mode === 'register' ? 'Create your Otya account' : mode === 'email-otp' ? 'Sign in with an email code' : mode === 'verify' ? 'Verify your email' : mode === 'twofactor' ? 'Confirm it’s you' : mode === 'forgot' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : mode === 'owner-otp' ? 'Confirm owner access' : mode === 'owner-telegram' ? 'Confirm owner identity' : mode === 'owner' ? 'Owner access' : 'Sign in to Otya'
+  const subtitle = mode === 'email-otp' ? `Enter the 5-character sign-in code sent to ${email || 'your email'}. If two-step verification is enabled, provide an authenticator or recovery code too.` : mode === 'verify' ? `Enter the 5-character code sent to ${email || 'your email'}.` : mode === 'twofactor' ? 'Use your authenticator or a recovery code.' : mode === 'forgot' ? 'Enter your email to request a reset code.' : mode === 'reset' ? 'Enter the code from your email and choose a new password.' : mode === 'owner-otp' ? 'This is the same Otya account. Enter the fresh code sent to its verified owner email.' : mode === 'owner-telegram' ? 'Finish the owner check with the Telegram identity linked to this same Otya account.' : mode === 'owner' ? 'Admin is a role inside this Otya account, not a second account.' : registration ? 'Create one account for Otya.' : 'One account opens your Otya Space.'
 
   return <main className="otya-auth-page min-h-screen text-[color:var(--cosmos-text-primary)] grid place-items-center px-4 py-8 sm:py-12">
     <section className="w-full max-w-[460px]">
@@ -371,20 +413,21 @@ export default function SignInPage() {
           <button type="button" onClick={() => window.location.replace(DEFAULT_AFTER_AUTH)} className="w-full rounded-full min-h-12 px-5 font-black border border-white/[.10]">Open Space</button>
         </div> : <form onSubmit={submit} className="space-y-3">
           {registration && <Field value={name} onChange={setName} placeholder="Name" autoComplete="name" />}
-          {!ownerMode && <Field value={email} onChange={setEmail} placeholder="Email" type="email" autoComplete="email" disabled={mode === 'twofactor' || mode === 'reset' || mode === 'verify'} />}
+          {!ownerMode && <Field value={email} onChange={setEmail} placeholder="Email" type="email" autoComplete="email" disabled={mode === 'twofactor' || mode === 'reset' || mode === 'verify' || mode === 'email-otp'} />}
           {(mode === 'signin' || mode === 'register' || mode === 'twofactor') && <Field value={password} onChange={setPassword} placeholder="Password" type="password" autoComplete={registration ? 'new-password' : 'current-password'} disabled={mode === 'twofactor'} />}
-          {(mode === 'verify' || mode === 'owner-otp') && <Field value={otp} onChange={value => setOtp(value.toUpperCase())} placeholder="A1234" autoComplete="one-time-code" autoFocus />}
-          {mode === 'twofactor' && <><Field value={secondFactor} onChange={setSecondFactor} placeholder={useRecovery ? 'Recovery code' : '6-digit authenticator code'} autoFocus/><button type="button" onClick={() => { setUseRecovery(value => !value); setSecondFactor(''); setError('') }} className="w-full py-1 text-sm font-bold otya-muted">{useRecovery ? 'Use authenticator code instead' : 'Use a recovery code instead'}</button></>}
+          {(mode === 'verify' || mode === 'owner-otp' || mode === 'email-otp') && <Field value={otp} onChange={value => setOtp(value.toUpperCase())} placeholder="A1234" autoComplete="one-time-code" autoFocus />}
+          {(mode === 'twofactor' || mode === 'email-otp') && <><Field value={secondFactor} onChange={setSecondFactor} placeholder={useRecovery ? 'Recovery code (optional)' : '6-digit authenticator code (optional)'} autoFocus={mode === 'twofactor'}/><button type="button" onClick={() => { setUseRecovery(value => !value); setSecondFactor(''); setError('') }} className="w-full py-1 text-sm font-bold otya-muted">{useRecovery ? 'Use authenticator code instead' : 'Use a recovery code instead'}</button></>}
           {mode === 'reset' && <><Field value={otp} onChange={setOtp} placeholder="Reset code" autoComplete="one-time-code"/><Field value={newPassword} onChange={setNewPassword} placeholder="New password" type="password" autoComplete="new-password"/><Field value={confirmPassword} onChange={setConfirmPassword} placeholder="Confirm new password" type="password" autoComplete="new-password"/></>}
           {registration && <div className="space-y-3 py-2 text-sm otya-muted"><Check checked={terms} onChange={setTerms}>I accept the <Link href="/terms" className="font-black text-[color:var(--cosmos-text-primary)]">Terms</Link>.</Check><Check checked={privacy} onChange={setPrivacy}>I accept the <Link href="/privacy" className="font-black text-[color:var(--cosmos-text-primary)]">Privacy Policy</Link>.</Check><Check checked={marketing} onChange={setMarketing}>Send me optional Otya product news.</Check></div>}
           {securityMode && <TurnstileChallenge onTokenChange={setTurnstileToken} resetKey={turnstileResetKey} />}
-          <button disabled={busy} className="cosmos-button w-full rounded-full min-h-12 px-5 font-black disabled:opacity-55">{busy ? 'Please wait…' : mode === 'register' ? 'Create account' : mode === 'verify' ? 'Verify and continue' : mode === 'twofactor' ? 'Verify and sign in' : mode === 'forgot' ? 'Request reset code' : mode === 'reset' ? 'Update password' : mode === 'owner-otp' ? 'Verify owner and continue' : 'Sign in'}</button>
+          <button disabled={busy} className="cosmos-button w-full rounded-full min-h-12 px-5 font-black disabled:opacity-55">{busy ? 'Please wait…' : mode === 'register' ? 'Create account' : mode === 'verify' ? 'Verify and continue' : mode === 'twofactor' ? 'Verify and sign in' : mode === 'email-otp' ? 'Verify code and sign in' : mode === 'forgot' ? 'Request reset code' : mode === 'reset' ? 'Update password' : mode === 'owner-otp' ? 'Verify owner and continue' : 'Sign in'}</button>
         </form>}
 
         {!ownerMode && <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-bold otya-muted">
-          {mode === 'signin' && <><button type="button" onClick={() => switchMode('register')}>Create account</button><button type="button" onClick={() => switchMode('forgot')}>Forgot password?</button></>}
+          {mode === 'signin' && <><button type="button" onClick={() => switchMode('register')}>Create account</button><button type="button" onClick={() => switchMode('forgot')}>Forgot password?</button><button type="button" disabled={busy} onClick={() => void requestEmailLoginOtp()}>Email me a sign-in code</button></>}
           {mode === 'register' && <button type="button" onClick={() => switchMode('signin')}>Already have an account?</button>}
           {mode === 'verify' && <><button type="button" disabled={busy} onClick={() => void resendVerification()}>Resend code</button><button type="button" onClick={() => switchMode('signin')}>Back to sign in</button></>}
+          {mode === 'email-otp' && <><button type="button" disabled={busy} onClick={() => void requestEmailLoginOtp(true)}>Send a new sign-in code</button><button type="button" onClick={() => switchMode('signin')}>Back to sign in</button></>}
           {(mode === 'forgot' || mode === 'reset' || mode === 'twofactor') && <button type="button" onClick={() => switchMode('signin')}>Back to sign in</button>}
         </div>}
         {providerMode && <div className="mt-7 border-t border-white/[.08] pt-5">

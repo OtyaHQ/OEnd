@@ -38,7 +38,7 @@ test('core deploy provisions the server-only Turnstile secret without exposing i
 test('public browser authentication is protected without changing authenticated account actions', () => {
   const accountProxy = read('src/app/api/account-session/[...path]/route.ts')
 
-  for (const route of ['login', 'register', 'google', 'forgot-password', 'reset-password']) {
+  for (const route of ['login', 'register', 'google', 'forgot-password', 'reset-password', 'login/otp/request', 'login/otp/verify']) {
     assert.match(accountProxy, new RegExp(`['\"]${route}['\"]`), `${route} must stay Turnstile protected`)
   }
   assert.match(accountProxy, /verifyTurnstileToken\(body\.turnstile_token, request\)/)

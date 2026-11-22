@@ -29,9 +29,11 @@ test('Otya Space exposes one sign-in-method manager for email Google and Telegra
 })
 
 test('Google linking stays a protected account action instead of a session-creating login', () => {
-  assert.match(proxy, /const sessionCreatingEntry = \['login', 'register', 'google'\]\.includes\(suffix\)/)
+  assert.ok(proxy.includes("const sessionCreatingEntry = ['login', 'register', 'google', 'login/otp/verify'].includes(suffix)"))
   assert.match(proxy, /if \(options\.accessToken\) headers\.set\('Authorization', `Bearer \$\{options\.accessToken\}`\)/)
-  assert.doesNotMatch(proxy, /\['login', 'register', 'google'\]\.includes\(first\)/)
+  assert.ok(!proxy.includes("['login', 'register', 'google', 'login/otp/verify'].includes(first)"))
+  assert.match(proxy, /'login\/otp\/request'/)
+  assert.match(proxy, /TURNSTILE_PROTECTED_AUTH/)
 })
 
 test('account workspace makes sign-in methods discoverable without a duplicate layout nav', () => {
