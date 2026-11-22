@@ -118,7 +118,6 @@ async function executeOwnerEmail(env, action) {
   return {
     provider: 'resend',
     email_id: result.emailId,
-    to: env.ADMIN_REPORT_EMAIL || null,
   }
 }
 
