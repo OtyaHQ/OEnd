@@ -100,7 +100,10 @@ test("the backup Worker is private and supports native Time Travel without D1 Wr
   }
   assert.ok(config.includes('class_name = "OtyaD1BackupWorkflow"'));
   const activeConfigLines = config.split("\n").filter(line => !line.trim().startsWith("#"));
-  assert.equal(activeConfigLines.some(line => line.trim().startsWith("schedules")), false);
+  assert.ok(activeConfigLines.some(line => line.trim().startsWith("schedules = [")));
+  for (const cron of ["15 4 * * *", "25 4 * * *", "35 4 * * *", "45 4 * * *", "55 4 * * *", "5 5 * * *", "15 5 * * *"]) {
+    assert.ok(config.includes('"' + cron + '"'));
+  }
 });
 
 test("the GitHub scheduled backup remains a rollback until backend acceptance passes", () => {
