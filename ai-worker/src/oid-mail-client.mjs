@@ -50,7 +50,7 @@ export async function sendOtyaSupportReply(env, { to, subject, text, messageId, 
   if (typeof idempotencyKey !== 'string' || !/^[a-zA-Z0-9._:/-]{1,256}$/.test(idempotencyKey)) {
     throw new Error('A valid support-reply idempotency key is required')
   }
-  if (typeof messageId !== 'string' || !/^<[^<>\\s\\r\\n]{1,480}>$/.test(messageId)) {
+  if (typeof messageId !== 'string' || !/^<[^<>\s\r\n]{1,480}>$/.test(messageId)) {
     throw new Error('A valid original message ID is required')
   }
   return callOidMail(env, '/internal/notifications/o/support-reply', {
