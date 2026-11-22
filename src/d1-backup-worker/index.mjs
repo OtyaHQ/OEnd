@@ -1,0 +1,287 @@
+import { WorkflowEntrypoint } from "cloudflare:workers";
+import {
+  DATABASE_TARGETS,
+  MAX_BACKUP_BYTES,
+  buildBackupObjectKey,
+} from "./targets.mjs";
+
+const EXPORT_POLL_LIMIT = 60;
+const EXPORT_POLL_INTERVAL = "10 seconds";
+
+function exportEndpoint(accountId, databaseId) {
+  return `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/export`;
+}
+
+async function postExport({ endpoint, apiToken, body, databaseName }) {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(`D1 export returned an invalid response for ${databaseName} (HTTP ${response.status}).`);
+  }
+
+  if (!response.ok || payload?.success !== true || !payload?.result) {
+    const codes = Array.isArray(payload?.errors)
+      ? payload.errors.map(error => String(error?.code ?? "unknown")).join(",")
+      : "unknown";
+    throw new Error(`D1 export request failed for ${databaseName} (HTTP ${response.status}; codes ${codes}).`);
+  }
+
+  const result = payload.result;
+  if (result.status === "error" || result.error) {
+    throw new Error(`D1 export failed for ${databaseName}; Cloudflare reported an export error.`);
+  }
+  return result;
+}
+
+async function waitForExport({ endpoint, apiToken, bookmark, databaseName, step }) {
+  for (let attempt = 1; attempt <= EXPORT_POLL_LIMIT; attempt += 1) {
+    const result = await step.do(`poll ${databaseName} export ${attempt}`, async () => {
+      const payload = await postExport({
+        endpoint,
+        apiToken,
+        databaseName,
+        body: { current_bookmark: bookmark },
+      });
+
+      if (payload.status === "complete") return { status: "complete" };
+      if (payload.status === "active") return { status: "active" };
+      throw new Error(`D1 export returned an unknown state for ${databaseName}.`);
+    });
+
+    if (result.status === "complete") return;
+    if (attempt < EXPORT_POLL_LIMIT) {
+      await step.sleep(`wait ${databaseName} export ${attempt}`, EXPORT_POLL_INTERVAL);
+    }
+  }
+
+  throw new Error(`D1 export did not complete within the polling window for ${databaseName}.`);
+}
+
+async function getFreshDownload({ endpoint, apiToken, bookmark, databaseName }) {
+  const result = await postExport({
+    endpoint,
+    apiToken,
+    databaseName,
+    body: { current_bookmark: bookmark },
+  });
+
+  if (result.status !== "complete" || typeof result.result?.signed_url !== "string") {
+    throw new Error(`Cloudflare did not return a completed export URL for ${databaseName}.`);
+  }
+
+  return {
+    signedUrl: result.result.signed_url,
+    filename: typeof result.result.filename === "string" ? result.result.filename : `${databaseName}.sql`,
+  };
+}
+
+async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, dateUtc, instanceId }) {
+  // Refresh the signed URL inside the upload step. If Workflow retries this
+  // step, it obtains a fresh URL rather than reusing an expired one.
+  const download = await getFreshDownload({
+    endpoint,
+    apiToken,
+    bookmark,
+    databaseName: target.name,
+  });
+
+  const response = await fetch(download.signedUrl);
+  if (!response.ok || !response.body) {
+    throw new Error(`D1 export download failed for ${target.name} (HTTP ${response.status}).`);
+  }
+
+  const declaredBytes = Number(response.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredBytes) && declaredBytes > MAX_BACKUP_BYTES) {
+    throw new Error(`D1 export exceeds the 512 MiB safety limit for ${target.name}.`);
+  }
+
+  let bytes = 0;
+  const boundedBody = response.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      bytes += chunk.byteLength;
+      if (bytes > MAX_BACKUP_BYTES) {
+        throw new Error(`D1 export exceeds the 512 MiB safety limit for ${target.name}.`);
+      }
+      controller.enqueue(chunk);
+    },
+  }));
+
+  const objectKey = buildBackupObjectKey(target.name, dateUtc, instanceId);
+  const uploaded = await bucket.put(objectKey, boundedBody, {
+    httpMetadata: { contentType: "application/sql" },
+    customMetadata: {
+      database: target.name,
+      product: target.product,
+      bookmark,
+      workflowInstance: instanceId,
+    },
+  });
+
+  if (bytes < 1 || !uploaded || uploaded.size !== bytes) {
+    throw new Error(`D1 backup upload size check failed for ${target.name}.`);
+  }
+
+  const stored = await bucket.head(objectKey);
+  if (!stored || stored.size !== bytes || stored.etag !== uploaded.etag) {
+    throw new Error(`D1 backup R2 read-after-write verification failed for ${target.name}.`);
+  }
+
+  const manifest = {
+    schemaVersion: 1,
+    product: target.product,
+    databaseName: target.name,
+    databaseId: target.id,
+    legacyDatabase: target.legacy === true,
+    dateUtc,
+    createdAt: new Date().toISOString(),
+    workflowInstance: instanceId,
+    exportBookmark: bookmark,
+    sourceFilename: download.filename,
+    objectKey,
+    bytes,
+    r2Etag: stored.etag,
+    verification: "R2_HEAD_SIZE_AND_ETAG_MATCH",
+    restoreCertified: false,
+  };
+
+  await bucket.put(`${objectKey}.manifest.json`, JSON.stringify(manifest), {
+    httpMetadata: { contentType: "application/json; charset=utf-8" },
+  });
+
+  return {
+    database: target.name,
+    product: target.product,
+    objectKey,
+    bytes,
+    etag: stored.etag,
+    legacyDatabase: target.legacy === true,
+  };
+}
+
+export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
+  async run(event, step) {
+    const accountId = this.env.CLOUDFLARE_ACCOUNT_ID;
+    const apiToken = await this.env.D1_BACKUP_API_TOKEN.get();
+
+    if (typeof accountId !== "string" || !accountId.trim()) {
+      throw new Error("CLOUDFLARE_ACCOUNT_ID is not configured.");
+    }
+    if (typeof apiToken !== "string" || !apiToken.trim()) {
+      throw new Error("D1_BACKUP_API_TOKEN is not configured in Cloudflare Secrets Store.");
+    }
+
+    const scheduledTime = event.schedule?.scheduledTime;
+    const runDate = new Date(Number.isFinite(scheduledTime) ? scheduledTime : Date.now());
+    const dateUtc = runDate.toISOString().slice(0, 10);
+    const instanceId = String(event.instanceId || `manual-${Date.now()}`)
+      .replace(/[^A-Za-z0-9_-]/g, "")
+      .slice(0, 80);
+
+    if (!instanceId) throw new Error("Workflow instance ID is invalid.");
+
+    const completed = [];
+    const failures = [];
+
+    // Export sequentially to avoid locking several production D1 databases
+    // at the same time. A failure on one database does not skip the others.
+    for (const target of DATABASE_TARGETS) {
+      try {
+        const endpoint = exportEndpoint(accountId.trim(), target.id);
+        const started = await step.do(`start export ${target.name}`, async () => {
+          const result = await postExport({
+            endpoint,
+            apiToken,
+            databaseName: target.name,
+            body: {
+              output_format: "polling",
+              dump_options: { compatibility: "d1" },
+            },
+          });
+          if (typeof result.at_bookmark !== "string" || !result.at_bookmark) {
+            throw new Error(`D1 export did not return a bookmark for ${target.name}.`);
+          }
+          return { bookmark: result.at_bookmark };
+        });
+
+        await waitForExport({
+          endpoint,
+          apiToken,
+          bookmark: started.bookmark,
+          databaseName: target.name,
+          step,
+        });
+
+        const bucket = this.env[target.bucketBinding];
+        if (!bucket || typeof bucket.put !== "function" || typeof bucket.head !== "function") {
+          throw new Error(`Backup bucket binding ${target.bucketBinding} is unavailable.`);
+        }
+
+        const result = await step.do(`store and verify ${target.name}`, () =>
+          uploadAndVerify({
+            target,
+            bucket,
+            endpoint,
+            apiToken,
+            bookmark: started.bookmark,
+            dateUtc,
+            instanceId,
+          }),
+        );
+        completed.push(result);
+      } catch (error) {
+        failures.push({
+          database: target.name,
+          error: error instanceof Error ? error.message : "Unknown backup error.",
+        });
+        console.error(JSON.stringify({
+          event: "otya_d1_backup_failed",
+          database: target.name,
+          workflowInstance: instanceId,
+        }));
+      }
+    }
+
+    const summary = {
+      workflowInstance: instanceId,
+      dateUtc,
+      totalDatabases: DATABASE_TARGETS.length,
+      completed,
+      failures,
+    };
+
+    if (failures.length > 0) {
+      console.error(JSON.stringify({
+        event: "otya_d1_backup_partial_failure",
+        workflowInstance: instanceId,
+        completedCount: completed.length,
+        failedCount: failures.length,
+      }));
+      throw new Error(`D1 backup partially failed: ${completed.length}/${DATABASE_TARGETS.length} databases backed up.`);
+    }
+
+    console.log(JSON.stringify({
+      event: "otya_d1_backup_completed",
+      workflowInstance: instanceId,
+      databaseCount: completed.length,
+      totalBytes: completed.reduce((total, item) => total + item.bytes, 0),
+    }));
+
+    return summary;
+  }
+}
+
+export default {
+  async fetch() {
+    return new Response("Not Found", { status: 404 });
+  },
+};
