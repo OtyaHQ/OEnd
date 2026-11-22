@@ -3,10 +3,10 @@ import { coreRequest } from './core-client.mjs'
 import { handleSupportEmailAdmin } from './support-email.mjs'
 import { gmailStatus, handleGmailConnector, listGmailMessages } from './gmail-connector.mjs'
 import { handleOwnerActions } from './owner-actions.mjs'
+import { sendOtyaOwnerReport } from './oid-mail-client.mjs'
 import { handleOwnerConsole } from './owner-console.mjs'
 
 const FAST_MODEL='@cf/meta/llama-3.1-8b-instruct-fast'
-const PROVIDER_TIMEOUT_MS=8000
 const MAX_CHURN_SIGNALS=50
 const output=r=>typeof r?.response==='string'?r.response.trim():''
 const clean=(v,max=2000)=>String(v??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,max)
@@ -51,19 +51,11 @@ async function resolveSecretStoreValue(value){
   try{const secret=await value.get();return typeof secret==='string'?secret:''}catch{return ''}
 }
 async function email(env,subject,text,idempotencyKey){
-  if(!env.AUTH?.fetch)throw new Error('OID email service is unavailable')
-  const serviceToken=await resolveSecretStoreValue(env.OTYA_O_MAIL_SERVICE_TOKEN)
-  if(serviceToken.length<32)throw new Error('OTYA_O_MAIL_SERVICE_TOKEN is not configured on O')
-  if(typeof idempotencyKey!=='string'||!idempotencyKey.trim()||idempotencyKey.length>256)throw new Error('A stable email idempotency key is required')
-  const response=await env.AUTH.fetch(new Request('https://oid/internal/notifications/o/ops-report',{
-    method:'POST',
-    headers:{'content-type':'application/json','x-otya-service':'o','x-otya-service-token':serviceToken,'idempotency-key':idempotencyKey},
-    body:JSON.stringify({subject:clean(subject,200),text:clean(text,12000)}),
-    signal:AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-  }))
-  if(!response.ok)throw new Error('OID email service HTTP '+response.status)
-  const result=await response.json().catch(()=>null)
-  if(result?.accepted!==true||typeof result.emailId!=='string'||!result.emailId)throw new Error('OID email service did not confirm acceptance')
+  const result=await sendOtyaOwnerReport(env,{
+    subject:clean(subject,180),
+    text:clean(text,12000),
+    idempotencyKey,
+  })
   return result.emailId
 }
 async function supportInbox(env,limit=8){
