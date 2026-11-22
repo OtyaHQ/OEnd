@@ -134,6 +134,7 @@ async function executeSupportReply(env, action) {
       email_id: action.payload.email_id,
       reply: action.payload.reply,
       risk: action.payload.risk,
+      idempotency_key: `o/support-reply/${action.id}`,
     }),
   }), env)
   const data = await response.json().catch(() => ({}))
