@@ -1,4 +1,4 @@
-const OID_TIMEOUT_MS = 8000
+const OID_TIMEOUT_MS = 12_000
 
 const json = async response => response.json().catch(() => null)
 
