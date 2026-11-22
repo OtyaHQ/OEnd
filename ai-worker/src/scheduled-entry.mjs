@@ -4,7 +4,6 @@ import { handleSupportEmailAdmin } from './support-email.mjs'
 import { gmailStatus, handleGmailConnector, listGmailMessages } from './gmail-connector.mjs'
 import { handleOwnerActions } from './owner-actions.mjs'
 import { sendOtyaOwnerReport } from './oid-mail-client.mjs'
-import { handleOwnerConsole } from './owner-console.mjs'
 import { ownerAgentFetch } from './owner-agent.mjs'
 
 const FAST_MODEL='@cf/meta/llama-3.1-8b-instruct-fast'
