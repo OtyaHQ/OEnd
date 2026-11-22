@@ -28,7 +28,7 @@ test('owner email uses a stable OID idempotency key and bounded private service 
   assert.match(source, /sendOtyaOwnerReport/)
   assert.match(source, /idempotencyKey: `o\/owner-action\/\$\{action\.id\}`/)
   assert.doesNotMatch(source, /RESEND_API_KEY|api\.resend\.com/)
-  assert.match(client, /OID_TIMEOUT_MS = 8000/)
+  assert.match(client, /OID_TIMEOUT_MS = 12_000/)
   assert.match(client, /AbortSignal\.timeout\(OID_TIMEOUT_MS\)/)
   assert.match(client, /idempotencyKey/)
   assert.match(oid, /sendResendEmail\(env\.RESEND_API_KEY/)
