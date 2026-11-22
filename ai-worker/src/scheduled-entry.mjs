@@ -206,11 +206,32 @@ export default {
   },
   async scheduled(event,env,ctx){
     const runtimeEnv=withAiGateway(env)
-    let task=Promise.resolve()
-    if(event.cron==='0 6 * * 1')task=weekly(runtimeEnv,event.scheduledTime)
-    else if(event.cron==='0 5 * * *')task=Promise.all([daily(runtimeEnv,event.scheduledTime),churnSignals(runtimeEnv)])
-    else if(event.cron==='0 * * * *')task=urgent(runtimeEnv,event.scheduledTime)
-    ctx.waitUntil(task)
+    if(event.cron!=='0 * * * *') {
+      console.warn('[O scheduled] Ignoring unexpected cron event.')
+      return
+    }
+
+    // One hourly trigger replaces the former hourly, daily and weekly
+    // triggers. Cron events are UTC: preserve the prior 05:00 daily and
+    // Monday 06:00 weekly report times while keeping urgent checks hourly.
+    const scheduledTime=Number(event.scheduledTime)||Date.now()
+    const scheduledDate=new Date(scheduledTime)
+    const tasks=[['urgent-review',()=>urgent(runtimeEnv,scheduledTime)]]
+    if(scheduledDate.getUTCHours()===5) {
+      tasks.push(['daily-brief',()=>daily(runtimeEnv,scheduledTime)])
+      tasks.push(['churn-signals',()=>churnSignals(runtimeEnv)])
+    }
+    if(scheduledDate.getUTCHours()===6&&scheduledDate.getUTCDay()===1) {
+      tasks.push(['weekly-review',()=>weekly(runtimeEnv,scheduledTime)])
+    }
+
+    ctx.waitUntil(Promise.all(tasks.map(async ([name,run])=>{
+      try {
+        await run()
+      } catch(error) {
+        console.error('[O scheduled] Task failed:',name,error instanceof Error?error.name:'UnknownError')
+      }
+    })))
   }
 }
 
