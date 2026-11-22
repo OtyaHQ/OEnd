@@ -25,3 +25,19 @@ test('the explicitly authorized OID deployment inspects and applies D1 migration
   assert.match(job, /needs.authorize-deploy.result == 'success'/)
   assert.match(job, /needs.plan-deploy.outputs.oid == 'true'/)
 })
+
+
+const repair = readFileSync(new URL('../scripts/repair-remote-schema.sh', import.meta.url), 'utf8')
+
+test('OID repair reconciles the already-materialized username migration safely', () => {
+  const ledgerReconciliation = repair.indexOf("Reconcile Wrangler's ledger")
+  const usernameIndex = repair.lastIndexOf('idx_users_username_ci')
+  assert.ok(usernameIndex >= 0)
+  assert.ok(ledgerReconciliation > usernameIndex, 'ledger reconciliation must follow schema and index creation')
+  assert.match(repair, /has_column d1_migrations name/)
+  assert.match(repair, /INSERT OR IGNORE INTO d1_migrations\(name\)/)
+  assert.match(repair, /20260905_add_username\.sql/)
+  assert.match(repair, /pragma_table_info\('users'\)[\s\S]*username_changed_at/)
+  assert.match(repair, /sqlite_master[\s\S]*idx_users_username_ci/)
+  assert.match(repair, /any\(\.name == "20260905_add_username\.sql"\)/)
+})
