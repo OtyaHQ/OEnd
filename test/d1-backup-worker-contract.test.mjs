@@ -59,7 +59,7 @@ test("the backup Worker is private and keeps its API token in Cloudflare Secrets
     assert.ok(config.includes(`bucket_name = "${bucket}"`));
   }
   assert.ok(config.includes('class_name = "OtyaD1BackupWorkflow"'));
-  assert.ok(!config.includes('schedules = ["15 4 * * *"]'));
+  assert.ok(!/^\\s*schedules\\s*=/.test(config.split("\\n").filter(line => !line.trim().startsWith("#")).join("\\n")));
 });
 
 test("the GitHub scheduled backup remains a rollback until backend acceptance passes", () => {
