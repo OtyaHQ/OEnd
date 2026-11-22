@@ -1,5 +1,5 @@
 import authWorker from './entrypoint'
-import { assertSchemaReady } from './db'
+import { assertSchemaReady, type D1Database } from './db'
 import { handleAdminMfa, type AdminMfaEnv } from './admin-mfa'
 import { handleTelegramLogin, type TelegramLoginEnv } from './telegram-login'
 import { handleGoogleLink } from './google-link'
@@ -31,6 +31,11 @@ type ProductionEnv = Record<string, unknown> & AdminMfaEnv & TelegramLoginEnv & 
   RESEND_API_KEY?: string
   OPOINT_INVITE_SERVICE_TOKEN?: string | { get(): Promise<string> }
   OTYA_O_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  RESEND_WEBHOOK_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  RESEND_WEBHOOK_ID?: string
+  RESEND_WEBHOOK_SECRET?: string
+  AUTH_DB?: D1Database
+  ANALYTICS?: { writeDataPoint?(point: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void }
   PREVERIFIED_GOOGLE_PAYLOAD?: GoogleTokenPayload
 }
 
@@ -301,6 +306,186 @@ async function handleOtyaSupportReply(request: Request, env: ProductionEnv): Pro
   }
 }
 
+const RESEND_WEBHOOK_MAX_BODY_BYTES = 256 * 1024
+const RESEND_WEBHOOK_TOLERANCE_SECONDS = 5 * 60
+const RESEND_WEBHOOK_LOOKUP_TIMEOUT_MS = 5_000
+const RESEND_WEBHOOK_SECRET_CACHE_MS = 5 * 60 * 1000
+const RESEND_OPERATIONAL_EVENTS = new Set([
+  'email.sent',
+  'email.delivered',
+  'email.delivery_delayed',
+  'email.complained',
+  'email.bounced',
+  'email.failed',
+  'email.suppressed',
+])
+let resendWebhookSecretPromise: Promise<string> | null = null
+let resendWebhookSecretExpiresAt = 0
+
+function decodeWebhookBase64(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
+  const binary = atob(padded)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
+  return bytes
+}
+
+function constantTimeBytesEqual(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.length !== right.length) return false
+  let difference = 0
+  for (let index = 0; index < left.length; index++) difference |= left[index] ^ right[index]
+  return difference === 0
+}
+
+async function getResendWebhookSigningSecret(env: ProductionEnv): Promise<string> {
+  const configured = typeof env.RESEND_WEBHOOK_SECRET === 'string' ? env.RESEND_WEBHOOK_SECRET.trim() : ''
+  if (configured.startsWith('whsec_')) return configured
+  if (resendWebhookSecretPromise && Date.now() < resendWebhookSecretExpiresAt) return resendWebhookSecretPromise
+
+  resendWebhookSecretExpiresAt = Date.now() + RESEND_WEBHOOK_SECRET_CACHE_MS
+  resendWebhookSecretPromise = (async () => {
+    const apiKey = typeof env.RESEND_API_KEY === 'string' ? env.RESEND_API_KEY.trim() : ''
+    const webhookId = typeof env.RESEND_WEBHOOK_ID === 'string' ? env.RESEND_WEBHOOK_ID.trim() : ''
+    if (!apiKey || !webhookId) throw new Error('Resend webhook verification is not configured on OID')
+    const response = await fetch(`https://api.resend.com/webhooks/${encodeURIComponent(webhookId)}`, {
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(RESEND_WEBHOOK_LOOKUP_TIMEOUT_MS),
+    })
+    if (!response.ok) throw new Error(`Resend webhook metadata lookup failed (HTTP ${response.status})`)
+    const data = await response.json() as { signing_secret?: unknown }
+    const secret = typeof data.signing_secret === 'string' ? data.signing_secret.trim() : ''
+    if (!secret.startsWith('whsec_')) throw new Error('Resend returned an invalid webhook signing secret')
+    return secret
+  })().catch(error => {
+    resendWebhookSecretPromise = null
+    resendWebhookSecretExpiresAt = 0
+    throw error
+  })
+  return resendWebhookSecretPromise
+}
+
+async function verifyResendWebhookSignature(
+  rawBody: string,
+  svixId: string,
+  svixTimestamp: string,
+  svixSignature: string,
+  secret: string,
+): Promise<boolean> {
+  const timestamp = Number(svixTimestamp)
+  const now = Math.floor(Date.now() / 1000)
+  if (!Number.isSafeInteger(timestamp) || Math.abs(now - timestamp) > RESEND_WEBHOOK_TOLERANCE_SECONDS) return false
+  if (!secret.startsWith('whsec_')) return false
+  let keyBytes: Uint8Array
+  try { keyBytes = decodeWebhookBase64(secret.slice('whsec_'.length)) } catch { return false }
+
+  const keyBuffer = new ArrayBuffer(keyBytes.byteLength)
+  new Uint8Array(keyBuffer).set(keyBytes)
+  const key = await crypto.subtle.importKey('raw', keyBuffer, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const signed = new TextEncoder().encode(`${svixId}.${svixTimestamp}.${rawBody}`)
+  const expected = new Uint8Array(await crypto.subtle.sign('HMAC', key, signed))
+  for (const candidate of svixSignature.trim().split(/\s+/)) {
+    const [version, encoded] = candidate.split(',', 2)
+    if (version !== 'v1' || !encoded) continue
+    try {
+      if (constantTimeBytesEqual(expected, decodeWebhookBase64(encoded))) return true
+    } catch {}
+  }
+  return false
+}
+
+async function claimResendWebhookEvent(env: ProductionEnv, svixId: string, event: Record<string, unknown>): Promise<boolean> {
+  if (!env.AUTH_DB) throw new Error('OID webhook event database is unavailable')
+  await env.AUTH_DB.prepare(`
+    CREATE TABLE IF NOT EXISTS resend_webhook_events (
+      svix_id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      email_id TEXT,
+      message_id TEXT,
+      event_created_at TEXT,
+      received_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `).run()
+  await env.AUTH_DB.prepare(`
+    CREATE INDEX IF NOT EXISTS idx_resend_webhook_events_type_received
+    ON resend_webhook_events(event_type, received_at DESC)
+  `).run()
+  const data = event.data && typeof event.data === 'object' ? event.data as Record<string, unknown> : {}
+  const eventType = typeof event.type === 'string' ? event.type.slice(0, 80) : 'unknown'
+  const emailId = typeof data.email_id === 'string' ? data.email_id.slice(0, 128) : null
+  const messageId = typeof data.message_id === 'string' ? data.message_id.slice(0, 512) : null
+  const eventCreatedAt = typeof event.created_at === 'string' ? event.created_at.slice(0, 64) : null
+  const result = await env.AUTH_DB.prepare(`
+    INSERT OR IGNORE INTO resend_webhook_events
+      (svix_id, event_type, email_id, message_id, event_created_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).bind(svixId.slice(0, 256), eventType, emailId, messageId, eventCreatedAt).run()
+  return Number(result.meta?.changes ?? 0) > 0
+}
+
+async function handleOtyaResendWebhook(request: Request, env: ProductionEnv): Promise<Response | null> {
+  const url = new URL(request.url)
+  if (url.pathname !== '/internal/webhooks/resend') return null
+  if (request.method !== 'POST') return authError('Method not allowed', 405)
+  const serviceToken = await resolveSecretStoreValue(env.RESEND_WEBHOOK_SERVICE_TOKEN)
+  if (request.headers.get('x-otya-service') !== 'oend'
+    || !(await matchesInternalServiceSecret(request.headers.get('x-otya-service-token') || '', serviceToken))) {
+    return authError('Service not allowed', 403)
+  }
+  const contentLength = Number(request.headers.get('content-length') ?? 0)
+  if (Number.isFinite(contentLength) && contentLength > RESEND_WEBHOOK_MAX_BODY_BYTES) return authError('Webhook payload too large', 413)
+  const svixId = request.headers.get('svix-id')?.trim() ?? ''
+  const svixTimestamp = request.headers.get('svix-timestamp')?.trim() ?? ''
+  const svixSignature = request.headers.get('svix-signature')?.trim() ?? ''
+  if (!svixId || !svixTimestamp || !svixSignature || svixId.length > 256) return authError('Webhook signature required', 401)
+  const rawBody = await request.text()
+  if (new TextEncoder().encode(rawBody).byteLength > RESEND_WEBHOOK_MAX_BODY_BYTES) return authError('Webhook payload too large', 413)
+
+  let secret: string
+  try { secret = await getResendWebhookSigningSecret(env) }
+  catch (error) {
+    console.error('[auth/resend-webhook] signing secret unavailable:', error instanceof Error ? error.name : 'UnknownError')
+    return authError('Webhook verification temporarily unavailable', 503)
+  }
+  if (!(await verifyResendWebhookSignature(rawBody, svixId, svixTimestamp, svixSignature, secret))) {
+    return authError('Invalid webhook signature', 401)
+  }
+
+  let event: Record<string, unknown>
+  try {
+    const parsed = JSON.parse(rawBody)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return authError('Invalid webhook JSON', 400)
+    event = parsed as Record<string, unknown>
+  } catch { return authError('Invalid webhook JSON', 400) }
+  const eventType = typeof event.type === 'string' ? event.type : ''
+  if (!RESEND_OPERATIONAL_EVENTS.has(eventType)) {
+    return new Response(JSON.stringify({ ok: true, ignored: true }), {
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+    })
+  }
+
+  let claimed: boolean
+  try { claimed = await claimResendWebhookEvent(env, svixId, event) }
+  catch (error) {
+    console.error('[auth/resend-webhook] event persistence failed:', error instanceof Error ? error.name : 'UnknownError')
+    return authError('Webhook persistence temporarily unavailable', 503)
+  }
+  try {
+    env.ANALYTICS?.writeDataPoint?.({
+      blobs: ['resend_webhook', eventType, claimed ? 'accepted' : 'duplicate'],
+      doubles: [Date.now()],
+      indexes: [typeof (event.data as Record<string, unknown> | undefined)?.email_id === 'string'
+        ? String((event.data as Record<string, unknown>).email_id).slice(0, 128)
+        : 'none'],
+    })
+  } catch (error) {
+    console.error('[auth/resend-webhook] analytics write failed:', error instanceof Error ? error.name : 'UnknownError')
+  }
+  return new Response(JSON.stringify({ ok: true, duplicate: !claimed }), {
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+  })
+}
+
 async function ensureIdentitySchema(env: ProductionEnv): Promise<Response | null> {
   try {
     if (!identitySchemaReady) {
@@ -433,6 +618,8 @@ export default {
     if (opsEmailResponse) return opsEmailResponse
     const supportEmailResponse = await handleOtyaSupportReply(request, env)
     if (supportEmailResponse) return supportEmailResponse
+    const resendWebhookResponse = await handleOtyaResendWebhook(request, env)
+    if (resendWebhookResponse) return resendWebhookResponse
 
     if (url.pathname.startsWith('/auth/admin/')) {
       const response = await handleAdminMfa(request, env)

@@ -58,3 +58,17 @@ CREATE TABLE IF NOT EXISTS linked_identities (
 );
 
 CREATE INDEX IF NOT EXISTS idx_linked_identities_user ON linked_identities(user_id, provider);
+
+
+-- Minimal Resend delivery metadata owned by OID. Never store recipients,
+-- subjects, message bodies, attachments or complete webhook payloads.
+CREATE TABLE IF NOT EXISTS resend_webhook_events (
+  svix_id TEXT PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  email_id TEXT,
+  message_id TEXT,
+  event_created_at TEXT,
+  received_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_resend_webhook_events_type_received
+  ON resend_webhook_events(event_type, received_at DESC);

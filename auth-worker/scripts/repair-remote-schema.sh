@@ -100,4 +100,9 @@ run_sql "CREATE INDEX IF NOT EXISTS idx_linked_identities_user ON linked_identit
 run_sql "CREATE INDEX IF NOT EXISTS idx_auth_security_events_created ON auth_security_events(created_at DESC)"
 run_sql "CREATE INDEX IF NOT EXISTS idx_auth_security_events_user_created ON auth_security_events(user_id, created_at DESC) WHERE user_id IS NOT NULL"
 
+# Resend delivery events are OID-owned and contain only provider event metadata.
+# They are intentionally separate from account identity columns and user data.
+run_sql "CREATE TABLE IF NOT EXISTS resend_webhook_events (svix_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, email_id TEXT, message_id TEXT, event_created_at TEXT, received_at TEXT NOT NULL DEFAULT (datetime('now')))"
+run_sql "CREATE INDEX IF NOT EXISTS idx_resend_webhook_events_type_received ON resend_webhook_events(event_type, received_at DESC)"
+
 echo 'Remote OTYA auth schema is compatible.'

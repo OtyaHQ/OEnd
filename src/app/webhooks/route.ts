@@ -18,6 +18,9 @@ const OPERATIONAL_EVENTS = new Set([
 ])
 
 type WebhookEnv = Record<string, unknown> & {
+  AUTH?: { fetch(request: Request): Promise<Response> }
+  RESEND_WEBHOOK_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  RESEND_WEBHOOK_VIA_OID?: string
   RESEND_API_KEY?: string
   RESEND_WEBHOOK_ID?: string
   RESEND_WEBHOOK_SECRET?: string
@@ -197,6 +200,48 @@ function recordAnalytics(env: WebhookEnv, event: ResendWebhookEvent, duplicate: 
   }
 }
 
+async function resolveWebhookServiceToken(env: WebhookEnv): Promise<string> {
+  const value = env.RESEND_WEBHOOK_SERVICE_TOKEN
+  if (typeof value === 'string') return value
+  if (!value || typeof value.get !== 'function') return ''
+  try {
+    const token = await value.get()
+    return typeof token === 'string' ? token : ''
+  } catch {
+    return ''
+  }
+}
+
+async function forwardWebhookToOid(rawBody: string, request: NextRequest, env: WebhookEnv): Promise<Response> {
+  if (!env.AUTH?.fetch) return errorJson('Webhook verification service is unavailable', 503)
+  const serviceToken = await resolveWebhookServiceToken(env)
+  if (serviceToken.length < 32) return errorJson('Webhook verification service is not configured', 503)
+  const headers = new Headers({
+    'Content-Type': request.headers.get('content-type') || 'application/json',
+    'X-OTYA-Service': 'oend',
+    'X-OTYA-Service-Token': serviceToken,
+  })
+  for (const name of ['svix-id', 'svix-timestamp', 'svix-signature']) {
+    const value = request.headers.get(name)
+    if (value) headers.set(name, value)
+  }
+  try {
+    const response = await env.AUTH.fetch(new Request('https://oid/internal/webhooks/resend', {
+      method: 'POST',
+      headers,
+      body: rawBody,
+      signal: AbortSignal.timeout(8000),
+      redirect: 'manual',
+    }))
+    const outHeaders = new Headers(response.headers)
+    outHeaders.set('Cache-Control', 'no-store')
+    outHeaders.set('X-Content-Type-Options', 'nosniff')
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers: outHeaders })
+  } catch {
+    return errorJson('Webhook verification service is temporarily unavailable', 503)
+  }
+}
+
 export async function POST(req: NextRequest) {
   const contentLength = Number(req.headers.get('content-length') ?? 0)
   if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
@@ -217,6 +262,13 @@ export async function POST(req: NextRequest) {
 
   const { env } = await getCloudflareContext({ async: true })
   const webhookEnv = env as WebhookEnv
+
+  // Keep the existing verifier active until the OID callback route and its
+  // dedicated service token have been configured and a signed test delivery
+  // has been verified end-to-end. Once enabled, failures fail closed.
+  if (webhookEnv.RESEND_WEBHOOK_VIA_OID === 'true') {
+    return forwardWebhookToOid(rawBody, req, webhookEnv)
+  }
 
   let secret: string
   try {

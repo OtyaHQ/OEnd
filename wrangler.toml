@@ -42,6 +42,7 @@ ANDROID_PACKAGE_NAME = "com.otya.omyplay"
 FIREBASE_APP_CHECK_MODE = "monitor"
 ADMIN_EMAILS = "petersmartlink@gmail.com"
 RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
+RESEND_WEBHOOK_VIA_OID = "false"
 
 [assets]
 directory = ".open-next/assets"
@@ -107,6 +108,11 @@ queue   = "o-jobs"
 
 # Do not attach otya-release-events here yet. The dedicated idempotent release
 # intake handler must land and pass tests before the R2 event queue gets a consumer.
+
+[[secrets_store_secrets]]
+binding = "RESEND_WEBHOOK_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "RESEND_WEBHOOK_SERVICE_TOKEN"
 
 [[services]]
 binding = "AUTH"
