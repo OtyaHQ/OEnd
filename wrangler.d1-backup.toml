@@ -42,12 +42,6 @@ bucket_name = "otyapoint-backups"
 name = "otya-d1-backup"
 binding = "OTYA_D1_BACKUP_WORKFLOW"
 class_name = "OtyaD1BackupWorkflow"
-schedules = [
-  "15 4 * * *",
-  "25 4 * * *",
-  "35 4 * * *",
-  "45 4 * * *",
-  "55 4 * * *",
-  "5 5 * * *",
-  "15 5 * * *",
-]
+# Schedules are deliberately added only after each database has passed a
+# manual backend backup and read-after-write verification. The seven
+# staggered expressions are documented in docs/D1_BACKUP_AUTOMATION.md.
