@@ -39,5 +39,6 @@ test('OID support reply is an exact internal route, not a general public send en
   const entry = read('src/production-entrypoint.ts')
   assert.ok(entry.includes("url.pathname !== '/internal/notifications/o/support-reply'"))
   assert.ok(entry.includes("request.headers.get('x-otya-service') !== 'o'"))
-  assert.equal(entry.includes('RESEND_API_KEY ='), false)
+  assert.equal(/RESEND_API_KEY\\s*=\\s*['\"]/i.test(entry), false, 'provider keys must never be hard-coded')
+  assert.ok(entry.includes("request.headers.get('x-otya-service') !== 'o'"), 'mail actions must remain service-restricted')
 })
