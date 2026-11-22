@@ -624,7 +624,14 @@ jobs:
           check "https://otya.site/api/omy-play/latest" "^(200|401)$"
           check "https://api.otya.site/api/opoint/v1/products" "^401$"
           check "https://otya.site/api/security/turnstile/config" "^200$"
-          check "https://otya.site/webhooks/" "^405$"
+          # Probe the actual POST callback handler without a synthetic event.
+          # Missing Svix headers must be rejected immediately; do not follow redirects.
+          webhook_status="$(curl --silent --show-error --request POST --output /tmp/otya-webhook-probe.json --write-out '%{http_code}' --connect-timeout 10 --max-time 20 --max-redirs 0 https://otya.site/webhooks/ || true)"
+          test "$webhook_status" = "401" || {
+            echo "::error::Resend webhook route returned ${webhook_status:-network-error}; expected 401 without Svix headers."
+            head -c 1000 /tmp/otya-webhook-probe.json 2>/dev/null || true
+            exit 1
+          }
 
           curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 "https://otya.site/.well-known/security.txt" --output /tmp/otya-security.txt
           grep -Fxq "Contact: mailto:support@otya.site" /tmp/otya-security.txt
