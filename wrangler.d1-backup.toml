@@ -1,0 +1,48 @@
+# Private backend-owned D1 backup Worker.
+# It has no public route and uses a Workflow binding rather than a Cron Trigger.
+name = "otya-d1-backup"
+main = "src/d1-backup-worker/index.mjs"
+compatibility_date = "2026-11-22"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.05
+
+[vars]
+CLOUDFLARE_ACCOUNT_ID = "6c76d2a9e5f95d5f9b393e97374d9afb"
+
+[[secrets_store_secrets]]
+binding = "D1_BACKUP_API_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "D1_BACKUP_API_TOKEN"
+
+[[r2_buckets]]
+binding = "CORE_BACKUPS"
+bucket_name = "otya-core-backups"
+
+[[r2_buckets]]
+binding = "AUTH_BACKUPS"
+bucket_name = "otya-auth-backups"
+
+[[r2_buckets]]
+binding = "OPOINT_BACKUPS"
+bucket_name = "otyapoint-backups"
+
+[[workflows]]
+name = "otya-d1-backup"
+binding = "OTYA_D1_BACKUP_WORKFLOW"
+class_name = "OtyaD1BackupWorkflow"
+
+# After the first manual Workflow run is successful, enable this in the same
+# cutover that removes the GitHub Actions backup schedule:
+# schedules = ["15 4 * * *"]
