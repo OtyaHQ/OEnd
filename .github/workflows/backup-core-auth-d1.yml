@@ -57,11 +57,27 @@ jobs:
       - name: Verify D1 backup safeguards
         run: node --test scripts/export-core-auth-d1.test.mjs
 
-      - name: Export both production D1 databases
+      - name: Require dedicated D1 export and private R2 backup token
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || {
+            echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository secret."
+            exit 1
+          }
+          test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::Missing OTYA_D1_BACKUP_API_TOKEN. Create a dedicated Cloudflare token with D1 Edit and R2 object read/write scope."
+            exit 1
+          }
+
+      - name: Export OEnd, OID and O production D1 databases
         id: export
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
         run: node scripts/export-core-auth-d1.mjs
 
       - name: Install pinned Wrangler CLI
@@ -71,7 +87,7 @@ jobs:
         shell: bash
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
           BACKUP_FILE: ${{ steps.export.outputs.end_file }}
           BACKUP_KEY: ${{ steps.export.outputs.end_key }}
           EXPECTED_SHA256: ${{ steps.export.outputs.end_sha256 }}
@@ -94,7 +110,7 @@ jobs:
         shell: bash
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
           BACKUP_FILE: ${{ steps.export.outputs.oid_file }}
           BACKUP_KEY: ${{ steps.export.outputs.oid_key }}
           EXPECTED_SHA256: ${{ steps.export.outputs.oid_sha256 }}
@@ -117,7 +133,7 @@ jobs:
         shell: bash
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
           BACKUP_FILE: ${{ steps.export.outputs.ai_file }}
           BACKUP_KEY: ${{ steps.export.outputs.ai_key }}
           EXPECTED_SHA256: ${{ steps.export.outputs.ai_sha256 }}
@@ -151,7 +167,7 @@ jobs:
         working-directory: ${{ runner.temp }}/OtyaPoint
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
         run: node scripts/export-d1-backup.mjs
 
       - name: Upload OtyaPoint export to private R2 and verify read-back
@@ -159,7 +175,7 @@ jobs:
         working-directory: ${{ runner.temp }}/OtyaPoint
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
           BACKUP_FILE: ${{ steps.otyapoint_export.outputs.backup_file }}
           BACKUP_KEY: ${{ steps.otyapoint_export.outputs.object_key }}
           EXPECTED_SHA256: ${{ steps.otyapoint_export.outputs.sha256 }}
@@ -190,7 +206,7 @@ jobs:
         working-directory: ${{ runner.temp }}/Omy_Play
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -213,7 +229,7 @@ jobs:
         shell: bash
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
           BACKUP_FILE: ${{ steps.omy_play_export.outputs.backup_file }}
           BACKUP_KEY: ${{ steps.omy_play_export.outputs.backup_key }}
           EXPECTED_SHA256: ${{ steps.omy_play_export.outputs.backup_sha256 }}

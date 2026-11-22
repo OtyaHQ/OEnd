@@ -25,9 +25,9 @@ The workflow does not change database schemas, migrate application data, deploy 
 Configure repository secrets in **OtyaEnd → Settings → Secrets and variables → Actions**:
 
 - `CLOUDFLARE_ACCOUNT_ID`
-- `CLOUDFLARE_API_TOKEN`
+- `OTYA_D1_BACKUP_API_TOKEN` (a dedicated Cloudflare API token, not the Worker deployment token)
 
-The token needs D1 export permission for the five production databases and R2 object read/write permission for the three destination buckets. Scope it to the Otya Cloudflare account and the specific D1 databases and buckets where Cloudflare supports resource-level scope. Avoid account-global tokens and never put credentials in Git, Worker variables, logs, or chat.
+The dedicated token needs **D1 Edit** for the five production databases because Cloudflare D1 export locks the database during export, plus **Workers R2 Storage Write** for the three destination buckets so the workflow can upload snapshots and read them back. Scope it to the Otya Cloudflare account and the specific D1 databases and buckets where Cloudflare supports resource-level scope. Do not reuse the Worker deployment token or an account-global token. Never put credentials in Git, Worker variables, logs, or chat.
 
 ## Recovery acceptance
 
