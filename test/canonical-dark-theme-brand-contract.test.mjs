@@ -14,7 +14,7 @@ test('dark Otya brand overrides load after the legacy global and brand styles', 
 })
 
 test('explicit dark mode always uses Otya colours', () => {
-  assert.match(dark, /:root\\[data-theme='dark'\\]/)
+  assert.ok(dark.includes(":root[data-theme='dark']"))
   for (const token of [
     '--cosmos-primary: var(--otya-cyan)',
     '--cosmos-secondary: var(--otya-blue)',
@@ -29,7 +29,6 @@ test('system dark follows OS preference without overriding the explicit light th
   const mediaStart = dark.indexOf('@media (prefers-color-scheme: dark)')
   const systemSelector = dark.indexOf(":root:not([data-theme='light'])")
   assert.ok(mediaStart >= 0 && systemSelector > mediaStart)
-  assert.match(dark, /:root:not\\(\\[data-theme='light'\\]\\)/)
-  assert.doesNotMatch(dark.slice(0, mediaStart), /:root:not\\(\\[data-theme='light'\\]\\)/)
+  assert.equal(dark.slice(0, mediaStart).includes(":root:not([data-theme='light'])"), false)
   assert.ok(dark.includes("--cosmos-primary: var(--otya-cyan)"))
 })
