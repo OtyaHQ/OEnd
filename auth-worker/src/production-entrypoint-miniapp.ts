@@ -1,9 +1,8 @@
 import worker from './production-entrypoint'
 import { handleTelegramMiniApp } from './telegram-miniapp'
-import { handleTelegramPrimaryLogin, type TelegramPrimaryLoginEnv } from './telegram-primary-login'
 import { createRefreshSafeKv } from './refresh-token-store'
 
-type AuthEnv = Parameters<typeof worker.fetch>[1] & TelegramPrimaryLoginEnv & {
+type AuthEnv = Parameters<typeof worker.fetch>[1] & {
   TELEGRAM_MINIAPP_BOT_TOKEN?: unknown
 }
 
@@ -29,13 +28,7 @@ export default {
       if (response) return response
     }
 
-    // Browser Telegram login is a first-class OTYA provider: start uses KV +
-    // PKCE only; callback verifies Telegram OIDC and creates or reuses exactly
-    // one D1 OTYA user before issuing the normal OTYA session.
-    const primaryLogin = await handleTelegramPrimaryLogin(request, authEnv)
-    if (primaryLogin) return primaryLogin
-
-    // Link/admin/widget compatibility routes remain on the established worker.
+    // Remaining Telegram routes are handled by the shared worker and require an existing Otya identity.
     return worker.fetch(request, authEnv)
   },
 }
