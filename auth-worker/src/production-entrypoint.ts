@@ -396,20 +396,6 @@ async function verifyResendWebhookSignature(
 
 async function claimResendWebhookEvent(env: ProductionEnv, svixId: string, event: Record<string, unknown>): Promise<boolean> {
   if (!env.AUTH_DB) throw new Error('OID webhook event database is unavailable')
-  await env.AUTH_DB.prepare(`
-    CREATE TABLE IF NOT EXISTS resend_webhook_events (
-      svix_id TEXT PRIMARY KEY,
-      event_type TEXT NOT NULL,
-      email_id TEXT,
-      message_id TEXT,
-      event_created_at TEXT,
-      received_at TEXT NOT NULL DEFAULT (datetime('now'))
-    )
-  `).run()
-  await env.AUTH_DB.prepare(`
-    CREATE INDEX IF NOT EXISTS idx_resend_webhook_events_type_received
-    ON resend_webhook_events(event_type, received_at DESC)
-  `).run()
   const data = event.data && typeof event.data === 'object' ? event.data as Record<string, unknown> : {}
   const eventType = typeof event.type === 'string' ? event.type.slice(0, 80) : 'unknown'
   const emailId = typeof data.email_id === 'string' ? data.email_id.slice(0, 128) : null
