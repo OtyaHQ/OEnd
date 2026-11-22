@@ -554,7 +554,7 @@ jobs:
     steps:
       - name: Wait for Cloudflare propagation
         run: sleep 15
-      - name: Verify public surfaces, protected API routing and security
+      - name: Verify core trust surfaces and Smoke-test OTYA public surfaces
         shell: bash
         run: |
           set -euo pipefail
@@ -582,7 +582,62 @@ jobs:
           check https://otya.site/download '^(200|301|302|307|308)$'
           check https://otya.site/download/omy-play '^(200|301|302|307|308)$'
           check https://otya.site/opoint '^(200|301|302|307|308)$'
-          check https://api.otya.site/omy-play/health '^200$'
+          check https://api.otya.site/omy-play/health '^200          check https://api.otya.site/omy-play/latest '^200$'
+          check https://otya.site/api/omy-play/latest '^(200|401)$'
+          check https://api.otya.site/api/opoint/v1/products '^401$'
+          check https://otya.site/api/security/turnstile/config '^200$'
+          check https://otya.site/webhooks/ '^405$'
+          curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 https://otya.site/.well-known/security.txt --output /tmp/otya-security.txt
+          grep -Fxq 'Contact: mailto:support@otya.site' /tmp/otya-security.txt
+          grep -Fxq 'Canonical: https://otya.site/.well-known/security.txt' /tmp/otya-security.txt
+          curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 https://status.otya.site/api/status --output /tmp/otya-status.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path('/tmp/otya-status.json').read_text())
+          if data.get('status') not in {'operational', 'degraded'}:
+              raise SystemExit('public status has invalid overall state')
+          components = data.get('components') or {}
+          if set(components) != {'website', 'accounts', 'O'}:
+              raise SystemExit('public status component set changed unexpectedly')
+          if any(value not in {'operational', 'degraded'} for value in components.values()):
+              raise SystemExit('public status has invalid component state')
+          if not str(data.get('checkedAt') or '').strip():
+              raise SystemExit('public status has no checkedAt timestamp')
+          print('Core public trust surfaces are healthy and privacy-bounded')
+          PY
+          turnstile_config="$(curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 https://otya.site/api/security/turnstile/config)"
+          printf '%s' "$turnstile_config" | jq -e '.turnstile == true and (.siteKey | type == "string" and length > 0)' >/dev/null
+          echo "Turnstile is enabled on the Otya identity surface."
+
+          check https://api.otya.site/api/omy-play/health '^200          check https://api.otya.site/omy-play/latest '^200$'
+          check https://otya.site/api/omy-play/latest '^(200|401)$'
+          check https://api.otya.site/api/opoint/v1/products '^401$'
+          check https://otya.site/api/security/turnstile/config '^200$'
+          check https://otya.site/webhooks/ '^405$'
+          curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 https://otya.site/.well-known/security.txt --output /tmp/otya-security.txt
+          grep -Fxq 'Contact: mailto:support@otya.site' /tmp/otya-security.txt
+          grep -Fxq 'Canonical: https://otya.site/.well-known/security.txt' /tmp/otya-security.txt
+          curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 https://status.otya.site/api/status --output /tmp/otya-status.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path('/tmp/otya-status.json').read_text())
+          if data.get('status') not in {'operational', 'degraded'}:
+              raise SystemExit('public status has invalid overall state')
+          components = data.get('components') or {}
+          if set(components) != {'website', 'accounts', 'O'}:
+              raise SystemExit('public status component set changed unexpectedly')
+          if any(value not in {'operational', 'degraded'} for value in components.values()):
+              raise SystemExit('public status has invalid component state')
+          if not str(data.get('checkedAt') or '').strip():
+              raise SystemExit('public status has no checkedAt timestamp')
+          print('Core public trust surfaces are healthy and privacy-bounded')
+          PY
+          turnstile_config="$(curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 https://otya.site/api/security/turnstile/config)"
+          printf '%s' "$turnstile_config" | jq -e '.turnstile == true and (.siteKey | type == "string" and length > 0)' >/dev/null
+          echo "Turnstile is enabled on the Otya identity surface."
+
           check https://api.otya.site/omy-play/latest '^200$'
           check https://otya.site/api/omy-play/latest '^(200|401)$'
           check https://api.otya.site/api/opoint/v1/products '^401$'

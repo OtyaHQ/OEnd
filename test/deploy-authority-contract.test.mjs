@@ -70,4 +70,8 @@ test('production cutover verifies canonical Worker bindings and host ownership',
   assert.ok(verify.includes('api.otya.site/api/omy-play/health'))
   assert.ok(verify.includes('api.otya.site/omy-play/health'))
   assert.ok(verify.includes('api.otya.site/omy-play/latest'))
+  assert.ok(verify.includes('api.otya.site/api/omy-play/health'))
+  assert.match(oend, /TURNSTILE_SITE_KEY/)
+  assert.match(oend, /TURNSTILE_SECRET_KEY/)
+  assert.match(oend, /oend-push-dlq/)
 })
