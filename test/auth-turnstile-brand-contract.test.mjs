@@ -60,7 +60,9 @@ test('email/password and Google sign-in retain fresh Turnstile protection; Teleg
   assert.match(challenge, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit/)
   assert.match(challenge, /Cloudflare protection/)
 
-  assert.doesNotMatch(signIn, /startTelegram|Continue with Telegram/)
+  assert.doesNotMatch(signIn, /startTelegram\(\)/)
+  assert.doesNotMatch(signIn, /\/api\/auth\/telegram\/start\?mode=login/)
+  assert.match(signIn, /owner-telegram/)
   assert.doesNotMatch(telegramProxy, /mode=login|verifyTurnstileToken/)
   assert.ok(telegramProxy.includes('request.cookies.get(ACCESS_COOKIE)'))
 })
