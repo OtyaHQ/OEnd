@@ -1,5 +1,6 @@
 name: Deploy Otya ecosystem to Cloudflare
 # Canonical production rollout: credentials are explicitly scoped to every Wrangler secret operation.
+# Owner-authorized all-service rollout after the Cloudflare platform hardening and full validation pass.
 on:
   push:
     branches: [main]
