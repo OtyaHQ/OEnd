@@ -12,6 +12,8 @@ const REFRESH_MAX_AGE = 30 * 24 * 60 * 60
 const MAX_BODY_BYTES = 64 * 1024
 
 type ServiceBinding = { fetch(request: Request): Promise<Response> }
+type RateLimiter = { limit(input: { key: string }): Promise<{ success: boolean }> }
+const WRITE_RATE_LIMIT_WINDOW_SECONDS = 60
 type RefreshResult = { accessToken: string; refreshToken?: string }
 
 function cookieOptions(maxAge: number) {
@@ -25,12 +27,13 @@ function cookieOptions(maxAge: number) {
   }
 }
 
-function json(data: unknown, status: number) {
+function json(data: unknown, status: number, extraHeaders: Record<string, string> = {}) {
   return NextResponse.json(data, {
     status,
     headers: {
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
+      ...extraHeaders,
     },
   })
 }
@@ -41,6 +44,7 @@ async function bindings() {
   return {
     auth: values.AUTH as ServiceBinding | undefined,
     point: values.OPOINT_API as ServiceBinding | undefined,
+    rateLimiter: values.RATE_LIMITER as RateLimiter | undefined,
   }
 }
 
@@ -99,9 +103,29 @@ async function forward(
       return json({ error: 'Request body is too large.' }, 413)
     }
 
-    const { auth, point } = await bindings()
+    const { auth, point, rateLimiter } = await bindings()
     if (!auth?.fetch || !point?.fetch) {
       return json({ error: 'Opoint services are temporarily unavailable.' }, 503)
+    }
+
+    // Keep reads responsive, but rate-limit all state-changing Opoint calls at the public edge.
+    if (request.method !== 'GET') {
+      if (!rateLimiter?.limit) {
+        return json({ error: 'Opoint write protection is temporarily unavailable.' }, 503)
+      }
+      const clientIp = request.headers.get('CF-Connecting-IP')?.trim() || 'unknown'
+      try {
+        const limit = await rateLimiter.limit({ key: `opoint-write:${clientIp}` })
+        if (!limit.success) {
+          return json(
+            { error: 'Too many Opoint changes. Please try again shortly.' },
+            429,
+            { 'Retry-After': String(WRITE_RATE_LIMIT_WINDOW_SECONDS) },
+          )
+        }
+      } catch {
+        return json({ error: 'Opoint write protection is temporarily unavailable.' }, 503)
+      }
     }
 
     let accessToken = request.cookies.get(ACCESS_COOKIE)?.value ?? ''

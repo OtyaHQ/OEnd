@@ -13,6 +13,12 @@ test('Opoint gateway only accepts HttpOnly Otya account cookies and private serv
   assert.match(route, /domain: COOKIE_DOMAIN/)
 
   assert.match(route, /OPOINT_API/)
+  assert.match(route, /RATE_LIMITER/)
+  assert.match(route, /opoint-write:/)
+  assert.match(route, /WRITE_RATE_LIMIT_WINDOW_SECONDS = 60/)
+  assert.match(route, /request\.method !== 'GET'/)
+  assert.match(route, /{ 'Retry-After': String\(WRITE_RATE_LIMIT_WINDOW_SECONDS\) }/)
+  assert.match(route, /Opoint write protection is temporarily unavailable/)
   assert.match(route, /Authorization: `Bearer \$\{token\}`/)
   assert.match(route, /isAllowedOpointProxyRequest/)
   assert.match(route, /type RefreshResult = \{ accessToken: string; refreshToken\?: string \}/)
