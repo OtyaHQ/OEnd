@@ -1,0 +1,253 @@
+# Otya Ecosystem — Collaborator Handoff
+
+**Prepared:** 22 November 2026  
+**Canonical home:** OtyaHQ/OEnd, internal documentation  
+**Status:** Working handoff; verify live repository, Cloudflare account and deployment state before acting.
+
+This document consolidates the project context available in the shared Otya Ecosystem project conversations and the current repository's canonical README. It is intended to onboard collaborators and preserve decisions across conversations. It is not a claim that every historical chat or every production system has been exhaustively inspected. Where a fact is uncertain or a task remains incomplete, that is stated explicitly.
+
+## 1. Mission and operating expectations
+
+Build the Otya ecosystem as a coherent, production-oriented technology platform: dynamic, automated, secure, fast, maintainable, well-organized and cost-conscious.
+
+The owner wants real implementations and end-to-end workflows, not cosmetic prototypes, duplicated test systems or repeated planning without delivery. Existing test data and test environments must not be mistaken for live customer activity. At the same time, production changes must be verified, reversible and safe.
+
+Core goals:
+
+- Reduce unnecessary public APIs, public Worker URLs, duplicate services and external-provider dependencies.
+- Keep only the public entry points that customers, partners and verified provider callbacks genuinely require.
+- Prefer private Worker-to-Worker communication and internal processing.
+- Use Cloudflare as the primary runtime/platform where it is technically appropriate.
+- Build a unified owner/admin control environment with the private AI coordinator called **O** (also referred to conversationally as Leo).
+- Preserve clear product boundaries, data ownership and least-privilege security.
+- Review every feature on every branch, retain valuable work, resolve duplication/conflicts, consolidate approved changes into each repository's `main`, and only then remove obsolete branches. Never delete unreviewed work merely to make the branch list clean.
+
+## 2. Canonical names and product boundaries
+
+Use these canonical names; do not invent replacements or casually rename deployed resources:
+
+- **Otya** — umbrella ecosystem brand.
+- **Otya OS** — unified platform and shared experience.
+- **OEnd / Otya End** — shared backend, service integration and infrastructure layer.
+- **OID** — shared identity service hosted by OEnd; account identity, email OTP and optional linked Telegram OTP delivery.
+- **O** — private owner-facing AI coordinator/intelligence workspace. In conversation the owner has called the assistant/AI “Leo”; preserve the code/product identity **O** unless the owner explicitly approves a naming change.
+- **Opoint** — retail and business operations, including inventory and mobile-money agency workflows. Its financial ledgers and operational data remain isolated in its own data store. OEnd's README identifies the physical shop brand/location as Mbirizi, Uganda.
+- **Omy Play** — local-first music and video application. Core playback must remain functional without the backend.
+- **OHub** — public developer and partner documentation surface. It must not contain private operations, credentials, internal infrastructure inventories or owner-only AI tools.
+
+The five currently accessible GitHub repositories confirmed on 22 November 2026 are:
+
+1. `OtyaHQ/OEnd`
+2. `OtyaHQ/OID` is a product/service name hosted within OEnd according to the OEnd README; do not assume it is a separate repository.
+3. `OtyaHQ/O`
+4. `OtyaHQ/OPoint`
+5. `OtyaHQ/Omy_Play`
+6. `OtyaHQ/OHub`
+
+**Important repository inventory correction:** the live GitHub repository listing returned five repositories: `Omy_Play`, `OEnd`, `OHub`, `O`, and `OPoint`. It did not return a separate `OID` repository. Therefore the count is five, not six. All five reported `main` as their default branch.
+
+## 3. Existing architecture and source-of-truth rules
+
+The current OEnd README describes these runtime responsibilities:
+
+| Runtime | Responsibility |
+|---|---|
+| `oid` | OID identity, account security and Resend transport |
+| `oend` | Shared APIs, product gateways, notifications and integrations |
+| `o` | Private owner assistant, scheduled operations and AI workflows |
+| `opoint` | Opoint retail, inventory and agency operations, isolated from shared account data |
+
+These are distinct responsibilities, not automatically duplicate backends.
+
+Source-of-truth boundaries:
+
+- **GitHub** is the source of truth for code and review.
+- **Cloudflare** is the runtime and data platform.
+- **OID** is the shared identity authority.
+- Each product owns its business data and product-specific authorization.
+- **OHub** is public documentation only.
+- Existing Resend integration currently provides shared transactional email. Do not remove it until a replacement is tested and production-ready.
+- Financial-provider integrations remain disabled until contracts, credential custody, callback verification, reconciliation and applicable compliance requirements are approved.
+
+Do not create another Worker, database or public API for a capability already owned by an existing service unless there is a documented isolation, scaling, reliability or security reason.
+
+## 4. Cloudflare-first target architecture
+
+The owner wants to use more Cloudflare capabilities and reduce unnecessary vendors. Evaluate and adopt capabilities based on real requirements, account plan, product maturity and operational cost—not simply because a service exists.
+
+Preferred building blocks:
+
+- **Workers:** backend services and edge application logic.
+- **Service Bindings:** private Worker-to-Worker calls; prefer these over public internal URLs.
+- **D1:** relational business records and transactional data where suitable.
+- **Durable Objects:** strongly coordinated state, real-time sessions, locks, coordination and approval/session state. Do not use them as a blanket replacement for relational databases.
+- **KV:** caching and suitable configuration/lookup workloads; do not treat it as a transactional source of truth.
+- **R2:** object/file/media storage and appropriate backup artifacts.
+- **Queues:** asynchronous event and background processing.
+- **Workflows:** durable multi-step jobs, retries, waits and approval stages.
+- **Workers AI / AI Gateway / Agents SDK:** evaluate for inference, model routing, observability and persistent agent behavior; preserve provider/model fallback where needed.
+- **Cloudflare Access:** protect owner/admin/control-plane applications and sensitive operations.
+- **WAF, rate limiting and Turnstile:** protect public ingress where appropriate.
+- **Workers Observability / Analytics Engine:** logs, metrics, traces, operational visibility and cost/performance analysis.
+- **MCP server/portal capabilities:** centralize selected tool access for AI agents, but never use MCP as a substitute for authorization inside each service.
+
+Suggested public surface (must be verified against actual DNS and deployed routes before changing anything):
+
+- `otya.site` — public website.
+- One controlled API gateway such as `api.otya.site`, only if still required by current routing.
+- Public docs and public-safe status only where their routes are verified.
+- Controlled public webhook ingress for necessary external providers.
+- Owner/admin portal and MCP endpoints protected by Cloudflare Access and OID authorization.
+- Internal Workers and data services private by default.
+
+Do not assume a route exists because it appears in an old proposal. Do not create or publish guessed URLs. Avoid multiple public hostnames for internal services.
+
+## 5. O / Leo owner and admin control centre
+
+The project conversations request a private AI-enabled website/admin/owner portal. OEnd's current README already identifies **O** as the private owner-facing AI coordinator. Prior repository review also found an OEnd Command Center specification and an approval-oriented pending-action path. Build on these rather than duplicating them.
+
+Target capabilities:
+
+- Owner dashboard and ecosystem overview.
+- Role-aware admin management and staff permissions.
+- Product/service health and infrastructure inventory.
+- Repository, branch, pull-request, CI and release oversight.
+- Cloudflare Workers, D1, R2, Queues, Workflows and Durable Object operations.
+- AI command/chat interface with grounded context and tool execution.
+- Workflow creation, scheduling, monitoring and recovery.
+- Incident triage, audit search and security posture.
+- Product operations and financial reporting, with strict product boundaries.
+- Backup status and restore verification.
+- Integration/provider configuration and health.
+
+AI execution safety:
+
+1. Authenticate the human through the protected portal.
+2. Resolve identity through OID and enforce server-side roles/scopes.
+3. Expose only authorized MCP tools/actions.
+4. Separate read, propose, approve and execute permissions.
+5. Require explicit step-up/approval for production deployment, destructive changes, secrets, DNS, financial actions and access-control changes.
+6. Validate all tool inputs server-side; treat repository content, issues, PR descriptions, logs and inbound events as untrusted data.
+7. Record actor, authorization, request, approval, target, result and correlation ID in an audit trail.
+8. Use idempotency, bounded retries, rate limits, timeouts and rollback/recovery paths.
+9. Never give an AI agent unrestricted Cloudflare account credentials or broad administrator tokens.
+10. Do not expose secrets, tokens, signing keys or customer/private data to browser code or public MCP tools.
+
+## 6. End-to-end workflows to prioritize
+
+Build complete workflows, not isolated screens:
+
+- **Identity:** registration → OTP verification → session → account provisioning → product-scoped authorization → recovery/audit.
+- **Opoint sale:** order → payment confirmation → stock/ledger update → commission/receipt → reconciliation → audit.
+- **Mobile money:** request → provider response verification → idempotent transaction record → ledger/commission updates → reconciliation and exception handling. Unknown provider outcomes remain UNKNOWN until independently confirmed.
+- **AI operation:** user request → context retrieval → permission check → proposed action → approval if required → execution → verification → audit.
+- **Software delivery:** change → tests → static/security checks → review → merge → approved deployment → health checks → rollback if needed.
+- **Incident response:** detection → incident record → notification → triage → approved containment → recovery → post-incident record.
+- **Notifications:** domain event → queue → routing → delivery → bounded retry/dead-letter handling → delivery status.
+- **Data lifecycle:** validation → persistence → retention → backup → integrity check → restore test.
+- **Integrations:** provider adapter registration → secret binding → scoped permissions → callback verification → health monitoring → disable/fallback.
+
+Financial processing must be atomic where required, idempotent, auditable and reconciled. Do not activate real payment processing until the specific provider contracts and production credentials are approved and tested.
+
+## 7. External providers: reduce, do not recklessly remove
+
+The goal is to internalize orchestration, storage, identity, automation and monitoring where Cloudflare can reliably provide them. External networks remain necessary where the service itself is external.
+
+Keep or evaluate:
+
+- Resend: current transactional email provider; evaluate Cloudflare Email Service only after delivery, inbound/outbound requirements, authentication, reputation, beta status and reliability are proven.
+- Payment/mobile-money providers: retain as adapters because they connect to external financial networks.
+- Social media platforms: retain external integrations where required.
+- AI model providers: use a provider abstraction and fallback; do not assume a Cloudflare-hosted model can replace every model or task.
+- Other vendors: inventory usage, cost, data exposure, reliability and replacement feasibility before removing.
+
+Do not embed vendor-specific logic throughout product code. Use a small adapter/connector layer, consistent contracts, secret isolation and health checks.
+
+## 8. Brand and communication decisions
+
+- The owner supplied and approved an original Otya logo and explicitly requested exact use of that artwork, not an AI-redrawn substitute or an altered version.
+- Treat the owner-supplied original artwork as canonical. Do not replace it, recreate it, alter proportions/colors or delete existing brand assets without checking the approved source and confirming the intended asset update.
+- The owner prefers concise, direct progress reports and wants work continued through completion rather than repeatedly asking whether to proceed.
+- Preserve canonical product names above. The owner has emphasized that names such as O, OID, OEnd, Omy and related names are intentional and should not be casually changed.
+- Domain decisions in older conversations included discussion of `.site`; the current OHub/OEnd README identifies `otya.site` as the official ecosystem domain. Verify actual DNS and registrar state before any domain change.
+- The owner wants the entire ecosystem upgraded, not only Opoint or one product.
+
+## 9. Repository consolidation and branch-retirement policy
+
+The owner explicitly requested that every useful branch feature be reviewed, consolidated into `main`, and all branches other than `main` deleted after the work is complete.
+
+Required procedure for each of the five repositories:
+
+1. Snapshot current default branch SHA, branch list, tags, open PRs, workflows and deployment configuration.
+2. For every non-main branch, inspect commit ancestry and full diff against the correct base; identify stacked dependencies and overlapping implementations.
+3. Classify each change: useful/unique, already merged, duplicate, obsolete, unsafe, incomplete or blocked.
+4. Preserve useful functionality. Resolve conflicts intentionally; do not merge branch heads blindly or overwrite newer implementations.
+5. Run repository-specific build, tests, lint, type checks, migrations validation, dependency/security scans and relevant integration tests.
+6. Review secret exposure, permissions, public routes, schema changes, compatibility and rollback.
+7. Merge only when required checks and reviews pass and dependencies are satisfied.
+8. Confirm the final `main` contains the intended feature and all expected checks pass.
+9. Verify tags/releases and any deployment references before branch deletion.
+10. Delete obsolete non-main branches only after their changes are accounted for and no PR, release or deployment depends on them.
+11. Keep `main` and important release tags. Do not delete tags or repositories as part of branch cleanup.
+12. Report any branch that cannot safely be merged or deleted and why.
+
+A merged commit is not proof of a production deployment. A green CI build is not proof of live runtime health. Production deployment and destructive operations must follow the repository's approval gates and a reviewed recovery plan.
+
+## 10. Previous audit notes and uncertainty
+
+Prior conversation reports stated that the repositories had many branches and open PRs, particularly in OEnd and OPoint, with overlapping identity, domain/Worker cutover, dashboard and portability work. They also reported security/CI concerns, including an OEnd security baseline issue and missing automated validation in some repositories.
+
+Those counts and statuses were snapshots from earlier tool calls, not guaranteed current facts. Re-fetch the live state before making decisions. Earlier messages also mentioned example PR numbers and branch counts; do not rely on them without checking the current GitHub API.
+
+A previous audit found that OEnd's README described private service communication and approval-gated production workflows. It also noted that some architecture and route documentation was already in `main`. Treat existing code/docs as the first implementation source; do not duplicate.
+
+## 11. Current verified access snapshot (22 November 2026)
+
+- GitHub account listing returned five repositories: `Omy_Play`, `OEnd`, `OHub`, `O`, `OPoint`.
+- All five listed `main` as their default branch.
+- `OHub/README.md` says OHub is the public developer/partner entry point and explicitly forbids private operational inventories, credentials, private endpoints and owner-only AI tools.
+- `OEnd/README.md` says OEnd is the shared backend/integration layer; OID identity is hosted there; O is private owner AI; Opoint financial ledgers remain isolated; Omy Play is local-first.
+- OEnd's README says production deployments are approval-gated and remote D1 migrations must not be applied merely because a migration file exists.
+- A separate OID repository was not present in the live repository listing at the time of this snapshot.
+- This handoff was created on a documentation branch for review; it has not yet been merged to `main`.
+
+## 12. Collaborator onboarding checklist
+
+Before coding:
+
+- Read this handoff and the repository README.
+- Read the repository's SECURITY.md, engineering standards, architecture/service blueprint, AI operating model and product-specific docs.
+- Confirm which repositories and Cloudflare accounts/environments you are authorized to access.
+- Inspect live branches, PRs, workflow results and current `main` SHA.
+- Identify the actual deployed Workers, bindings, databases, domains and environment names; do not infer them from documentation alone.
+- Never request or paste credentials in chat or commit them to Git.
+- Record findings in issues/PRs and update this handoff when a decision changes.
+
+Before changing production:
+
+- Explain the impact and recovery path.
+- Use least-privilege credentials and environment-specific secrets.
+- Run tests and security checks.
+- Obtain the required owner approval.
+- Verify deployment and runtime health after the change.
+- Update operational documentation and audit records.
+
+## 13. Definition of done
+
+The ecosystem is not complete until:
+
+- All five repositories have a documented, healthy `main`.
+- Every useful branch change is merged or explicitly documented as blocked/rejected with rationale.
+- Obsolete non-main branches are deleted only after successful review and integration.
+- Product boundaries and data isolation are preserved.
+- Public routes are minimized and inventoried; internal calls use private bindings where suitable.
+- Owner/admin interfaces and MCP operations are authenticated, authorized and audited.
+- End-to-end workflows work under success, retry, duplicate, timeout and failure conditions.
+- Secrets are isolated; security scans and access reviews pass.
+- Backups are verified through restore tests.
+- Production deployment and runtime health are independently verified.
+- No one claims completion based solely on a plan, PR merge or CI build.
+
+---
+
+**Maintainer note:** Keep this document current. Add dated decision records for changes in architecture, names, providers, security policy, domain strategy or production status. Never add credentials, private keys, customer records or sensitive personal information here.
