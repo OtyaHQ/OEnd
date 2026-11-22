@@ -7,6 +7,7 @@ export const DATABASE_TARGETS = Object.freeze([
   Object.freeze({
     product: "OEnd",
     name: "otya-end-db",
+    databaseBinding: "OEND_DB",
     id: "8639040c-2365-45ea-9e49-8f6228116471",
     bucketBinding: "CORE_BACKUPS",
     cron: "15 4 * * *",
@@ -14,6 +15,7 @@ export const DATABASE_TARGETS = Object.freeze([
   Object.freeze({
     product: "OID",
     name: "otya-id-db",
+    databaseBinding: "OID_DB",
     id: "0501d1c1-7f7f-4760-9486-b594bae6436f",
     bucketBinding: "AUTH_BACKUPS",
     cron: "25 4 * * *",
@@ -21,6 +23,7 @@ export const DATABASE_TARGETS = Object.freeze([
   Object.freeze({
     product: "O",
     name: "o-prod-db",
+    databaseBinding: "O_DB",
     id: "92d2af72-bb6e-401c-8240-61a0a224ee64",
     bucketBinding: "CORE_BACKUPS",
     cron: "35 4 * * *",
@@ -28,6 +31,7 @@ export const DATABASE_TARGETS = Object.freeze([
   Object.freeze({
     product: "Opoint",
     name: "opoint-prod-db",
+    databaseBinding: "OPOINT_DB",
     id: "06ded416-1ae9-4f28-b50a-d408317ad60c",
     bucketBinding: "OPOINT_BACKUPS",
     cron: "45 4 * * *",
@@ -35,6 +39,7 @@ export const DATABASE_TARGETS = Object.freeze([
   Object.freeze({
     product: "Omy Play",
     name: "omy-play-prod-db",
+    databaseBinding: "OMY_PLAY_DB",
     id: "1863a908-b89e-4787-8789-cd4a22d45417",
     bucketBinding: "CORE_BACKUPS",
     cron: "55 4 * * *",
@@ -43,6 +48,7 @@ export const DATABASE_TARGETS = Object.freeze([
   Object.freeze({
     product: "Legacy Otya Core",
     name: "otya-store-db",
+    databaseBinding: "LEGACY_CORE_DB",
     id: "ab157fc6-2cbb-4d46-9789-2e4392e16aea",
     bucketBinding: "CORE_BACKUPS",
     legacy: true,
@@ -51,6 +57,7 @@ export const DATABASE_TARGETS = Object.freeze([
   Object.freeze({
     product: "Legacy Otya Auth",
     name: "otya-auth-db",
+    databaseBinding: "LEGACY_AUTH_DB",
     id: "b05595f6-260a-4720-acca-4f8b13f5c43e",
     bucketBinding: "AUTH_BACKUPS",
     legacy: true,
