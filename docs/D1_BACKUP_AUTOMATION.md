@@ -56,7 +56,11 @@ Do not add a token to GitHub Actions, Wrangler vars, a public Worker, or this re
 
 The private Worker uses a Cloudflare Workflow. Workflow-binding schedules support up to 100 cron expressions per account and do not consume the separate Worker Cron Trigger slots. The seven staggered UTC times above remain the intended daily cadence.
 
-Schedules are intentionally absent from the initial configuration. First deploy the private Worker with the seven D1 bindings and three R2 bindings, manually capture one bookmark manifest for each database, inspect the R2 objects, and verify every manifest identifies the correct database and bookmark. Then add the seven staggered schedules in the Workflow binding, deploy the config, and verify one successful instance for every target.
+The private Worker was deployed with seven D1 bindings and three R2 bindings and all seven targets passed manual bookmark capture on 23 November 2026. Each Workflow instance completed one bookmark step and each R2 manifest was fetched independently; the SHA-256 computed from the fetched object exactly matched the digest returned by the Worker.
+
+The seven staggered Workflow schedules are now configured as the daily cadence: 04:15, 04:25, 04:35, 04:45, 04:55, 05:05 and 05:15 UTC. Each Workflow run has concurrency capped at one, so database operations are sequential and do not overlap. These are Workflow schedules, not Worker Cron Triggers, and therefore do not consume the separate Free-plan five-trigger limit.
+
+Continue monitoring the next scheduled cycle and verify all seven instances complete and write new R2 manifests. The manual captures do not certify restore; all manifests remain `restoreCertified: false` until an isolated restore rehearsal passes.
 
 Keep the GitHub Actions SQL-export fallback unchanged until the full SQL export path is separately operational. The GitHub workflow may continue to fail its explicit credential preflight when its missing export token is absent; that must not be reported as a successful SQL backup. The bookmark-only path is a distinct recovery layer.
 
