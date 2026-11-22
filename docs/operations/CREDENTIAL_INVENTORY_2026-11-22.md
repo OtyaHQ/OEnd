@@ -1,0 +1,110 @@
+# Otya credential and deployment inventory
+
+**Snapshot date:** 22 November 2026  
+**Scope:** OtyaHQ repositories and Cloudflare account `6c76d2a9e5f95d5f9b393e97374d9afb`  
+**Purpose:** Record credential ownership and live bindings before moving deployment and runtime secrets out of GitHub. This document contains names and metadata only. It does not contain secret values.
+
+## Executive state
+
+- GitHub remains the source of truth for code, pull requests, CI, CodeQL, dependency review and explicit release approvals.
+- Cloudflare owns the deployed Workers, D1, R2, service bindings and the existing Secrets Store.
+- The current Cloudflare Secrets Store is `default_secrets_store` (`a1df6b906c6e4c1da6e7687330ea0f9c`). It contains 17 active Workers-scoped secrets. The account currently allows one Secrets Store; creating another returned `maximum_stores_exceeded`.
+- The five canonical Workers do not yet have Cloudflare Workers Builds configurations: `oid`, `o`, `oend`, `opoint` and `omy-play` all returned “no build configuration associated with that script tag”.
+- The GitHub deployment credentials are still used by active workflows. No GitHub secret has been deleted, no Cloudflare deployment identity has been rotated, and no production deployment was triggered during this inventory.
+- Backup Worker PR #351 is merged, but its private Worker has not yet been deployed and no D1 backup schedules have been enabled. The existing GitHub backup workflows remain fallback.
+
+## 1. Repository deployment identity inventory
+
+| Repository | Workflow / purpose | Current credential source | Required control |
+|---|---|---|---|
+| OEnd | `.github/workflows/deploy.yml` — OID, O, OEnd, Opoint and Omy Play release orchestration | GitHub production Environment secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` | Keep until each Worker has a proven Cloudflare-native build/deploy path and rollback |
+| OEnd | `.github/workflows/backup-core-auth-d1.yml` — legacy Core/Auth D1 backup fallback | GitHub `OTYA_D1_BACKUP_API_TOKEN` plus account ID; token is currently missing from the required credential check | Retain fallback code; cut over only after the private Cloudflare Workflow is manually verified and restore-tested |
+| OPoint | `.github/workflows/deploy-api.yml` — private API production deploy | GitHub `production` Environment: `CLOUDFLARE_API_TOKEN`; account ID variable/default | Keep production gate and environment protection during migration |
+| OPoint | `.github/workflows/deploy-opoint-staging.yml` — isolated staging API | `CLOUDFLARE_API_TOKEN_STAGING` and account ID | Keep isolated from production identity |
+| OPoint | `.github/workflows/backup-d1.yml` — D1 backup | `OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN` and account ID | Retain until its backup path has a verified Cloudflare-native replacement |
+| Omy_Play | `.github/workflows/deploy-omy-play-production.yml` — production API | `CLOUDFLARE_API_TOKEN` and account ID | Keep manual production confirmation and rollback |
+| Omy_Play | `.github/workflows/deploy-omy-play-staging.yml` — isolated staging API | `CLOUDFLARE_API_TOKEN_STAGING` and account ID | Keep isolated from production identity |
+| O | Default-branch code search did not identify a Cloudflare deployment-token reference | Not established by this repository code search | Verify GitHub Environment/org secret usage before declaring it credential-free |
+| OHub | Default-branch code search did not identify a Cloudflare deployment-token reference | Not established by this repository code search | Verify GitHub Environment/org secret usage before declaring it credential-free |
+
+Do not remove a credential based only on its name or lack of a code-search hit. GitHub Environment and organization secret inventories are separate from repository source and must be inspected before deletion.
+
+## 2. Cloudflare Secrets Store inventory
+
+All listed records were returned as active and Workers-scoped. Secret values were not read; Cloudflare treats them as write-only.
+
+| Secret name | Source status / known role |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | Used by OEnd Telegram transport and OID Telegram Mini App binding |
+| `RESEND_API_KEY` | Resend provider credential; store entry exists, but canonical OEnd and OID currently use separate Worker secret-text bindings |
+| `TELEGRAM_LOGIN_CLIENT_SECRET` | Telegram login credential; canonical OID still has a direct Worker secret-text binding |
+| `TURNSTILE_SECRET_KEY` | Turnstile server secret; canonical OEnd still has a direct Worker secret-text binding |
+| `TELEGRAM_WEBHOOK_SECRET` | Bound to canonical OEnd |
+| `NVIDIA_API_KEY` | Stored; no matching default-branch code reference was found in the targeted search. Audit before retaining or retiring |
+| `OTYA_STORE_ADMIN_TOKEN` | Used by OEnd store/admin request signing in source; canonical OEnd live binding was not returned, while legacy `otya-core` still has a direct secret-text binding |
+| `OTYAPOINT_BOOTSTRAP_SECRET` | Declared by OPoint API source; no canonical OPoint live binding was returned |
+| `OTYAPOINT_INVITE_SERVICE_TOKEN` | OPoint-specific service token; OPoint source declares it, but canonical OPoint live settings did not return a binding |
+| `QUICKTELLER_CLIENT_ID` | Payment-provider config entry; canonical OPoint live settings did not return a binding |
+| `QUICKTELLER_CLIENT_SECRET` | Payment-provider config entry; canonical OPoint live settings did not return a binding |
+| `QUICKTELLER_MERCHANT_CODE` | Payment-provider config entry; canonical OPoint live settings did not return a binding |
+| `QUICKTELLER_PAY_ITEM_ID` | Payment-provider config entry; canonical OPoint live settings did not return a binding |
+| `OPOINT_INVITE_SERVICE_TOKEN` | Bound to canonical OID for the Opoint invitation service |
+| `OTYA_AI_CORE_SERVICE_TOKEN` | Bound to canonical OEnd and O |
+| `OTYA_O_MAIL_SERVICE_TOKEN` | Bound to canonical OID and O |
+| `RESEND_WEBHOOK_SERVICE_TOKEN` | Bound to canonical OEnd and OID |
+
+The Store inventory is not proof that every secret is current or that a corresponding Worker is consuming it. Keep the binding owner explicit; do not bind every store entry to every Worker.
+
+## 3. Live canonical Worker binding inventory
+
+This is metadata from the Cloudflare Worker settings/secrets endpoints. It contains binding names and types only; no values were retrieved.
+
+| Worker | Existing Secrets Store bindings | Direct Worker secret-text bindings |
+|---|---|---|
+| `oend` | `OTYA_AI_CORE_SERVICE_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | `ADMIN_SESSION_SECRET`, `RELEASE_MANIFEST_HMAC_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY` |
+| `oid` | `OPOINT_INVITE_SERVICE_TOKEN`, `OTYA_O_MAIL_SERVICE_TOKEN`, `RESEND_WEBHOOK_SERVICE_TOKEN`, `TELEGRAM_MINIAPP_BOT_TOKEN` (backed by store record `TELEGRAM_BOT_TOKEN`) | `AUTH_JWT_SECRET`, `RESEND_API_KEY`, `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_CLIENT_SECRET` |
+| `o` | `OTYA_AI_CORE_SERVICE_TOKEN`, `OTYA_O_MAIL_SERVICE_TOKEN` | None returned |
+| `opoint` | None returned | None returned |
+| `omy-play` | None returned | `FCM_TOKEN_ENCRYPTION_KEY` |
+
+### Feature switches that must not change during credential work
+
+Live Opoint values: `ENVIRONMENT=production`, `AI_ENABLED=false`, `PAYMENT_EXECUTION_ENABLED=false`, `PROVIDER_EXECUTION_ENABLED=false`.
+
+Live Omy Play values: `ENVIRONMENT=production`, `AI_ENABLED=false`.
+
+Keep these switches unchanged. The absence of a current Opoint binding is not authorization to turn on payments, provider execution or AI. Quickteller and bootstrap secrets stored in the account are not proof that the production Opoint Worker is configured or ready.
+
+## 4. Legacy Worker caution
+
+Legacy Workers `otya-core`, `otya-auth` and `otya-next` remain deployed and still have direct Worker secrets and service/D1 dependencies. Their values must not be deleted just because canonical Workers now exist. First reconcile the consumers, data authority, event/webhook drift, migrations, and restore readiness; then retire each legacy Worker and its secrets as a separate reviewed change.
+
+## 5. Cloudflare deployment build state
+
+- No Cloudflare Workers Builds configuration is currently associated with the five canonical Worker script tags.
+- The account's Builds token inventory returned one user-owned entry named `petersmart-link website build token`. Its intended repository, owner and current use have not been verified. Do not reuse or revoke it until that owner/purpose is confirmed.
+- A Git repository connection/build configuration is not yet staged for a canonical Worker.
+- Production branch protections, environment approval, preview isolation, build command, deploy command, bindings and rollback behavior must be proven on one Worker first. Do not enable automatic production deployments while creating the integration.
+
+## 6. D1 backup credential constraint
+
+The merged PR #351 introduces a private Cloudflare Workflow for one-database-per-run backups and keeps the GitHub backup workflow as a fallback. The new Worker expects `D1_BACKUP_API_TOKEN` from the existing Cloudflare Secrets Store, but that record does not exist yet.
+
+The live Cloudflare permission-group inventory calls the required permission **D1 Write** and reports it as account-scoped (`com.cloudflare.api.account`). Cloudflare API token resource policies expose User, Account and Zone resources; they do not expose individual D1 database resource IDs. The D1 Write permission therefore cannot be truthfully limited to only the seven backup databases. The current account API also returned `is_selectable: false` for the permission group in its token-management context.
+
+No D1 backup token was created. Do not create or authorize an account-wide D1 Write token until the account owner has explicitly accepted that scope and the permission can be provisioned through the supported Cloudflare control plane. The token must remain separate from the Worker deployment identity and be bound only to the private backup Worker.
+
+## 7. Safe migration sequence
+
+1. **Freeze the inventory.** Confirm owner, consumer, environment, rotation status and rollback for each GitHub credential. Inspect repository, Environment and organization secret metadata separately; do not print or export values into logs.
+2. **Pick one low-risk canonical Worker.** OEnd/OID mail or service credentials are already represented in Secrets Store, but direct Worker secrets still exist. Before swapping a live binding, securely synchronize the authoritative GitHub secret into the Store or otherwise verify the Store value is current. Then bind only that Worker and run an authenticated service smoke test.
+3. **Prove rollback.** Keep the old Worker secret and GitHub deploy path until the Store-backed binding passes production smoke and can be reverted. Then remove the old binding through a reviewed release.
+4. **Move runtime secrets separately from deploy identity.** Move provider, signing and application secrets into Worker Secrets Store/Worker secrets first. Do not mix runtime-key cutover with Cloudflare Builds activation.
+5. **Stage Cloudflare Builds for one Worker.** Verify the Git repository connection, immutable commit source, main-only production settings, build/deploy command, preview isolation, required review gate and rollback. Do not switch on automatic production deploy until the controls are proven.
+6. **Migrate remaining canonical Workers one at a time.** Keep production and staging identities separate. Preserve Opoint payment/provider/AI flags as off until the service owner separately approves enablement.
+7. **Retire GitHub credentials only after reference checks.** Search workflows, scripts, reusable workflows, Environment and organization secrets. Remove only the now-unreferenced credential after successful release smoke and rollback evidence.
+8. **Complete backup cutover separately.** Resolve the D1 Write scope blocker, deploy the private backup Worker without schedules, run one manual backup per seven D1 databases, perform an isolated restore rehearsal, and only then add staggered schedules. Keep the GitHub fallback until the scheduled backend backups are proven.
+
+## 8. Explicitly unchanged
+
+This inventory does not change production Workers, D1, R2, payment/provider/AI feature switches, Cloudflare Builds, GitHub Environment protections, GitHub secrets, service tokens or backup schedules. No secret values were retrieved or copied. No legacy Worker or database was deleted.
