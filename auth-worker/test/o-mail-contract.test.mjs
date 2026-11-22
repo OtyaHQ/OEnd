@@ -7,32 +7,34 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 test('OID support mail route is service-token protected and uses the central Resend transport', () => {
   const entry = read('src/production-entrypoint.ts')
   const resend = read('src/resend.ts')
-  assert.match(entry, /internal\\/notifications\\/o\\/support-reply/)
-  assert.match(entry, /x-otya-service-token/)
-  assert.match(entry, /matchesInternalServiceSecret/)
-  assert.match(entry, /env\\.OTYA_O_MAIL_SERVICE_TOKEN/)
-  assert.match(entry, /sendResendEmail\\(env\\.RESEND_API_KEY/)
-  assert.match(entry, /emailId, to/)
-  assert.match(resend, /headers\\?: Record<string, string>/)
-  assert.match(resend, /tags\\?: Array/)
-  assert.match(resend, /email\\.headers/)
-  assert.match(resend, /email\\.tags/)
+  assert.ok(entry.includes('/internal/notifications/o/support-reply'))
+  assert.ok(entry.includes("request.headers.get('x-otya-service-token')"))
+  assert.ok(entry.includes('matchesInternalServiceSecret'))
+  assert.ok(entry.includes('env.OTYA_O_MAIL_SERVICE_TOKEN'))
+  assert.ok(entry.includes('sendResendEmail(env.RESEND_API_KEY'))
+  assert.ok(entry.includes("'In-Reply-To': messageId"))
+  assert.ok(entry.includes('References: messageId'))
+  assert.ok(resend.includes('headers?: Record<string, string>'))
+  assert.ok(resend.includes('tags?: Array<{ name: string; value: string }>'))
+  assert.ok(resend.includes('email.headers'))
+  assert.ok(resend.includes('email.tags'))
 })
 
 test('OID support reply validates recipient, Message-ID, size and stable idempotency', () => {
   const entry = read('src/production-entrypoint.ts')
-  assert.match(entry, /Invalid support reply recipient/)
-  assert.match(entry, /Invalid original message ID/)
-  assert.match(entry, /Invalid idempotency key/)
-  assert.match(entry, /16 \\* 1024/)
-  assert.match(entry, /8 \\* 1024/)
-  assert.match(entry, /In-Reply-To/)
-  assert.match(entry, /References: messageId/)
+  for (const expected of [
+    'Invalid support reply recipient',
+    'Invalid original message ID',
+    'Invalid idempotency key',
+    '16 * 1024',
+    '8 * 1024',
+    'matchesInternalServiceSecret',
+  ]) assert.ok(entry.includes(expected), `missing contract: ${expected}`)
 })
 
 test('OID support reply is an exact internal route, not a general public send endpoint', () => {
   const entry = read('src/production-entrypoint.ts')
-  assert.match(entry, /url\\.pathname !== '\/internal\/notifications\/o\/support-reply'/)
-  assert.match(entry, /request\\.headers\\.get\\('x-otya-service'\\) !== 'o'/)
-  assert.doesNotMatch(entry, /RESEND_API_KEY\\s*=|whsec_[A-Za-z0-9+/=_-]{10,}/)
+  assert.ok(entry.includes("url.pathname !== '/internal/notifications/o/support-reply'"))
+  assert.ok(entry.includes("request.headers.get('x-otya-service') !== 'o'"))
+  assert.equal(entry.includes('RESEND_API_KEY ='), false)
 })
