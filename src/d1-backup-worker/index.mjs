@@ -3,10 +3,14 @@ import {
   DATABASE_TARGETS,
   MAX_BACKUP_BYTES,
   buildBackupObjectKey,
+  resolveBackupTarget,
 } from "./targets.mjs";
 
-const EXPORT_POLL_LIMIT = 60;
-const EXPORT_POLL_INTERVAL = "10 seconds";
+// 40 polling requests + start + completed-result lookup + SQL download =
+// at most 43 external subrequests for one database backup on Workers Free.
+const EXPORT_POLL_LIMIT = 40;
+const EXPORT_POLL_INTERVAL = "15 seconds";
+const NO_RETRY = { retries: { limit: 0, delay: "1 second", backoff: "constant" } };
 
 function exportEndpoint(accountId, databaseId) {
   return `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/export`;
@@ -45,7 +49,7 @@ async function postExport({ endpoint, apiToken, body, databaseName }) {
 
 async function waitForExport({ endpoint, apiToken, bookmark, databaseName, step }) {
   for (let attempt = 1; attempt <= EXPORT_POLL_LIMIT; attempt += 1) {
-    const result = await step.do(`poll ${databaseName} export ${attempt}`, async () => {
+    const result = await step.do(`poll ${databaseName} export ${attempt}`, NO_RETRY, async () => {
       const payload = await postExport({
         endpoint,
         apiToken,
@@ -180,6 +184,11 @@ export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
       throw new Error("D1_BACKUP_API_TOKEN is not configured in Cloudflare Secrets Store.");
     }
 
+    const target = resolveBackupTarget(event);
+    if (!target) {
+      throw new Error("Backup Workflow must be triggered by a configured database schedule or a valid databaseName parameter.");
+    }
+
     const scheduledTime = event.schedule?.scheduledTime;
     const parsedScheduleTime = typeof scheduledTime === "number"
       ? scheduledTime
@@ -199,67 +208,66 @@ export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
 
     // Export sequentially to avoid locking several production D1 databases
     // at the same time. A failure on one database does not skip the others.
-    for (const target of DATABASE_TARGETS) {
-      try {
-        const endpoint = exportEndpoint(accountId.trim(), target.id);
-        const started = await step.do(`start export ${target.name}`, async () => {
-          const result = await postExport({
-            endpoint,
-            apiToken,
-            databaseName: target.name,
-            body: {
-              output_format: "polling",
-              dump_options: { compatibility: "d1" },
-            },
-          });
-          if (typeof result.at_bookmark !== "string" || !result.at_bookmark) {
-            throw new Error(`D1 export did not return a bookmark for ${target.name}.`);
-          }
-          return { bookmark: result.at_bookmark };
-        });
 
-        await waitForExport({
+    try {
+      const endpoint = exportEndpoint(accountId.trim(), target.id);
+      const started = await step.do(`start export ${target.name}`, NO_RETRY, async () => {
+        const result = await postExport({
+          endpoint,
+          apiToken,
+          databaseName: target.name,
+          body: {
+            output_format: "polling",
+            dump_options: { compatibility: "d1" },
+          },
+        });
+        if (typeof result.at_bookmark !== "string" || !result.at_bookmark) {
+          throw new Error(`D1 export did not return a bookmark for ${target.name}.`);
+        }
+        return { bookmark: result.at_bookmark };
+      });
+
+      await waitForExport({
+        endpoint,
+        apiToken,
+        bookmark: started.bookmark,
+        databaseName: target.name,
+        step,
+      });
+
+      const bucket = this.env[target.bucketBinding];
+      if (!bucket || typeof bucket.put !== "function" || typeof bucket.head !== "function") {
+        throw new Error(`Backup bucket binding ${target.bucketBinding} is unavailable.`);
+      }
+
+      const result = await step.do(`store and verify ${target.name}`, NO_RETRY, () =>
+        uploadAndVerify({
+          target,
+          bucket,
           endpoint,
           apiToken,
           bookmark: started.bookmark,
-          databaseName: target.name,
-          step,
-        });
-
-        const bucket = this.env[target.bucketBinding];
-        if (!bucket || typeof bucket.put !== "function" || typeof bucket.head !== "function") {
-          throw new Error(`Backup bucket binding ${target.bucketBinding} is unavailable.`);
-        }
-
-        const result = await step.do(`store and verify ${target.name}`, () =>
-          uploadAndVerify({
-            target,
-            bucket,
-            endpoint,
-            apiToken,
-            bookmark: started.bookmark,
-            dateUtc,
-            instanceId,
-          }),
-        );
-        completed.push(result);
-      } catch (error) {
-        failures.push({
-          database: target.name,
-          error: error instanceof Error ? error.message : "Unknown backup error.",
-        });
-        console.error(JSON.stringify({
-          event: "otya_d1_backup_failed",
-          database: target.name,
-          workflowInstance: instanceId,
-        }));
-      }
+          dateUtc,
+          instanceId,
+        }),
+      );
+      completed.push(result);
+    } catch (error) {
+      failures.push({
+        database: target.name,
+        error: error instanceof Error ? error.message : "Unknown backup error.",
+      });
+      console.error(JSON.stringify({
+        event: "otya_d1_backup_failed",
+        database: target.name,
+        workflowInstance: instanceId,
+      }));
     }
 
     const summary = {
       workflowInstance: instanceId,
       dateUtc,
-      totalDatabases: DATABASE_TARGETS.length,
+      totalDatabases: 1,
       completed,
       failures,
     };
@@ -271,7 +279,7 @@ export class OtyaD1BackupWorkflow extends WorkflowEntrypoint {
         completedCount: completed.length,
         failedCount: failures.length,
       }));
-      throw new Error(`D1 backup partially failed: ${completed.length}/${DATABASE_TARGETS.length} databases backed up.`);
+      throw new Error(`D1 backup failed for ${target.name}.`);
     }
 
     console.log(JSON.stringify({
