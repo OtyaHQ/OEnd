@@ -325,6 +325,7 @@ export default function SignInPage() {
         if (!response.ok) {
           if (data.code === 'TWO_FACTOR_REQUIRED') throw new Error('This Otya account uses two-step verification. The email code was consumed; request a new sign-in code and enter your authenticator or recovery code with it.')
           if (data.code === 'TWO_FACTOR_INVALID') throw new Error('The authenticator or recovery code was not accepted. Request a new email sign-in code and try again.')
+          if (data.code === 'TWO_FACTOR_UNAVAILABLE') throw new Error('Otya could not check your two-step verification right now. This email code has been consumed; request a fresh sign-in code when the service is available.')
           throw new Error(data.error || 'The email sign-in code is invalid or expired.')
         }
         setOtp(''); setSecondFactor('')
