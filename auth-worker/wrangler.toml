@@ -43,6 +43,7 @@ secret_name = "RESEND_WEBHOOK_SERVICE_TOKEN"
 binding       = "AUTH_DB"
 database_name = "otya-id-db"
 database_id   = "0501d1c1-7f7f-4760-9486-b594bae6436f"
+migrations_dir = "migrations"
 
 [[kv_namespaces]]
 binding = "AUTH_KV"
