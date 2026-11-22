@@ -113,20 +113,8 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     throw new Error(`D1 export has an invalid or oversized Content-Length for ${target.name}.`);
   }
 
-  let bytes = 0;
-  const countedBody = response.body.pipeThrough(new TransformStream({
-    transform(chunk, controller) {
-      bytes += chunk.byteLength;
-      if (bytes > expectedBytes || bytes > MAX_BACKUP_BYTES) {
-        throw new Error(`D1 export exceeded its declared length or the 512 MiB safety limit for ${target.name}.`);
-      }
-      controller.enqueue(chunk);
-    },
-  }));
-
-  // R2 rejects generic TransformStream bodies because their size is unknown.
-  // FixedLengthStream declares the exact Content-Length and rejects truncation
-  // or excess bytes without buffering the SQL dump in memory.
+  // FixedLengthStream enforces the declared byte count itself and lets
+  // the source stream pass through without buffering or per-chunk transforms.
   const fixedLengthBody = new FixedLengthStream(expectedBytes);
   const objectKey = buildBackupObjectKey(target.name, dateUtc, instanceId);
   const uploadPromise = bucket.put(objectKey, fixedLengthBody.readable, {
@@ -138,10 +126,10 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
       workflowInstance: instanceId,
     },
   });
-  const streamPromise = countedBody.pipeTo(fixedLengthBody.writable);
+  const streamPromise = response.body.pipeTo(fixedLengthBody.writable);
   const [uploaded] = await Promise.all([uploadPromise, streamPromise]);
 
-  if (bytes !== expectedBytes || !uploaded || uploaded.size !== bytes) {
+  if (!uploaded || uploaded.size !== expectedBytes) {
     throw new Error(`D1 backup upload size check failed for ${target.name}.`);
   }
 
