@@ -52,6 +52,14 @@ id      = "6b9faff751724fdb86c16452b9c99cf6"
 binding = "ANALYTICS"
 dataset = "oid-analytics"
 
+[[ratelimits]]
+name = "AUTH_EDGE_RATE_LIMITER"
+namespace_id = "2001"
+
+  [ratelimits.simple]
+  limit = 15
+  period = 60
+
 [vars]
 CORS_ORIGIN = "https://otya.site"
 GOOGLE_CLIENT_ID = "82776565585-77b1t8epvmn3mpdvstdg1rtprlju4suv.apps.googleusercontent.com"

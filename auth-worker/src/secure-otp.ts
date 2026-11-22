@@ -2,6 +2,10 @@ import { generateOtp, hashPassword, verifyJwt } from './crypto'
 import { getUserByEmail, getUserById, updatePasswordHash, type D1Database } from './db'
 import { sendResendEmail } from './resend'
 
+interface RateLimitBinding {
+  limit(input: { key: string; delta?: number }): Promise<{ success: boolean }>
+}
+
 interface KVNamespaceLike {
   get(key: string): Promise<string | null>
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
@@ -17,6 +21,7 @@ export interface SecureOtpEnv {
   AUTH_DB: D1Database
   AUTH_KV: KVNamespaceLike
   AUTH_JWT_SECRET: string
+  AUTH_EDGE_RATE_LIMITER?: RateLimitBinding
   RESEND_API_KEY?: string
 }
 
@@ -53,6 +58,33 @@ async function bump(kv: KVNamespaceLike, key: string, max: number, ttl: number):
   if (current >= max) return false
   await kv.put(key, String(current + 1), { expirationTtl: ttl })
   return true
+}
+
+function rateLimited(): Response {
+  return new Response(JSON.stringify({ error: 'Too many requests. Try again shortly.' }), {
+    status: 429,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Retry-After': '60',
+    },
+  })
+}
+
+async function edgeBurstAllowed(request: Request, env: SecureOtpEnv, path: string): Promise<boolean> {
+  if (!env.AUTH_EDGE_RATE_LIMITER) return true
+  try {
+    const result = await env.AUTH_EDGE_RATE_LIMITER.limit({
+      key: `secure-otp-edge:${path}:${clientIp(request)}`,
+    })
+    return result.success
+  } catch (error) {
+    // This is a secondary burst-control layer. Existing KV email/IP windows
+    // remain authoritative; an edge binding outage must not lock out all users.
+    console.error('[auth/otp] Edge rate limiter unavailable:', (error as Error)?.name || 'UnknownError')
+    return true
+  }
 }
 
 function toHex(bytes: Uint8Array): string {
@@ -170,6 +202,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     return null
   }
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+  if (!(await edgeBurstAllowed(request, env, path))) return rateLimited()
 
   if (path === '/auth/forgot-password') {
     let body: { email?: string }

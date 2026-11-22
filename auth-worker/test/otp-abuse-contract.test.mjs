@@ -42,3 +42,30 @@ test('failed verification delivery removes the unusable verification code', () =
   assert.match(source, /Verification email failed/)
   assert.match(source, /Verification email is temporarily unavailable/)
 })
+
+test('OTP endpoints add a per-IP Cloudflare edge burst limit while preserving KV windows', () => {
+  assert.match(source, /AUTH_EDGE_RATE_LIMITER/)
+  assert.match(source, /secure-otp-edge:\$\{path\}:\$\{clientIp\(request\)\}/)
+  assert.match(source, /if \(!\(await edgeBurstAllowed\(request, env, path\)\)\) return rateLimited\(\)/)
+  assert.match(source, /Retry-After/)
+  assert.match(source, /Cache-Control/)
+  assert.match(source, /secure_otp_send_ip:reset:/)
+  assert.match(source, /MAX_SENDS_PER_IP = 12/)
+})
+
+test('Cloudflare OTP edge rate limit has a bounded namespace and period', () => {
+  const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
+  assert.match(config, /name = "AUTH_EDGE_RATE_LIMITER"/)
+  assert.match(config, /namespace_id = "2001"/)
+  assert.match(config, /limit = 15/)
+  assert.match(config, /period = 60/)
+})
+
+test('edge rate limit outages fail open only to existing durable KV abuse controls', () => {
+  const helper = source.slice(source.indexOf('async function edgeBurstAllowed'), source.indexOf('function toHex'))
+  assert.match(helper, /catch \(error\)/)
+  assert.match(helper, /return true/)
+  assert.match(helper, /secondary burst-control layer/)
+  assert.match(source, /MAX_SENDS_PER_IP = 12/)
+  assert.match(source, /MAX_ATTEMPTS_PER_EMAIL = 16/)
+})
