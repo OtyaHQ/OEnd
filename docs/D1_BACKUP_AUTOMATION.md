@@ -58,7 +58,7 @@ The private Worker uses a Cloudflare Workflow. Workflow-binding schedules suppor
 
 The private Worker was deployed with seven D1 bindings and three R2 bindings and all seven targets passed manual bookmark capture on 23 November 2026. Each Workflow instance completed one bookmark step and each R2 manifest was fetched independently; the SHA-256 computed from the fetched object exactly matched the digest returned by the Worker.
 
-The seven staggered Workflow schedules are now configured as the daily cadence: 04:15, 04:25, 04:35, 04:45, 04:55, 05:05 and 05:15 UTC. Each Workflow run has concurrency capped at one, so database operations are sequential and do not overlap. These are Workflow schedules, not Worker Cron Triggers, and therefore do not consume the separate Free-plan five-trigger limit.
+The reviewed source configuration now defines the seven staggered Workflow schedules as the intended daily cadence: 04:15, 04:25, 04:35, 04:45, 04:55, 05:05 and 05:15 UTC. Once this configuration passes CI and is merged, the live Workflow will be updated to match. Concurrency is capped at one, so database operations run sequentially and do not overlap. These are Workflow schedules, not Worker Cron Triggers, and therefore do not consume the separate Free-plan five-trigger limit.
 
 Continue monitoring the next scheduled cycle and verify all seven instances complete and write new R2 manifests. The manual captures do not certify restore; all manifests remain `restoreCertified: false` until an isolated restore rehearsal passes.
 
