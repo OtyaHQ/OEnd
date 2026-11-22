@@ -7,7 +7,10 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 test('Gmail connector bounds provider latency and detail fanout', () => {
   const source = read('ai-worker/src/gmail-connector.mjs')
   assert.match(source, /PROVIDER_TIMEOUT_MS=8000/)
-  assert.match(source, /AbortSignal\.timeout\(PROVIDER_TIMEOUT_MS\)/)
+  assert.match(source, /sendOtyaSupportReply/)
+  const mailClient = read('ai-worker/src/oid-mail-client.mjs')
+  assert.match(mailClient, /OID_TIMEOUT_MS = 8000/)
+  assert.match(mailClient, /AbortSignal\.timeout\(OID_TIMEOUT_MS\)/)
   assert.match(source, /GMAIL_DETAIL_CONCURRENCY=5/)
   assert.match(source, /Math\.min\(Number\(max\)\|\|10,20\)/)
   assert.match(source, /i\+=GMAIL_DETAIL_CONCURRENCY/)
