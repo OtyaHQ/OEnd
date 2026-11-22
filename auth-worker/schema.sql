@@ -59,6 +59,17 @@ CREATE TABLE IF NOT EXISTS linked_identities (
 
 CREATE INDEX IF NOT EXISTS idx_linked_identities_user ON linked_identities(user_id, provider);
 
+-- HMAC-only, atomic OTP quota counters. Raw emails, user IDs and IPs are never stored.
+CREATE TABLE IF NOT EXISTS auth_otp_rate_limits (
+  bucket_key TEXT PRIMARY KEY,
+  window_started_at INTEGER NOT NULL,
+  request_count INTEGER NOT NULL CHECK (request_count > 0),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_otp_rate_limits_window
+  ON auth_otp_rate_limits(window_started_at);
+
 
 -- Minimal Resend delivery metadata owned by OID. Never store recipients,
 -- subjects, message bodies, attachments or complete webhook payloads.
