@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 
+// Release check deliberately reads only binding metadata; Worker secret values are never retrievable here.
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID
 const apiToken = process.env.CLOUDFLARE_API_TOKEN
 if (!accountId || !apiToken) {
