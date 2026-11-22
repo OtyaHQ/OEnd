@@ -22,7 +22,7 @@ The three backup R2 buckets are private. Their public r2.dev endpoints are disab
 
 ## Backend-owned architecture
 
-The dedicated Worker configuration is wrangler.d1-backup.toml. It deploys a private Cloudflare Workflow named otya-d1-backup. The Worker has no public route, has workers_dev = false, and uses Workflow schedules rather than account Cron Triggers.
+The dedicated Worker configuration is wrangler.d1-backup.toml. It deploys a private Cloudflare Workflow named otya-d1-backup. The Worker has no public route, has workers_dev = false, and will use Workflow schedules rather than account Cron Triggers. Automatic schedules are intentionally absent from the initial deployment so all seven database targets can be verified manually before scheduled cutover.
 
 The D1 export API token is read at runtime from the existing Cloudflare account Secrets Store through the D1_BACKUP_API_TOKEN binding. The token value must never be committed to source, placed in Wrangler vars, stored in GitHub Actions, written to logs, or pasted into chat. The account ID is non-secret configuration metadata.
 
@@ -36,9 +36,18 @@ The R2 HEAD size and ETag verification confirms that the object metadata matches
 
 1. Create a dedicated Cloudflare API token with D1 Edit scoped to the seven production D1 databases only.
 2. Add it directly to the existing account Secrets Store as D1_BACKUP_API_TOKEN with Workers scope. Do not send the token through ChatGPT or GitHub.
-3. After PR #351 passes review and is merged, deploy the private backup Worker with npx wrangler deploy --config wrangler.d1-backup.toml. It will create seven staggered daily Workflow schedules.
-4. Before enabling the schedule, trigger one manual Workflow instance for each database using the documented databaseName payload. Confirm seven SQL objects and seven manifests exist in their intended private R2 buckets, then inspect per-database sizes and ETags.
-5. Once the manual run has passed, the backend schedule can become authoritative. Remove the GitHub Actions export job and daily schedule only after a cutover review; keep source validation/tests in GitHub and keep backup execution and credentials in Cloudflare.
+3. After PR #351 passes review and is merged, deploy the private backup Worker with npx wrangler deploy --config wrangler.d1-backup.toml. The first deployment intentionally creates no recurring schedule.
+4. Trigger seven manual Workflow instances, one for each database, passing a databaseName payload. Confirm seven SQL objects and seven manifests exist in their intended private R2 buckets, then inspect per-database sizes and ETags.
+5. Only after all seven manual runs pass, add the seven staggered cron schedules below to the Wrangler configuration and deploy that config. Keep the GitHub Actions fallback until the scheduled backend runs are verified; then remove its export job and schedule while retaining source validation and tests in GitHub.
 6. Perform a separate restore rehearsal into disposable D1 databases. Validate migration ledgers and critical application invariants, then document recovery time and rollback steps.
+
+The recurring schedules to add after manual acceptance are:
+- 04:15 UTC — OEnd
+- 04:25 UTC — OID
+- 04:35 UTC — O
+- 04:45 UTC — Opoint
+- 04:55 UTC — Omy Play
+- 05:05 UTC — Legacy Otya Core
+- 05:15 UTC — Legacy Otya Auth
 
 The old GitHub Actions backup must remain a fallback until all seven manual backend runs succeed. Legacy D1 databases and their backup objects must not be deleted until their Workers are retired, data authority and webhook/event drift are reconciled, and a successful restore rehearsal is recorded.
