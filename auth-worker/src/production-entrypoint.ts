@@ -379,10 +379,12 @@ async function verifyResendWebhookSignature(
   let keyBytes: Uint8Array
   try { keyBytes = decodeWebhookBase64(secret.slice('whsec_'.length)) } catch { return false }
 
-  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const keyBuffer = new ArrayBuffer(keyBytes.byteLength)
+  new Uint8Array(keyBuffer).set(keyBytes)
+  const key = await crypto.subtle.importKey('raw', keyBuffer, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const signed = new TextEncoder().encode(`${svixId}.${svixTimestamp}.${rawBody}`)
   const expected = new Uint8Array(await crypto.subtle.sign('HMAC', key, signed))
-  for (const candidate of svixSignature.trim().split(/\\s+/)) {
+  for (const candidate of svixSignature.trim().split(/\s+/)) {
     const [version, encoded] = candidate.split(',', 2)
     if (version !== 'v1' || !encoded) continue
     try {
