@@ -105,51 +105,57 @@ test('Telegram writes require prepare then exact approval and go through Otya co
   }
 })
 
-test('owner email action is restricted to the configured owner address', async () => {
-  const originalFetch = globalThis.fetch
-  let sentTo = null
-  globalThis.fetch = async (_url, init) => {
-    const body = JSON.parse(init.body)
-    sentTo = body.to
-    assert.match(init.headers['Idempotency-Key'], /^otya-owner-/)
-    return new Response(JSON.stringify({ id: 'email-1' }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })
+test('owner email action delegates delivery to OID with a fixed internal recipient policy', async () => {
+  let oidRequest = null
+  const env = {
+    INTERNAL_SECRET: 'owner-secret',
+    OTYA_O_MAIL_SERVICE_TOKEN: 'o-mail-service-token-'.padEnd(40, 'x'),
+    AUTH: {
+      async fetch(request) {
+        oidRequest = request
+        assert.equal(new URL(request.url).pathname, '/internal/notifications/o/ops-report')
+        assert.equal(request.headers.get('X-OTYA-Service'), 'o')
+        assert.equal(request.headers.get('X-OTYA-Service-Token'), env.OTYA_O_MAIL_SERVICE_TOKEN)
+        return new Response(JSON.stringify({ accepted: true, emailId: 'email-1' }), {
+          status: 202,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      },
+    },
+    KV: new MemoryKv(),
+    DB: new MemoryD1(),
+    ADMIN_REPORT_EMAIL: 'owner@example.com',
   }
+  const prepared = await (await handleOwnerActions(
+    request('/api/admin/ai/actions/prepare', {
+      type: 'owner_email',
+      payload: {
+        subject: 'OTYA owner brief',
+        text: 'Everything is healthy.',
+        to: 'attacker@example.com',
+      },
+    }),
+    env,
+  )).json()
 
-  try {
-    const env = {
-      INTERNAL_SECRET: 'owner-secret',
-      KV: new MemoryKv(),
-      DB: new MemoryD1(),
-      RESEND_API_KEY: 'test-key',
-      ADMIN_REPORT_EMAIL: 'owner@example.com',
-    }
-    const prepared = await (await handleOwnerActions(
-      request('/api/admin/ai/actions/prepare', {
-        type: 'owner_email',
-        payload: {
-          subject: 'OTYA owner brief',
-          text: 'Everything is healthy.',
-          to: 'attacker@example.com',
-        },
-      }),
-      env,
-    )).json()
-
-    const approved = await handleOwnerActions(
-      request('/api/admin/ai/actions/approve', {
-        id: prepared.action.id,
-        approval_token: prepared.action.approval_token,
-      }),
-      env,
-    )
-    assert.equal(approved.status, 200)
-    assert.deepEqual(sentTo, ['owner@example.com'])
-  } finally {
-    globalThis.fetch = originalFetch
-  }
+  const approved = await handleOwnerActions(
+    request('/api/admin/ai/actions/approve', {
+      id: prepared.action.id,
+      approval_token: prepared.action.approval_token,
+    }),
+    env,
+  )
+  assert.equal(approved.status, 200)
+  assert.equal(approved.headers.get('cache-control'), 'no-store')
+  assert.ok(oidRequest)
+  const body = await oidRequest.clone().json()
+  assert.equal(body.subject, 'OTYA owner brief')
+  assert.equal(body.text, 'Everything is healthy.')
+  assert.equal(body.idempotencyKey, `o/owner-action/${prepared.action.id}`)
+  assert.equal(Object.hasOwn(body, 'to'), false, 'caller-supplied arbitrary recipients must never reach OID')
+  assert.equal(approved.headers.get('content-type')?.includes('application/json'), true)
+  const result = await approved.json()
+  assert.equal(result.action.result.email_id, 'email-1')
 })
 
 test('support reply preparation exposes exact text but performs no send', async () => {
