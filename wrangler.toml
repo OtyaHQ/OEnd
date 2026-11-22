@@ -33,6 +33,7 @@ enabled = true
 ENVIRONMENT = "production"
 APP_NAME    = "OEnd"
 WEBSITE_URL = "https://otya.site"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGM3v1gYiA-6CwAf"
 ADMIN_REPORT_EMAIL = "otyahq@gmail.com"
 FIREBASE_PROJECT_ID = "otya-player"
 FIREBASE_PROJECT_NUMBER = "82776565585"
