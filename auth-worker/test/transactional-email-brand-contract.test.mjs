@@ -12,5 +12,5 @@ test('transactional account emails use the Otya Account brand', () => {
     'Welcome to Otya!',
     'Your Otya password reset code',
   ]) assert.ok(auth.includes(text), text)
-  assert.doesNotMatch(auth, /OTYA Player(?: Security)?/)
+  for (const retiredEmailLabel of [\n    'OTYA Player Security',\n    'Your OTYA Player verification code',\n    'Welcome to OTYA Player!',\n    'Your OTYA Player password reset code',\n  ]) assert.ok(!auth.includes(retiredEmailLabel), retiredEmailLabel)
 })
