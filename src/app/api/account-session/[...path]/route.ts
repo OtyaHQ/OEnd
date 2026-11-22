@@ -16,6 +16,8 @@ const TURNSTILE_PROTECTED_AUTH = new Set([
   'google',
   'forgot-password',
   'reset-password',
+  'login/otp/request',
+  'login/otp/verify',
 ])
 
 type AuthBinding = { fetch(request: Request): Promise<Response> }
@@ -145,8 +147,8 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
   // Only the exact login/register/google endpoints create a browser session.
   // Nested routes such as google/link are protected account actions and must
   // receive the current OTYA access token rather than being treated as sign-in.
-  const sessionCreatingEntry = ['login', 'register', 'google'].includes(suffix)
-  const publicAction = ['forgot-password', 'reset-password'].includes(first)
+  const sessionCreatingEntry = ['login', 'register', 'google', 'login/otp/verify'].includes(suffix)
+  const publicAction = ['forgot-password', 'reset-password'].includes(first) || suffix === 'login/otp/request'
   const isLogout = first === 'logout'
   const isSessionProbe = first === 'session'
 

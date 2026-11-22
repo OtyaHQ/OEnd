@@ -300,13 +300,13 @@ async function checkAndAlertNewDeviceLogin(
     if (storedIp && storedIp !== currentIp && env.EMAIL) {
       const now = new Date().toUTCString()
       env.EMAIL.send({
-        from:    { email: 'noreply@otya.site', name: 'OTYA Player Security' },
+        from:    { email: 'noreply@otya.site', name: 'Otya Account Security' },
         to:      [{ email }],
-        subject: 'New login to your OTYA Player account',
+        subject: 'New sign-in to your Otya account',
         text: [
           'Hi there,',
           '',
-          'We detected a new login to your OTYA Player account from a different location.',
+          'We detected a new sign-in to your Otya account from a different location.',
           '',
           `IP address : ${currentIp}`,
           `Time       : ${now}`,
@@ -316,7 +316,7 @@ async function checkAndAlertNewDeviceLogin(
           'If you did NOT log in, please change your password immediately at:',
           'https://otya.site',
           '',
-          '— The OTYA Player Security Team',
+          '— Otya Account Security',
         ].join('\n'),
       }).catch(e => console.error('[auth] New device alert email failed:', (e as Error)?.message))
     }
@@ -406,11 +406,11 @@ async function sendVerificationOtp(env: Env, userId: string, email: string): Pro
 
   if (env.EMAIL) {
     await env.EMAIL.send({
-      from:    { email: 'noreply@otya.site', name: 'OTYA Player' },
+      from:    { email: 'noreply@otya.site', name: 'Otya Account' },
       to:      [{ email }],
-      subject: 'Your OTYA Player verification code',
+      subject: 'Your Otya verification code',
       text: [
-        'Please verify your email address to complete your OTYA Player account setup.',
+        'Please verify your email address to complete your Otya account setup.',
         '',
         'Your verification code is:',
         '',
@@ -473,13 +473,13 @@ async function handleRegister(req: Request, env: Env): Promise<Response> {
   if (env.EMAIL) {
     try {
       await env.EMAIL.send({
-        from:    { email: 'noreply@otya.site', name: 'OTYA Player' },
+        from:    { email: 'noreply@otya.site', name: 'Otya Account' },
         to:      [{ email: normalizedEmail }],
-        subject: 'Welcome to OTYA Player!',
+        subject: 'Welcome to Otya!',
         text: [
           `Hi ${name ?? 'there'}!`,
           '',
-          'Welcome to OTYA Player. Your account has been created successfully.',
+          'Welcome to Otya. Your account has been created successfully.',
           '',
           'Enjoy your music!',
           '— The OTYA Team',
@@ -956,11 +956,11 @@ async function handleForgotPassword(req: Request, env: Env): Promise<Response> {
   if (env.EMAIL) {
     try {
       await env.EMAIL.send({
-        from:    { email: 'noreply@otya.site', name: 'OTYA Player' },
+        from:    { email: 'noreply@otya.site', name: 'Otya Account' },
         to:      [{ email: normalizedEmail }],
-        subject: 'Your OTYA Player password reset code',
+        subject: 'Your Otya password reset code',
         text: [
-          'You requested a password reset for your OTYA Player account.',
+          'You requested a password reset for your Otya account.',
           '',
           'Your reset code is:',
           '',

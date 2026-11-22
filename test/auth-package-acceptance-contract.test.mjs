@@ -39,3 +39,19 @@ test('admin uses unified OTYA identity but keeps separate elevated MFA', () => {
   assert.match(session, /\/auth\/admin\/verify-otp/)
   assert.match(session, /\/auth\/admin\/consume/)
 })
+
+
+test('Otya Account web sign-in offers passwordless email codes and keeps existing MFA', () => {
+  const signIn = read('src/app/sign-in/page.tsx')
+  const proxy = read('src/app/api/account-session/[...path]/route.ts')
+  assert.match(signIn, /Email me a sign-in code/)
+  assert.match(signIn, /authFetch\('login\/otp\/request'/)
+  assert.match(signIn, /authFetch\('login\/otp\/verify'/)
+  assert.match(signIn, /totp_code: secondFactor\.trim\(\)/)
+  assert.match(signIn, /recovery_code: secondFactor\.trim\(\)/)
+  assert.match(signIn, /TWO_FACTOR_REQUIRED/)
+  assert.match(proxy, /'login\/otp\/request'/)
+  assert.match(proxy, /'login\/otp\/verify'/)
+  assert.match(proxy, /const sessionCreatingEntry = \['login', 'register', 'google', 'login\/otp\/verify'\]/)
+  assert.match(proxy, /setSessionCookies\(response, accessToken, refreshToken\)/)
+})
