@@ -1,16 +1,16 @@
 # OTYA Store/backend ownership
-* @PeterSmartLink
+* @peterkatabira
 
 # Deployment and Cloudflare configuration
-/.github/workflows/ @PeterSmartLink
-/wrangler.toml @PeterSmartLink
-/auth-worker/wrangler.toml @PeterSmartLink
+/.github/workflows/ @peterkatabira
+/wrangler.toml @peterkatabira
+/auth-worker/wrangler.toml @peterkatabira
 
 # Authentication and email
-/auth-worker/ @PeterSmartLink
+/auth-worker/ @peterkatabira
 
 # Production APIs, queues and release workflow
-/src/app/api/ @PeterSmartLink
-/src/entrypoint.mjs @PeterSmartLink
-/src/queue-worker.mjs @PeterSmartLink
-/src/release-workflow.mjs @PeterSmartLink
+/src/app/api/ @peterkatabira
+/src/entrypoint.mjs @peterkatabira
+/src/queue-worker.mjs @peterkatabira
+/src/release-workflow.mjs @peterkatabira
