@@ -174,8 +174,9 @@ export async function handleTelegramMiniApp(request: Request, env: TelegramMiniA
   if (!user) return json({ error: 'Otya account could not be found', code: 'OTYA_ACCOUNT_MISSING' }, 409)
   return json({
     ok: true,
-    authenticated: true,
     linked: true,
+    notification_channel: 'telegram',
+    session_validated: true,
     telegram_user_id: providerSubject,
     user: { id: user.id, otya_id: user.otya_id, email: user.email, name: user.name, avatar_url: user.avatar_url },
   })
