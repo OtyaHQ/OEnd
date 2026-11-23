@@ -12,7 +12,7 @@ This is an operational evidence register, not a certification or a claim that ev
 - The Workers billing plan and account-wide two-factor enforcement setting were not verified in this audit. Do not infer either setting from the zone status or Worker inventory.
 
 ### Access and public/private surfaces
-- Two Cloudflare Access applications are currently configured: owner administration at `space.otya.site/admin*` and company provisioning at `api.otya.site/v1/opoint/companies*`.
+- Two Cloudflare Access applications are currently configured: owner administration at `space.otya.site/admin*` and company provisioning at `api.otya.site/v1/opoint/companies*`. A live policy read-back confirmed each application has one Allow policy with a single email include and no exclude or require rules; there is no Access application on the public `/apps` path.
 - The public website and product directory remain public. Do not put public routes such as `otya.site/apps*` behind an owner-only Access policy.
 - OEnd PR #371 records that the two owner-only policies were updated and read back. Recheck their include/exclude rules before a major release.
 - Opoint staff login is product-authenticated. Active company membership, branch scope and server-side role checks—not owner-only Cloudflare Access—must decide staff access.
