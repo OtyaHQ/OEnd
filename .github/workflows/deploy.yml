@@ -706,7 +706,7 @@ jobs:
             workflow="$(curl --fail --silent --show-error "${auth[@]}" "$workflow_url")"
           fi
           printf '%s' "$workflow" | jq -e '.success == true and .result.name == "otya-d1-backup" and .result.script_name == "otya-d1-backup" and .result.class_name == "OtyaD1BackupWorkflow" and ((.result.schedules // []) | length) == 0' >/dev/null
-          echo "Private D1 recovery Worker deployed, all seven D1 and three R2 bindings verified, Workflow registered without schedules or public ingress."
+          echo "Private D1 recovery Worker deployed, all eight D1 and three R2 bindings verified, Workflow registered without schedules or public ingress."
 
   verify-production:
     name: Verify live Otya platform after deploy
