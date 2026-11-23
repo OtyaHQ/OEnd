@@ -240,9 +240,6 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
       return json({ error: 'Invalid or expired verification code.' }, 401)
     }
 
-    await env.AUTH_KV.delete(`admin_mfa_otp:${user.id}`)
-    await env.AUTH_KV.delete(`admin_mfa_attempt:${user.id}`)
-
     await Promise.all([
       env.AUTH_KV.delete(`admin_mfa_otp:${user.id}`),
       env.AUTH_KV.delete(`admin_mfa_attempt:${user.id}`),
@@ -260,7 +257,7 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
 
   if (url.pathname === '/auth/admin/mobile-grant') {
     const marker = await env.AUTH_KV.get(`admin_mfa_complete:${user.id}`)
-    if (!marker) return json({ error: 'Complete Telegram verification first.' }, 401)
+    if (!marker) return json({ error: 'Complete email verification first.' }, 401)
     const deviceId = deviceIdFrom(request)
     if (!deviceId) return json({ error: 'A valid Next device identity is required.' }, 400)
     await env.AUTH_KV.delete(`admin_mfa_complete:${user.id}`)
