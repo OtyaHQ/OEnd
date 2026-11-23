@@ -20,7 +20,7 @@ test('Telegram notification deep smoke stays manual while canonical deploy perfo
 
   assert.match(telegramSmoke, /Verify Telegram authentication endpoints are disabled/)
   assert.match(telegramSmoke, /TELEGRAM_AUTH_DISABLED/)
-  assert.match(telegramSmoke, /test "\$status" = "400"/)
+  assert.match(telegramSmoke, /test "\$status" = "410"/)
   assert.match(telegramSmoke, /Check Telegram handoff page/)
   assert.match(telegramSmoke, /test "\$status" = "200"/)
   assert.doesNotMatch(telegramSmoke, /grep -q 'authorization_url'/)
