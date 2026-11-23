@@ -54,22 +54,22 @@ test('Admin MFA OTPs are format-checked, single-use, and hashed at rest', () => 
   assert.doesNotMatch(source, /put\(`admin_mfa_otp:\$\{user\.id\}`, otp,/)
 })
 
-test('Admin Telegram step-up preserves the existing normal browser session', () => {
-  const worker = read('auth-worker/src/telegram-login.ts')
-  const callback = read('src/app/api/auth/telegram/[...path]/route.ts')
-  const helper = worker.match(/async function completeTelegramIdentity\([\s\S]*?\n}\n\nexport async function handleTelegramLogin/)?.[0] ?? ''
-  const adminStart = helper.indexOf("if (stored.mode === 'admin')")
-  const adminEnd = helper.indexOf("await env.AUTH_DB.prepare(`\n    INSERT INTO linked_identities", adminStart)
-  const adminBlock = adminStart >= 0 && adminEnd > adminStart ? helper.slice(adminStart, adminEnd) : ''
-
-  assert.match(adminBlock, /existingIdentity\.user_id !== userId/)
-  assert.match(adminBlock, /markAdminTelegramComplete/)
-  assert.match(adminBlock, /admin_mfa:\s*true/)
-  assert.doesNotMatch(adminBlock, /issueBrowserTokens/)
-  assert.doesNotMatch(adminBlock, /refresh_token/)
-  assert.match(callback, /data\.admin_mfa === true/)
-  assert.match(callback, /\/admin\?telegram=verified/)
+test('Admin owner step-up requires email OTP plus enrolled authenticator TOTP', () => {
+  const worker = read('auth-worker/src/admin-mfa.ts')
+  const page = read('src/app/admin/page.tsx')
+  const session = read('src/app/api/admin/session/route.ts')
+  const signIn = read('src/app/sign-in/page.tsx')
+  assert.match(worker, /verifySecondFactor/)
+  assert.match(worker, /auth\/admin\/verify-totp/)
+  assert.match(worker, /admin_mfa_totp_pending/)
+  assert.match(worker, /recovery_code/)
+  assert.doesNotMatch(worker, /telegram-challenge|admin_mfa_telegram|Telegram/)
+  assert.match(page, /verify-totp/)
+  assert.match(session, /action === 'verify-totp'/)
+  assert.match(signIn, /owner-totp/)
+  assert.match(signIn, /action: 'verify-totp'/)
 })
+
 
 test('Production account OTPs are purpose-bound, protected at rest, and single-use', () => {
   const source = read('auth-worker/src/secure-otp.ts')
