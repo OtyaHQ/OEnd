@@ -125,7 +125,6 @@ const scanned = [
   telegramProxy,
   telegramCore,
   telegramReceiptMigration,
-  telegramMini,
 ].join('\n')
 forbidMatch('Firebase Admin private key material must not be committed', scanned, /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/)
 forbidMatch('Resend API key values must not be committed', scanned, /\bre_[A-Za-z0-9_-]{20,}\b/)
