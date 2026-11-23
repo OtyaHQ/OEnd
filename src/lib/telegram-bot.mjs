@@ -1,6 +1,5 @@
 const TELEGRAM_API = 'https://api.telegram.org'
 const CHANNEL = '@otyaplayer'
-const MAX_TEXT = 3900
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
