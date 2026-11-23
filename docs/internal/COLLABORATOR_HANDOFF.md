@@ -310,7 +310,7 @@ The ecosystem is not complete until:
 
 ## 16. Repository integration follow-up — 23 November 2026
 
-- The OID admin MFA allowlist now also requires a verified primary email before email OTP and TOTP/recovery step-up; source and contract validation passed, and the guarded full-runtime deployment is being verified.
+- The OID admin MFA allowlist now also requires a verified primary email before email OTP and TOTP/recovery step-up. The guarded full-runtime rollout deployed all six Workers, and every deployment job plus the final live smoke job succeeded. The parent workflow was later marked cancelled by a following main-branch push while the old `cancel-in-progress: true` setting was active; a regression fix now changes this to `false` so new runs queue rather than interrupt an in-flight release.
 - Merged O app #39, OHub #27 and Opoint #167; closed superseded OEnd #368, #369, #280 and #295, OHub #26 and incompatible Omy Play #201.
 - Keep OEnd #275 draft: verified primary-email change is useful, but its current three-factor process uses Telegram OTP. Extract to email OTP on current and new addresses, with TOTP/recovery for privileged changes; do not merge its Telegram provider or link-proof code.
 - Keep OEnd #301 draft: it is based on closed unmerged #299 and Cloudflare has no live otya-id-staging Worker/database/KV under the configured IDs. Rebase to main and provision isolated staging resources before use.
