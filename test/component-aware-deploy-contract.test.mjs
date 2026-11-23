@@ -24,6 +24,10 @@ test('full OID, O, OEnd, Opoint and Omy Play validation runs before production a
   assert.ok(jobBlock('deploy-omy').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
   assert.ok(workflow.indexOf('  authorize-deploy:\n') > workflow.indexOf('  validate:\n'))
 })
+test('new pushes cannot cancel an in-progress production rollout', () => {
+  assert.match(workflow, /concurrency:[\\s\\S]*?cancel-in-progress: false/)
+})
+
 test('production authorization is explicit, main-branch-only and exact-token gated', () => {
   const authorization = jobBlock('authorize-deploy')
   assert.match(authorization, /needs: validate/)
