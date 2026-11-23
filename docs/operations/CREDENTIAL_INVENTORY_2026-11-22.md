@@ -1,6 +1,6 @@
 # Otya credential and deployment inventory
 
-**Snapshot date:** 22 November 2026  
+**Snapshot date:** 22 November 2026 (updated 23 November 2026 for Omy infrastructure cutover)  
 **Scope:** OtyaHQ repositories and Cloudflare account `6c76d2a9e5f95d5f9b393e97374d9afb`  
 **Purpose:** Record credential ownership and live bindings before moving deployment and runtime secrets out of GitHub. This document contains names and metadata only. It does not contain secret values.
 
@@ -9,7 +9,7 @@
 - GitHub remains the source of truth for code, pull requests, CI, CodeQL, dependency review and explicit release approvals.
 - Cloudflare owns the deployed Workers, D1, R2, service bindings and the existing Secrets Store.
 - The current Cloudflare Secrets Store is `default_secrets_store` (`a1df6b906c6e4c1da6e7687330ea0f9c`). It contains the previously inventoried Workers-scoped secrets plus the newly created active Workers-scoped `OMY_FCM_TOKEN_ENCRYPTION_KEY` (ID `4f428d1730344390b3c312a99d0b7799`). The account currently allows one Secrets Store; creating another returned `maximum_stores_exceeded`.
-- The canonical Workers (including the staged `omy` replacement) do not yet have Cloudflare Workers Builds configurations: `oid`, `o`, `oend`, `opoint` and `omy` all returned “no build configuration associated with that script tag”.
+- The deployed app Worker set at the snapshot time was `oid`, `o`, `oend`, `opoint` and the previous `omy-play` Worker; no Workers Builds configuration was associated with those scripts. The replacement `omy` Worker is prepared but not deployed yet.
 - The GitHub deployment credentials are still used by active workflows. No GitHub secret has been deleted, no Cloudflare deployment identity has been rotated, and no production deployment was triggered during this inventory.
 - Backup Worker PR #351 is merged, but its private Worker has not yet been deployed and no D1 backup schedules have been enabled. The existing GitHub backup workflows remain fallback.
 
@@ -82,7 +82,7 @@ The legacy Workers `otya-core`, `otya-auth` and `otya-next` have been retired. T
 
 ## 5. Cloudflare deployment build state
 
-- No Cloudflare Workers Builds configuration is currently associated with the five canonical Worker script tags.
+- No Cloudflare Workers Builds configuration was associated with the five deployed app Worker script tags at the snapshot time. The new `omy` target will need a separate Build configuration if the account later adopts Cloudflare Workers Builds.
 - The account's Builds token inventory returned one user-owned entry named `petersmart-link website build token`. Its intended repository, owner and current use have not been verified. Do not reuse or revoke it until that owner/purpose is confirmed.
 - A Git repository connection/build configuration is not yet staged for a canonical Worker.
 - Production branch protections, environment approval, preview isolation, build command, deploy command, bindings and rollback behavior must be proven on one Worker first. Do not enable automatic production deployments while creating the integration.
