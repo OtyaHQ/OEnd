@@ -212,13 +212,13 @@ A previous audit found that OEnd's README described private service communicatio
 
 **Cloudflare production inventory**
 
-- The `otya.site` zone is active and not paused. Its apex, `www`, `docs`, `status`, `space` and `api` Worker custom hostnames are enabled and point to the `oend` Worker. The `api.otya.site/omy-play*` route separately points to the `omy-play` Worker.
-- Eight Workers were returned by the live account inventory: `o`, `oend`, `oid`, `omy-play`, `opoint`, `otya-auth`, `otya-core`, and `otya-next`. All eight had an active deployment assigned 100% traffic when queried.
-- Seven D1 databases, six R2 buckets and ten Queues were returned. Direct read-only SQLite catalog queries confirmed that the production D1 databases contain real table schemas; do not infer a missing schema from a zero table-count summary field.
-- The canonical O Worker binds to `o-prod-db`; OEnd binds to `otya-end-db`; OID binds to `otya-id-db`; Omy Play binds to `omy-play-prod-db`; OPoint binds to `opoint-prod-db`.
-- Legacy Workers `otya-auth`, `otya-core` and `otya-next` remain deployed. `otya-core` has hourly and five-minute Cron Triggers; `otya-next` has hourly, daily and weekly triggers. Do not delete these services or their databases until every scheduled task, binding, route and data dependency has been migrated and verified.
-- `otya-end-db` and `otya-store-db` returned matching application table sets and the same latest migration history in the read-only audit. This is evidence of likely duplication, not proof that their data is identical or that either database is safe to remove. Reconcile row-level data, consumers and rollback before any consolidation.
-- The three designated R2 backup buckets (`otya-core-backups`, `otya-auth-backups`, `otyapoint-backups`) returned no objects in the audit. Treat off-platform backup completion as unverified until the workflow uploads objects and verifies read-back.
+- The `otya.site` zone is active. Its apex, `www`, `docs`, `status`, `space` and `api` custom hostnames point to `oend`. The compatibility route `api.otya.site/omy-play*` still points to the old `omy-play` Worker until the reviewed Omy cutover is deployed.
+- The latest verified Worker inventory after the legacy cleanup contained six Workers: `o`, `oend`, `oid`, `omy-play`, `opoint` and `otya-d1-backup`. The new canonical `omy` Worker is prepared in source/configuration but has not yet been deployed. Do not treat the source branch as live runtime state.
+- Four orphaned legacy queues (`otya-push`, `otya-push-dlq`, `otya-next-jobs`, `otya-next-jobs-dlq`) were removed only after zero backlog and no-consumer checks. Six queues remain: `oend-push`, `oend-push-dlq`, `o-jobs`, `o-jobs-dlq`, `otya-release-events` and `otya-release-events-dlq`.
+- Seven D1 databases remain. The new `omy-prod-db` (UUID `d12834f7-eb22-4e25-99b7-c7c6ef03b342`) was created and populated from a read-only copy of all 13 tables, with all table row sets compared. The original `omy-play-prod-db` remains intact and is still bound to the current `omy-play` Worker until the cutover is complete.
+- Canonical target data ownership is `o-prod-db` for O, `otya-end-db` for OEnd, `otya-id-db` for OID, `omy-prod-db` for Omy and `opoint-prod-db` for Opoint. The private backup runner has an `OMY_DB` binding prepared for the new Omy database on the current branch; verify its deployed settings before relying on it.
+- Legacy Workers `otya-auth`, `otya-core` and `otya-next` have been retired. Their deployed bundles and configuration manifests are archived in private R2 with checksum/read-back verification. Both legacy D1 databases (`otya-store-db`, `otya-auth-db`) remain and must stay in backup coverage until row-level reconciliation and an isolated restore rehearsal are complete.
+- Seven D1 Time Travel bookmark manifests have been read back from R2 and their recorded SHA-256 values match. They are not SQL dumps, do not extend the seven-day Free-plan retention and are all marked `restoreCertified: false`. Rehearse restore to a disposable database before considering any D1 retirement.
 
 **Deployment and email**
 
