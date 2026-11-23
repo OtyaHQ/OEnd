@@ -120,3 +120,18 @@ The sections above are a dated snapshot and should not be read as the current de
 - The old `otya-d1-backup` Worker and Workflow were retired after OBackup passed those first-capture checks. No D1 database or R2 bucket was deleted. The capture mode is Cloudflare Time Travel bookmark metadata, not SQL exports; manifests remain `restoreCertified: false` and subject to the seven-day account retention.
 - The six canonical `otya.site` Worker hostnames are attached to OEnd. The OEnd `OMY_API` service binding and `api.otya.site/omy-play*` compatibility route are verified against `omy`; the duplicate pre-rename Worker has been deleted.
 - No credential values were retrieved, copied or rotated during this update. GitHub deployment credentials remain in use by the repository workflows; they should not be deleted until every workflow and Environment reference is audited and a least-privilege Cloudflare deployment identity is validated.
+
+
+## 10. Verified post-rollout delta — 23 November 2026
+
+This is the newest verified binding snapshot; earlier tables remain dated historical evidence.
+
+- **Canonical runtime:** `o`, `obackup`, `oend`, `oid`, `omy`, `opoint`. The pre-rename `omy-play` Worker is deleted; `omy` is the renamed canonical Worker, not a rollback. The `Omy_Play` repository remains the product source repository.
+- **OID:** live Worker secrets are `AUTH_JWT_SECRET` and `RESEND_API_KEY`. `ACCOUNT_ENCRYPTION_KEY` is bound from Cloudflare Secrets Store. Telegram Login secrets, Mini App token binding, Login username and redirect variables are absent. The retired Telegram-auth endpoint returns HTTP 410 under the production smoke test.
+- **OEnd Telegram:** `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` remain bound to OEnd for outbound announcements, public posts, product/release updates and event notices. Do not remove or rotate these as part of identity cleanup. No Telegram credential is bound to OID for sign-in or account verification.
+- **OID and product code:** the O app's trusted-device enrollment now uses verified email OTP followed by authenticator TOTP or a single-use recovery code before issuing a device-bound owner grant. The change is merged to the O app repository main after Flutter analysis, tests and Android debug APK build/output verification. It is not a signed app release.
+- **Zone edge controls:** `otya.site` now has a custom three-rule WAF baseline and one Free-plan rate-limit rule for identity, owner/admin and chat paths. `petersmartlink.com` retains its own WAF and rate-limit rules as a compatibility zone.
+- **Backups:** OBackup still uses D1 Time Travel bookmark manifests for eight current/legacy databases, not SQL exports. Every manifest remains `restoreCertified: false`. The private Worker has eight D1 bindings, three R2 backup destinations, and the O hourly trigger dispatches eight deterministic instances at 04:00 UTC. The next daily scheduled run on 24 November must be checked after it executes.
+- **Credential boundary:** no D1 Write token was created. Cloudflare's D1 export permission is account-wide; do not authorize it without an explicit owner risk decision. The GitHub SQL export workflow has no token configured and must not be described as a successful SQL archive.
+- **Deployment credentials:** GitHub production deployment credentials remain in use by active guarded release workflows. Do not delete them until every repository, environment and organization-secret reference is reconciled and a Cloudflare-native replacement is deployed and smoke-tested.
+
