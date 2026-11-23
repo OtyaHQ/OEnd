@@ -187,10 +187,9 @@ test('retired Jamendo provider routes stay physically absent', () => {
   }
 })
 
-test('Telegram no longer invokes a remote music provider', () => {
+test('Telegram private chats are announcement-only and never invoke AI or media providers', () => {
   const telegram = read('src/lib/telegram-bot.mjs')
-  assert.doesNotMatch(telegram, /Search OTYA music for:/)
-  assert.doesNotMatch(telegram, /askNext\(`Search .*music/i)
-  assert.match(telegram, /Music playback and library search are local to the Android app/)
-  assert.match(telegram, /built-in Online Music catalog has been retired/)
+  assert.match(telegram, /announcements, release posts and event notifications only/i)
+  assert.match(telegram, /Follow @otyaplayer/)
+  assert.doesNotMatch(telegram, /askO\(|askNext\(|AI_SUPPORT|Search OTYA music for:|streamUrl|MINI_APP_URL|web_app:/)
 })
