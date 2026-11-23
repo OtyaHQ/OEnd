@@ -59,7 +59,7 @@ This section supersedes the 18 November deployment snapshot where the two differ
 
 - The production release workflow deployed and verified the six canonical Cloudflare Workers: `o`, `obackup`, `oend`, `oid`, `omy` and `opoint`. The follow-up release also passed the live smoke suite after adding an explicit Telegram-auth retirement check.
 - The former `omy-play` Worker is deleted. The canonical runtime is `omy`; this is a rename, not a rollback. The `Omy_Play` repository remains the media product source repository.
-- OID no longer has Telegram Login secrets, Telegram Mini App token bindings, the Telegram Login username or redirect variables. The public retired Telegram-auth endpoint returned HTTP 410 in the production smoke workflow. OEnd retains its Telegram bot token and webhook secret for outbound announcements, posts, product/release updates and event notices only.
+- OID no longer has Telegram Login secrets, Telegram Mini App token bindings, the Telegram Login username or redirect variables. The public retired Telegram-auth endpoint returned HTTP 410 in the production smoke workflow. OEnd retains its Telegram bot token and webhook secret for outbound announcements, posts, product/release updates and event notices only. The allowlisted OID admin step-up also rejects accounts without a verified email before email OTP plus TOTP/recovery verification.
 - The O app owner-device enrollment change is merged to `main`: verified email OTP must be followed by TOTP or a single-use recovery code before the device-bound owner grant. Flutter analysis, all 19 tests, Android debug build and APK-output verification passed. This is not a signed production APK publication.
 - OHub and Opoint documentation now state that Telegram is outbound communications only and cannot be used for account linking, identity, sign-in, recovery or OTP delivery.
 
@@ -76,6 +76,13 @@ This section supersedes the 18 November deployment snapshot where the two differ
 - The current backup mode stores Cloudflare D1 Time Travel bookmark metadata, not SQL dumps. The account is on Workers Free with seven-day native Time Travel retention. Every current manifest is explicitly `restoreCertified: false`.
 - The O Worker has one hourly Cron (`0 * * * *`) and a verified `OBACKUP_WORKFLOW` binding to the private `obackup` Workflow. The dispatcher is configured to create eight deterministic instances at 04:00 UTC. The first scheduled run on 24 November 2026 must be checked for all eight instance IDs and successful completion; configuration is not proof of a successful scheduled run.
 - A separate SQL-export workflow has no configured `OTYA_D1_BACKUP_API_TOKEN` and has failed its credential gate before export. Cloudflare's D1 export API requires account-wide D1 Write permission; no such token has been created. Do not move this broad credential into GitHub or provision it without an explicit owner risk decision. A disposable restore rehearsal and portable SQL archive are still outstanding.
+
+### Repository integration and branch hygiene
+
+- Merged: OEnd Telegram retirement and production cutover; O app trusted-device email-plus-authenticator/recovery flow; OHub Telegram communications-only policy; Opoint Telegram identity/financial-OTP policy.
+- Closed as superseded or incompatible: OEnd PRs #368, #369, #280 and #295; Omy Play PR #201 (Gradle 9.9.2 wrapper-only change fails with the current pinned Flutter 3.32.8 toolchain); OHub duplicate policy PR #26.
+- Preserved for reviewed extraction: OEnd #275 verified primary-email-change feature (must remove Telegram OTP); OEnd #301 isolated OID staging (stale closed base and no live staging resources); #303 historical runtime migration, #300 domain cutover, #277 domain portability, #281 AI isolation and #278/#279 architecture work; Opoint #166 workspace feature; Omy Play #179 coordinated Android toolchain work.
+- Closed pull requests were not physically deleted. The connected GitHub controls used here can merge/close and update refs but do not expose a safe branch-ref deletion action. Do not bulk-delete refs until each branch is reconciled and unique commits are preserved.
 
 ### Current release acceptance gaps
 
