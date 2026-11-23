@@ -47,7 +47,7 @@ test('public browser authentication is protected without changing authenticated 
   assert.doesNotMatch(accountProxy, /TURNSTILE_PROTECTED_AUTH[\s\S]{0,300}account/)
 })
 
-test('email/password and Google sign-in retain fresh Turnstile protection; Telegram is link-only', () => {
+test('email/password and Google sign-in retain fresh Turnstile protection; Telegram authentication is disabled', () => {
   const signIn = read('src/app/sign-in/page.tsx')
   const challenge = read('src/components/TurnstileChallenge.tsx')
   const telegramProxy = read('src/app/api/auth/telegram/[...path]/route.ts')
@@ -62,7 +62,7 @@ test('email/password and Google sign-in retain fresh Turnstile protection; Teleg
 
   assert.doesNotMatch(signIn, /startTelegram\(\)/)
   assert.doesNotMatch(signIn, /\/api\/auth\/telegram\/start\?mode=login/)
-  assert.match(signIn, /owner-telegram/)
+  assert.match(signIn, /owner-totp/)
   assert.doesNotMatch(telegramProxy, /mode=login|verifyTurnstileToken/)
   assert.ok(telegramProxy.includes('request.cookies.get(ACCESS_COOKIE)'))
 })
