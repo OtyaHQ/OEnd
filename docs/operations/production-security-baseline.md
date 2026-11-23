@@ -59,8 +59,10 @@ The connected GitHub account currently exposes five OtyaHQ repositories. All fiv
 - `OPoint` — internal company operations application.
 
 ### Repository controls
-- The branch listing reports `main` as protected for `Omy_Play` and `OEnd`.
-- The branch listing reports `main` as unprotected for `OHub`, `O` and `OPoint`. The connected GitHub integration cannot read the detailed branch-protection endpoints (403), so the actual rulesets must be reviewed/configured in GitHub repository settings.
+- Live ruleset reads show `Omy_Play` and `OEnd` have active default-branch rulesets, but each currently contains only `deletion` and `non_fast_forward` rules. These settings block branch deletion and force-push; they do **not** require pull requests, reviews or status checks before changes reach `main`.
+- `OHub`, `O` and `OPoint` have no active repository rulesets, and their `main` branches are reported as unprotected.
+- The connected GitHub integration can read rulesets but cannot administer them; branch-protection reads return HTTP 403 and the available connector does not expose ruleset-write operations. An organization/repository administrator must configure the rulesets in GitHub Settings or reconnect a GitHub integration with the required administration permission.
+- Required next settings: require pull requests for `main`; require the repository's successful CI/security checks; require resolved conversations; block force-push and deletion; restrict bypass to a documented break-glass administrator. Do not require an independent approval until a second authorized maintainer exists, because the current owner cannot approve their own PR.
 - Require pull requests, required checks, resolved conversations, force-push/deletion restrictions and least-privilege workflow permissions on every production repository. Protect workflows, Wrangler configuration, migrations, identity/authentication and financial-provider adapters.
 - Do not make the application repositories private while the owner is intentionally using the public-repository workflow allowance during the build phase. Revisit visibility after the build and workflow strategy are complete.
 - OHub should remain the public developer/partner hub. The special organization `.github` repository is a separate GitHub feature for organization profile/community health files and reusable public workflows; do not turn OHub into that repository or move private operational controls into OHub.
