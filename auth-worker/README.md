@@ -69,10 +69,8 @@ All endpoints return `{ error: string }` on failure.
 | POST | `/auth/verify-email` | Bearer JWT | Verify email |
 | GET | `/auth/account` | Bearer JWT | Account profile and linked identities |
 | PATCH | `/auth/account` | Bearer JWT | Update optional profile fields |
-| POST | `/auth/telegram/start` | Bearer JWT | Start Telegram linking |
-| GET | `/auth/telegram/callback` | OIDC state/code | Complete Telegram linking |
-| POST | `/auth/phone/request` | Bearer JWT | Send optional verification code |
-| POST | `/auth/phone/verify` | Bearer JWT | Verify phone |
+| POST | `/auth/phone/request` | Bearer JWT | Retired; returns HTTP 410 (`TELEGRAM_OTP_DISABLED`) |
+| POST | `/auth/phone/verify` | Bearer JWT | Retired; returns HTTP 410 (`TELEGRAM_OTP_DISABLED`) |
 | POST | `/auth/delete-account` | Bearer JWT | Delete account and revoke tokens |
 | GET | `/auth/verify` | Bearer JWT | Validate JWT |
 | GET | `/auth/me` | Bearer JWT | Legacy/basic account response |
@@ -121,28 +119,9 @@ wrangler secret put RESEND_API_KEY
 
 Google identity uses the configured `GOOGLE_CLIENT_ID` variable. Sensitive values must remain server-side.
 
-### Optional Telegram account verification
+### Telegram notifications only
 
-OTYA supports two Telegram verification paths:
-
-1. **Telegram Login / OIDC** — a signed-in user can link a Telegram identity.
-2. **Telegram Gateway** — an optional code fallback for phone verification.
-
-Configure the callback:
-
-```text
-https://otya.site/auth/telegram/callback
-```
-
-Optional secrets:
-
-```sh
-wrangler secret put TELEGRAM_LOGIN_CLIENT_ID
-wrangler secret put TELEGRAM_LOGIN_CLIENT_SECRET
-wrangler secret put TELEGRAM_GATEWAY_TOKEN
-```
-
-Never put Telegram client secrets or Gateway tokens in Flutter or browser code.
+The Telegram bot is retained for public announcements, product release posts and event notifications. It is not an OTYA sign-in, identity-linking, phone-verification or OTP provider. Legacy account-auth endpoints return HTTP 410. Keep the Telegram bot token and webhook secret only on OEnd, the notification transport owner.
 
 ## Email provider
 
