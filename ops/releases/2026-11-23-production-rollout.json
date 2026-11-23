@@ -1,0 +1,28 @@
+{
+  "release": "otya-ecosystem-production-rollout",
+  "date": "2026-11-23",
+  "ref": "main",
+  "scope": [
+    "oid",
+    "o",
+    "oend",
+    "opoint",
+    "omy",
+    "obackup"
+  ],
+  "reason": "Deploy the merged and validated OID Telegram-auth retirement, retain Telegram for notifications only, and reconcile the canonical Otya production runtime.",
+  "safety": [
+    "Run full repository release validation before deployment",
+    "Use the existing production environment gate",
+    "Preserve OEnd Telegram notification transport and shared bot secret",
+    "Verify live bindings and post-deployment smoke checks"
+  ],
+  "canonical_runtime": [
+    "o",
+    "obackup",
+    "oend",
+    "oid",
+    "omy",
+    "opoint"
+  ]
+}
