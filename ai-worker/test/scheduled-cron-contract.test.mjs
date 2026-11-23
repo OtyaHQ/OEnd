@@ -41,7 +41,7 @@ test('O dispatches all eight private OBackup bookmark workflows from the existin
     "otya-store-db",
     "otya-auth-db",
   ]) assert.ok(scheduled.includes("'" + name + "'"));
-  assert.ok(scheduled.includes("o-d1-"));
+  assert.ok(scheduled.includes("o-backup-"));
 });
 
 
