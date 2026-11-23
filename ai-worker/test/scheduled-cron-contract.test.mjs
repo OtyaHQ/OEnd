@@ -43,3 +43,11 @@ test('O dispatches all eight private OBackup bookmark workflows from the existin
   ]) assert.ok(scheduled.includes("'" + name + "'"));
   assert.ok(scheduled.includes("o-d1-"));
 });
+
+
+test('O Worker public and preview subdomains are disabled in top-level Wrangler configuration', () => {
+  assert.match(wrangler, /^workers_dev = false$/m)
+  assert.match(wrangler, /^preview_urls = false$/m)
+  assert.ok(wrangler.indexOf('workers_dev = false') < wrangler.indexOf('[triggers]'))
+  assert.ok(wrangler.indexOf('preview_urls = false') < wrangler.indexOf('[triggers]'))
+})
