@@ -220,13 +220,13 @@ jobs:
         run: |
           set -euo pipefail
           DATE_UTC="$(date -u +%F)"
-          BACKUP_FILE="$RUNNER_TEMP/backup-omy-play-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
-          npx --yes wrangler@4.159.0 d1 export omy-play-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config wrangler.omy-play-production.toml
+          BACKUP_FILE="$RUNNER_TEMP/backup-omy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
+          npx --yes wrangler@4.159.0 d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config wrangler.omy-play-production.toml
           test -s "$BACKUP_FILE"
           BACKUP_BYTES="$(wc -c < "$BACKUP_FILE" | tr -d ' ')"
           test "$BACKUP_BYTES" -le 536870912
           BACKUP_SHA256="$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)"
-          BACKUP_KEY="d1/omy-play-prod-db/$DATE_UTC/backup-$DATE_UTC-${BACKUP_SHA256:0:16}.sql"
+          BACKUP_KEY="d1/omy-prod-db/$DATE_UTC/backup-$DATE_UTC-${BACKUP_SHA256:0:16}.sql"
           {
             echo "backup_file=$BACKUP_FILE"
             echo "backup_key=$BACKUP_KEY"
@@ -248,7 +248,7 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           test -s "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-core-backups/$BACKUP_KEY"
-          VERIFY="$RUNNER_TEMP/omy-play-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
+          VERIFY="$RUNNER_TEMP/omy-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
           npx --yes wrangler@4.159.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
           npx --yes wrangler@4.159.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
@@ -262,6 +262,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name 'backup-*.sql' -o -name 'otyapoint-d1-*.sql' -o -name 'otya-core-verify-*.sql' -o -name 'otya-oid-verify-*.sql' -o -name 'otya-ai-verify-*.sql' -o -name 'otyapoint-verify-*.sql' -o -name 'omy-play-verify-*.sql' \) -delete
+          find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name 'backup-*.sql' -o -name 'otyapoint-d1-*.sql' -o -name 'otya-core-verify-*.sql' -o -name 'otya-oid-verify-*.sql' -o -name 'otya-ai-verify-*.sql' -o -name 'otyapoint-verify-*.sql' -o -name 'omy-verify-*.sql' \) -delete
           rm -rf "$RUNNER_TEMP/OPoint" "$RUNNER_TEMP/Omy_Play"
 
