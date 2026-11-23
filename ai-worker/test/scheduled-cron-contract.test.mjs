@@ -27,23 +27,30 @@ test('O scheduled tasks fail independently and log a bounded sanitized reason', 
   assert.ok(scheduled.includes('crashEmailDetail(error.message,180)'))
   assert.ok(scheduled.includes("console.error('[O scheduled] Task failed:',name,reason)"))
 })
-test('O dispatches all eight private OBackup bookmark workflows from the existing 04:00 UTC hourly trigger', () => {
-  assert.ok(wrangler.includes('binding = "OBACKUP_WORKFLOW"'));
-  assert.ok(wrangler.includes('script_name = "obackup"'));
-  assert.ok(scheduled.includes("workflow.createBatch({instances})"));
-  assert.ok(scheduled.includes("scheduledDate.getUTCHours()===4&&scheduledDate.getUTCMinutes()===0"));
-  for (const name of [
-    "otya-end-db",
-    "otya-id-db",
-    "o-prod-db",
-    "opoint-prod-db",
-    "omy-prod-db",
-    "otya-store-db",
-    "otya-auth-db",
-  ]) assert.ok(scheduled.includes("'" + name + "'"));
-  assert.ok(scheduled.includes("o-backup-"));
-});
 
+test('O dispatches exactly the eight current and legacy D1 bookmark workflows at 04:00 UTC', () => {
+  assert.ok(wrangler.includes('binding = "OBACKUP_WORKFLOW"'))
+  assert.ok(wrangler.includes('script_name = "obackup"'))
+  assert.ok(scheduled.includes('workflow.createBatch({instances})'))
+  assert.ok(scheduled.includes('scheduledDate.getUTCHours()===4&&scheduledDate.getUTCMinutes()===0'))
+
+  const targetBlock = scheduled.match(/const DAILY_D1_BACKUP_TARGETS=\[([\s\S]*?)\n\]/)
+  assert.ok(targetBlock, 'daily backup target list must exist')
+  const targets = [...targetBlock[1].matchAll(/\['([^']+)','([^']+)'\]/g)]
+    .map(([, databaseName, key]) => [databaseName, key])
+
+  assert.deepEqual(targets, [
+    ['otya-end-db', 'oend'],
+    ['otya-id-db', 'oid'],
+    ['o-prod-db', 'o'],
+    ['opoint-prod-db', 'opoint'],
+    ['omy-prod-db', 'omy'],
+    ['omy-play-prod-db', 'legacy-omy'],
+    ['otya-store-db', 'legacy-core'],
+    ['otya-auth-db', 'legacy-auth'],
+  ])
+  assert.ok(scheduled.includes("id:'o-backup-'+dateKey+'-'+key"))
+})
 
 test('O Worker public and preview subdomains are disabled in top-level Wrangler configuration', () => {
   assert.match(wrangler, /^workers_dev = false$/m)
