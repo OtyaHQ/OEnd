@@ -99,10 +99,10 @@ jobs:
           git clone --depth 1 --branch main https://github.com/OtyaHQ/OPoint.git "$RUNNER_TEMP/OPoint"
           git clone --depth 1 --branch main https://github.com/OtyaHQ/Omy_Play.git "$RUNNER_TEMP/Omy_Play"
           npx --yes wrangler@4.159.0 d1 time-travel info opoint-prod-db --config "$RUNNER_TEMP/OPoint/wrangler.toml" --json > /tmp/opoint-time-travel.json
-          npx --yes wrangler@4.159.0 d1 time-travel info omy-play-prod-db --config "$RUNNER_TEMP/Omy_Play/wrangler.omy-play-production.toml" --json > /tmp/omy-play-time-travel.json
+          npx --yes wrangler@4.159.0 d1 time-travel info omy-prod-db --config "$RUNNER_TEMP/Omy_Play/wrangler.omy-play-production.toml" --json > /tmp/omy-time-travel.json
           test -s /tmp/opoint-time-travel.json
-          test -s /tmp/omy-play-time-travel.json
-          echo 'Opoint and Omy Play production D1 recovery points are available.'
+          test -s /tmp/omy-time-travel.json
+          echo 'Opoint and Omy production D1 recovery points are available.'
 
       - name: Write readiness summary
         if: always()
@@ -120,7 +120,7 @@ jobs:
             echo "- Core production migration drift check: ${CORE_MIGRATIONS}."
             echo "- Auth migration visibility check: ${AUTH_MIGRATIONS}."
             echo "- Canonical OEnd/OID/O D1 Time Travel availability: ${TIME_TRAVEL}."
-            echo "- Opoint/Omy Play D1 Time Travel availability: ${PRODUCT_TIME_TRAVEL}."
+            echo "- Opoint/Omy D1 Time Travel availability: ${PRODUCT_TIME_TRAVEL}."
             echo '- This workflow is diagnostic only: it never applies migrations or restores a database.'
           } >> "$GITHUB_STEP_SUMMARY"
 
