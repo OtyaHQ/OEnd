@@ -50,3 +50,8 @@ No public route should call a product Worker by a `workers.dev` URL or a second 
 - Do not remove legacy API path aliases until Omy Play mobile and Opoint browser clients have moved to the versioned gateway.
 - Do not unpause AI Search, enable payment/provider execution, or enable FCM sending as part of routing consolidation.
 - Do not add Durable Objects or Vectorize without a concrete stateful coordination or vector-retrieval workload.
+
+
+## Private recovery service
+
+**OBackup** is the canonical name for the platform's private D1 recovery Worker and Workflow. Its resource names are `obackup`, `OBACKUP_WORKFLOW` and `OBackupWorkflow`. The old `otya-d1-backup` Worker/Workflow remains as rollback until the new OBackup capture pipeline verifies all eight D1 targets and private R2 read-after-write checks.
