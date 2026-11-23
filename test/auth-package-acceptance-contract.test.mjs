@@ -24,7 +24,8 @@ test('Telegram is a notification destination and never a sign-in or OTP provider
 test('provider-created accounts receive clear mobile sign-in guidance', () => {
   const signIn = read('src/app/sign-in/page.tsx')
   assert.match(signIn, /Google if this account is connected to Google/)
-  assert.match(signIn, /Telegram can be connected from Account settings after you sign in\./)
+  assert.match(signIn, /Telegram can be connected separately as an optional notification channel/)
+  assert.match(signIn, /It cannot sign in or deliver verification codes/)
   assert.match(signIn, /type: 'standard'/)
   assert.match(signIn, /shape: 'pill'/)
   assert.doesNotMatch(signIn, /startTelegram/)
