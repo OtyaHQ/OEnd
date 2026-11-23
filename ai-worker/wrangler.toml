@@ -6,6 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 [triggers]
 crons = ["0 * * * *"]
 workers_dev = false
+preview_urls = false
 [observability]
 enabled = true
 redact_query_string = true
@@ -87,7 +88,7 @@ service = "oend"
 # Cloudflare Free currently rejects Workflow-owned cron schedules; this uses
 # O's existing single hourly Cron Trigger at 04:00 UTC instead.
 [[workflows]]
-name = "otya-d1-backup"
-binding = "OTYA_D1_BACKUP_WORKFLOW"
-class_name = "OtyaD1BackupWorkflow"
-script_name = "otya-d1-backup"
+name = "obackup"
+binding = "OBACKUP_WORKFLOW"
+class_name = "OBackupWorkflow"
+script_name = "obackup"
