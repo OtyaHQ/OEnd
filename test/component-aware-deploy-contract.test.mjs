@@ -19,7 +19,7 @@ test('full OID, O, OEnd, Opoint and Omy Play validation runs before production a
   assert.match(validate, /Validate O worker/)
   assert.match(validate, /Validate Opoint backend, security boundaries and dashboard build/)
   assert.match(validate, /Verify Omy Play backend source and schema contract/)
-  assert.ok(jobBlock('deploy-omy').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
+  assert.ok(jobBlock('deploy-omy-play').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
   assert.ok(workflow.indexOf('  authorize-deploy:\n') > workflow.indexOf('  validate:\n'))
 })
 test('production authorization is explicit, main-branch-only and exact-token gated', () => {
@@ -30,7 +30,7 @@ test('production authorization is explicit, main-branch-only and exact-token gat
   assert.match(authorization, /github\.ref == 'refs\/heads\/main'/)
   assert.match(authorization, /test "\$TARGET_REF" = 'refs\/heads\/main'/)
   assert.match(authorization, /test "\$CONFIRM" = 'DEPLOY'/)
-  assert.match(authorization, /oid\|o\|oend\|opoint\|omy-play\|d1-backup\|all/)
+  assert.match(authorization, /oid\|o\|oend\|opoint\|omy\|d1-backup\|all/)
 })
 test('runtime component selection is explicit and dependency-aware', () => {
   const plan = jobBlock('plan-deploy')
