@@ -125,7 +125,7 @@ async function checkRateLimit(env, request) {
 }
 
 async function sendErrorAlert(env, subject, body) {
-  const to = env.ALERT_EMAIL_TO || 'petersmartlink@gmail.com'
+  const to = env.ALERT_EMAIL_TO || 'otyahq@gmail.com'
 
   // The production entrypoint supplies EMAIL as a Resend adapter. Keeping one
   // delivery path prevents a failed provider request from becoming a duplicate

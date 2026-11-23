@@ -1,6 +1,6 @@
 # Otya production security baseline
 
-Assessment date: 10 November 2026
+Assessment date: 23 November 2026
 
 This is an operational inventory and target baseline, not a claim of a formal certification. Recheck settings and provider terms before each major release.
 
@@ -26,7 +26,10 @@ Verified active:
 - Otya custom firewall rules: known good bots are exempted from specific mitigations; medium threat-score traffic receives Managed Challenge; high threat-score traffic is blocked.
 - A rate-limit ruleset protects authentication, admin, AI chat and download paths.
 - Security response headers and static asset cache rules are present.
-- No Cloudflare Access applications are currently configured. Do not put an Access login wall in front of public customer paths without first separating internal admin paths and validating sign-in flows.
+- Cloudflare Access currently has two deliberate owner-only applications: `space.otya.site/admin*` and `api.otya.site/v1/opoint/companies*`. Both allow only `otyahq@gmail.com` through the configured email one-time-PIN identity provider.
+- Public website pages, including `/`, `/company`, `/apps`, `/shop`, `/omy-play`, `/music`, `/download/omy-play`, `/official`, `/press`, `/help`, `/contact`, `/privacy` and `/terms`, must remain outside Cloudflare Access. The mis-scoped `otya.site/apps*` Access application was removed because it covered the public product directory.
+- Opoint staff portal access is enforced inside the product through authenticated sessions, active staff membership and server-side role checks. Do not put an owner-only Cloudflare Access policy in front of staff login or transaction workspaces; it would block managers and staff. The legacy Supabase login remains pending its controlled OID migration.
+- Opoint provider/payment execution remains disabled until provider approvals, credentials, reconciliation and production acceptance gates are complete.
 
 Review WAF and rate-limit events monthly. Do not enable blanket Bot Fight Mode, Browser Integrity Check, or aggressive challenges without checking legitimate sign-in, API, email callbacks, downloads and mobile clients.
 

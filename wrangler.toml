@@ -3,7 +3,7 @@ name = "oend"
 main = "src/production-router.mjs"
 compatibility_date = "2026-11-09"
 compatibility_flags = ["nodejs_compat"]
-keep_vars = true
+# Plain-text production variables are source-controlled; runtime secrets remain separate bindings.
 workers_dev = false
 routes = [
   { pattern = "otya.site", custom_domain = true },
@@ -40,7 +40,7 @@ FIREBASE_PROJECT_NUMBER = "82776565585"
 FIREBASE_ANDROID_APP_ID = "1:82776565585:android:085cf9b4eecb76e9535570"
 ANDROID_PACKAGE_NAME = "com.otya.omyplay"
 FIREBASE_APP_CHECK_MODE = "monitor"
-ADMIN_EMAILS = "petersmartlink@gmail.com"
+ADMIN_EMAILS = "otyahq@gmail.com"
 RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
 RESEND_WEBHOOK_VIA_OID = "false"
 
