@@ -8,6 +8,8 @@ const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8'
 test('all-runtime release requires a main-branch DEPLOY-ALL commit marker', () => {
   assert.match(workflow, /github\.event_name == 'push'[\s\S]*?github\.ref == 'refs\/heads\/main'[\s\S]*?contains\(github\.event\.head_commit\.message, '\[DEPLOY-ALL\]'\)/)
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '\[DEPLOY-ALL\]'\) && 'DEPLOY'/)
+  assert.match(workflow, /contains\(github\.event\.head_commit\.message, '\[DEPLOY-O\]'\)/)
+  assert.match(workflow, /o\) o=true; any_runtime=true/)
   assert.match(config, /comment-only commit triggers the existing guarded \[DEPLOY-ALL\] release workflow/)
 })
 
