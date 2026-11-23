@@ -109,3 +109,14 @@ No D1 backup token was created. Do not create or authorize an account-wide D1 Wr
 ## 8. Explicitly unchanged
 
 This inventory does not change production Workers, D1, R2, payment/provider/AI feature switches, Cloudflare Builds, GitHub Environment protections, GitHub secrets, service tokens or backup schedules. No secret values were retrieved or copied. No legacy Worker or database was deleted.
+
+
+## 9. Subsequent live-state update — 23 November 2026
+
+The sections above are a dated snapshot and should not be read as the current deployment inventory. A subsequent connected-account verification on 23 November found the following changes:
+
+- The canonical Omy Worker `omy` is deployed with the production D1 database `omy-prod-db`, private R2 bucket `omy-prod-assets`, OID service binding and Workers-scoped `OMY_FCM_TOKEN_ENCRYPTION_KEY`. The old `omy-play` Worker remains private as a rollback runtime pending final production smoke verification and legacy-data reconciliation.
+- The canonical OBackup Worker `obackup` and Workflow `obackup` are deployed with eight D1 bindings and three private R2 destinations. The first eight manual bookmark instances completed and each R2 manifest passed read-after-write and SHA-256 equality checks.
+- The old `otya-d1-backup` Worker and Workflow were retired after OBackup passed those first-capture checks. No D1 database or R2 bucket was deleted. The capture mode is Cloudflare Time Travel bookmark metadata, not SQL exports; manifests remain `restoreCertified: false` and subject to the seven-day account retention.
+- The six canonical `otya.site` Worker hostnames are attached to OEnd. Production API routing and service-binding migration for Omy must still be verified by the current OEnd production deployment workflow before deleting the rollback Worker.
+- No credential values were retrieved, copied or rotated during this update. GitHub deployment credentials remain in use by the repository workflows; they should not be deleted until every workflow and Environment reference is audited and a least-privilege Cloudflare deployment identity is validated.
