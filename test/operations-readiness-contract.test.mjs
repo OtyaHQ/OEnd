@@ -76,7 +76,7 @@ test('operations readiness is non-destructive and checks production recovery pri
   assert.match(workflow, /wrangler(?:@[^\s]+)? d1 time-travel info otya-store-db/)
   assert.match(workflow, /wrangler(?:@[^\s]+)? d1 time-travel info otya-auth-db/)
   assert.match(workflow, /wrangler(?:@[^\s]+)? d1 time-travel info opoint-prod-db/)
-  assert.match(workflow, /wrangler(?:@[^\s]+)? d1 time-travel info omy-play-prod-db/)
+  assert.match(workflow, /wrangler(?:@[^\s]+)? d1 time-travel info omy-prod-db/)
   assert.doesNotMatch(workflow, /time-travel restore/)
   assert.doesNotMatch(workflow, /d1 migrations apply/)
 })
