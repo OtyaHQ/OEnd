@@ -63,7 +63,7 @@ test('the OBackup deploy is production-gated, private and unscheduled', () => {
   assert.ok(backup.includes("needs.plan-deploy.outputs.obackup == 'true'"))
   assert.ok(backup.includes("environment: production"))
   assert.ok(backup.includes("wrangler.obackup.toml"))
-  assert.match(backupConfig, /^\[observability\.issues\]\nenabled = true$/m)
+  assert.ok(backupConfig.includes("[observability.issues]\nenabled = true"))
   assert.ok(backup.includes("workers/scripts/obackup/deployments"))
   assert.ok(backup.includes("workers/scripts/obackup/subdomain"))
   assert.ok(backup.includes("workflows/obackup"))
