@@ -76,7 +76,7 @@ test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O 
   assert.match(oid, /needs: \[validate, authorize-deploy, plan-deploy\]/)
   assert.match(o, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid\]/)
   assert.match(o, /service = "otya-core"/)
-  assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o\]/)
+  assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play\]//)
   assert.match(finalO, /needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(finalO, /service = "oend"/)
   assert.ok(finalO.includes("workers/scripts/o/subdomain"))
