@@ -21,7 +21,7 @@ On 23 November 2026, the deployed `obackup` Workflow completed a first capture f
 | omy-prod-db | Omy | otya-core-backups | 5 |
 | otya-store-db | Legacy Otya Core | otya-core-backups | 6 |
 | otya-auth-db | Legacy Otya Auth | otya-auth-backups | 7 |
-| omy-play-prod-db | Legacy Omy Play (rollback) | otya-core-backups | 8 |
+| omy-play-prod-db | Omy Play legacy source database (archive only) | otya-core-backups | 8 |
 
 `obackup` is the deployed canonical recovery Worker and owns the eight D1 bindings and three private R2 destinations listed above. Its Workflow is named `obackup` with class `OBackupWorkflow`. Following the successful eight-database first capture and R2 read-after-write/SHA-256 verification on 23 November 2026, the legacy `otya-d1-backup` Worker and its Workflow were retired. The legacy D1 databases and R2 buckets were not deleted. `obackup` has no public route, workers.dev address or preview hostname.
 
@@ -29,7 +29,7 @@ On 23 November 2026, the deployed `obackup` Workflow completed a first capture f
 
 All eight configured databases completed their first OBackup Workflow instance on 23 November 2026: OEnd, OID, O, Opoint, Omy, legacy Omy Play, legacy Otya Core and legacy Otya Auth. Every instance reached `complete`; each R2 manifest was retrieved and its content SHA-256 matched the capture digest. The earlier failed zero-step instance in the legacy Workflow remains part of the Cloudflare execution history.
 
-All manifests remain `restoreCertified: false`. This does not certify a database restore; an isolated restore rehearsal is still required. The legacy Worker/Workflow retirement does not authorize deletion of legacy D1 databases, backup objects or rollback data.
+All manifests remain `restoreCertified: false`. This does not certify a database restore; an isolated restore rehearsal is still required. The pre-rename `omy-play` Worker has been removed; its legacy D1 source database and R2 objects remain archived data, not a rollback runtime. Worker retirement does not authorize deletion of those data archives.
 
 ## Automatic scheduling on the Workers Free plan
 
@@ -39,7 +39,7 @@ The Free-plan design uses the existing O hourly Cron Trigger instead. At 04:00 U
 
 The O dispatcher is deployed in O's existing hourly Cron Trigger configuration and the `OBACKUP_WORKFLOW` binding points to `obackup`. Its daily batch dispatch is configured for 04:00 UTC and uses eight deterministic instance IDs. The manual eight-instance run on 23 November verified the Workflow and manifest path. The first scheduled dispatcher run is due at 04:00 UTC on 24 November 2026; verify its eight instance IDs and successful completion before treating recurring automation as fully proven.
 
-The legacy `otya-core`, `otya-next` and `otya-auth` Workers and their four dedicated queue consumers have been retired after their deployed bundles and queue configuration were archived. The canonical schedules now belong to O, OEnd and OID. Keep both legacy D1 databases in backup coverage until their contents, rollback needs and restore rehearsal have been reconciled.
+The legacy `otya-core`, `otya-next` and `otya-auth` Workers and their four dedicated queue consumers have been retired after their deployed bundles and queue configuration were archived. The canonical schedules now belong to O, OEnd and OID. Keep the legacy D1 databases in backup coverage until their contents, retention requirements and isolated restore rehearsal have been reconciled. Their presence does not imply that a legacy Worker remains available for rollback.
 
 ## Bookmark-only mode (no D1 API token required)
 
