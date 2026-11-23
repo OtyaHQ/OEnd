@@ -34,7 +34,7 @@ test('O dispatches exactly the eight current and legacy D1 bookmark workflows at
   assert.ok(scheduled.includes('workflow.createBatch({instances})'))
   assert.ok(scheduled.includes('scheduledDate.getUTCHours()===4&&scheduledDate.getUTCMinutes()===0'))
 
-  const targetBlock = scheduled.match(/const DAILY_D1_BACKUP_TARGETS=\[([\s\S]*?)\]/)
+  const targetBlock = scheduled.match(/const DAILY_D1_BACKUP_TARGETS=\[([\s\S]*?)\n\]/)
   assert.ok(targetBlock, 'daily backup target list must exist')
   const targets = [...targetBlock[1].matchAll(/\['([^']+)','([^']+)'\]/g)]
     .map(([, databaseName, key]) => [databaseName, key])
