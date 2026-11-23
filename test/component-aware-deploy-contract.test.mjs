@@ -30,7 +30,7 @@ test('production authorization is explicit, main-branch-only and exact-token gat
   assert.match(authorization, /github\.ref == 'refs\/heads\/main'/)
   assert.match(authorization, /test "\$TARGET_REF" = 'refs\/heads\/main'/)
   assert.match(authorization, /test "\$CONFIRM" = 'DEPLOY'/)
-  assert.match(authorization, /oid\|o\|oend\|opoint\|omy\|d1-backup\|all/)
+  assert.match(authorization, /oid\|o\|oend\|opoint\|omy\|obackup\|all/)
 })
 test('runtime component selection is explicit and dependency-aware', () => {
   const plan = jobBlock('plan-deploy')
@@ -43,6 +43,9 @@ test('runtime component selection is explicit and dependency-aware', () => {
   assert.ok(plan.includes('obackup) obackup=true'))
   assert.match(plan, /omy\) o=true; oend=true; omy_play=true; obackup=true; any_runtime=true/)
   assert.ok(plan.includes('obackup=true'))
+  assert.match(plan, /o\\) obackup=true; o=true; any_runtime=true/)
+  assert.match(plan, /oend\\) obackup=true; oid=true; o=true; oend=true; any_runtime=true/)
+  assert.match(plan, /opoint\\) obackup=true; oid=true; o=true; oend=true; opoint=true; any_runtime=true/)
   assert.match(plan, /any_runtime=false/)
   assert.match(plan, /any_runtime=true/)
 })
@@ -52,7 +55,7 @@ test('the standalone D1 recovery selection does not trigger public runtime smoke
   assert.ok(plan.includes('any_runtime=false'))
 })
 
-test('the D1 recovery Worker deploy is production-gated, private and unscheduled', () => {
+test('the OBackup deploy is production-gated, private and unscheduled', () => {
   const backup = jobBlock('deploy-obackup')
   assert.ok(backup.includes("needs: [validate, authorize-deploy, plan-deploy]"))
   assert.ok(backup.includes("needs.plan-deploy.outputs.obackup == 'true'"))
