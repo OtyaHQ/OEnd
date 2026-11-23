@@ -398,11 +398,11 @@ export default function SignInPage() {
         <p className="mt-2 mb-6 text-sm leading-6 otya-muted">{subtitle}</p>
         {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/[.07] px-4 py-3 mb-4 text-sm text-red-200">{error}</div>}
         {notice && <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.07] px-4 py-3 mb-4 text-sm text-emerald-200">{notice}</div>}
+        {ownerTotpSetupRequired && <Link href="/account/security" className="mb-4 block text-sm font-bold underline">Set up an authenticator in Account Security</Link>}
 
         {mode === 'owner' ? <div className="space-y-3">
           {ownerEligible && <button type="button" disabled={busy} onClick={() => void beginOwnerVerification()} className="cosmos-button w-full rounded-full min-h-12 px-5 font-black disabled:opacity-55">{busy ? 'Checking…' : 'Retry owner verification'}</button>}
           <button type="button" onClick={() => window.location.replace(DEFAULT_AFTER_AUTH)} className="w-full rounded-full min-h-12 px-5 font-black border border-white/[.10]">Open Space</button>
-        {ownerTotpSetupRequired && <Link href="/account/security" className="block text-center text-sm font-bold underline">Set up an authenticator in Account Security</Link>}
           </div> : <form onSubmit={submit} className="space-y-3">
           {registration && <Field value={name} onChange={setName} placeholder="Name" autoComplete="name" />}
           {!ownerMode && <Field value={email} onChange={setEmail} placeholder="Email" type="email" autoComplete="email" disabled={mode === 'twofactor' || mode === 'reset' || mode === 'verify' || mode === 'email-otp'} />}
