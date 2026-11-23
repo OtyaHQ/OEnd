@@ -21,7 +21,7 @@ test('production workflow defaults to validation-only and requires exact DEPLOY 
 })
 test('only canonical production component names may be selected', () => {
   const authorize = jobBlock('authorize-deploy')
-  assert.match(authorize, /oid\|o\|oend\|opoint\|omy-play\|d1-backup\|all/)
+  assert.match(authorize, /oid\|o\|oend\|opoint\|omy\|d1-backup\|all/)
   const plan = jobBlock('plan-deploy')
   for (const name of ['oid','o','oend','opoint','omy_play','d1_backup']) {
     assert.match(plan, new RegExp('^\\s*' + name + '=false$', 'm'))
