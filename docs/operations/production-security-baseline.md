@@ -86,7 +86,8 @@ The connected GitHub account currently exposes five OtyaHQ repositories. All fiv
 - `petersmartlink.com` is verified in `us-east-1`; sending and receiving are enabled.
 - One Resend webhook is enabled at the Otya endpoint for sent, delivered, delayed, complained, bounced, failed and suppressed events.
 - The latest 20 inspected webhook events all reported successful delivery. The newest inspected delivery attempt returned HTTP 200 with an `ok: true` response and no duplicate indication.
-- This establishes recent endpoint acknowledgement, not a substitute for checking signature verification, timestamp tolerance, event de-duplication, durable storage and failure handling in the application.
+- The production OEnd route requires the Svix ID, timestamp and signature headers; caps the body at 256 KiB; verifies HMAC-SHA256 with a five-minute timestamp tolerance; and claims supported events using the unique Svix ID before acknowledging them. The current route uses OEnd-side verification (`RESEND_WEBHOOK_VIA_OID=false`); keep that mode until any OID-forwarding cutover has its own signed end-to-end test.
+- The inspected 20 successful deliveries and HTTP 200 response are consistent with signed requests passing the verifier. Preserve regression tests for missing, invalid and stale signatures, duplicate event IDs, secret-lookup failure and persistence failure.
 - Keep API keys and webhook signing secrets out of source and logs. Use the minimum required key scope and update the runtime secret before rotating a key.
 
 ## 5. Opoint financial and provider safety
