@@ -48,6 +48,11 @@ database_name = "omy-prod-db"
 database_id = "d12834f7-eb22-4e25-99b7-c7c6ef03b342"
 
 [[d1_databases]]
+binding = "LEGACY_OMY_DB"
+database_name = "omy-play-prod-db"
+database_id = "1863a908-b89e-4787-8789-cd4a22d45417"
+
+[[d1_databases]]
 binding = "LEGACY_CORE_DB"
 database_name = "otya-store-db"
 database_id = "ab157fc6-2cbb-4d46-9789-2e4392e16aea"
