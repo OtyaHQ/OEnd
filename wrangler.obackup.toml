@@ -80,5 +80,5 @@ name = "obackup"
 binding = "OBACKUP_WORKFLOW"
 class_name = "OBackupWorkflow"
 # Schedules are deliberately added only after each database has passed a
-# manual backend backup and read-after-write verification. The seven
-# staggered expressions are documented in docs/D1_BACKUP_AUTOMATION.md.
+# manual backend backup and read-after-write verification. O dispatches all
+# eight database captures from its existing hourly trigger; OBackup has no Cron.
