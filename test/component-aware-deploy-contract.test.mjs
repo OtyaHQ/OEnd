@@ -74,8 +74,9 @@ test('the D1 recovery Worker deploy is production-gated, private and unscheduled
 test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O binds canonically', () => {
   const oid=jobBlock('deploy-oid'), o=jobBlock('deploy-o'), oend=jobBlock('deploy-oend'), finalO=jobBlock('deploy-o-final')
   assert.match(oid, /needs: \[validate, authorize-deploy, plan-deploy\]/)
-  assert.match(o, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid\]/)
-  assert.match(o, /service = "otya-core"/)
+  assert.ok(o.includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-d1-backup]'))
+  assert.ok(o.includes('wrangler deploy --config wrangler.toml'))
+  assert.doesNotMatch(o, /service = "otya-core"/)
   assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play\]/)
   assert.match(finalO, /needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(finalO, /service = "oend"/)
