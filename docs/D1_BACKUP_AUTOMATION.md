@@ -23,7 +23,7 @@ All five pre-rename canonical databases and both older legacy databases had a re
 | otya-auth-db | Legacy Otya Auth | otya-auth-backups | 7 |
 | omy-play-prod-db | Legacy Omy Play (rollback) | otya-core-backups | 8 |
 
-The private Worker `otya-d1-backup` is configured with eight native D1 bindings and three private R2 bindings, including both the new Omy database and the old Omy rollback database. It has no route, no workers.dev address and no preview hostname. Its Workflow has a concurrency limit of one.
+The private Worker `obackup` is configured with eight native D1 bindings and three private R2 bindings, including both the new Omy database and the old Omy rollback database. It has no route, no workers.dev address and no preview hostname. Its Workflow has a concurrency limit of one.
 
 ## Manual recovery validation — 23 November 2026
 
@@ -41,7 +41,7 @@ This fallback is **source-prepared but not yet live**. It requires:
 1. Merge the O dispatcher source/configuration PR.
 2. Complete the staged transfer of the legacy `otya-next` cron triggers to O, without losing the hourly urgent review or daily/weekly reports.
 3. Obtain an authorized O production deployment so the existing O hourly trigger executes the new dispatcher.
-4. Verify the first scheduled 04:00 UTC run creates all seven new Workflow instances and each writes a new R2 manifest with a matching SHA-256.
+4. Verify the first scheduled 04:00 UTC run creates all eight new Workflow instances and each writes a new R2 manifest with a matching SHA-256.
 
 The legacy `otya-core`, `otya-next` and `otya-auth` Workers and their four dedicated queue consumers have been retired after their deployed bundles and queue configuration were archived. The canonical schedules now belong to O, OEnd and OID. Keep both legacy D1 databases in backup coverage until their contents, rollback needs and restore rehearsal have been reconciled.
 
@@ -65,4 +65,4 @@ Do not place D1 tokens in GitHub Actions, Wrangler plaintext variables, or publi
 
 To restore a database while the bookmark remains inside native retention, review its manifest and use the documented `wrangler d1 time-travel restore <database> --bookmark=<bookmark>` procedure. Restore is destructive and overwrites the target database. Never test against production. Rehearse against an isolated disposable database, validate migration ledger and critical application invariants, and record recovery time.
 
-Keep all seven databases in backup coverage until the two legacy D1 databases have completed reconciliation and a successful isolated restore rehearsal is recorded. Do not remove legacy database resources or their rollback archives solely because the old Workers and queues have been retired.
+Keep all eight databases in backup coverage until the two legacy D1 databases have completed reconciliation and a successful isolated restore rehearsal is recorded. Do not remove legacy database resources or their rollback archives solely because the old Workers and queues have been retired.
