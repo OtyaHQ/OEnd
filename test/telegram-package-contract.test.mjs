@@ -14,7 +14,7 @@ const proxy = read('src/app/api/auth/telegram/[...path]/route.ts')
 const page = read('src/app/telegram/page.tsx')
 const router = read('src/production-router.mjs')
 
-test('Telegram credentials stay in the centralized Cloudflare Secrets Store', () => {
+test('Telegram notification credentials stay in the centralized Cloudflare Secrets Store', () => {
   assert.match(coreConfig, /\[\[secrets_store_secrets\]\]/)
   assert.match(coreConfig, /binding\s*=\s*"TELEGRAM_BOT_TOKEN"/)
   assert.match(coreConfig, /binding\s*=\s*"TELEGRAM_WEBHOOK_SECRET"/)
@@ -28,7 +28,7 @@ test('Telegram credentials stay in the centralized Cloudflare Secrets Store', ()
   assert.doesNotMatch(authConfig, /TELEGRAM_MINIAPP_BOT_TOKEN\s*=\s*"[^"\n]+"/)
 })
 
-test('otya-core is the only public Telegram webhook gateway', () => {
+test('OEnd is the only public Telegram notification webhook gateway', () => {
   assert.match(core, /url\.pathname === '\/api\/telegram\/webhook'/)
   assert.match(core, /url\.pathname\.startsWith\('\/api\/telegram\/'\).*404/s)
   assert.match(bot, /X-Telegram-Bot-Api-Secret-Token/)
@@ -43,7 +43,7 @@ test('otya-core is the only public Telegram webhook gateway', () => {
   assert.match(bot, /text: 'Open Otya'/)
 })
 
-test('Telegram bot command surface matches the approved package', () => {
+test('Telegram bot command surface remains notifications and updates only', () => {
   for (const command of ['/start', '/help', '/music ', '/account', '/updates', '/privacy']) assert.match(bot, new RegExp(command.replace('/', '\\/')))
   assert.match(bot, /CHANNEL = '@otyaplayer'/)
   assert.match(bot, /destination !== 'channel'/)
@@ -52,7 +52,7 @@ test('Telegram bot command surface matches the approved package', () => {
   assert.match(core, /Elevated administrator verification required/)
 })
 
-test('Telegram Mini App validates raw initData and links only an already authenticated Otya identity', () => {
+test('Telegram Mini App validates raw initData only to link an existing Otya notification session', () => {
   assert.match(miniAuth, /verifyTelegramInitData/)
   assert.match(miniAuth, /params\.delete\('hash'\)/)
   assert.match(miniAuth, /join\('\\n'\)/)
@@ -62,7 +62,7 @@ test('Telegram Mini App validates raw initData and links only an already authent
   assert.match(miniAuth, /Number\.isSafeInteger\(user\.id\)/)
   assert.match(miniAuth, /currentUserId\(request, env\)/)
   assert.match(miniAuth, /OTYA_ACCOUNT_REQUIRED/)
-  assert.match(miniAuth, /INSERT INTO linked_identities/)
+  assert.match(miniAuth, /INSERT INTO linked_identities/)\n  assert.match(miniAuth, /notification_channel: 'telegram'/)\n  assert.match(miniAuth, /session_validated: true/)
   assert.doesNotMatch(miniAuth, /createOrGetTelegramUser|created_or_logged_in|generateRefreshToken|signJwt\(|issueSession/)
   assert.doesNotMatch(miniAuth, /initDataUnsafe/)
 })
@@ -78,7 +78,7 @@ test('Mini App uses the existing Otya browser session and never issues new cooki
   assert.doesNotMatch(proxy, /response\.cookies\.set\(REFRESH_COOKIE/)
 })
 
-test('Mini App exposes all approved product surfaces and keeps identity server verified', () => {
+test('Mini App exposes notification, O and update surfaces only after Otya session validation', () => {
   assert.match(page, /telegram\.org\/js\/telegram-web-app\.js/)
   assert.match(page, /tg\.initData/)
   assert.doesNotMatch(page, /initDataUnsafe\?\.[^\n]*(?:id|user)/)
@@ -91,7 +91,7 @@ test('Mini App exposes all approved product surfaces and keeps identity server v
   assert.doesNotMatch(page, /R2|r2_buckets|bucket_name/)
 })
 
-test('Space keeps Telegram page, assets and APIs on the BotFather origin', () => {
+test('Space keeps Telegram notification page, assets and APIs on the BotFather origin', () => {
   assert.match(router, /pathname\.startsWith\('\/_next\/'\)/)
   assert.match(router, /pathname\.startsWith\('\/api\/'\)/)
   assert.match(router, /pathname === '\/telegram'/)
