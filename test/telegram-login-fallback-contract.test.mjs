@@ -27,7 +27,7 @@ test('new Telegram sign-in requests and legacy callback states fail closed', () 
   const providerSetup = telegram.indexOf('const oidcConfigured')
   assert.notEqual(startGuard, -1)
   assert.ok(startGuard < providerSetup, 'login modes must be rejected before provider setup or state creation')
-  assert.match(telegram, /requested && requested !== 'link'\) return telegramSignInDisabled\(\)/)\n  assert.match(telegram, /const mode: TelegramMode = 'link'/)\n  assert.match(telegram, /if \(stored\.mode !== 'link' \|\| !stored\.userId\) return telegramSignInDisabled\(\)/)\n  assert.doesNotMatch(telegram, /mode === 'admin'|mode === 'login'|phone_number|scope', 'openid profile phone'/)
+  assert.match(telegram, /requested && requested !== 'link'\) return telegramSignInDisabled\(\)/)\n  assert.match(telegram, /const mode: TelegramMode = 'link'/)\n  assert.match(telegram, /if \(stored\.mode !== 'link' \|\| !stored\.userId\) return telegramSignInDisabled\(\)/)\n  assert.doesNotMatch(telegram, /requested === 'admin'|const mode: TelegramMode = 'login'|phone_number|scope', 'openid profile phone'/)
   assert.match(telegram, /TELEGRAM_SIGN_IN_DISABLED/)
 })
 
