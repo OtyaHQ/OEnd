@@ -168,9 +168,9 @@ jobs:
           case "$COMPONENT" in
             obackup) obackup=true ;;
             oid) oid=true; any_runtime=true ;;
-            o) o=true; any_runtime=true ;;
-            oend) oid=true; o=true; oend=true; any_runtime=true ;;
-            opoint) oid=true; o=true; oend=true; opoint=true; any_runtime=true ;;
+            o) obackup=true; o=true; any_runtime=true ;;
+            oend) obackup=true; oid=true; o=true; oend=true; any_runtime=true ;;
+            opoint) obackup=true; oid=true; o=true; oend=true; opoint=true; any_runtime=true ;;
             omy) o=true; oend=true; omy_play=true; obackup=true; any_runtime=true ;;
             all)
               oid=true
@@ -671,6 +671,10 @@ jobs:
           set -euo pipefail
           base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
           auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          backup_subdomain_url="$base/workers/scripts/obackup/subdomain"
+          curl --fail --silent --show-error -X POST "${auth[@]}" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$backup_subdomain_url" >/dev/null
+          backup_subdomain="$(curl --fail --silent --show-error "${auth[@]}" "$backup_subdomain_url")"
+          printf '%s' "$backup_subdomain" | jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' >/dev/null
           settings="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/scripts/obackup/settings")"
           assert_d1_binding() {
             local binding="$1"
