@@ -72,8 +72,7 @@ export default function SpaceHomePage() {
   }, [])
 
   const google = identities.find(identity => identity.provider === 'google')
-  const telegram = identities.find(identity => identity.provider === 'telegram')
-  const connectedCount = [Boolean(user?.email), Boolean(google), Boolean(telegram)].filter(Boolean).length
+  const connectedCount = [Boolean(user?.email), Boolean(google)].filter(Boolean).length
   const displayName = user?.name?.trim() || user?.email?.split('@')[0] || user?.otya_id || 'Otya user'
   const lastActivity = useMemo(() => sessions[0]?.last_used_at ? formatDate(sessions[0].last_used_at) : 'No recent session activity', [sessions])
 
@@ -83,7 +82,6 @@ export default function SpaceHomePage() {
   const devicesHref = spaceHref(user?.otya_id, 'devices', '/account/devices/')
   const storageHref = spaceHref(user?.otya_id, 'storage', '/account/storage/')
   const settingsHref = spaceHref(user?.otya_id, 'settings', '/account/settings/')
-  const telegramHref = spaceHref(user?.otya_id, 'telegram', '/telegram/')
 
   return <main className="px-4 sm:px-7 lg:px-10 py-7 sm:py-9 max-w-[1240px]">
     <section className="relative overflow-hidden rounded-[28px] border p-6 sm:p-8 lg:p-10" style={{ borderColor: 'var(--cosmos-divider)', background: 'linear-gradient(135deg,color-mix(in srgb,var(--cosmos-primary) 13%,var(--cosmos-card)),var(--cosmos-card) 58%)' }}>
@@ -95,7 +93,6 @@ export default function SpaceHomePage() {
         <div className="mt-6 flex flex-wrap gap-2">
           <PrimaryLink href={accountHref}>Manage account</PrimaryLink>
           <QuietLink href={providersHref}>Sign-in methods</QuietLink>
-          <QuietLink href={telegramHref}>Telegram</QuietLink>
         </div>
       </div>
     </section>
@@ -116,7 +113,7 @@ export default function SpaceHomePage() {
           <div className="text-4xl font-black">{connectedCount}</div>
           <p className="mt-1 text-sm otya-muted">connected way{connectedCount === 1 ? '' : 's'} to access this same account</p>
           <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold">
-            <Badge on={Boolean(user?.email)}>Email</Badge><Badge on={Boolean(google)}>Google</Badge><Badge on={Boolean(telegram)}>Telegram</Badge>
+            <Badge on={Boolean(user?.email)}>Email</Badge><Badge on={Boolean(google)}>Google</Badge>
           </div>
         </>}
       </SpaceCard>
@@ -139,9 +136,9 @@ export default function SpaceHomePage() {
       </SpaceCard>
 
 
-      <SpaceCard title="Telegram" eyebrow="Connected service" action={<Link href={telegramHref} className="text-xs font-black otya-muted">Open</Link>}>
-        <div className="text-lg font-black">{telegram ? 'Connected to your OID' : 'Available to connect'}</div>
-        <p className="mt-2 text-sm leading-6 otya-muted">Telegram is a first-class Otya identity and Mini App surface, not a separate user database.</p>
+      <SpaceCard title="Otya updates" eyebrow="Announcements" action={<a href="https://t.me/otyaplayer" target="_blank" rel="noreferrer" className="text-xs font-black otya-muted">Open channel</a>}>
+        <div className="text-lg font-black">Public updates and releases</div>
+        <p className="mt-2 text-sm leading-6 otya-muted">Follow Otya for product announcements, release posts and event notifications. Telegram is not connected to your account and cannot sign you in or verify your identity.</p>
       </SpaceCard>
 
       <SpaceCard title="Otya products" eyebrow="Account history">
