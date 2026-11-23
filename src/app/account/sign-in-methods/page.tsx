@@ -156,7 +156,7 @@ export default function SignInMethodsPage() {
     await action(async () => {
       const response = await accountFetch('telegram/start', { method: 'POST' })
       const data = await response.json().catch(() => ({})) as Json
-      if (!response.ok || !data.authorization_url) throw new Error(data.error || 'Telegram linking is unavailable.')
+      if (!response.ok || !data.authorization_url) throw new Error(data.error || 'Telegram notification linking is unavailable.')
       window.location.assign(data.authorization_url)
       return ''
     })
@@ -167,8 +167,8 @@ export default function SignInMethodsPage() {
   return <main className="px-4 sm:px-7 lg:px-10 py-8 max-w-[900px]">
     <div className="mb-7">
       <div className="text-[11px] font-black uppercase tracking-[.16em] otya-muted">Otya Space</div>
-      <h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-[-.045em]">Sign-in methods</h1>
-      <p className="mt-2 text-sm sm:text-base otya-muted">Telegram, Google and email can all belong to one OTYA ID. Connecting another method does not create another account.</p>
+      <h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-[-.045em]">Sign-in methods & notifications</h1>
+      <p className="mt-2 text-sm sm:text-base otya-muted">Email and Google are sign-in methods. Telegram is an optional notification destination only; it cannot sign in, receive OTP codes or recover your account.</p>
       <div className="mt-3 text-xs font-mono otya-muted">OTYA ID: {user.otya_id || 'Being assigned'}</div>
     </div>
 
@@ -194,8 +194,8 @@ export default function SignInMethodsPage() {
         {google ? <p className="mt-3 text-sm otya-muted">You can use this Google account to access the same OTYA identity.</p> : <div className="mt-4"><div ref={googleButtonRef} className={busy ? 'pointer-events-none opacity-55' : ''} /></div>}
       </MethodRow>
 
-      <MethodRow title="Telegram" status={telegram ? `Connected${telegram.provider_username ? ` · ${telegram.provider_username}` : ''}` : 'Not connected'}>
-        {telegram ? <p className="mt-3 text-sm otya-muted">Telegram is already attached to this OTYA identity.</p> : <button onClick={() => void connectTelegram()} disabled={busy} className="mt-4 otya-quiet-button rounded-xl px-4 min-h-11 text-sm font-black">Connect Telegram</button>}
+      <MethodRow title="Telegram notifications" status={telegram ? `Connected${telegram.provider_username ? ` · ${telegram.provider_username}` : ''}` : 'Not connected'}>
+        {telegram ? <p className="mt-3 text-sm otya-muted">Otya can send optional notifications, announcements, product updates and event messages to this Telegram account. It cannot sign in or receive verification codes.</p> : <><p className="mt-3 text-sm otya-muted">Connect a Telegram destination for Otya announcements and notification messages. This does not add a sign-in method.</p><button onClick={() => void connectTelegram()} disabled={busy} className="mt-4 otya-quiet-button rounded-xl px-4 min-h-11 text-sm font-black">Connect Telegram notifications</button></>}
       </MethodRow>
     </section>
 
