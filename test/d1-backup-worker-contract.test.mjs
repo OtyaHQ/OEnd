@@ -13,7 +13,7 @@ const worker = read("src/d1-backup-worker/index.mjs");
 const config = read("wrangler.obackup.toml");
 const legacyWorkflow = read(".github/workflows/backup-core-auth-d1.yml");
 
-test("the backend backup inventory covers all eight production and rollback D1 databases", () => {
+test("the backend backup inventory covers production and legacy archived-source D1 databases", () => {
   assert.equal(DATABASE_TARGETS.length, 8);
   assert.equal(new Set(DATABASE_TARGETS.map(target => target.id)).size, 8);
   assert.deepEqual(DATABASE_TARGETS.map(target => target.name), [
