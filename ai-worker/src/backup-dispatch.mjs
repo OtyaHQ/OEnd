@@ -120,7 +120,7 @@ export async function dispatchDailyD1Backups({ workflow, scheduledTime, targets 
     pausedCount: 0,
   };
 
-  for (const [index, instance] of duplicateErrors) {
+  for (const instance of duplicateErrors.values()) {
     const outcome = await inspectExistingInstance(workflow, instance);
     summary[outcome + "Count"] += 1;
   }
