@@ -80,11 +80,11 @@ test('Mini App uses the existing Otya browser session and never issues new cooki
   assert.doesNotMatch(proxy, /response\.cookies\.set\(REFRESH_COOKIE/)
 })
 
-test('Mini App exposes notification, O and update surfaces only after Otya session validation', () => {
+test('Mini App exposes announcement and update surfaces only after Otya session validation', () => {
   assert.match(page, /telegram\.org\/js\/telegram-web-app\.js/)
   assert.match(page, /tg\.initData/)
   assert.doesNotMatch(page, /initDataUnsafe\?\.[^\n]*(?:id|user)/)
-  for (const tab of ['home', 'next', 'account', 'updates']) assert.match(page, new RegExp(`'${tab}'`))
+  for (const tab of ['home', 'updates']) assert.match(page, new RegExp(`'${tab}'`))
   assert.match(page, /\/api\/ai\/chat/)
   assert.match(page, /\/api\/version/)
   assert.match(page, /if \(!inTelegram \|\| !auth.authenticated\)/)
