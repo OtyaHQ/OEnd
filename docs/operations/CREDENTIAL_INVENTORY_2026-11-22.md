@@ -8,7 +8,7 @@
 
 - GitHub remains the source of truth for code, pull requests, CI, CodeQL, dependency review and explicit release approvals.
 - Cloudflare owns the deployed Workers, D1, R2, service bindings and the existing Secrets Store.
-- The current Cloudflare Secrets Store is `default_secrets_store` (`a1df6b906c6e4c1da6e7687330ea0f9c`). It contains 17 active Workers-scoped secrets. The account currently allows one Secrets Store; creating another returned `maximum_stores_exceeded`.
+- The current Cloudflare Secrets Store is `default_secrets_store` (`a1df6b906c6e4c1da6e7687330ea0f9c`). It contains the previously inventoried Workers-scoped secrets plus the newly created active Workers-scoped `OMY_FCM_TOKEN_ENCRYPTION_KEY` (ID `4f428d1730344390b3c312a99d0b7799`). The account currently allows one Secrets Store; creating another returned `maximum_stores_exceeded`.
 - The canonical Workers (including the staged `omy` replacement) do not yet have Cloudflare Workers Builds configurations: `oid`, `o`, `oend`, `opoint` and `omy` all returned “no build configuration associated with that script tag”.
 - The GitHub deployment credentials are still used by active workflows. No GitHub secret has been deleted, no Cloudflare deployment identity has been rotated, and no production deployment was triggered during this inventory.
 - Backup Worker PR #351 is merged, but its private Worker has not yet been deployed and no D1 backup schedules have been enabled. The existing GitHub backup workflows remain fallback.
@@ -55,9 +55,9 @@ All listed records were returned as active and Workers-scoped. Secret values wer
 
 The Store inventory is not proof that every secret is current or that a corresponding Worker is consuming it. Keep the binding owner explicit; do not bind every store entry to every Worker.
 
-## 3. Live canonical Worker binding inventory
+## 3. Live Worker bindings and prepared Omy cutover inventory
 
-This is metadata from the Cloudflare Worker settings/secrets endpoints. It contains binding names and types only; no values were retrieved.
+This is metadata from Cloudflare Worker settings and Secrets Store endpoints. It contains binding names and types only; no secret values were retrieved. `omy` is a prepared target, not part of the live Worker inventory yet.
 
 | Worker | Existing Secrets Store bindings | Direct Worker secret-text bindings |
 |---|---|---|
@@ -65,7 +65,8 @@ This is metadata from the Cloudflare Worker settings/secrets endpoints. It conta
 | `oid` | `OPOINT_INVITE_SERVICE_TOKEN`, `OTYA_O_MAIL_SERVICE_TOKEN`, `RESEND_WEBHOOK_SERVICE_TOKEN`, `TELEGRAM_MINIAPP_BOT_TOKEN` (backed by store record `TELEGRAM_BOT_TOKEN`) | `AUTH_JWT_SECRET`, `RESEND_API_KEY`, `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_CLIENT_SECRET` |
 | `o` | `OTYA_AI_CORE_SERVICE_TOKEN`, `OTYA_O_MAIL_SERVICE_TOKEN` | None returned |
 | `opoint` | None returned | None returned |
-| `omy` (target) | `FCM_TOKEN_ENCRYPTION_KEY` → Secrets Store `OMY_FCM_TOKEN_ENCRYPTION_KEY` | None required as a direct Worker secret |
+| `omy-play` (current rollback Worker) | None | `FCM_TOKEN_ENCRYPTION_KEY` |
+| `omy` (prepared target; not deployed yet) | `FCM_TOKEN_ENCRYPTION_KEY` → active Workers-scoped Secrets Store record `OMY_FCM_TOKEN_ENCRYPTION_KEY` | None required as a direct Worker secret |
 
 ### Feature switches that must not change during credential work
 
