@@ -16,7 +16,7 @@ export interface TwoFactorEnv {
   AUTH_DB: D1Database
   AUTH_KV: KVNamespaceLike
   AUTH_JWT_SECRET: string
-  ACCOUNT_ENCRYPTION_KEY?: string
+  ACCOUNT_ENCRYPTION_KEY?: string | { get(): Promise<string> }
 }
 
 type TwoFactorRow = {
@@ -255,6 +255,16 @@ async function revokeAllUserRefreshTokens(env: TwoFactorEnv, userId: string): Pr
   } while (cursor)
 }
 
+async function resolveEncryptionKey(env: TwoFactorEnv): Promise<string> {
+  const binding = env.ACCOUNT_ENCRYPTION_KEY
+  if (typeof binding === 'string') return binding.trim()
+  if (binding && typeof binding.get === 'function') {
+    try { return String(await binding.get() || '').trim() }
+    catch { return '' }
+  }
+  return ''
+}
+
 export async function verifySecondFactor(
   env: TwoFactorEnv,
   userId: string,
@@ -265,12 +275,13 @@ export async function verifySecondFactor(
     await ensureTwoFactorSchema(env.AUTH_DB)
     const row = await getRow(env.AUTH_DB, userId)
     if (!row) return 'not-enabled'
-    if (!env.ACCOUNT_ENCRYPTION_KEY) return 'unavailable'
+    const keyMaterial = await resolveEncryptionKey(env)
+    if (!keyMaterial) return 'unavailable'
     if (!code && !recoveryCode) return 'required'
 
     if (code) {
       try {
-        const secret = await decryptSecret(row.encrypted_secret, env.ACCOUNT_ENCRYPTION_KEY)
+        const secret = await decryptSecret(row.encrypted_secret, keyMaterial)
         if (await verifyTotp(secret, code)) return 'valid'
       } catch (error) {
         console.error('[auth/2fa] Could not verify TOTP:', (error as Error)?.message)
@@ -306,6 +317,7 @@ export async function handleTwoFactorRoute(
   const userId = await requireUser(request, env)
   if (!userId) return json({ error: 'Sign in to OTYA first' }, 401)
   await ensureTwoFactorSchema(env.AUTH_DB)
+  const keyMaterial = await resolveEncryptionKey(env)
 
   if (request.method === 'GET' && url.pathname === '/auth/2fa/status') {
     const row = await getRow(env.AUTH_DB, userId)
@@ -317,12 +329,12 @@ export async function handleTwoFactorRoute(
       ok: true,
       enabled: Boolean(row),
       recovery_codes_remaining: remaining,
-      available: Boolean(env.ACCOUNT_ENCRYPTION_KEY),
+      available: Boolean(keyMaterial),
     })
   }
 
   if (request.method === 'POST' && url.pathname === '/auth/2fa/setup') {
-    if (!env.ACCOUNT_ENCRYPTION_KEY) {
+    if (!keyMaterial) {
       return json({ error: 'Two-step verification is not configured on this OTYA deployment yet' }, 503)
     }
     if (await getRow(env.AUTH_DB, userId)) {
@@ -334,7 +346,7 @@ export async function handleTwoFactorRoute(
     if (!user) return json({ error: 'Account not found' }, 404)
 
     const secret = bytesToBase32(randomBytes(20))
-    const encrypted = await encryptSecret(secret, env.ACCOUNT_ENCRYPTION_KEY)
+    const encrypted = await encryptSecret(secret, keyMaterial)
     await env.AUTH_KV.put(`2fa_pending:${userId}`, encrypted, { expirationTtl: PENDING_TTL })
     const label = encodeURIComponent(`OTYA:${user.email ?? user.otya_id ?? userId}`)
     const issuer = encodeURIComponent('OTYA')
@@ -343,7 +355,7 @@ export async function handleTwoFactorRoute(
   }
 
   if (request.method === 'POST' && url.pathname === '/auth/2fa/enable') {
-    if (!env.ACCOUNT_ENCRYPTION_KEY) return json({ error: 'Two-step verification is unavailable' }, 503)
+    if (!keyMaterial) return json({ error: 'Two-step verification is unavailable' }, 503)
     let body: { code?: string }
     try { body = await request.json() as { code?: string } }
     catch { return json({ error: 'Invalid JSON body' }, 400) }
@@ -351,7 +363,7 @@ export async function handleTwoFactorRoute(
     const encrypted = await env.AUTH_KV.get(`2fa_pending:${userId}`)
     if (!encrypted) return json({ error: 'Setup expired. Start again.' }, 400)
     let secret: string
-    try { secret = await decryptSecret(encrypted, env.ACCOUNT_ENCRYPTION_KEY) }
+    try { secret = await decryptSecret(encrypted, keyMaterial) }
     catch { return json({ error: 'Could not read pending setup' }, 500) }
 
     if (!(await verifyTotp(secret, body.code))) return json({ error: 'Authenticator code is invalid' }, 400)
@@ -372,7 +384,7 @@ export async function handleTwoFactorRoute(
   }
 
   if (request.method === 'POST' && url.pathname === '/auth/2fa/disable') {
-    if (!env.ACCOUNT_ENCRYPTION_KEY) return json({ error: 'Two-step verification is unavailable' }, 503)
+    if (!keyMaterial) return json({ error: 'Two-step verification is unavailable' }, 503)
     let body: { code?: string; recovery_code?: string }
     try { body = await request.json() as { code?: string; recovery_code?: string } }
     catch { return json({ error: 'Invalid JSON body' }, 400) }
@@ -381,7 +393,7 @@ export async function handleTwoFactorRoute(
     let verified = false
     if (body.code) {
       try {
-        const secret = await decryptSecret(row.encrypted_secret, env.ACCOUNT_ENCRYPTION_KEY)
+        const secret = await decryptSecret(row.encrypted_secret, keyMaterial)
         verified = await verifyTotp(secret, body.code)
       } catch { return json({ error: 'Could not verify authenticator code' }, 503) }
     } else if (body.recovery_code) {
@@ -395,14 +407,14 @@ export async function handleTwoFactorRoute(
   }
 
   if (request.method === 'POST' && url.pathname === '/auth/2fa/recovery-codes') {
-    if (!env.ACCOUNT_ENCRYPTION_KEY) return json({ error: 'Two-step verification is unavailable' }, 503)
+    if (!keyMaterial) return json({ error: 'Two-step verification is unavailable' }, 503)
     let body: { code?: string }
     try { body = await request.json() as { code?: string } }
     catch { return json({ error: 'Invalid JSON body' }, 400) }
     const row = await getRow(env.AUTH_DB, userId)
     if (!row) return json({ error: 'Two-step verification is not enabled' }, 400)
     let secret: string
-    try { secret = await decryptSecret(row.encrypted_secret, env.ACCOUNT_ENCRYPTION_KEY) }
+    try { secret = await decryptSecret(row.encrypted_secret, keyMaterial) }
     catch { return json({ error: 'Could not read authenticator settings' }, 503) }
     if (!body.code || !(await verifyTotp(secret, body.code))) return json({ error: 'Authenticator code is invalid' }, 401)
     const recoveryCodes = generateRecoveryCodes()
