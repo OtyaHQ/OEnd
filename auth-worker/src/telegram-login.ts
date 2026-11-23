@@ -226,7 +226,7 @@ async function completeTelegramIdentity(
     "SELECT user_id FROM linked_identities WHERE provider = 'telegram' AND provider_subject = ? LIMIT 1",
   ).bind(providerSubject).first<{ user_id?: string }>()
   if (linked?.user_id !== userId) throw new Error('Telegram notification destination could not be linked safely')
-  return Response.redirect('https://otya.site/account/sign-in-methods?telegram=notifications-linked', 302)
+  return Response.redirect('https://space.otya.site/account/sign-in-methods?telegram=notifications-linked', 302)
 }
 
 export async function handleTelegramLogin(request: Request, env: TelegramLoginEnv): Promise<Response | null> {
@@ -240,7 +240,7 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
   const oidcConfigured = Boolean(env.TELEGRAM_LOGIN_CLIENT_ID && env.TELEGRAM_LOGIN_CLIENT_SECRET)
   const widgetConfigured = Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_LOGIN_BOT_USERNAME)
   if (!oidcConfigured && !widgetConfigured) {
-    return json({ error: 'Telegram Sign-In is not configured yet', code: 'TELEGRAM_LOGIN_UNAVAILABLE' }, 503)
+    return json({ error: 'Telegram notification linking is not configured yet', code: 'TELEGRAM_LINK_UNAVAILABLE' }, 503)
   }
 
   await assertSchemaReady(env.AUTH_DB)
@@ -292,7 +292,7 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
 
   if (isWidgetCallback) {
     const state = url.searchParams.get('state') || ''
-    if (!state) return Response.redirect('https://otya.site/sign-in?telegram=expired', 302)
+    if (!state) return Response.redirect('https://space.otya.site/account/sign-in-methods?telegram=expired', 302)
     const storedRaw = await env.AUTH_KV.get(`telegram_widget:${state}`)
     await env.AUTH_KV.delete(`telegram_widget:${state}`)
     if (!storedRaw) return Response.redirect('https://otya.site/sign-in?telegram=expired', 302)
@@ -303,13 +303,13 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
       return await completeTelegramIdentity(env, stored, payload.id, payload.username)
     } catch (error) {
       console.error('[telegram-widget-login]', (error as Error)?.message)
-      return Response.redirect('https://otya.site/sign-in?telegram=error', 302)
+      return Response.redirect('https://space.otya.site/account/sign-in-methods?telegram=error', 302)
     }
   }
 
   const state = url.searchParams.get('state') || ''
   const code = url.searchParams.get('code') || ''
-  if (!state || !code) return Response.redirect('https://otya.site/sign-in?telegram=cancelled', 302)
+  if (!state || !code) return Response.redirect('https://space.otya.site/account/sign-in-methods?telegram=cancelled', 302)
 
   const storedRaw = await env.AUTH_KV.get(`telegram_oidc:${state}`)
   await env.AUTH_KV.delete(`telegram_oidc:${state}`)
@@ -317,7 +317,7 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
 
   try {
     const stored = JSON.parse(storedRaw) as StoredTelegramState
-    if (stored.mode === 'login') return telegramSignInDisabled()
+    if (stored.mode !== 'link' || !stored.userId) return telegramSignInDisabled()
     if (!stored.verifier || !stored.nonce) throw new Error('Telegram OIDC state is incomplete')
     const redirectUri = env.TELEGRAM_LOGIN_REDIRECT_URI || DEFAULT_REDIRECT
     const basic = btoa(`${env.TELEGRAM_LOGIN_CLIENT_ID}:${env.TELEGRAM_LOGIN_CLIENT_SECRET}`)
