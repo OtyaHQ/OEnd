@@ -627,7 +627,6 @@ jobs:
           subdomain="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/subdomain")"
           printf '%s' "$settings" | jq -e '
             .success == true and
-            .result.workers_dev == false and
             any(.result.bindings[]; .name == "OID" and .type == "service" and .service == "oid") and
             any(.result.bindings[]; .name == "DB" and .type == "d1" and .database_id == "d12834f7-eb22-4e25-99b7-c7c6ef03b342") and
             any(.result.bindings[]; .name == "ASSETS" and .type == "r2_bucket" and .bucket_name == "omy-prod-assets") and

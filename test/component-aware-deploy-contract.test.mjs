@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
+const oWorkerConfig = readFileSync(new URL('../ai-worker/wrangler.toml', import.meta.url), 'utf8')
 function jobBlock(name) {
   const start = workflow.indexOf('  ' + name + ':\n')
   assert.ok(start >= 0, 'job ' + name + ' must exist')
@@ -101,4 +102,21 @@ test('live verification remains behind selected deployment jobs and authorizatio
   assert.match(verify, /needs\.authorize-deploy\.result == 'success'/)
   assert.match(verify, /needs\.plan-deploy\.outputs\.any_runtime == 'true'/)
   assert.match(config, /name = "oend"/)
+})
+
+
+test('Omy private hostname is verified from the Cloudflare subdomain endpoint', () => {
+  const job = jobBlock('deploy-omy-play')
+  assert.ok(job.includes('workers/scripts/omy'))
+  assert.ok(job.includes('"$base/subdomain"'))
+  assert.ok(job.includes('.result.enabled == false'))
+  assert.ok(job.includes('.result.previews_enabled == false'))
+  assert.ok(!job.includes('.result.workers_dev'))
+})
+
+
+test('O Worker manifest keeps standard and preview hostnames disabled at the top level', () => {
+  assert.match(oWorkerConfig, /^workers_dev = false$/m)
+  assert.match(oWorkerConfig, /^preview_urls = false$/m)
+  assert.doesNotMatch(oWorkerConfig, /\[triggers\][\s\S]*workers_dev = false/)
 })
