@@ -54,7 +54,7 @@ test('dependent products cannot deploy before their shared services', () => {
   assert.match(jobBlock('deploy-oend'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play\]/)
   assert.match(jobBlock('deploy-o-final'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(jobBlock('deploy-opoint'),/deploy-oid, deploy-oend/)
-  assert.match(jobBlock('deploy-omy-play'),/needs: \\[validate, authorize-deploy, plan-deploy, deploy-oid\\]/)
+  assert.ok(jobBlock('deploy-omy-play').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
   assert.match(jobBlock('deploy-oend'),/deploy-omy-play/)
 })
 
