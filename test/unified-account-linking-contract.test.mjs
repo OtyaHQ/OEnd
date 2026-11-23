@@ -10,7 +10,7 @@ const chrome = read('src/components/OtyaSpaceChrome.tsx')
 const account = read('src/app/account/page.tsx')
 const proxy = read('src/app/api/account-session/[...path]/route.ts')
 
-test('Telegram-first Otya identities can add a unique primary email without replacing an existing one', () => {
+test('existing OTYA identities can add a unique primary email without replacing an existing one', () => {
   assert.match(profile, /const allowed = \[\s*'email'/)
   assert.match(profile, /EMAIL_IN_USE/)
   assert.match(profile, /EMAIL_CHANGE_REQUIRES_VERIFICATION/)
@@ -18,13 +18,13 @@ test('Telegram-first Otya identities can add a unique primary email without repl
   assert.match(profile, /getUserByEmail/)
 })
 
-test('Otya Space exposes one sign-in-method manager for email Google and Telegram', () => {
-  assert.match(methods, /Telegram, Google and email can all belong to one OTYA ID/)
+test('Otya Space exposes one sign-in-method manager for email and Google', () => {
+  assert.match(methods, /Email and Google connect to one OTYA ID/)
   assert.match(methods, /accountFetch\('google\/link'/)
   assert.match(methods, /accountFetch\('account', \{ method: 'PATCH', body: JSON\.stringify\(\{ email \}\) \}\)/)
   assert.match(methods, /accountFetch\('send-verification'/)
   assert.match(methods, /accountFetch\('verify-email'/)
-  assert.match(methods, /accountFetch\('telegram\/start'/)
+  assert.doesNotMatch(methods, /telegram\/start|Connect Telegram|provider === 'telegram'/)
   assert.doesNotMatch(methods, /accountFetch\('register'/)
 })
 
