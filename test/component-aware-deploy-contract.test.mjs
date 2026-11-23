@@ -21,7 +21,7 @@ test('full OID, O, OEnd, Opoint and Omy Play validation runs before production a
   assert.match(validate, /Validate O worker/)
   assert.match(validate, /Validate Opoint backend, security boundaries and dashboard build/)
   assert.match(validate, /Verify Omy Play backend source and schema contract/)
-  assert.ok(jobBlock('deploy-omy-play').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
+  assert.ok(jobBlock('deploy-omy').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
   assert.ok(workflow.indexOf('  authorize-deploy:\n') > workflow.indexOf('  validate:\n'))
 })
 test('production authorization is explicit, main-branch-only and exact-token gated', () => {
@@ -84,7 +84,7 @@ test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O 
   assert.ok(o.includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-obackup]'))
   assert.ok(o.includes('wrangler deploy --config wrangler.toml'))
   assert.doesNotMatch(o, /service = "otya-core"/)
-  assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play\]/)
+  assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy\]/)
   assert.match(finalO, /needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(finalO, /service = "oend"/)
   assert.ok(finalO.includes("workers/scripts/o/subdomain"))
@@ -93,10 +93,10 @@ test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O 
 })
 test('Omy deploys before OEnd verifies its private binding and public compatibility routes', () => {
   assert.ok(jobBlock('deploy-opoint').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-oend]'))
-  assert.ok(jobBlock('deploy-omy-play').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
-  assert.ok(jobBlock('deploy-omy-play').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
+  assert.ok(jobBlock('deploy-omy').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
+  assert.ok(jobBlock('deploy-omy').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
   const oend = jobBlock('deploy-oend')
-  assert.ok(oend.includes('deploy-omy-play'))
+  assert.ok(oend.includes('deploy-omy'))
   assert.ok(oend.includes('assert_service OMY_API omy'))
   assert.doesNotMatch(oend, /\/workers\/routes/, 'deployment identity must not require zone-level Worker Routes read permission')
   assert.doesNotMatch(oend, /route_payload=.*api\.otya\.site\/omy-play/, 'deployment verification must not rewrite the live compatibility route')
@@ -107,7 +107,7 @@ test('Omy deploys before OEnd verifies its private binding and public compatibil
 })
 test('live verification remains behind selected deployment jobs and authorization', () => {
   const verify=jobBlock('verify-production')
-  assert.match(verify, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-omy-play, deploy-obackup\]/)
+  assert.match(verify, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-omy, deploy-obackup\]/)
   assert.match(verify, /needs\.deploy-obackup\.result == 'success'/)
   assert.match(verify, /needs\.validate\.result == 'success'/)
   assert.match(verify, /needs\.authorize-deploy\.result == 'success'/)
@@ -117,7 +117,7 @@ test('live verification remains behind selected deployment jobs and authorizatio
 
 
 test('Omy private hostname is verified from the Cloudflare subdomain endpoint', () => {
-  const job = jobBlock('deploy-omy-play')
+  const job = jobBlock('deploy-omy')
   assert.ok(job.includes('workers/scripts/omy'))
   assert.ok(job.includes('"$base/subdomain"'))
   assert.ok(job.includes('.result.enabled == false'))
