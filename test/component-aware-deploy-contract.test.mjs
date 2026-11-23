@@ -34,33 +34,33 @@ test('production authorization is explicit, main-branch-only and exact-token gat
 })
 test('runtime component selection is explicit and dependency-aware', () => {
   const plan = jobBlock('plan-deploy')
-  for (const key of ['oid','o','oend','opoint','omy_play','d1_backup']) {
+  for (const key of ['oid','o','oend','opoint','omy_play','obackup']) {
     assert.match(plan, new RegExp('^\\s*' + key + '=false$', 'm'))
     assert.ok(plan.includes(key + '=true'), key + ' must be selectable')
   }
   assert.match(plan, /case "\$COMPONENT" in/)
   assert.match(plan, /all\)[\s\S]*oid=true[\s\S]*o=true[\s\S]*oend=true[\s\S]*opoint=true[\s\S]*omy_play=true/)
-  assert.ok(plan.includes('d1-backup) d1_backup=true'))
-  assert.match(plan, /omy\) o=true; oend=true; omy_play=true; d1_backup=true; any_runtime=true/)
-  assert.ok(plan.includes('d1_backup=true'))
+  assert.ok(plan.includes('obackup) obackup=true'))
+  assert.match(plan, /omy\) o=true; oend=true; omy_play=true; obackup=true; any_runtime=true/)
+  assert.ok(plan.includes('obackup=true'))
   assert.match(plan, /any_runtime=false/)
   assert.match(plan, /any_runtime=true/)
 })
 test('the standalone D1 recovery selection does not trigger public runtime smoke checks', () => {
   const plan = jobBlock('plan-deploy')
-  assert.ok(plan.includes('d1-backup) d1_backup=true'))
+  assert.ok(plan.includes('obackup) obackup=true'))
   assert.ok(plan.includes('any_runtime=false'))
 })
 
 test('the D1 recovery Worker deploy is production-gated, private and unscheduled', () => {
-  const backup = jobBlock('deploy-d1-backup')
+  const backup = jobBlock('deploy-obackup')
   assert.ok(backup.includes("needs: [validate, authorize-deploy, plan-deploy]"))
-  assert.ok(backup.includes("needs.plan-deploy.outputs.d1_backup == 'true'"))
+  assert.ok(backup.includes("needs.plan-deploy.outputs.obackup == 'true'"))
   assert.ok(backup.includes("environment: production"))
-  assert.ok(backup.includes("wrangler.d1-backup.toml"))
-  assert.ok(backup.includes("workers/scripts/otya-d1-backup/deployments"))
-  assert.ok(backup.includes("workers/scripts/otya-d1-backup/subdomain"))
-  assert.ok(backup.includes("workflows/otya-d1-backup"))
+  assert.ok(backup.includes("wrangler.obackup.toml"))
+  assert.ok(backup.includes("workers/scripts/obackup/deployments"))
+  assert.ok(backup.includes("workers/scripts/obackup/subdomain"))
+  assert.ok(backup.includes("workflows/obackup"))
   assert.ok(backup.includes("((.result.schedules // []) | length) == 0"))
   for (const id of ['8639040c-2365-45ea-9e49-8f6228116471','0501d1c1-7f7f-4760-9486-b594bae6436f','92d2af72-bb6e-401c-8240-61a0a224ee64','06ded416-1ae9-4f28-b50a-d408317ad60c','d12834f7-eb22-4e25-99b7-c7c6ef03b342','1863a908-b89e-4787-8789-cd4a22d45417','ab157fc6-2cbb-4d46-9789-2e4392e16aea','b05595f6-260a-4720-acca-4f8b13f5c43e']) {
     assert.ok(backup.includes(id), 'must verify D1 binding ' + id)
@@ -74,7 +74,7 @@ test('the D1 recovery Worker deploy is production-gated, private and unscheduled
 test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O binds canonically', () => {
   const oid=jobBlock('deploy-oid'), o=jobBlock('deploy-o'), oend=jobBlock('deploy-oend'), finalO=jobBlock('deploy-o-final')
   assert.match(oid, /needs: \[validate, authorize-deploy, plan-deploy\]/)
-  assert.ok(o.includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-d1-backup]'))
+  assert.ok(o.includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-obackup]'))
   assert.ok(o.includes('wrangler deploy --config wrangler.toml'))
   assert.doesNotMatch(o, /service = "otya-core"/)
   assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play\]/)
@@ -95,8 +95,8 @@ test('Omy deploys before OEnd switches the private binding and compatibility rou
 })
 test('live verification remains behind selected deployment jobs and authorization', () => {
   const verify=jobBlock('verify-production')
-  assert.match(verify, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-omy-play, deploy-d1-backup\]/)
-  assert.match(verify, /needs\.deploy-d1-backup\.result == 'success'/)
+  assert.match(verify, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-omy-play, deploy-obackup\]/)
+  assert.match(verify, /needs\.deploy-obackup\.result == 'success'/)
   assert.match(verify, /needs\.validate\.result == 'success'/)
   assert.match(verify, /needs\.authorize-deploy\.result == 'success'/)
   assert.match(verify, /needs\.plan-deploy\.outputs\.any_runtime == 'true'/)
