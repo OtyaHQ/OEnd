@@ -11,7 +11,7 @@ const config = read('next.config.mjs')
 const router = read('src/production-router.mjs')
 const wrangler = read('auth-worker/wrangler.toml')
 
-test('Telegram is not wired as a primary Otya login provider', () => {
+test('Telegram is not wired as a primary Otya login or OTP provider', () => {
   assert.match(wrapper, /handleTelegramMiniApp/)
   assert.doesNotMatch(wrapper, /handleTelegramPrimaryLogin/)
   assert.match(wrapper, /createRefreshSafeKv/)
@@ -27,13 +27,13 @@ test('new Telegram sign-in requests and legacy callback states fail closed', () 
   const providerSetup = telegram.indexOf('const oidcConfigured')
   assert.notEqual(startGuard, -1)
   assert.ok(startGuard < providerSetup, 'login modes must be rejected before provider setup or state creation')
-  assert.match(telegram, /if \(stored\.mode === 'login'\) return telegramSignInDisabled\(\)/)
+  assert.match(telegram, /requested && requested !== 'link'\) return telegramSignInDisabled\(\)/)\n  assert.match(telegram, /const mode: TelegramMode = 'link'/)\n  assert.match(telegram, /if \(stored\.mode !== 'link' \|\| !stored\.userId\) return telegramSignInDisabled\(\)/)\n  assert.doesNotMatch(telegram, /mode === 'admin'|mode === 'login'|phone_number|scope', 'openid profile phone'/)
   assert.match(telegram, /TELEGRAM_SIGN_IN_DISABLED/)
 })
 
-test('Telegram Mini App requires an authenticated Otya account and cannot mint sessions', () => {
+test('Telegram Mini App requires an existing Otya session and only links a notification destination', () => {
   assert.match(miniAuth, /currentUserId\(request, env\)/)
-  assert.match(miniAuth, /OTYA_ACCOUNT_REQUIRED/)
+  assert.match(miniAuth, /OTYA_ACCOUNT_REQUIRED/)\n  assert.match(miniAuth, /notification_channel: 'telegram'/)\n  assert.match(miniAuth, /session_validated: true/)\n  assert.doesNotMatch(miniAuth, /authenticated: true/)
   assert.match(miniAuth, /INSERT INTO linked_identities/)
   assert.doesNotMatch(miniAuth, /createOrGetTelegramUser|created_or_logged_in|generateRefreshToken|signJwt\(|issueSession/)
   assert.match(miniAuth, /TELEGRAM_ALREADY_LINKED/)
@@ -41,7 +41,7 @@ test('Telegram Mini App requires an authenticated Otya account and cannot mint s
   assert.doesNotMatch(proxy, /REFRESH_COOKIE|REFRESH_MAX_AGE|response\.cookies\.set\(ACCESS_COOKIE/)
 })
 
-test('Telegram identity linking cannot move a provider identity between Otya accounts', () => {
+test('Telegram notification destination linking cannot move between Otya accounts', () => {
   assert.match(telegram, /const userId = await requireUser\(request, env\)/)
   assert.match(telegram, /existingIdentity\.user_id !== userId/)
   assert.match(miniAuth, /identity\.user_id !== userId/)
@@ -58,7 +58,7 @@ test('Google and Telegram origins remain constrained around generated OpenNext',
   assert.match(router, /connect-src[^\n]*accounts\.google\.com/)
   assert.match(router, /space\.otya\.site/)
   assert.match(router, /headers\.set\('Content-Security-Policy', CANONICAL_CSP\)/)
-  assert.doesNotMatch(router, /unsafe-eval/)
+  assert.doesNotMatch(router, /unsafe-eval/)\n  assert.doesNotMatch(router, /telegram=verified|otya_admin_return/)
 })
 
 test('Telegram bot credentials stay in Cloudflare Secrets Store', () => {
