@@ -27,6 +27,7 @@ test('production HTML responses carry the canonical browser security policy', ()
 test('backend-only auth, Next, owner and Telegram routes bypass Next.js', () => {
   const router = read('src/production-router.mjs')
   assert.match(router, /function isCoreBackendRoute/)
+  assert.match(router, /pathname\.startsWith\('\/internal\/ai\/'\)/)
   assert.match(router, /pathname === '\/auth'/)
   assert.match(router, /pathname\.startsWith\('\/auth\/'\)/)
   assert.match(router, /pathname\.startsWith\('\/api\/ai\/'\)/)
