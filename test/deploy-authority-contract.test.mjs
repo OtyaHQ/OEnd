@@ -29,7 +29,7 @@ test('only canonical production component names may be selected', () => {
   }
 })
 test('every live deployment job requires main, validation, authorization and plan', () => {
-  for (const name of ['deploy-oid','deploy-o','deploy-oend','deploy-o-final','deploy-opoint','deploy-omy-play','deploy-obackup','verify-production']) {
+  for (const name of ['deploy-oid','deploy-o','deploy-oend','deploy-o-final','deploy-opoint','deploy-omy','deploy-obackup','verify-production']) {
     const block=jobBlock(name)
     assert.match(block,/github\.ref == 'refs\/heads\/main'/,name)
     assert.match(block,/needs\.validate\.result == 'success'/,name)
@@ -51,11 +51,11 @@ test('the OBackup is protected by production approval and stays private', () => 
 
 test('dependent products cannot deploy before their shared services', () => {
   assert.ok(jobBlock('deploy-o').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-obackup]'))
-  assert.match(jobBlock('deploy-oend'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play\]/)
+  assert.match(jobBlock('deploy-oend'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy\]/)
   assert.match(jobBlock('deploy-o-final'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(jobBlock('deploy-opoint'),/deploy-oid, deploy-oend/)
-  assert.ok(jobBlock('deploy-omy-play').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
-  assert.match(jobBlock('deploy-oend'),/deploy-omy-play/)
+  assert.ok(jobBlock('deploy-omy').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
+  assert.match(jobBlock('deploy-oend'),/deploy-omy/)
 })
 
 
