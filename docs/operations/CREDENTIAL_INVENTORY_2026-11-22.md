@@ -65,7 +65,7 @@ This is metadata from Cloudflare Worker settings and Secrets Store endpoints. It
 | `oid` | `OPOINT_INVITE_SERVICE_TOKEN`, `OTYA_O_MAIL_SERVICE_TOKEN`, `RESEND_WEBHOOK_SERVICE_TOKEN`, `TELEGRAM_MINIAPP_BOT_TOKEN` (backed by store record `TELEGRAM_BOT_TOKEN`) | `AUTH_JWT_SECRET`, `RESEND_API_KEY`, `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_CLIENT_SECRET` |
 | `o` | `OTYA_AI_CORE_SERVICE_TOKEN`, `OTYA_O_MAIL_SERVICE_TOKEN` | None returned |
 | `opoint` | None returned | None returned |
-| `omy-play` (current rollback Worker) | None | `FCM_TOKEN_ENCRYPTION_KEY` |
+| `omy-play` (pre-rename Worker; deleted 23 Nov 2026) | None | Historical direct secret `FCM_TOKEN_ENCRYPTION_KEY` (no longer attached to a live Worker) |
 | `omy` (prepared target; not deployed yet) | `FCM_TOKEN_ENCRYPTION_KEY` → active Workers-scoped Secrets Store record `OMY_FCM_TOKEN_ENCRYPTION_KEY` | None required as a direct Worker secret |
 
 ### Feature switches that must not change during credential work
