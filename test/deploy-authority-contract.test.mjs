@@ -71,7 +71,7 @@ test('production cutover verifies canonical Worker bindings and host ownership',
   assert.match(oend, /assert_service AUTH oid/)
   assert.match(oend, /assert_service AI_SUPPORT o/)
   assert.match(oend, /assert_service OPOINT_API opoint/)
-  assert.match(oend, /assert_service OMY_PLAY_API omy-play/)
+  assert.match(oend, /assert_service OMY_API omy/)
   assert.match(oend, /workers\/domains/)
   for (const host of ['otya.site','www.otya.site','docs.otya.site','status.otya.site','space.otya.site','api.otya.site']) {
     assert.ok(oend.includes(host), 'must verify ' + host)
