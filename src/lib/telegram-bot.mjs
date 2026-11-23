@@ -147,13 +147,13 @@ async function askO(text, env, { senderId = '', surface = 'telegram_private' } =
 
 function commandReply(text) {
   if (text === '/start' || text.startsWith('/start ')) return {
-    text: 'Welcome to O by Otya. Ask a question or open Otya Space.',
+    text: 'Welcome to Otya. Receive announcements, product updates, release notes and event messages. Telegram is not a sign-in or OTP method.',
     reply_markup: { inline_keyboard: [[{ text: 'Open Otya', web_app: { url: MINI_APP_URL } }]] },
   }
   if (text === '/help') return {
-    text: 'Ask O anything, use /account for your Otya Account, /updates for release status, or /privacy for privacy information. Music playback and library search are local to the Android app.',
+    text: 'Use /updates for the latest Otya release, /account to manage your account in Otya Space, /music for Omy Play information, or /privacy for privacy details. Telegram is only for notifications and public updates; it cannot sign in or deliver OTP codes.',
   }
-  if (text === '/account') return { text: `Open your Otya Account: ${MINI_APP_URL}` }
+  if (text === '/account') return { text: 'Manage your Otya account and notification preferences in Otya Space: https://space.otya.site/account/sign-in-methods' }
   if (text === '/privacy') return { text: 'Otya Privacy: https://otya.site/privacy' }
   if (text === '/music' || text.startsWith('/music ')) return {
     text: 'Otya Music is local-first. Open the Android app to search and play music already on your device; the built-in Online Music catalog has been retired.',
