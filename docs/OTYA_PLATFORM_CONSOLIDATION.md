@@ -22,7 +22,7 @@ External API clients use one host and three stable route groups:
 |---|---|---|
 | `/v1/auth/*` | OID service binding | OID's route-specific login, OTP or bearer rules |
 | `/v1/opoint/*` | Private Opoint Worker, mapped to its `/v1/*` API | OID bearer token; Opoint resolves company, role, branch and work-area from D1 |
-| `/v1/omy-play/*` | Private Omy Play Worker | OID bearer token for account data; public health/latest metadata follows product policy |
+| `/v1/omy-play/*` | Private Omy Worker (product: Omy Play) | OID bearer token for account data; public health/latest metadata follows product policy |
 
 OEnd dispatches these routes internally through the `AUTH`, `OPOINT_API` and `OMY_API` service bindings. The Omy Play product backend runs on the private Worker `omy`; the public `/v1/omy-play/*` contract and mobile-facing `/omy-play` aliases remain unchanged. It strips browser cookies before forwarding; the public versioned gateway uses explicit Bearer authorization, allows CORS only from `otya.site` and `space.otya.site`, rejects unknown `/v1` groups, sets no-store responses, and never exposes a Worker-specific hostname. The product Workers `opoint` and `omy` remain `workers.dev = false` and have no public custom domain.
 
@@ -38,7 +38,7 @@ No public route should call a product Worker by a `workers.dev` URL or a second 
 
 - **One identity:** OID owns sign-in, OTP, provider identity and token verification. Product D1 stores business membership and permissions, never a second independent login identity.
 - **One gateway:** OEnd owns hostname routing, versioned API routing, browser BFF, security headers, correlation IDs and public health.
-- **Private products:** Opoint, Omy Play and O stay behind service bindings; no direct public Worker origins.
+- **Private products:** Opoint, Omy and O stay behind service bindings; no direct public Worker origins.
 - **Event-driven work:** Queues handle retryable jobs; dead-letter queues hold exhausted work; Workflows coordinate multi-step releases; D1 is the business transaction source of truth.
 - **Dynamic configuration:** feature flags and product settings are stored in the owning D1/KV/Worker configuration with audited, validated changes. Secrets stay in Cloudflare Secrets Store or Worker secrets, never in public config.
 - **Operations:** Analytics Engine captures bounded request metrics; Worker observability and alert workflows detect incidents; public Status exposes only safe component state.
