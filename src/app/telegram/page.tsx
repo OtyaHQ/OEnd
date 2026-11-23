@@ -58,7 +58,7 @@ export default function TelegramMiniAppPage() {
     tg.ready(); tg.expand?.()
     setTab(allowedStart(tg.initDataUnsafe?.start_param))
     if (!tg.initData) {
-      setAuth({ ready: true, sessionValidated: false, needsAccount: false, error: 'Open this page from @OtyaPlayerBot to connect Telegram securely.' })
+      setAuth({ ready: true, sessionValidated: false, needsAccount: false, error: 'Open this page from @OtyaPlayerBot to connect your notifications channel.' })
       return
     }
     void api('/api/auth/telegram/miniapp', {
@@ -91,7 +91,7 @@ export default function TelegramMiniAppPage() {
   }
 
   if (!inTelegram || !auth.sessionValidated) return <main className="min-h-screen grid place-items-center px-5" style={{ background: 'var(--cosmos-scaffold)', color: 'var(--cosmos-text-primary)' }}>
-    <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onLoad={() => setTelegramReady(true)} onError={() => setAuth({ ready: true, authenticated: false, needsAccount: false, error: 'Could not connect to Telegram. Please reopen Otya from the bot.' })} />
+    <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onLoad={() => setTelegramReady(true)} onError={() => setAuth({ ready: true, sessionValidated: false, needsAccount: false, error: 'Could not connect to Telegram. Please reopen Otya from the bot.' })} />
     <section className="max-w-md space-y-4 py-10">
       <OtyaBrandMark size={44}/>
       <h1 className="text-2xl font-bold">{inTelegram ? 'Connect Telegram notifications' : 'Open Otya notifications in Telegram'}</h1>
@@ -119,7 +119,7 @@ export default function TelegramMiniAppPage() {
 
 
 
-      {tab === 'account' && <Card><h2 className="text-2xl font-black">OTYA Account</h2>{auth.authenticated ? <><p className="mt-2 font-bold">Connected</p><p className="mt-1 text-sm otya-muted">{auth.user?.name || auth.user?.email || auth.user?.otya_id || 'OTYA Account'}</p></> : <p className="mt-2 text-sm otya-muted">Sign in to Otya first. Telegram is only a notification and updates channel.</p>}<a href="https://otya.site/account" className="mt-4 inline-flex font-black underline">Open full account</a></Card>}
+      {tab === 'account' && <Card><h2 className="text-2xl font-black">OTYA Account</h2>{auth.sessionValidated ? <><p className="mt-2 font-bold">Otya account session verified</p><p className="mt-1 text-sm otya-muted">{auth.user?.name || auth.user?.email || auth.user?.otya_id || 'OTYA Account'}</p></> : <p className="mt-2 text-sm otya-muted">Sign in to Otya first. Telegram cannot sign in or receive OTP codes.</p>}<a href="https://otya.site/account" className="mt-4 inline-flex font-black underline">Open full account</a></Card>}
 
       {tab === 'updates' && <Card><h2 className="text-2xl font-black">Updates</h2><button onClick={loadUpdates} className="cosmos-button mt-4 rounded-full px-5 py-3 font-black">Check OTYA</button><div className="mt-4 text-base leading-7">{updates?.error ? <p role="alert">Updates are temporarily unavailable. Please try again.</p> : updates?.published === false ? <p>No public release is available yet.</p> : updates ? <><p className="font-bold">Otya {String(updates.version ?? '')}</p><p className="mt-2 whitespace-pre-wrap">{String(updates.changelog ?? 'Visit the download page for release details.')}</p><a href="https://otya.site/download/omy-play" className="mt-4 inline-flex min-h-11 items-center underline">View release and download</a></> : <p className="otya-muted">Check for the latest Otya release.</p>}</div></Card>}
     </div>
