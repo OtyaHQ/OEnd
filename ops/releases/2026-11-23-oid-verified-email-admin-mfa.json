@@ -2,12 +2,15 @@
   "release": "oid-verified-email-admin-mfa",
   "date": "2026-11-23",
   "ref": "main",
-  "scope": ["oid"],
-  "reason": "Require the allowlisted OID owner/admin account to have a verified email before beginning privileged email OTP plus authenticator/recovery step-up.",
+  "scope": [
+    "all"
+  ],
+  "reason": "The only authorized push-based production gate for OID changes is DEPLOY-ALL, so the release revalidated and rolled all six canonical Workers while the security change itself targeted the OID admin MFA gate.",
   "included": [
     "OID admin MFA allowlist now rejects accounts whose email is not verified",
     "System contract test asserts the verified-email gate",
-    "OID README updated to current identity and Telegram separation policy"
+    "OID README updated to current identity and Telegram separation policy",
+    "Full six-Worker deployment and final platform smoke checks are run by the existing DEPLOY-ALL gate."
   ],
   "safety": [
     "Run full OEnd/OID/O/Opoint/Omy release validation",
@@ -15,5 +18,15 @@
     "Do not change OEnd Telegram notification credentials",
     "Verify the deployed OID Worker and live security smoke checks"
   ],
-  "canonical_runtime": ["o", "obackup", "oend", "oid", "omy", "opoint"]
+  "canonical_runtime": [
+    "o",
+    "obackup",
+    "oend",
+    "oid",
+    "omy",
+    "opoint"
+  ],
+  "targeted_change": [
+    "oid"
+  ]
 }
