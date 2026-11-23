@@ -280,3 +280,30 @@ The ecosystem is not complete until:
 - OEnd production run #45171147780 (https://github.com/OtyaHQ/OEnd/actions/runs/45171147780) completed successfully on 23 November 2026: OBackup, Omy, O, OEnd and final O binding deployment jobs passed, followed by the live public smoke suite. The `api.otya.site/omy-play*` route and OEnd `OMY_API` binding target `omy`; main website, docs, status, downloads, Omy health/latest aliases and Turnstile returned expected responses, while unauthenticated identity/Opoint endpoints and unsigned webhook probes were rejected as expected. The pre-rename `omy-play` Worker has been deleted; the `/omy-play` route is only the product API prefix and still targets `omy`. The legacy D1/R2 source archives remain in OBackup coverage, separate from the six-Worker runtime.
 - The OEnd deploy verifier no longer requires zone-level Workers Routes read permission. It verifies OEnd hostname attachments and the private OMY_API binding; the final production smoke suite verifies the public Omy compatibility aliases without widening the account-scoped deploy token.
 - The OEnd production workflow uses read-only verification for existing canonical Worker Domains; the earlier HTTP 403 came from a prior workflow version attempting to PUT existing hostname attachments. The historical Omy staging smoke workflow targeted an obsolete `workers.dev` URL that returned 404; the current repository workflow set no longer includes that obsolete workflow file.
+
+
+## 15. Verified production and repository update — 23 November 2026
+
+### Production facts
+
+- The current canonical Cloudflare Worker set is `o`, `obackup`, `oend`, `oid`, `omy` and `opoint`. The old `omy-play` Worker is gone because it was renamed to `omy`; this was not a rollback. Keep the `Omy_Play` GitHub repository as product source unless a separately reviewed repository consolidation plan says otherwise.
+- The OEnd production release and its follow-up cleanup release both completed all deployment jobs and live smoke tests. The follow-up smoke check verifies `https://otya.site/api/auth/telegram/status` returns HTTP 410.
+- OID has no Telegram Login or Mini App authentication bindings/secrets, including stale dashboard variables. OEnd retains its Telegram bot and webhook secrets for outbound notifications, announcements, public posts, product/release updates and events. Never use Telegram for sign-in, account linking, OTP, MFA, recovery, owner-device confirmation or session creation.
+- `otya.site` now has a custom WAF baseline and a single Free-plan edge rate-limit rule for identity, owner/admin and AI chat paths. The existing `petersmartlink.com` security rules stay in place while it remains a compatibility domain.
+- O's owner trusted-device enrollment now performs email OTP → TOTP/recovery code → device-bound grant. Its source PR is merged, and Flutter analysis, tests and Android debug APK output verification passed. This does not constitute a signed production APK or store publication.
+
+### Repository changes merged
+
+- O app PR #39: authenticator/recovery step added to trusted-device enrollment; Telegram removed from the owner enrollment path.
+- OHub PR #27: public policy now defines Telegram as outbound communications only and explicitly prohibits sign-in, account linking and OTP use.
+- Opoint PR #167: identity and financial-security docs prohibit Telegram account linking, identity and transaction OTP use.
+- OHub PR #26 was closed as superseded by the updated main policy. Unique non-documentation work in other open branches must still be reviewed rather than bulk-deleted.
+
+### Recovery posture and outstanding gates
+
+- OBackup's eight first-run captures completed. They are D1 Time Travel bookmarks stored as private R2 manifests with read-after-write and SHA-256 verification. They are not SQL archives, do not extend the seven-day Free-plan retention and remain `restoreCertified: false`.
+- O's live hourly Cron and its `OBACKUP_WORKFLOW` binding to the private `obackup` Workflow are verified. The dispatcher should create eight deterministic bookmark captures at 04:00 UTC each day. Verify the first scheduled set on 24 November 2026; do not claim recurring automation proven before that check.
+- A full SQL export workflow exists but requires account-wide D1 Write permission. No such token was created, and the GitHub export workflow has not produced a SQL archive. Do not place a broad D1 token in GitHub or create it without owner approval.
+- A disposable restore rehearsal, durable portable SQL archive decision, signed Android release, physical-device acceptance, real FCM delivery verification, Resend signed-webhook delivery, Telegram public-channel end-to-end verification, Omy toolchain upgrade and performance measurements remain open.
+- Keep legacy D1 databases and their R2 archives until row-level reconciliation, retention review and a successful isolated restore rehearsal are complete. Do not delete branches containing unique feature work just to reduce branch count; merge reviewed changes first.
+
