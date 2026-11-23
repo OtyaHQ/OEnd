@@ -82,7 +82,7 @@ jobs:
           npm run dev:local:check
           npm run test:local-auth
           npm run test:local-runtime
-          node --test scripts/export-obackup.test.mjs
+          node --test scripts/export-d1-backup.test.mjs
           npm run lint
           npm run build
           npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
@@ -540,7 +540,7 @@ jobs:
           npm run dev:local:check
           npm run test:local-auth
           npm run test:local-runtime
-          node --test scripts/export-obackup.test.mjs
+          node --test scripts/export-d1-backup.test.mjs
           npm run lint
           npm run build
           npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
