@@ -107,10 +107,10 @@ async function pluginRegistry(env) {
       name: 'Telegram',
       category: 'Messaging',
       status: telegram.connected ? 'connected' : telegram.configured ? 'degraded' : 'setup_required',
-      capabilities: ['same OTYA AI', 'private support', 'server conversation memory', 'official channel publishing'],
+      capabilities: ['public announcements', 'release posts', 'event notifications', 'webhook health'],
       write: true,
       setup_hint: telegram.connected
-        ? 'Healthy through the canonical OEnd webhook and O readiness path.'
+        ? 'Healthy through the canonical OEnd notification webhook.'
         : telegram.reachable
           ? 'OEnd is reachable, but the Telegram webhook or live O dependency needs attention.'
           : 'Telegram transport is owned by OEnd; check the OEnd runtime rather than adding bot credentials to O.',
