@@ -8,7 +8,6 @@
 
 import legacyWorker from './index'
 import { handleBackupRoute } from './backup_route'
-import { handleTelegramLogin } from './telegram-login'
 import { handleAccountProfile } from './account-profile'
 import { handlePhoneVerification } from './phone-verification'
 import {
@@ -312,11 +311,6 @@ export default {
     if (url.pathname === '/auth/account' && request.method !== 'OPTIONS') {
       const accountResponse = await handleAccountProfile(request, env)
       if (accountResponse) return accountResponse
-    }
-
-    if (url.pathname.startsWith('/auth/telegram/') && request.method !== 'OPTIONS') {
-      const telegramResponse = await handleTelegramLogin(request, env)
-      if (telegramResponse) return telegramResponse
     }
 
     if (url.pathname.startsWith('/auth/phone/') && request.method !== 'OPTIONS') {
