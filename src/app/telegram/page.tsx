@@ -6,7 +6,7 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 export const dynamic = 'force-dynamic'
 
-type Tab = 'home' | 'next' | 'account' | 'updates'
+type Tab = 'home' | 'updates'
 type TelegramWebApp = {
   initData: string
   initDataUnsafe?: { start_param?: string }
@@ -17,16 +17,16 @@ type TelegramWebApp = {
 }
 declare global { interface Window { Telegram?: { WebApp?: TelegramWebApp } } }
 
-type AuthState = { ready: boolean; sessionValidated: boolean; needsAccount: boolean; error?: string; user?: { name?: string; email?: string; otya_id?: string } }
+type AuthState = { ready: boolean; sessionValidated: boolean; needsAccount: boolean; error?: string }
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'home', label: 'Home' }, { id: 'next', label: 'O' },
-   { id: 'account', label: 'Account' }, { id: 'updates', label: 'Updates' },
+  { id: 'home', label: 'Home' },
+  { id: 'updates', label: 'Updates' },
 ]
 
 function allowedStart(value?: string): Tab {
   const raw = String(value ?? '')
-  if (['home', 'next', 'account', 'updates'].includes(raw)) return raw as Tab
+  if (['home', 'updates'].includes(raw)) return raw as Tab
   if (/^release_\d+$/.test(raw)) return 'updates'
   if (/^track_[A-Za-z0-9_-]{1,80}$/.test(raw)) return 'home'
   return 'home'
@@ -43,8 +43,6 @@ export default function TelegramMiniAppPage() {
   const [tab, setTab] = useState<Tab>('home')
   const [telegramReady, setTelegramReady] = useState(false)
   const [auth, setAuth] = useState<AuthState>({ ready: false, sessionValidated: false, needsAccount: false })
-  const [query, setQuery] = useState('')
-  const [answer, setAnswer] = useState('')
   const [updates, setUpdates] = useState<Record<string, unknown> | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -63,7 +61,7 @@ export default function TelegramMiniAppPage() {
     }
     void api('/api/auth/telegram/miniapp', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: tg.initData }),
-    }).then(data => setAuth({ ready: true, sessionValidated: data.session_validated === true, needsAccount: false, user: data.user }))
+    }).then(data => setAuth({ ready: true, sessionValidated: data.session_validated === true, needsAccount: false }))
       .catch((error: Error & { data?: { code?: string } }) => setAuth({ ready: true, sessionValidated: false, needsAccount: error.data?.code === 'OTYA_ACCOUNT_REQUIRED', error: error.message }))
   }, [telegramReady])
 
@@ -76,15 +74,6 @@ export default function TelegramMiniAppPage() {
     return () => tg.BackButton?.offClick(back)
   }, [tab, telegramReady])
 
-  async function askNext() {
-    if (!query.trim() || busy) return
-    setBusy(true); setAnswer('')
-    try {
-      const data = await api('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: query.trim(), channel: 'telegram-miniapp' }) })
-      setAnswer(String(data.answer ?? data.response ?? ''))
-    } catch (error) { setAnswer((error as Error).message) }
-    finally { setBusy(false) }
-  }
   async function loadUpdates() {
     setBusy(true)
     try { setUpdates(await api('/api/version')) } catch { setUpdates({ error: 'Updates are temporarily unavailable.' }) } finally { setBusy(false) }
@@ -104,7 +93,7 @@ export default function TelegramMiniAppPage() {
     <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onLoad={() => setTelegramReady(true)} />
     <div className="mx-auto max-w-xl">
       <header className="flex items-center justify-between py-3">
-        <div className="flex items-center gap-2"><OtyaBrandMark size={34}/><div><div className="font-black tracking-tight">Otya</div><div className="text-xs otya-muted">O by Otya</div></div></div>
+        <div className="flex items-center gap-2"><OtyaBrandMark size={34}/><div><div className="font-black tracking-tight">Otya</div><div className="text-xs otya-muted">Notifications & updates</div></div></div>
         <div className="rounded-full border border-black/10 px-3 py-1 text-xs font-bold dark:border-white/10">{title}</div>
       </header>
 
@@ -113,13 +102,25 @@ export default function TelegramMiniAppPage() {
       {auth.needsAccount && <Card><h2 className="text-lg font-black">Connect your OTYA Account</h2><p className="mt-2 text-sm otya-muted">This Telegram channel is not linked yet. Sign in to your Otya account first, then link Telegram from Account settings.</p><a className="cosmos-button mt-4 inline-flex rounded-full px-5 py-3 font-black" href="https://otya.site/sign-in">Sign in to OTYA</a></Card>}
       {auth.error && !auth.needsAccount && inTelegram && <Card><p className="text-sm font-bold text-red-600 dark:text-red-300">{auth.error}</p></Card>}
 
-      {tab === 'home' && <div className="space-y-3"><Card><h1 className="text-3xl font-black tracking-[-.04em]">OTYA in Telegram</h1><p className="mt-2 otya-muted">Use Otya's Telegram Mini App for subscribed notifications, account-linked features and product updates. Telegram is not a sign-in or OTP method.</p></Card><div className="grid grid-cols-2 gap-3">{TABS.slice(1).map(item => <button key={item.id} onClick={() => setTab(item.id)} className="rounded-3xl border border-black/10 bg-[color:var(--cosmos-surface)] p-5 text-left font-black dark:border-white/10">{item.label}</button>)}</div></div>}
+      {tab === 'home' && <div className="space-y-3">
+        <Card>
+          <h1 className="text-3xl font-black tracking-[-.04em]">Otya announcements</h1>
+          <p className="mt-2 otya-muted">Use Telegram to receive Otya announcements, product updates, release notes and event messages. Telegram is not a sign-in, OTP or account-recovery method.</p>
+          <button onClick={() => setTab('updates')} className="cosmos-button mt-4 rounded-full px-5 py-3 font-black">View latest updates</button>
+        </Card>
+        <Card>
+          <h2 className="text-xl font-black">Manage notifications</h2>
+          <p className="mt-2 text-sm otya-muted">Manage your linked Telegram destination and Otya account settings in Otya Space.</p>
+          <a href="https://space.otya.site/account/sign-in-methods" className="mt-4 inline-flex min-h-11 items-center font-black underline">Open Otya notification settings</a>
+        </Card>
+        <Card>
+          <h2 className="text-xl font-black">Otya community</h2>
+          <p className="mt-2 text-sm otya-muted">Follow the official Otya channel for public posts and announcements.</p>
+          <a href="https://t.me/otyaplayer" className="mt-4 inline-flex min-h-11 items-center font-black underline">Open Otya channel</a>
+        </Card>
+      </div>}
 
-      {tab === 'next' && <Card><h2 className="text-2xl font-black">O</h2><p className="mt-1 text-sm otya-muted">Ask a question or get help with Otya.</p><textarea value={query} onChange={e => setQuery(e.target.value)} className="mt-4 min-h-28 w-full rounded-2xl border border-black/10 bg-transparent p-3 dark:border-white/10" placeholder="Ask O…"/><button onClick={askNext} disabled={busy} className="cosmos-button mt-3 rounded-full px-5 py-3 font-black disabled:opacity-50">{busy ? 'Thinking…' : 'Ask O'}</button>{answer && <div className="mt-4 whitespace-pre-wrap rounded-2xl bg-black/[.04] p-4 text-sm dark:bg-white/[.05]">{answer}</div>}</Card>}
 
-
-
-      {tab === 'account' && <Card><h2 className="text-2xl font-black">OTYA Account</h2>{auth.sessionValidated ? <><p className="mt-2 font-bold">Otya session active</p><p className="mt-1 text-sm otya-muted">{auth.user?.name || auth.user?.email || auth.user?.otya_id || 'OTYA Account'}</p></> : <p className="mt-2 text-sm otya-muted">Sign in to Otya first. Telegram cannot sign in or receive OTP codes.</p>}<a href="https://otya.site/account" className="mt-4 inline-flex font-black underline">Open full account</a></Card>}
 
       {tab === 'updates' && <Card><h2 className="text-2xl font-black">Updates</h2><button onClick={loadUpdates} className="cosmos-button mt-4 rounded-full px-5 py-3 font-black">Check OTYA</button><div className="mt-4 text-base leading-7">{updates?.error ? <p role="alert">Updates are temporarily unavailable. Please try again.</p> : updates?.published === false ? <p>No public release is available yet.</p> : updates ? <><p className="font-bold">Otya {String(updates.version ?? '')}</p><p className="mt-2 whitespace-pre-wrap">{String(updates.changelog ?? 'Visit the download page for release details.')}</p><a href="https://otya.site/download/omy-play" className="mt-4 inline-flex min-h-11 items-center underline">View release and download</a></> : <p className="otya-muted">Check for the latest Otya release.</p>}</div></Card>}
     </div>
