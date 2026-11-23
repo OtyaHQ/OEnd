@@ -37,7 +37,7 @@ test('O dispatches all seven private D1 bookmark workflows from the existing 04:
     "otya-id-db",
     "o-prod-db",
     "opoint-prod-db",
-    "omy-play-prod-db",
+    "omy-prod-db",
     "otya-store-db",
     "otya-auth-db",
   ]) assert.ok(scheduled.includes("'" + name + "'"));
