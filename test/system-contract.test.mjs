@@ -54,23 +54,24 @@ test('Admin MFA OTPs are format-checked, single-use, and hashed at rest', () => 
   assert.doesNotMatch(source, /put\(`admin_mfa_otp:\$\{user\.id\}`, otp,/)
 })
 
-test('Admin Telegram step-up preserves the existing normal browser session', () => {
-  const worker = read('auth-worker/src/telegram-login.ts')
+test('Owner-device step-up uses verified email and a device-bound grant, never Telegram', () => {
+  const mfa = read('auth-worker/src/admin-mfa.ts')
+  const telegram = read('auth-worker/src/telegram-login.ts')
+  const webhook = read('src/telegram-entrypoint.mjs')
   const callback = read('src/app/api/auth/telegram/[...path]/route.ts')
-  const helper = worker.match(/async function completeTelegramIdentity\([\s\S]*?\n}\n\nexport async function handleTelegramLogin/)?.[0] ?? ''
-  const adminStart = helper.indexOf("if (stored.mode === 'admin')")
-  const adminEnd = helper.indexOf("await env.AUTH_DB.prepare(`\n    INSERT INTO linked_identities", adminStart)
-  const adminBlock = adminStart >= 0 && adminEnd > adminStart ? helper.slice(adminStart, adminEnd) : ''
+  const signIn = read('src/app/sign-in/page.tsx')
 
-  assert.match(adminBlock, /existingIdentity\.user_id !== userId/)
-  assert.match(adminBlock, /markAdminTelegramComplete/)
-  assert.match(adminBlock, /admin_mfa:\s*true/)
-  assert.doesNotMatch(adminBlock, /issueBrowserTokens/)
-  assert.doesNotMatch(adminBlock, /refresh_token/)
-  assert.match(callback, /data\.admin_mfa === true/)
-  assert.match(callback, /\/admin\?telegram=verified/)
+  assert.match(mfa, /admin_mfa_otp:/)
+  assert.match(mfa, /next: 'complete'/)
+  assert.match(mfa, /admin_mfa_complete:/)
+  assert.match(mfa, /owner_grant: grant/)
+  assert.match(mfa, /Number\(user\.is_verified\) !== 1/)
+  assert.doesNotMatch(mfa, /admin_mfa_telegram|telegram_challenge|markAdminTelegramComplete/)
+  assert.match(telegram, /requested && requested !== 'link'/)
+  assert.doesNotMatch(webhook, /ownerChallengeFromUpdate|handleOwnerEnrollmentWebhook|owner_[A-Za-z0-9_-]+/)
+  assert.doesNotMatch(callback, /admin_mfa|owner=verified|otya_admin_return/)
+  assert.doesNotMatch(signIn, /owner-telegram|startOwnerTelegram|telegram=verified/)
 })
-
 test('Production account OTPs are purpose-bound, protected at rest, and single-use', () => {
   const source = read('auth-worker/src/secure-otp.ts')
   const entry = read('auth-worker/src/production-entrypoint.ts')
