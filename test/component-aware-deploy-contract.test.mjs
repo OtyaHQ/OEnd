@@ -88,14 +88,17 @@ test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O 
   assert.ok(finalO.includes(".result.enabled == false"))
   assert.ok(finalO.includes(".result.previews_enabled == false"))
 })
-test('Omy deploys before OEnd switches the private binding and compatibility route', () => {
+test('Omy deploys before OEnd verifies its private binding and compatibility route', () => {
   assert.ok(jobBlock('deploy-opoint').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-oend]'))
   assert.ok(jobBlock('deploy-omy-play').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
   assert.ok(jobBlock('deploy-omy-play').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
-  assert.ok(jobBlock('deploy-oend').includes('deploy-omy-play'))
-  assert.ok(jobBlock('deploy-oend').includes('OMY_ENABLED'))
-  assert.ok(workflow.indexOf('route_payload="$(jq -nc \'{pattern:"api.otya.site/omy-play*",script:"omy"}\')') > workflow.indexOf('deploy-oend:'), 'compatibility route must move only after Omy and OEnd have deployed')
-  assert.ok(workflow.indexOf('route_payload="$(jq -nc \'{pattern:"api.otya.site/omy-play*",script:"omy"}\')') > workflow.indexOf('dead_letter_queue == "oend-push-dlq"'), 'compatibility route must move after OEnd cron, Turnstile and queue checks')
+  const oend = jobBlock('deploy-oend')
+  assert.ok(oend.includes('deploy-omy-play'))
+  assert.ok(oend.includes('OMY_ENABLED'))
+  assert.ok(oend.includes('api.otya.site/omy-play*'))
+  assert.ok(oend.includes('script == "omy"'))
+  assert.ok(oend.indexOf('api.otya.site/omy-play*') > oend.indexOf('dead_letter_queue == "oend-push-dlq"'), 'compatibility route must be verified after OEnd cron, Turnstile and queue checks')
+  assert.doesNotMatch(oend, /route_payload=.*api\.otya\.site\/omy-play/ , 'deployment verification must not rewrite the live compatibility route')
 })
 test('live verification remains behind selected deployment jobs and authorization', () => {
   const verify=jobBlock('verify-production')
