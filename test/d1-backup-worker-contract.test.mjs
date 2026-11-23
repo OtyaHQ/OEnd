@@ -91,7 +91,7 @@ test("the backup Worker is private and supports native Time Travel without D1 Wr
   assert.ok(!config.includes("[[routes]]"));
   assert.ok(!config.includes("[triggers]"));
   assert.equal(config.includes('binding = "D1_BACKUP_API_TOKEN"'), false, "bookmark-only mode must not require D1 Write");
-  for (const binding of ["OEND_DB", "OID_DB", "O_DB", "OPOINT_DB", "OMY_DB", "LEGACY_CORE_DB", "LEGACY_AUTH_DB"]) {
+  for (const binding of ["OEND_DB", "OID_DB", "O_DB", "OPOINT_DB", "OMY_DB", "LEGACY_OMY_DB", "LEGACY_CORE_DB", "LEGACY_AUTH_DB"]) {
     assert.ok(config.includes('binding = "' + binding + '"'));
   }
   assert.ok(config.includes('TIME_TRAVEL_RETENTION_DAYS = "7"'));
