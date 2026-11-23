@@ -8,6 +8,15 @@ import { ownerAgentFetch } from './owner-agent.mjs'
 
 const FAST_MODEL='@cf/meta/llama-3.1-8b-instruct-fast'
 const MAX_CHURN_SIGNALS=50
+const DAILY_D1_BACKUP_TARGETS=[
+  ['otya-end-db','oend'],
+  ['otya-id-db','oid'],
+  ['o-prod-db','o'],
+  ['opoint-prod-db','opoint'],
+  ['omy-play-prod-db','omy-play'],
+  ['otya-store-db','legacy-core'],
+  ['otya-auth-db','legacy-auth'],
+]
 const output=r=>typeof r?.response==='string'?r.response.trim():''
 const clean=(v,max=2000)=>String(v??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,max)
 const crashEmailDetail=(v,max=420)=>clean(v,max)
@@ -188,6 +197,32 @@ async function churnSignals(env){
     await env.KV.put('ai:churn:'+id,JSON.stringify({risk:risk.risk,reason:risk.reason,updated_at:new Date().toISOString()}),{expirationTtl:604800})
   }
 }
+
+async function dispatchDailyD1Backups(env,scheduledTime){
+  const workflow=env.OTYA_D1_BACKUP_WORKFLOW
+  if(!workflow||typeof workflow.createBatch!=='function'){
+    throw new Error('Private D1 backup Workflow binding is unavailable.')
+  }
+  const dateKey=new Date(scheduledTime).toISOString().slice(0,10)
+  const instances=DAILY_D1_BACKUP_TARGETS.map(([databaseName,key])=>({
+    id:'o-d1-'+dateKey+'-'+key,
+    params:{databaseName},
+  }))
+  const result=await workflow.createBatch({instances})
+  const createdCount=Array.isArray(result?.created)?result.created.length:0
+  const errors=Array.isArray(result?.errors)?result.errors:[]
+  console.log('[O scheduled] D1 backup dispatch:',JSON.stringify({
+    dateKey,
+    requestedCount:instances.length,
+    createdCount,
+    failedCount:errors.length,
+  }))
+  if(errors.length){
+    throw new Error('D1 backup Workflow dispatch failed for '+errors.length+' target(s).')
+  }
+  return {dateKey,requestedCount:instances.length,createdCount}
+}
+
 export default {
   ...aiWorker,
   async fetch(request,env,ctx){
@@ -217,6 +252,9 @@ export default {
     const scheduledTime=Number(event.scheduledTime)||Date.now()
     const scheduledDate=new Date(scheduledTime)
     const tasks=[['urgent-review',()=>urgent(runtimeEnv,scheduledTime)]]
+    if(scheduledDate.getUTCHours()===4&&scheduledDate.getUTCMinutes()===0) {
+      tasks.push(['daily-d1-backup-dispatch',()=>dispatchDailyD1Backups(runtimeEnv,scheduledTime)])
+    }
     if(scheduledDate.getUTCHours()===5) {
       tasks.push(['daily-brief',()=>daily(runtimeEnv,scheduledTime)])
       tasks.push(['churn-signals',()=>churnSignals(runtimeEnv)])

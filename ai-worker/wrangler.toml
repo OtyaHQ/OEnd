@@ -81,3 +81,13 @@ binding = "CORE"
 service = "oend"
 
 # Owner-authorized release: validate and deploy canonical Otya runtime after Opoint gateway correction.
+
+
+# O is the sole scheduled dispatcher for the seven private D1 bookmark captures.
+# Cloudflare Free currently rejects Workflow-owned cron schedules; this uses
+# O's existing single hourly Cron Trigger at 04:00 UTC instead.
+[[workflows]]
+name = "otya-d1-backup"
+binding = "OTYA_D1_BACKUP_WORKFLOW"
+class_name = "OtyaD1BackupWorkflow"
+script_name = "otya-d1-backup"

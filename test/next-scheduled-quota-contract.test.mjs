@@ -21,7 +21,7 @@ test('O churn signals use OEnd-owned bounded candidates and deterministic local 
   assert.match(internalApi, /SELECT user_id,MAX\(last_seen_at\) AS last_seen_at FROM devices/)
   assert.match(internalApi, /GROUP BY user_id/)
   assert.match(internalApi, /LIMIT \?1/)
-  const churn = source.match(/async function churnSignals\(env\)[\s\S]*?\n}\nexport default/)?.[0] ?? ''
+  const churn = source.match(/async function churnSignals\(env\)[\s\S]*?\n}\n/)?.[0] ?? ''
   assert.ok(churn, 'churnSignals implementation must be present')
   assert.doesNotMatch(churn, /env\.AI\.run|env\.DB\.prepare/)
 })
