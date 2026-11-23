@@ -8,7 +8,7 @@ Otya uses two recovery layers because D1 Time Travel and an exported SQL archive
 2. **R2 bookmark manifests** are small, private metadata records containing a verified D1 bookmark and an expiry estimate. They locate a restore point and retain evidence outside the database. They are not SQL data copies and do not extend Cloudflare's Time Travel retention.
 3. **Full SQL exports into private R2** provide portable, longer-term archives. The D1 export REST API requires account-scoped D1 Write permission because it locks the database during export. Cloudflare does not allow this permission to be restricted to individual D1 database IDs.
 
-All five pre-rename canonical databases and both older legacy databases had a read-only Time Travel bookmark verified (including the former `omy-play-prod-db`). The replacement `omy-prod-db` was created afterwards from the same 13-table schema and six application rows; its first bookmark is pending the new backup Worker deployment. The account is on Workers Free, so native restore points remain available for up to 7 days. The account is on Workers Free, so native restore points remain available for up to 7 days.
+All five pre-rename canonical databases and both older legacy databases had a read-only Time Travel bookmark verified (including the former `omy-play-prod-db`). The replacement `omy-prod-db` was created afterwards from the same 13-table schema and six application rows; its first bookmark is pending the new backup Worker deployment. The account is on Workers Free, so native restore points remain available for up to 7 days.
 
 ## Database-to-bucket mapping and daily sequence
 
@@ -35,7 +35,7 @@ All manifests remain `restoreCertified: false`. This does not certify a database
 
 Cloudflare rejected attempts to attach recurring Workflow-owned cron schedules with HTTP 403 `workflows.api.error.workflow.cron_requires_paid_plan`. No Workflow schedules are active.
 
-The Free-plan design uses the existing O hourly Cron Trigger instead. At 04:00 UTC, O will call the private Workflow binding's `createBatch` API with seven deterministic daily instance IDs and database names. The backup Workflow concurrency limit of one queues the seven captures sequentially. The dispatcher consumes no additional Cron Trigger slot; it uses O's existing single hourly trigger.
+The Free-plan design uses the existing O hourly Cron Trigger instead. At 04:00 UTC, O will call the private Workflow binding's `createBatch` API with eight deterministic daily instance IDs and database names. The backup Workflow concurrency limit of one queues the seven captures sequentially. The dispatcher consumes no additional Cron Trigger slot; it uses O's existing single hourly trigger.
 
 This fallback is **source-prepared but not yet live**. It requires:
 1. Merge the O dispatcher source/configuration PR.
