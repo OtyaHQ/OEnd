@@ -342,8 +342,8 @@ jobs:
 
   deploy-oend:
     name: Deploy OEnd
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-o.result == 'success' || needs.deploy-o.result == 'skipped') && (needs.deploy-omy-play.result == 'success' || needs.deploy-omy-play.result == 'skipped') && needs.plan-deploy.outputs.oend == 'true' }}
-    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-o.result == 'success' || needs.deploy-o.result == 'skipped') && (needs.deploy-omy.result == 'success' || needs.deploy-omy.result == 'skipped') && needs.plan-deploy.outputs.oend == 'true' }}
+    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -576,7 +576,7 @@ jobs:
           printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "OID" and .type == "service" and .service == "oid") and any(.result.bindings[]; .name == "DB" and .type == "d1" and .database_id == "06ded416-1ae9-4f28-b50a-d408317ad60c")' >/dev/null
           echo "Opoint is bound to OID and its existing operations database."
 
-  deploy-omy-play:
+  deploy-omy:
     name: Deploy Omy
     if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && needs.plan-deploy.outputs.omy_play == 'true' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') }}
     needs: [validate, authorize-deploy, plan-deploy, deploy-oid]
@@ -704,8 +704,8 @@ jobs:
 
   verify-production:
     name: Verify live Otya platform after deploy
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && needs.plan-deploy.outputs.any_runtime == 'true' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-o.result == 'success' || needs.deploy-o.result == 'skipped') && (needs.deploy-oend.result == 'success' || needs.deploy-oend.result == 'skipped') && (needs.deploy-o-final.result == 'success' || needs.deploy-o-final.result == 'skipped') && (needs.deploy-opoint.result == 'success' || needs.deploy-opoint.result == 'skipped') && (needs.deploy-omy-play.result == 'success' || needs.deploy-omy-play.result == 'skipped') && (needs.deploy-obackup.result == 'success' || needs.deploy-obackup.result == 'skipped') }}
-    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-omy-play, deploy-obackup]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && needs.plan-deploy.outputs.any_runtime == 'true' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-o.result == 'success' || needs.deploy-o.result == 'skipped') && (needs.deploy-oend.result == 'success' || needs.deploy-oend.result == 'skipped') && (needs.deploy-o-final.result == 'success' || needs.deploy-o-final.result == 'skipped') && (needs.deploy-opoint.result == 'success' || needs.deploy-opoint.result == 'skipped') && (needs.deploy-omy.result == 'success' || needs.deploy-omy.result == 'skipped') && (needs.deploy-obackup.result == 'success' || needs.deploy-obackup.result == 'skipped') }}
+    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-omy, deploy-obackup]
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
