@@ -52,7 +52,7 @@ test('O console reports Telegram health from OEnd, not local bot secrets', () =>
   assert.doesNotMatch(consoleTools,/env\.TELEGRAM_WEBHOOK_SECRET/)
 })
 
-test('Telegram API failures expose only HTTP status and numeric API error code', () => {
+  assert.ok(client.includes('HTTP ${response.status}, API error ${errorCode}'))
   const client = read('src/lib/telegram-bot.mjs')
   assert.match(client, /Number\.isSafeInteger\(data\?\.error_code\)/)
   assert.match(client, /HTTP \\$\{response\.status\}, API error \\$\{errorCode\}/)
