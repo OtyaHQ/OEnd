@@ -1,8 +1,8 @@
 /**
  * OTYA Auth production entrypoint.
  *
- * Production wrapper for Resend, Google verification, Telegram account linking,
- * account profile controls, phone verification, two-step verification, session
+ * Production wrapper for Resend, Google verification, account profile controls,
+ * retired phone-verification routes, two-step verification, session
  * controls, Drive backup and explicit legal/marketing consent.
  */
 
