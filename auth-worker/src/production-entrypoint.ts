@@ -1,7 +1,6 @@
 import authWorker from './entrypoint'
 import { assertSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } from './db'
 import { handleAdminMfa, type AdminMfaEnv } from './admin-mfa'
-import { handleTelegramLogin, type TelegramLoginEnv } from './telegram-login'
 import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
 import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
@@ -25,7 +24,7 @@ interface GoogleTokenPayload {
   picture?: string
 }
 
-type ProductionEnv = Record<string, unknown> & AdminMfaEnv & TelegramLoginEnv & SecureOtpEnv & SecureAccountEnv & {
+type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & {
   GOOGLE_CLIENT_ID?: string
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
@@ -635,8 +634,10 @@ export default {
     }
 
     if (url.pathname.startsWith('/auth/telegram/')) {
-      const response = await handleTelegramLogin(request, env)
-      if (response) return audited(request, response, env)
+      return audited(request, new Response(JSON.stringify({
+        error: 'Telegram authentication is disabled. Telegram is for announcements, release posts and notifications only.',
+        code: 'TELEGRAM_AUTH_DISABLED',
+      }), { status: 410, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }), env)
     }
 
     const googleLinkResponse = await handleGoogleLink(request, env)
