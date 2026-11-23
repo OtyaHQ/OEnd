@@ -70,23 +70,23 @@ test('Telegram Mini App validates raw initData only to link an existing Otya not
 })
 
 test('Mini App uses the existing Otya browser session and never issues new cookies', () => {
-  assert.match(proxy, /endsWith\('\/miniapp'\)/)
+  assert.match(proxy, /endsWith\('\\/miniapp'\)/)
   assert.match(proxy, /__Secure-otya_access/)
-  assert.doesNotMatch(proxy, /__Secure-otya_refresh|REFRESH_COOKIE/)
+  assert.match(proxy, /request\.cookies\.get\(ACCESS_COOKIE\)/)
+  assert.match(proxy, /withoutTokens\(data\)/)
   assert.match(proxy, /delete safe\.access_token/)
   assert.match(proxy, /delete safe\.refresh_token/)
-  assert.doesNotMatch(proxy, /response\.cookies\.set\(ACCESS_COOKIE/)
-  assert.doesNotMatch(proxy, /response\.cookies\.set\(REFRESH_COOKIE/)
+  assert.doesNotMatch(proxy, /REFRESH_COOKIE|response\.cookies\.set/)
 })
 
-test('Mini App exposes announcement and update surfaces only after Otya session validation', () => {
+test('Mini App exposes announcements and product updates only after Otya session validation', () => {
   assert.match(page, /telegram\.org\/js\/telegram-web-app\.js/)
   assert.match(page, /tg\.initData/)
   assert.doesNotMatch(page, /initDataUnsafe\?\.[^\n]*(?:id|user)/)
   for (const tab of ['home', 'updates']) assert.match(page, new RegExp(`'${tab}'`))
-  assert.match(page, /\/api\/ai\/chat/)
+  assert.doesNotMatch(page, /tab === 'next'|tab === 'account'|\/api\/ai\/chat/)
   assert.match(page, /\/api\/version/)
-  assert.match(page, /if \\(!inTelegram \\|\\| !auth\\.sessionValidated\\)/)
+  assert.match(page, /if \(!inTelegram \|\| !auth\.sessionValidated\)/)
   assert.match(page, /release_\\d\+/)
   assert.match(page, /track_\[A-Za-z0-9_-/)
   assert.doesNotMatch(page, /R2|r2_buckets|bucket_name/)
