@@ -34,9 +34,17 @@ function fakeWorkflow({ createdIds = [], statuses = {}, batchResult } = {}) {
   const calls = { batch: null, gets: [], restarts: [] };
   return {
     calls,
-    async createBatch(batch) {
-      calls.batch = batch;
-      return batchResult ?? batch.filter(item => createdIds.includes(item.id)).map(item => ({ id: item.id }));
+    async createBatch(options) {
+      calls.batch = options;
+      if (batchResult !== undefined) return batchResult;
+      const instances = options.instances;
+      const created = instances
+        .filter(item => createdIds.includes(item.id))
+        .map(item => ({ id: item.id, status: "queued" }));
+      const errors = instances.flatMap((item, index) => createdIds.includes(item.id)
+        ? []
+        : [{ index, id: item.id, code: 10405, message: "instance already exists" }]);
+      return { created, errors };
     },
     async get(id) {
       calls.gets.push(id);
@@ -49,7 +57,7 @@ function fakeWorkflow({ createdIds = [], statuses = {}, batchResult } = {}) {
   };
 }
 
-test("daily dispatcher uses the documented array-form idempotent Workers binding API", async () => {
+test("daily dispatcher uses the current object-form Workers binding API", async () => {
   const createdIds = [
     "o-backup-2026-11-24-oend",
     "o-backup-2026-11-24-oid",
@@ -67,10 +75,12 @@ test("daily dispatcher uses the documented array-form idempotent Workers binding
     targets,
   });
 
-  assert.deepEqual(workflow.calls.batch, targets.map(([databaseName, key]) => ({
-    id: "o-backup-2026-11-24-" + key,
-    params: { databaseName },
-  })));
+  assert.deepEqual(workflow.calls.batch, {
+    instances: targets.map(([databaseName, key]) => ({
+      id: "o-backup-2026-11-24-" + key,
+      params: { databaseName },
+    })),
+  });
   assert.deepEqual(result, {
     dateKey: "2026-11-24",
     requestedCount: 8,
@@ -82,7 +92,7 @@ test("daily dispatcher uses the documented array-form idempotent Workers binding
   assert.deepEqual(workflow.calls.gets, []);
 });
 
-test("existing successful completed instances are verified and counted as idempotent skips", async () => {
+test("existing successful completed instances are verified and counted as duplicate skips", async () => {
   const target = [["o-prod-db", "o"]];
   const id = "o-backup-2026-11-24-o";
   const workflow = fakeWorkflow({
@@ -118,16 +128,19 @@ test("existing active and paused instances are accounted for without duplicate s
   assert.equal(result.pausedCount, 1);
 });
 
-test("completed instance with the wrong database output fails closed", async () => {
+test("completed instance with the wrong database or backup mode fails closed", async () => {
   const id = "o-backup-2026-11-24-o";
-  const wrong = successfulStatus(id, "opoint-prod-db");
-  const workflow = fakeWorkflow({ statuses: { [id]: wrong } });
-
-  await assert.rejects(dispatchDailyD1Backups({
-    workflow,
-    scheduledTime: Date.parse("2026-11-24T04:00:00Z"),
-    targets: [["o-prod-db", "o"]],
-  }), /without a matching successful backup/);
+  const wrongDatabase = successfulStatus(id, "opoint-prod-db");
+  const wrongMode = successfulStatus(id, "o-prod-db");
+  wrongMode.output.completed[0].backupMode = "UNKNOWN";
+  for (const status of [wrongDatabase, wrongMode]) {
+    const workflow = fakeWorkflow({ statuses: { [id]: status } });
+    await assert.rejects(dispatchDailyD1Backups({
+      workflow,
+      scheduledTime: Date.parse("2026-11-24T04:00:00Z"),
+      targets: [["o-prod-db", "o"]],
+    }), /without a matching successful backup/);
+  }
 });
 
 test("errored and terminated existing instances are not silently treated as successful", async () => {
@@ -142,6 +155,21 @@ test("errored and terminated existing instances are not silently treated as succ
   }
 });
 
+test("non-duplicate Cloudflare batch errors fail closed", async () => {
+  const id = "o-backup-2026-11-24-o";
+  const workflow = fakeWorkflow({
+    batchResult: {
+      created: [],
+      errors: [{ index: 0, id, code: 1000, message: "upstream failure" }],
+    },
+  });
+  await assert.rejects(dispatchDailyD1Backups({
+    workflow,
+    scheduledTime: Date.parse("2026-11-24T04:00:00Z"),
+    targets: [["o-prod-db", "o"]],
+  }), /code 1000/);
+});
+
 test("missing Workflow IDs, invalid createBatch results and malformed targets fail closed", async () => {
   const oneTarget = [["o-prod-db", "o"]];
   await assert.rejects(dispatchDailyD1Backups({
@@ -152,6 +180,12 @@ test("missing Workflow IDs, invalid createBatch results and malformed targets fa
 
   await assert.rejects(dispatchDailyD1Backups({
     workflow: fakeWorkflow({ batchResult: { created: [], errors: [] } }),
+    scheduledTime: Date.parse("2026-11-24T04:00:00Z"),
+    targets: oneTarget,
+  }), /did not account for every/);
+
+  await assert.rejects(dispatchDailyD1Backups({
+    workflow: fakeWorkflow({ batchResult: { created: [], errors: "invalid" } }),
     scheduledTime: Date.parse("2026-11-24T04:00:00Z"),
     targets: oneTarget,
   }), /invalid result/);
