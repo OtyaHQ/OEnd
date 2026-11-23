@@ -9,7 +9,7 @@
 - GitHub remains the source of truth for code, pull requests, CI, CodeQL, dependency review and explicit release approvals.
 - Cloudflare owns the deployed Workers, D1, R2, service bindings and the existing Secrets Store.
 - The current Cloudflare Secrets Store is `default_secrets_store` (`a1df6b906c6e4c1da6e7687330ea0f9c`). It contains 17 active Workers-scoped secrets. The account currently allows one Secrets Store; creating another returned `maximum_stores_exceeded`.
-- The five canonical Workers do not yet have Cloudflare Workers Builds configurations: `oid`, `o`, `oend`, `opoint` and `omy-play` all returned “no build configuration associated with that script tag”.
+- The canonical Workers (including the staged `omy` replacement) do not yet have Cloudflare Workers Builds configurations: `oid`, `o`, `oend`, `opoint` and `omy` all returned “no build configuration associated with that script tag”.
 - The GitHub deployment credentials are still used by active workflows. No GitHub secret has been deleted, no Cloudflare deployment identity has been rotated, and no production deployment was triggered during this inventory.
 - Backup Worker PR #351 is merged, but its private Worker has not yet been deployed and no D1 backup schedules have been enabled. The existing GitHub backup workflows remain fallback.
 
@@ -65,7 +65,7 @@ This is metadata from the Cloudflare Worker settings/secrets endpoints. It conta
 | `oid` | `OPOINT_INVITE_SERVICE_TOKEN`, `OTYA_O_MAIL_SERVICE_TOKEN`, `RESEND_WEBHOOK_SERVICE_TOKEN`, `TELEGRAM_MINIAPP_BOT_TOKEN` (backed by store record `TELEGRAM_BOT_TOKEN`) | `AUTH_JWT_SECRET`, `RESEND_API_KEY`, `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_CLIENT_SECRET` |
 | `o` | `OTYA_AI_CORE_SERVICE_TOKEN`, `OTYA_O_MAIL_SERVICE_TOKEN` | None returned |
 | `opoint` | None returned | None returned |
-| `omy-play` | None returned | `FCM_TOKEN_ENCRYPTION_KEY` |
+| `omy` (target) | `FCM_TOKEN_ENCRYPTION_KEY` → Secrets Store `OMY_FCM_TOKEN_ENCRYPTION_KEY` | None required as a direct Worker secret |
 
 ### Feature switches that must not change during credential work
 
@@ -77,7 +77,7 @@ Keep these switches unchanged. The absence of a current Opoint binding is not au
 
 ## 4. Legacy Worker caution
 
-Legacy Workers `otya-core`, `otya-auth` and `otya-next` remain deployed and still have direct Worker secrets and service/D1 dependencies. Their values must not be deleted just because canonical Workers now exist. First reconcile the consumers, data authority, event/webhook drift, migrations, and restore readiness; then retire each legacy Worker and its secrets as a separate reviewed change.
+The legacy Workers `otya-core`, `otya-auth` and `otya-next` have been retired. The former Omy Play Worker `omy-play` is the production rollback source while the new `omy` Worker is staged for cutover. Keep its old secret and database until the new Worker passes the production health, configuration, theme and device-token encryption checks; do not expose or copy secret values.
 
 ## 5. Cloudflare deployment build state
 
