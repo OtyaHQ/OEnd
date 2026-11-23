@@ -34,7 +34,7 @@ test('Telegram notification deep verification is manual and confirms authenticat
   assert.doesNotMatch(smoke, /Sync Telegram Auth Credential/)
   assert.match(smoke, /Verify Telegram authentication endpoints are disabled/)
   assert.match(smoke, /TELEGRAM_AUTH_DISABLED/)
-  assert.match(smoke, /test "\$status" = "400"/)
+  assert.match(smoke, /test "\$status" = "410"/)
   assert.match(smoke, /Check Telegram handoff page/)
   assert.match(smoke, /test "\$status" = "200"/)
   assert.doesNotMatch(smoke, /grep -q 'authorization_url'/)
