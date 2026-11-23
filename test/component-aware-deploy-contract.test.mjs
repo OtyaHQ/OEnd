@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
 const oWorkerConfig = readFileSync(new URL('../ai-worker/wrangler.toml', import.meta.url), 'utf8')
+const backupConfig = readFileSync(new URL('../wrangler.obackup.toml', import.meta.url), 'utf8')
 function jobBlock(name) {
   const start = workflow.indexOf('  ' + name + ':\n')
   assert.ok(start >= 0, 'job ' + name + ' must exist')
@@ -62,6 +63,7 @@ test('the OBackup deploy is production-gated, private and unscheduled', () => {
   assert.ok(backup.includes("needs.plan-deploy.outputs.obackup == 'true'"))
   assert.ok(backup.includes("environment: production"))
   assert.ok(backup.includes("wrangler.obackup.toml"))
+  assert.match(backupConfig, /^\[observability\.issues\]\nenabled = true$/m)
   assert.ok(backup.includes("workers/scripts/obackup/deployments"))
   assert.ok(backup.includes("workers/scripts/obackup/subdomain"))
   assert.ok(backup.includes("workflows/obackup"))
