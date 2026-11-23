@@ -73,7 +73,7 @@ export default function SpaceHomePage() {
 
   const google = identities.find(identity => identity.provider === 'google')
   const telegram = identities.find(identity => identity.provider === 'telegram')
-  const connectedCount = [Boolean(user?.email), Boolean(google), Boolean(telegram)].filter(Boolean).length
+  const connectedCount = [Boolean(user?.email), Boolean(google)].filter(Boolean).length
   const displayName = user?.name?.trim() || user?.email?.split('@')[0] || user?.otya_id || 'Otya user'
   const lastActivity = useMemo(() => sessions[0]?.last_used_at ? formatDate(sessions[0].last_used_at) : 'No recent session activity', [sessions])
 
@@ -90,7 +90,7 @@ export default function SpaceHomePage() {
       <div className="max-w-3xl">
         <div className="flex items-center gap-3"><OtyaBrandMark product="oid" size={42}/><div><div className="text-[11px] font-black uppercase tracking-[.18em] otya-muted">OID</div><div className="mt-1 text-xl font-black">Otya Space</div><div className="mt-1 text-xs font-bold otya-muted">Secure Always.</div></div></div>
         <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.05em]">Welcome, {displayName}</h1>
-        <p className="mt-4 text-sm sm:text-base leading-7 otya-muted">Your local Otya account space. Manage your identity, security, connected sign-in methods and supported recovery services.</p>
+        <p className="mt-4 text-sm sm:text-base leading-7 otya-muted">Your local Otya account space. Manage your identity, security, sign-in methods, notification channels and supported recovery services.</p>
         {user?.otya_id && <div className="mt-4 inline-flex rounded-xl border px-3 py-2 font-mono text-xs font-bold" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>OID · {user.otya_id}</div>}
         <div className="mt-6 flex flex-wrap gap-2">
           <PrimaryLink href={accountHref}>Manage account</PrimaryLink>
@@ -116,7 +116,7 @@ export default function SpaceHomePage() {
           <div className="text-4xl font-black">{connectedCount}</div>
           <p className="mt-1 text-sm otya-muted">connected way{connectedCount === 1 ? '' : 's'} to access this same account</p>
           <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold">
-            <Badge on={Boolean(user?.email)}>Email</Badge><Badge on={Boolean(google)}>Google</Badge><Badge on={Boolean(telegram)}>Telegram</Badge>
+            <Badge on={Boolean(user?.email)}>Email</Badge><Badge on={Boolean(google)}>Google</Badge>
           </div>
         </>}
       </SpaceCard>
@@ -139,9 +139,9 @@ export default function SpaceHomePage() {
       </SpaceCard>
 
 
-      <SpaceCard title="Telegram" eyebrow="Connected service" action={<Link href={telegramHref} className="text-xs font-black otya-muted">Open</Link>}>
-        <div className="text-lg font-black">{telegram ? 'Connected to your OID' : 'Available to connect'}</div>
-        <p className="mt-2 text-sm leading-6 otya-muted">Telegram is a first-class Otya identity and Mini App surface, not a separate user database.</p>
+      <SpaceCard title="Telegram notifications" eyebrow="Optional messaging channel" action={<Link href={telegramHref} className="text-xs font-black otya-muted">Manage</Link>}>
+        <div className="text-lg font-black">{telegram ? 'Connected' : 'Available to connect'}</div>
+        <p className="mt-2 text-sm leading-6 otya-muted">Receive Otya notifications, announcements, product updates and event messages. Telegram cannot sign in, receive OTP codes, or recover your Otya account.</p>
       </SpaceCard>
 
       <SpaceCard title="Otya products" eyebrow="Account history">
