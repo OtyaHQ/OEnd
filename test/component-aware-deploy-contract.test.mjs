@@ -78,6 +78,9 @@ test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O 
   assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o\]/)
   assert.match(finalO, /needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(finalO, /service = "oend"/)
+  assert.ok(finalO.includes("workers/scripts/o/subdomain"))
+  assert.ok(finalO.includes(".result.enabled == false"))
+  assert.ok(finalO.includes(".result.previews_enabled == false"))
 })
 test('Opoint and Omy Play deploy only after OID and OEnd', () => {
   assert.match(jobBlock('deploy-opoint'), /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-oend\]/)
