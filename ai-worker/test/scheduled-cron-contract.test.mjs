@@ -53,7 +53,7 @@ test('O dispatches exactly the eight current and legacy D1 bookmark workflows at
     ['otya-store-db', 'legacy-core'],
     ['otya-auth-db', 'legacy-auth'],
   ])
-  assert.ok(scheduled.includes("id:'o-backup-'+dateKey+'-'+key"))
+  assert.ok(backupDispatch.includes('id: "o-backup-" + dateKey + "-" + key'))
 })
 
 test('O Worker public and preview subdomains are disabled in top-level Wrangler configuration', () => {
