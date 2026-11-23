@@ -22,10 +22,10 @@ test('O preserves the prior daily and weekly UTC report times under the hourly t
 })
 
 test('O scheduled tasks fail independently and log a bounded sanitized reason', () => {
-  assert.match(scheduled, /Promise\.all\(tasks\.map\(async \(\[name,run\]\)=>/)
-  assert.match(scheduled, /catch\(error\)/)
-  assert.match(scheduled, /crashEmailDetail\(error\.message,180\)/)
-  assert.match(scheduled, /console\.error\(\'[O] scheduled] Task failed:/)
+  assert.match(scheduled, /Promise\\.all\\(tasks\\.map\\(async \\(\\[name,run\\]\\)=>/)
+  assert.match(scheduled, /catch\\(error\\)/)
+  assert.ok(scheduled.includes('crashEmailDetail(error.message,180)'))
+  assert.ok(scheduled.includes("console.error('[O scheduled] Task failed:',name,reason)"))
 })
 
 test('O dispatches all eight private OBackup bookmark workflows from the existing 04:00 UTC hourly trigger', () => {
