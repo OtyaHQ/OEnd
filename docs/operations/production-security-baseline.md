@@ -9,7 +9,7 @@ This is an operational evidence register, not a certification or a claim that ev
 ### Account and zones
 - The connected Cloudflare account is the Otya account.
 - The `otya.site` and `petersmartlink.com` zones are active.
-- The Workers billing plan and account-wide two-factor enforcement setting were not verified in this audit. Do not infer either setting from the zone status or Worker inventory.
+- The live Otya Cloudflare account reports `settings.enforce_twofactor = true`; account-wide two-factor enforcement is enabled. Keep this requirement enabled and recovery codes securely available. The Workers billing plan was not verified in this audit.
 
 ### Access and public/private surfaces
 - Two Cloudflare Access applications are currently configured: owner administration at `space.otya.site/admin*` and company provisioning at `api.otya.site/v1/opoint/companies*`. A live policy read-back confirmed each application has one Allow policy with a single email include and no exclude or require rules; there is no Access application on the public `/apps` path.
