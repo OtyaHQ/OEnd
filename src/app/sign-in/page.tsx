@@ -77,48 +77,6 @@ export default function SignInPage() {
   const ownerMode = mode === 'owner' || mode === 'owner-otp' || mode === 'owner-totp'
   const securityMode = mode === 'signin' || mode === 'register' || mode === 'forgot' || mode === 'reset' || mode === 'twofactor' || mode === 'email-otp'
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('owner') === 'verified') {
-      setNotice('This legacy verification link is no longer supported. Continue using your OTYA authenticator for owner verification.')
-      const next = params.get('next')
-      window.history.replaceState({}, '', window.location.pathname + (next ? `?next=${encodeURIComponent(next)}` : ''))
-    }
-
-    void authFetch('session').then(async response => {
-      const data = await response.json().catch(() => ({})) as Json
-      if (response.ok && data.authenticated) await routeAuthenticatedSession()
-    }).catch(() => undefined)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    if (!providerMode) return
-    let cancelled = false
-    const setup = () => {
-      if (cancelled || !window.google || !googleButtonRef.current) return
-      googleButtonRef.current.replaceChildren()
-      window.google.accounts.id.initialize({ client_id: GOOGLE_WEB_CLIENT_ID, callback: response => void completeGoogle(response), auto_select: false })
-      const width = Math.max(240, Math.min(googleButtonRef.current.clientWidth || 320, 360))
-      window.google.accounts.id.renderButton(googleButtonRef.current, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width })
-    }
-    const existing = document.querySelector<HTMLScriptElement>('script[data-otya-google]')
-    if (existing) {
-      if (window.google) setup()
-      else existing.addEventListener('load', setup, { once: true })
-    } else {
-      const script = document.createElement('script')
-      script.src = 'https://accounts.google.com/gsi/client'
-      script.async = true
-      script.defer = true
-      script.dataset.otyaGoogle = 'true'
-      script.addEventListener('load', setup, { once: true })
-      script.addEventListener('error', () => setError('Google Sign-In could not be loaded. You can still use email.'), { once: true })
-      document.head.appendChild(script)
-    }
-    return () => { cancelled = true }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, terms, privacy, marketing])
 
   function resetSecurityChallenge() {
     setTurnstileToken('')
@@ -236,6 +194,49 @@ export default function SignInPage() {
     } catch (cause) { setError((cause as Error).message) }
     finally { resetSecurityChallenge(); setBusy(false) }
   }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('owner') === 'verified') {
+      const next = params.get('next')
+      window.history.replaceState({}, '', window.location.pathname + (next ? `?next=${encodeURIComponent(next)}` : ''))
+    }
+
+    void authFetch('session').then(async response => {
+      const data = await response.json().catch(() => ({})) as Json
+      if (response.ok && data.authenticated) await routeAuthenticatedSession()
+    }).catch(() => undefined)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!providerMode) return
+    let cancelled = false
+    const setup = () => {
+      if (cancelled || !window.google || !googleButtonRef.current) return
+      googleButtonRef.current.replaceChildren()
+      window.google.accounts.id.initialize({ client_id: GOOGLE_WEB_CLIENT_ID, callback: response => void completeGoogle(response), auto_select: false })
+      const width = Math.max(240, Math.min(googleButtonRef.current.clientWidth || 320, 360))
+      window.google.accounts.id.renderButton(googleButtonRef.current, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width })
+    }
+    const existing = document.querySelector<HTMLScriptElement>('script[data-otya-google]')
+    if (existing) {
+      if (window.google) setup()
+      else existing.addEventListener('load', setup, { once: true })
+    } else {
+      const script = document.createElement('script')
+      script.src = 'https://accounts.google.com/gsi/client'
+      script.async = true
+      script.defer = true
+      script.dataset.otyaGoogle = 'true'
+      script.addEventListener('load', setup, { once: true })
+      script.addEventListener('error', () => setError('Google Sign-In could not be loaded. You can still use email.'), { once: true })
+      document.head.appendChild(script)
+    }
+    return () => { cancelled = true }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, terms, privacy, marketing])
+
 
   async function requestEmailLoginOtp(resend = false) {
     if (!email.trim()) return setError('Enter your email address.')
