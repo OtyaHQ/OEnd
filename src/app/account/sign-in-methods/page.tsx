@@ -14,7 +14,7 @@ type User = {
 }
 
 type Identity = { provider: string; provider_username?: string | null }
-type Json = { error?: string; user?: User; identities?: Identity[]; authorization_url?: string }
+type Json = { error?: string; user?: User; identities?: Identity[] }
 type GoogleCredentialResponse = { credential?: string }
 type GoogleApi = { accounts: { id: { initialize(input: { client_id: string; callback: (response: GoogleCredentialResponse) => void; auto_select?: boolean }): void; renderButton(element: HTMLElement, options: Record<string, unknown>): void } } }
 declare global { interface Window { google?: GoogleApi } }
@@ -36,7 +36,6 @@ export default function SignInMethodsPage() {
   const [notice, setNotice] = useState('')
 
   const google = identities.find(identity => identity.provider === 'google')
-  const telegram = identities.find(identity => identity.provider === 'telegram')
 
   useEffect(() => { void loadAccount() }, [])
 
@@ -72,7 +71,7 @@ export default function SignInMethodsPage() {
       script.defer = true
       script.dataset.otyaGoogle = 'true'
       script.addEventListener('load', setup, { once: true })
-      script.addEventListener('error', () => setError('Google could not be loaded. You can still use your other OTYA sign-in methods.'), { once: true })
+      script.addEventListener('error', () => setError('Google could not be loaded. You can still use email.'), { once: true })
       document.head.appendChild(script)
     }
 
@@ -152,15 +151,7 @@ export default function SignInMethodsPage() {
     })
   }
 
-  async function connectTelegram() {
-    await action(async () => {
-      const response = await accountFetch('telegram/start', { method: 'POST' })
-      const data = await response.json().catch(() => ({})) as Json
-      if (!response.ok || !data.authorization_url) throw new Error(data.error || 'Telegram linking is unavailable.')
-      window.location.assign(data.authorization_url)
-      return ''
-    })
-  }
+
 
   if (!user) return <main className="px-4 sm:px-7 lg:px-10 py-8 max-w-[900px]"><p className="text-sm otya-muted">Loading sign-in methods…</p>{error && <Notice error>{error}</Notice>}</main>
 
@@ -168,7 +159,7 @@ export default function SignInMethodsPage() {
     <div className="mb-7">
       <div className="text-[11px] font-black uppercase tracking-[.16em] otya-muted">Otya Space</div>
       <h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-[-.045em]">Sign-in methods</h1>
-      <p className="mt-2 text-sm sm:text-base otya-muted">Telegram, Google and email can all belong to one OTYA ID. Connecting another method does not create another account.</p>
+      <p className="mt-2 text-sm sm:text-base otya-muted">Email and Google connect to one OTYA ID. Telegram is reserved for public announcements, release posts and event notifications.</p>
       <div className="mt-3 text-xs font-mono otya-muted">OTYA ID: {user.otya_id || 'Being assigned'}</div>
     </div>
 
@@ -194,9 +185,7 @@ export default function SignInMethodsPage() {
         {google ? <p className="mt-3 text-sm otya-muted">You can use this Google account to access the same OTYA identity.</p> : <div className="mt-4"><div ref={googleButtonRef} className={busy ? 'pointer-events-none opacity-55' : ''} /></div>}
       </MethodRow>
 
-      <MethodRow title="Telegram" status={telegram ? `Connected${telegram.provider_username ? ` · ${telegram.provider_username}` : ''}` : 'Not connected'}>
-        {telegram ? <p className="mt-3 text-sm otya-muted">Telegram is already attached to this OTYA identity.</p> : <button onClick={() => void connectTelegram()} disabled={busy} className="mt-4 otya-quiet-button rounded-xl px-4 min-h-11 text-sm font-black">Connect Telegram</button>}
-      </MethodRow>
+
     </section>
 
     <p className="mt-5 text-sm otya-muted">For security, OTYA will not automatically merge two existing accounts just because they appear to belong to the same person. Sign in to the account you want to keep, then connect the other method here.</p>
