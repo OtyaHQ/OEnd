@@ -18,7 +18,7 @@ All five canonical and both legacy production databases report `version: product
 | otya-id-db | OID | otya-auth-backups | 2 |
 | o-prod-db | O | otya-core-backups | 3 |
 | opoint-prod-db | Opoint | otyapoint-backups | 4 |
-| omy-play-prod-db | Omy Play | otya-core-backups | 5 |
+| omy-prod-db | Omy | otya-core-backups | 5 |
 | otya-store-db | Legacy Otya Core | otya-core-backups | 6 |
 | otya-auth-db | Legacy Otya Auth | otya-auth-backups | 7 |
 
@@ -42,7 +42,7 @@ This fallback is **source-prepared but not yet live**. It requires:
 3. Obtain an authorized O production deployment so the existing O hourly trigger executes the new dispatcher.
 4. Verify the first scheduled 04:00 UTC run creates all seven new Workflow instances and each writes a new R2 manifest with a matching SHA-256.
 
-The account currently has five Free-plan Worker Cron slots in use: legacy `otya-core` hourly and five-minute triggers, and legacy `otya-next` hourly, daily and weekly triggers. Do not remove any of these until O's corresponding scheduled behavior is deployed and observed. Keep legacy Workers, queues and databases through the rollback window.
+The legacy `otya-core`, `otya-next` and `otya-auth` Workers and their four dedicated queue consumers have been retired after their deployed bundles and queue configuration were archived. The canonical schedules now belong to O, OEnd and OID. Keep both legacy D1 databases in backup coverage until their contents, rollback needs and restore rehearsal have been reconciled.
 
 ## Bookmark-only mode (no D1 API token required)
 
@@ -64,4 +64,4 @@ Do not place D1 tokens in GitHub Actions, Wrangler plaintext variables, or publi
 
 To restore a database while the bookmark remains inside native retention, review its manifest and use the documented `wrangler d1 time-travel restore <database> --bookmark=<bookmark>` procedure. Restore is destructive and overwrites the target database. Never test against production. Rehearse against an isolated disposable database, validate migration ledger and critical application invariants, and record recovery time.
 
-Keep all seven databases in coverage while legacy Workers still exist. Do not delete legacy databases, queues, R2 objects, secrets or Workers until inbound routes, service bindings, scheduled tasks, consumers and webhook-ledger drift are reconciled and a successful restore rehearsal is recorded.
+Keep all seven databases in backup coverage until the two legacy D1 databases have completed reconciliation and a successful isolated restore rehearsal is recorded. Do not remove legacy database resources or their rollback archives solely because the old Workers and queues have been retired.
