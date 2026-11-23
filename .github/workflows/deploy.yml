@@ -695,7 +695,7 @@ jobs:
           workflow_url="$base/workflows/obackup"
           workflow="$(curl --silent --show-error "${auth[@]}" "$workflow_url")"
           if ! printf '%s' "$workflow" | jq -e '.success == true and .result.name == "obackup" and .result.script_name == "obackup" and .result.class_name == "OBackupWorkflow"' >/dev/null; then
-            payload="$(jq -nc '{script_name:"obackup",class_name:"OBackupWorkflow"}')"
+            payload="$(jq -nc '{script_name:"obackup",class_name:"OBackupWorkflow",concurrency:{limit:1}}')"
             curl --fail --silent --show-error -X PUT "${auth[@]}" -H "Content-Type: application/json" --data "$payload" "$workflow_url" >/dev/null
             workflow="$(curl --fail --silent --show-error "${auth[@]}" "$workflow_url")"
           fi
