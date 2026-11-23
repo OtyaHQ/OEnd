@@ -1,6 +1,6 @@
 # Otya ecosystem readiness
 
-Updated 2026-09-11. This is a coverage register, not certification or a claim of complete testing. Source checks, builds, live configuration, and device behavior are different evidence levels. Every area below remains open until its acceptance checks have evidence.
+Base register dated 2026-09-11; current deployment evidence appended 2026-11-23. This is a coverage register, not certification or a claim of complete testing. Source checks, builds, live configuration, and device behavior are different evidence levels. Every area below remains open until its acceptance checks have evidence.
 
 | Area | Evidence / known gap | Acceptance needed |
 | --- | --- | --- |
@@ -10,14 +10,14 @@ Updated 2026-09-11. This is a coverage register, not certification or a claim of
 | Library and search | Local-first code exists | Scan, rescan, missing files, large library, offline search, playlists and history |
 | Transfer and Together | Both flows exist in app | Two-device connection, disconnect/rejoin, cancellation, session end, authorization |
 | Tools, downloads and private media | Existing app areas inventoried | Completion/error alerts, storage denial, low storage, interrupted operations, private-file access |
-| Account and admin | Source/type checks; sign-out error handling repaired; privileged admin session elevation/end now has privacy-safe Core audit producers in source | Google/Telegram/email sign-in, MFA, refresh, revoke, logout, deletion, cross-subdomain cookies; deploy and verify audit writes |
+| Account and admin | OID verified-email/passwordless email, Google sign-in and authenticator/recovery MFA deployed; Telegram account-auth routes retired and smoke-checked as HTTP 410 | Physical-device MFA, session refresh/revoke, logout, deletion, cross-subdomain cookies and authenticated audit-write verification |
 | Preferences and activity | Loading/error states corrected; preferences disabled before load | Slow network, failed load, save, re-open, simultaneous sessions |
-| Recovery | App/Drive recovery path exists; D1 Time Travel readiness workflow and operator recovery runbook now exist in source | Deploy current server; verify daily readiness against live D1; rehearse a controlled non-production restore; backup/restore/delete with real consent |
+| Recovery | OBackup captures eight D1 Time Travel bookmarks to private R2; manifests are read-back/SHA-256 verified but are not SQL archives and are not restore-certified | Verify first scheduled daily dispatch; retain seven-day Time Travel coverage; complete isolated restore rehearsal and durable SQL archive decision |
 | Notifications | Release/current-session notices exist; durable notification-event + per-user read-receipt schema/API now exists in source; FCM delivery evidence added to queue consumer | Apply Core migration, verify real account/global inbox behavior, signed email webhook delivery, push foreground/background/terminated, taps and media controls |
-| Next and support | Core owns Telegram transport; private chat and linked-discussion Next routing plus loop guards exist in source | Deploy current Core/Next, verify bot private reply, channel publishing, linked discussion reply, response latency/fallback, approved actions, confirmed human handoff |
+| Next and support | OEnd owns Telegram bot/webhook secrets for outbound announcements, posts, product/release updates and event notices; no Telegram identity or OTP flows | Verify public channel publishing and notification delivery; ensure account, identity, sign-in and OTP paths remain disabled |
 | Cloudflare | Explicit deploy authority and service bindings exist; Core migration integrity gate and read-only operations-readiness workflow added | Deploy current validated source, verify migration ledger/Time Travel, inspect live errors and scheduled readiness result |
 | Resend | Recent delivery evidence exists; webhook enabled and redirect removed | Verify a real signed webhook event reaches storage |
-| Firebase and Telegram | FCM/Telegram bindings inspected; server source now records FCM queue delivery outcomes | Device token lifecycle, invalid tokens, real FCM delivery, Telegram webhook/private/discussion end-to-end verification |
+| Firebase and Telegram | FCM delivery outcomes are recorded by the backend; Telegram remains an OEnd-owned outbound communications transport | Device token lifecycle, invalid-token cleanup, real FCM delivery, and live Telegram announcement/event publication verification |
 | Releases and updates | Release workflow and guarded Telegram announcement path exist; no new public app release asserted here | CI build, signatures, APK install/upgrade, R2 integrity, release metadata, rollback |
 | Performance | No current device measurements | Startup, frame timing, memory, battery, network usage, large-library workloads |
 | Security and privacy | Targeted boundaries, secret ownership, migration destructive-SQL guard and first security-event producers exist | Session isolation, authorization boundaries, rate limits, vault, restore, retention/account deletion, broader Auth security-event coverage |
@@ -49,6 +49,41 @@ Fixed account notification visibility: device-only records are excluded from lis
 Shared auth verification now supplies an eight-second abort signal and rejects malformed success responses. Oversized notification, security and operational JSON remains parseable within the storage limit instead of being cut mid-document. Runtime worker logging has the same behavior.
 
 Remaining release acceptance evidence: deployed commit and production migrations; authenticated account/admin flows; Firebase delivery during playback/background use; Resend delivery and Telegram rendering; Android download/update installation; recovery drill and sustained-load measurements. This pass does not certify every feature or replace those live checks.
+
+
+## Verified production update — 2026-11-23
+
+This section supersedes the 18 November deployment snapshot where the two differ. It records observed production evidence, not a blanket certification of every product feature.
+
+### Production runtime and identity
+
+- The production release workflow deployed and verified the six canonical Cloudflare Workers: `o`, `obackup`, `oend`, `oid`, `omy` and `opoint`. The follow-up release also passed the live smoke suite after adding an explicit Telegram-auth retirement check.
+- The former `omy-play` Worker is deleted. The canonical runtime is `omy`; this is a rename, not a rollback. The `Omy_Play` repository remains the media product source repository.
+- OID no longer has Telegram Login secrets, Telegram Mini App token bindings, the Telegram Login username or redirect variables. The public retired Telegram-auth endpoint returned HTTP 410 in the production smoke workflow. OEnd retains its Telegram bot token and webhook secret for outbound announcements, posts, product/release updates and event notices only.
+- The O app owner-device enrollment change is merged to `main`: verified email OTP must be followed by TOTP or a single-use recovery code before the device-bound owner grant. Flutter analysis, all 19 tests, Android debug build and APK-output verification passed. This is not a signed production APK publication.
+- OHub and Opoint documentation now state that Telegram is outbound communications only and cannot be used for account linking, identity, sign-in, recovery or OTP delivery.
+
+### Cloudflare edge and service posture
+
+- `otya.site` has the managed Cloudflare Free Ruleset plus a custom WAF baseline: verified bots are skipped from the managed/rate-limit phases, medium threat-score requests are challenged, and high threat-score requests are blocked.
+- `otya.site` has one Free-plan edge rate-limit rule for identity, owner/admin and AI chat paths (20 requests per 10 seconds per source IP/colo). Public content, Opoint business-operation routes and Omy download routes are outside this rule.
+- `petersmartlink.com` retains its existing custom WAF and edge rate-limit rules as a compatibility domain. Do not remove that zone until app versions, OAuth callbacks, email paths, downloads and existing sessions are proven migrated.
+- Opoint provider/payment execution and Opoint AI remain disabled. O's AI Search remains paused pending provider review.
+
+### Backups and remaining recovery gate
+
+- OBackup has eight D1 bindings covering five current product databases and three legacy databases, with three private R2 destinations. The first manual eight-instance run completed and every bookmark manifest passed R2 read-after-write and SHA-256 verification.
+- The current backup mode stores Cloudflare D1 Time Travel bookmark metadata, not SQL dumps. The account is on Workers Free with seven-day native Time Travel retention. Every current manifest is explicitly `restoreCertified: false`.
+- The O Worker has one hourly Cron (`0 * * * *`) and a verified `OBACKUP_WORKFLOW` binding to the private `obackup` Workflow. The dispatcher is configured to create eight deterministic instances at 04:00 UTC. The first scheduled run on 24 November 2026 must be checked for all eight instance IDs and successful completion; configuration is not proof of a successful scheduled run.
+- A separate SQL-export workflow has no configured `OTYA_D1_BACKUP_API_TOKEN` and has failed its credential gate before export. Cloudflare's D1 export API requires account-wide D1 Write permission; no such token has been created. Do not move this broad credential into GitHub or provision it without an explicit owner risk decision. A disposable restore rehearsal and portable SQL archive are still outstanding.
+
+### Current release acceptance gaps
+
+- Physical-device testing and performance measurements remain open: startup, frame timing, memory, battery, local-library scale, offline behavior, playback interruptions and background operation.
+- Omy's Android toolchain refresh is not merged; the isolated Gradle 9.9.2 update failed against the pinned Flutter 3.32.8 toolchain. Do not merge a wrapper-only upgrade.
+- No signed production APK or store publication is asserted by this update. Debug APK CI is not release signing or install/upgrade evidence.
+- Resend real signed webhook delivery, Telegram public-channel end-to-end publication, FCM delivery across foreground/background/terminated states, and Opoint provider sandbox/production readiness remain separate acceptance items.
+- Do not delete legacy D1 databases or their backups until row-level reconciliation, retention review and an isolated restore rehearsal are recorded. Do not merge or delete large feature branches solely to reduce branch count; preserve unique implementation work and reconcile it into `main` through reviewed PRs.
 
 ## Ecosystem execution snapshot — 2026-11-18
 
