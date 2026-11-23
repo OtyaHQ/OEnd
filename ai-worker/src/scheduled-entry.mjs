@@ -268,7 +268,8 @@ export default {
       try {
         await run()
       } catch(error) {
-        console.error('[O scheduled] Task failed:',name,error instanceof Error?error.name:'UnknownError')
+        const reason=error instanceof Error?crashEmailDetail(error.message,180):'UnknownError'
+        console.error('[O scheduled] Task failed:',name,reason)
       }
     })))
   }
