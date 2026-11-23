@@ -1,6 +1,6 @@
 # Otya ID — Cloudflare Worker
 
-Shared identity and account-security service for **Otya ID**. It powers registration, login, Google sign-in, email verification, password recovery, optional phone verification, linked identities, JWT issuance, consent and account security.
+Shared identity and account-security service for **OID**. It powers registration, email/password and passwordless email-code sign-in, Google sign-in, email verification, password recovery, authenticator-based two-step verification, sessions, consent and account controls. Telegram is not an identity, account-linking, phone-verification or OTP provider.
 
 ## Architecture
 
