@@ -16,7 +16,7 @@ function json(data: unknown, status = 200): Response {
  * longer an authentication or OTP provider. Keep a deterministic tombstone so
  * older clients fail closed instead of falling back to Telegram.
  */
-export async function handlePhoneVerification(request: Request): Promise<Response | null> {
+export async function handlePhoneVerification(request: Request, _env?: PhoneVerificationEnv): Promise<Response | null> {
   const url = new URL(request.url)
   if (url.pathname !== '/auth/phone/request' && url.pathname !== '/auth/phone/verify') return null
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
