@@ -21,7 +21,7 @@ on:
           - o
           - oend
           - opoint
-          - omy-play
+          - omy
           - d1-backup
           - all
       confirm:
@@ -111,15 +111,15 @@ jobs:
 
   authorize-deploy:
     name: Authorize explicit production deploy
-    if: (github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
+    if: (github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
     needs: validate
     runs-on: ubuntu-latest
     steps:
       - name: Verify production authority
         shell: bash
         env:
-          COMPONENT: ${{ github.event_name == 'workflow_dispatch' && inputs.component || (contains(github.event.head_commit.message, '[DEPLOY-ALL]') && 'all' || contains(github.event.head_commit.message, '[DEPLOY-O]') && 'o' || 'validate-only') }}
-          CONFIRM: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm || ((contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-O]')) && 'DEPLOY' || '') }}
+          COMPONENT: ${{ github.event_name == 'workflow_dispatch' && inputs.component || (contains(github.event.head_commit.message, '[DEPLOY-ALL]') && 'all' || contains(github.event.head_commit.message, '[DEPLOY-OMY]') && 'omy' || contains(github.event.head_commit.message, '[DEPLOY-O]') && 'o' || 'validate-only') }}
+          CONFIRM: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm || ((contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')) && 'DEPLOY' || '') }}
           TARGET_REF: ${{ github.ref }}
         run: |
           set -euo pipefail
@@ -132,14 +132,14 @@ jobs:
             exit 1
           }
           case "$COMPONENT" in
-            oid|o|oend|opoint|omy-play|d1-backup|all) ;;
+            oid|o|oend|opoint|omy|d1-backup|all) ;;
             *) echo "ERROR: unsupported production component $COMPONENT"; exit 1 ;;
           esac
           echo "Production deploy authorized for component: $COMPONENT"
 
   plan-deploy:
     name: Plan explicitly authorized Otya runtime deploy
-    if: (github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
+    if: (github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
     needs: [validate, authorize-deploy]
     runs-on: ubuntu-latest
     outputs:
@@ -155,7 +155,7 @@ jobs:
         id: plan
         shell: bash
         env:
-          COMPONENT: ${{ github.event_name == 'workflow_dispatch' && inputs.component || (contains(github.event.head_commit.message, '[DEPLOY-ALL]') && 'all' || contains(github.event.head_commit.message, '[DEPLOY-O]') && 'o' || 'validate-only') }}
+          COMPONENT: ${{ github.event_name == 'workflow_dispatch' && inputs.component || (contains(github.event.head_commit.message, '[DEPLOY-ALL]') && 'all' || contains(github.event.head_commit.message, '[DEPLOY-OMY]') && 'omy' || contains(github.event.head_commit.message, '[DEPLOY-O]') && 'o' || 'validate-only') }}
         run: |
           set -euo pipefail
           oid=false
@@ -171,7 +171,7 @@ jobs:
             o) o=true; any_runtime=true ;;
             oend) oid=true; o=true; oend=true; any_runtime=true ;;
             opoint) oid=true; o=true; oend=true; opoint=true; any_runtime=true ;;
-            omy-play) oid=true; o=true; oend=true; omy_play=true; any_runtime=true ;;
+            omy) o=true; oend=true; omy_play=true; d1_backup=true; any_runtime=true ;;
             all)
               oid=true
               o=true
@@ -297,8 +297,8 @@ jobs:
 
   deploy-o:
     name: Deploy O
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && needs.plan-deploy.outputs.o == 'true' }}
-    needs: [validate, authorize-deploy, plan-deploy, deploy-oid]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-d1-backup.result == 'success' || needs.deploy-d1-backup.result == 'skipped') && needs.plan-deploy.outputs.o == 'true' }}
+    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-d1-backup]
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -307,7 +307,7 @@ jobs:
         with: { node-version: '22.23.4', package-manager-cache: false }
       - working-directory: ai-worker
         run: npm ci --ignore-scripts
-      - name: Bootstrap O with temporary OEnd compatibility binding
+      - name: Deploy O with the canonical OEnd and D1 recovery bindings
         working-directory: ai-worker
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -315,10 +315,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
-          sed 's/service = "oend"/service = "otya-core"/' wrangler.toml > wrangler.bootstrap.toml
-          grep -q 'service = "otya-core"' wrangler.bootstrap.toml
-          # Create the Worker before attempting any secret API operation.
-          npx wrangler deploy --config wrangler.bootstrap.toml
+          npx wrangler deploy --config wrangler.toml
 
       - name: Configure O production secrets after bootstrap
         working-directory: ai-worker
@@ -341,8 +338,8 @@ jobs:
 
   deploy-oend:
     name: Deploy OEnd
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-o.result == 'success' || needs.deploy-o.result == 'skipped') && needs.plan-deploy.outputs.oend == 'true' }}
-    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-o.result == 'success' || needs.deploy-o.result == 'skipped') && (needs.deploy-omy-play.result == 'success' || needs.deploy-omy-play.result == 'skipped') && needs.plan-deploy.outputs.oend == 'true' }}
+    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -386,6 +383,7 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          OMY_ENABLED: ${{ needs.plan-deploy.outputs.omy_play }}
         run: |
           set -euo pipefail
           base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
@@ -398,7 +396,7 @@ jobs:
           assert_service AUTH oid
           assert_service AI_SUPPORT o
           assert_service OPOINT_API opoint
-          assert_service OMY_PLAY_API omy-play
+          assert_service OMY_API omy
           printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "RESEND_WEBHOOK_SERVICE_TOKEN" and .type == "secrets_store_secret" and .secret_name == "RESEND_WEBHOOK_SERVICE_TOKEN")' >/dev/null
           # A Worker workflow binding does not replace the account-level Workflow resource.
           # Create it idempotently after the deployed entrypoint class is available.
@@ -447,6 +445,18 @@ jobs:
             consumers="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$consumer_url")"
           fi
           printf '%s' "$consumers" | jq -e '.success == true and any(.result[]; .type == "worker" and .script == "oend" and .dead_letter_queue == "oend-push-dlq" and .settings.batch_size == 1 and .settings.max_retries == 3)' >/dev/null
+          # When Omy is part of this release, switch the stable compatibility route
+          # only after both Omy and OEnd have deployed and their private bindings verify.
+          if [[ "$OMY_ENABLED" == "true" ]]; then
+            zone_id="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=otya.site" | jq -er '.result[0].id')"
+            routes_url="https://api.cloudflare.com/client/v4/zones/$zone_id/workers/routes"
+            routes="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$routes_url")"
+            route_id="$(printf '%s' "$routes" | jq -er '[.result[] | select(.pattern == "api.otya.site/omy-play*")] | if length == 1 then .[0].id else error("Expected exactly one Omy Play API compatibility route") end')"
+            route_payload="$(jq -nc '{pattern:"api.otya.site/omy-play*",script:"omy"}')"
+            curl --fail --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$route_payload" "$routes_url/$route_id" >/dev/null
+            routes="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$routes_url")"
+            printf '%s' "$routes" | jq -e 'any(.result[]; .pattern == "api.otya.site/omy-play*" and .script == "omy")' >/dev/null
+          fi
           echo "All six canonical hosts route to OEnd; OID, O, Opoint and Omy Play bindings are canonical."
 
   deploy-o-final:
@@ -577,9 +587,9 @@ jobs:
           echo "Opoint is bound to OID and its existing operations database."
 
   deploy-omy-play:
-    name: Deploy Omy Play
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && needs.plan-deploy.outputs.omy_play == 'true' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-oend.result == 'success' || needs.deploy-oend.result == 'skipped') }}
-    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-oend]
+    name: Deploy Omy
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && needs.plan-deploy.outputs.omy_play == 'true' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') }}
+    needs: [validate, authorize-deploy, plan-deploy, deploy-oid]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -595,7 +605,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: '22.23.4', package-manager-cache: false }
 
-      - name: Deploy Omy Play production API
+      - name: Deploy Omy production API
         working-directory: Omy_Play
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -612,16 +622,19 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
-          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/omy-play"
+          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/omy"
           settings="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/settings")"
-          secrets="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/secrets")"
+          subdomain="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/subdomain")"
           printf '%s' "$settings" | jq -e '
             .success == true and
+            .result.workers_dev == false and
             any(.result.bindings[]; .name == "OID" and .type == "service" and .service == "oid") and
-            any(.result.bindings[]; .name == "DB" and .type == "d1") and
-            any(.result.bindings[]; .name == "ASSETS" and .type == "r2_bucket")
+            any(.result.bindings[]; .name == "DB" and .type == "d1" and .database_id == "d12834f7-eb22-4e25-99b7-c7c6ef03b342") and
+            any(.result.bindings[]; .name == "ASSETS" and .type == "r2_bucket" and .bucket_name == "omy-prod-assets") and
+            any(.result.bindings[]; .name == "FCM_TOKEN_ENCRYPTION_KEY" and .type == "secrets_store_secret" and .store_id == "a1df6b906c6e4c1da6e7687330ea0f9c" and .secret_name == "OMY_FCM_TOKEN_ENCRYPTION_KEY")
           ' >/dev/null
-          printf '%s' "$secrets" | jq -e '.success == true and any(.result[]; .name == "FCM_TOKEN_ENCRYPTION_KEY")' >/dev/null
+          printf '%s' "$subdomain" | jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' >/dev/null
+
 
   deploy-d1-backup:
     name: Deploy private D1 recovery Worker
@@ -671,7 +684,8 @@ jobs:
           assert_d1_binding OID_DB 0501d1c1-7f7f-4760-9486-b594bae6436f
           assert_d1_binding O_DB 92d2af72-bb6e-401c-8240-61a0a224ee64
           assert_d1_binding OPOINT_DB 06ded416-1ae9-4f28-b50a-d408317ad60c
-          assert_d1_binding OMY_PLAY_DB 1863a908-b89e-4787-8789-cd4a22d45417
+          assert_d1_binding OMY_DB d12834f7-eb22-4e25-99b7-c7c6ef03b342
+          assert_d1_binding LEGACY_OMY_DB 1863a908-b89e-4787-8789-cd4a22d45417
           assert_d1_binding LEGACY_CORE_DB ab157fc6-2cbb-4d46-9789-2e4392e16aea
           assert_d1_binding LEGACY_AUTH_DB b05595f6-260a-4720-acca-4f8b13f5c43e
           assert_r2_binding CORE_BACKUPS otya-core-backups
@@ -692,7 +706,7 @@ jobs:
             workflow="$(curl --fail --silent --show-error "${auth[@]}" "$workflow_url")"
           fi
           printf '%s' "$workflow" | jq -e '.success == true and .result.name == "otya-d1-backup" and .result.script_name == "otya-d1-backup" and .result.class_name == "OtyaD1BackupWorkflow" and ((.result.schedules // []) | length) == 0' >/dev/null
-          echo "Private D1 recovery Worker deployed, all seven D1 and three R2 bindings verified, Workflow registered without schedules or public ingress."
+          echo "Private D1 recovery Worker deployed, all eight D1 and three R2 bindings verified, Workflow registered without schedules or public ingress."
 
   verify-production:
     name: Verify live Otya platform after deploy

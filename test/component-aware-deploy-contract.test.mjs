@@ -30,7 +30,7 @@ test('production authorization is explicit, main-branch-only and exact-token gat
   assert.match(authorization, /github\.ref == 'refs\/heads\/main'/)
   assert.match(authorization, /test "\$TARGET_REF" = 'refs\/heads\/main'/)
   assert.match(authorization, /test "\$CONFIRM" = 'DEPLOY'/)
-  assert.match(authorization, /oid\|o\|oend\|opoint\|omy-play\|d1-backup\|all/)
+  assert.match(authorization, /oid\|o\|oend\|opoint\|omy\|d1-backup\|all/)
 })
 test('runtime component selection is explicit and dependency-aware', () => {
   const plan = jobBlock('plan-deploy')
@@ -41,6 +41,7 @@ test('runtime component selection is explicit and dependency-aware', () => {
   assert.match(plan, /case "\$COMPONENT" in/)
   assert.match(plan, /all\)[\s\S]*oid=true[\s\S]*o=true[\s\S]*oend=true[\s\S]*opoint=true[\s\S]*omy_play=true/)
   assert.ok(plan.includes('d1-backup) d1_backup=true'))
+  assert.match(plan, /omy\) o=true; oend=true; omy_play=true; d1_backup=true; any_runtime=true/)
   assert.ok(plan.includes('d1_backup=true'))
   assert.match(plan, /any_runtime=false/)
   assert.match(plan, /any_runtime=true/)
@@ -61,7 +62,7 @@ test('the D1 recovery Worker deploy is production-gated, private and unscheduled
   assert.ok(backup.includes("workers/scripts/otya-d1-backup/subdomain"))
   assert.ok(backup.includes("workflows/otya-d1-backup"))
   assert.ok(backup.includes("((.result.schedules // []) | length) == 0"))
-  for (const id of ['8639040c-2365-45ea-9e49-8f6228116471','0501d1c1-7f7f-4760-9486-b594bae6436f','92d2af72-bb6e-401c-8240-61a0a224ee64','06ded416-1ae9-4f28-b50a-d408317ad60c','1863a908-b89e-4787-8789-cd4a22d45417','ab157fc6-2cbb-4d46-9789-2e4392e16aea','b05595f6-260a-4720-acca-4f8b13f5c43e']) {
+  for (const id of ['8639040c-2365-45ea-9e49-8f6228116471','0501d1c1-7f7f-4760-9486-b594bae6436f','92d2af72-bb6e-401c-8240-61a0a224ee64','06ded416-1ae9-4f28-b50a-d408317ad60c','d12834f7-eb22-4e25-99b7-c7c6ef03b342','1863a908-b89e-4787-8789-cd4a22d45417','ab157fc6-2cbb-4d46-9789-2e4392e16aea','b05595f6-260a-4720-acca-4f8b13f5c43e']) {
     assert.ok(backup.includes(id), 'must verify D1 binding ' + id)
   }
   for (const bucket of ['otya-core-backups','otya-auth-backups','otyapoint-backups']) {
@@ -73,18 +74,24 @@ test('the D1 recovery Worker deploy is production-gated, private and unscheduled
 test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O binds canonically', () => {
   const oid=jobBlock('deploy-oid'), o=jobBlock('deploy-o'), oend=jobBlock('deploy-oend'), finalO=jobBlock('deploy-o-final')
   assert.match(oid, /needs: \[validate, authorize-deploy, plan-deploy\]/)
-  assert.match(o, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid\]/)
-  assert.match(o, /service = "otya-core"/)
-  assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o\]/)
+  assert.ok(o.includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-d1-backup]'))
+  assert.ok(o.includes('wrangler deploy --config wrangler.toml'))
+  assert.doesNotMatch(o, /service = "otya-core"/)
+  assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play\]/)
   assert.match(finalO, /needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(finalO, /service = "oend"/)
   assert.ok(finalO.includes("workers/scripts/o/subdomain"))
   assert.ok(finalO.includes(".result.enabled == false"))
   assert.ok(finalO.includes(".result.previews_enabled == false"))
 })
-test('Opoint and Omy Play deploy only after OID and OEnd', () => {
-  assert.match(jobBlock('deploy-opoint'), /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-oend\]/)
+test('Omy deploys before OEnd switches the private binding and compatibility route', () => {
+  assert.ok(jobBlock('deploy-opoint').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-oend]'))
   assert.ok(jobBlock('deploy-omy-play').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
+  assert.ok(jobBlock('deploy-omy-play').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
+  assert.ok(jobBlock('deploy-oend').includes('deploy-omy-play'))
+  assert.ok(jobBlock('deploy-oend').includes('OMY_ENABLED'))
+  assert.ok(workflow.indexOf('route_payload="$(jq -nc \'{pattern:"api.otya.site/omy-play*",script:"omy"}\')') > workflow.indexOf('deploy-oend:'), 'compatibility route must move only after Omy and OEnd have deployed')
+  assert.ok(workflow.indexOf('route_payload="$(jq -nc \'{pattern:"api.otya.site/omy-play*",script:"omy"}\')') > workflow.indexOf('dead_letter_queue == "oend-push-dlq"'), 'compatibility route must move after OEnd cron, Turnstile and queue checks')
 })
 test('live verification remains behind selected deployment jobs and authorization', () => {
   const verify=jobBlock('verify-production')

@@ -137,7 +137,7 @@ crons = ["*/5 * * * *", "0 * * * *"]
 binding = "OPOINT_API"
 service = "opoint"
 [[services]]
-binding = "OMY_PLAY_API"
-service = "omy-play"
+binding = "OMY_API"
+service = "omy"
 # Staged cron migration: O now owns the legacy otya-next hourly, daily and weekly owner tasks.
 # Coordinated canonical rollout: OID, O, OEnd, OtyaPoint and Omy Play deployment checkpoint.

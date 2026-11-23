@@ -45,10 +45,10 @@ export async function GET(
     if (!ALLOWED_PATHS.has(upstreamPath)) return json({ error: 'not_found' }, 404)
 
     const { env } = await getCloudflareContext({ async: true })
-    const binding = (env as Record<string, unknown>).OMY_PLAY_API as ServiceBinding | undefined
-    if (!binding?.fetch) return json({ error: 'omy_play_unavailable' }, 503)
+    const binding = (env as Record<string, unknown>).OMY_API as ServiceBinding | undefined
+    if (!binding?.fetch) return json({ error: 'omy_unavailable' }, 503)
 
-    const target = new URL('/' + upstreamPath + url.search, 'https://omy-play-service')
+    const target = new URL('/' + upstreamPath + url.search, 'https://omy-service')
     const upstream = await binding.fetch(new Request(target, {
       method: 'GET',
       headers: { Accept: request.headers.get('accept') ?? '*/*' },
@@ -65,7 +65,7 @@ export async function GET(
     headers.set('Cache-Control', upstream.headers.get('cache-control') ?? 'private, no-store')
     return new NextResponse(upstream.body, { status: upstream.status, headers })
   } catch (error) {
-    console.error('[omy-play-gateway]', (error as Error)?.message)
-    return json({ error: 'omy_play_unavailable' }, 503)
+    console.error('[omy-gateway]', (error as Error)?.message)
+    return json({ error: 'omy_unavailable' }, 503)
   }
 }

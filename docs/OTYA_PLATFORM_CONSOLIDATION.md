@@ -22,9 +22,9 @@ External API clients use one host and three stable route groups:
 |---|---|---|
 | `/v1/auth/*` | OID service binding | OID's route-specific login, OTP or bearer rules |
 | `/v1/opoint/*` | Private Opoint Worker, mapped to its `/v1/*` API | OID bearer token; Opoint resolves company, role, branch and work-area from D1 |
-| `/v1/omy-play/*` | Private Omy Play Worker | OID bearer token for account data; public health/latest metadata follows product policy |
+| `/v1/omy-play/*` | Private Omy Worker (product: Omy Play) | OID bearer token for account data; public health/latest metadata follows product policy |
 
-OEnd dispatches these routes internally through the `AUTH`, `OPOINT_API` and `OMY_PLAY_API` service bindings. It strips browser cookies before forwarding; the public versioned gateway uses explicit Bearer authorization, allows CORS only from `otya.site` and `space.otya.site`, rejects unknown `/v1` groups, sets no-store responses, and never exposes a Worker-specific hostname. The product Workers remain `workers.dev = false` and have no public custom domain.
+OEnd dispatches these routes internally through the `AUTH`, `OPOINT_API` and `OMY_API` service bindings. The Omy Play product backend runs on the private Worker `omy`; the public `/v1/omy-play/*` contract and mobile-facing `/omy-play` aliases remain unchanged. It strips browser cookies before forwarding; the public versioned gateway uses explicit Bearer authorization, allows CORS only from `otya.site` and `space.otya.site`, rejects unknown `/v1` groups, sets no-store responses, and never exposes a Worker-specific hostname. The product Workers `opoint` and `omy` remain `workers.dev = false` and have no public custom domain.
 
 Browser applications continue to use the same-origin OEnd `/api/*` backend-for-frontend. This is intentional: browser sessions use HttpOnly cookies and CSRF/origin protections, while mobile and external clients use explicit bearer credentials. The two modes share one public API gateway and one identity authority without sending session cookies to product Workers.
 
@@ -38,11 +38,11 @@ No public route should call a product Worker by a `workers.dev` URL or a second 
 
 - **One identity:** OID owns sign-in, OTP, provider identity and token verification. Product D1 stores business membership and permissions, never a second independent login identity.
 - **One gateway:** OEnd owns hostname routing, versioned API routing, browser BFF, security headers, correlation IDs and public health.
-- **Private products:** Opoint, Omy Play and O stay behind service bindings; no direct public Worker origins.
+- **Private products:** Opoint, Omy and O stay behind service bindings; no direct public Worker origins.
 - **Event-driven work:** Queues handle retryable jobs; dead-letter queues hold exhausted work; Workflows coordinate multi-step releases; D1 is the business transaction source of truth.
 - **Dynamic configuration:** feature flags and product settings are stored in the owning D1/KV/Worker configuration with audited, validated changes. Secrets stay in Cloudflare Secrets Store or Worker secrets, never in public config.
 - **Operations:** Analytics Engine captures bounded request metrics; Worker observability and alert workflows detect incidents; public Status exposes only safe component state.
-- **Recovery:** daily D1 exports are intended for the five production databases and are stored in private R2 buckets with checksum read-back. The dedicated GitHub backup token needs replacement before real exports and a restore drill can be certified.
+- **Recovery:** daily D1 Time Travel bookmarks for seven databases are stored as private R2 manifests with checksum read-back. The manifests are not SQL dumps and do not certify restore. A disposable restore rehearsal and longer-term SQL archive path remain open.
 
 ## Deferred decisions
 

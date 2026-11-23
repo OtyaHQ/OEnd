@@ -21,7 +21,7 @@ test('production workflow defaults to validation-only and requires exact DEPLOY 
 })
 test('only canonical production component names may be selected', () => {
   const authorize = jobBlock('authorize-deploy')
-  assert.match(authorize, /oid\|o\|oend\|opoint\|omy-play\|d1-backup\|all/)
+  assert.match(authorize, /oid\|o\|oend\|opoint\|omy\|d1-backup\|all/)
   const plan = jobBlock('plan-deploy')
   for (const name of ['oid','o','oend','opoint','omy_play','d1_backup']) {
     assert.match(plan, new RegExp('^\\s*' + name + '=false$', 'm'))
@@ -50,11 +50,12 @@ test('the D1 recovery Worker is protected by production approval and stays priva
 })
 
 test('dependent products cannot deploy before their shared services', () => {
-  assert.match(jobBlock('deploy-o'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-oid\]/)
-  assert.match(jobBlock('deploy-oend'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o\]/)
+  assert.ok(jobBlock('deploy-o').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-d1-backup]'))
+  assert.match(jobBlock('deploy-oend'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play\]/)
   assert.match(jobBlock('deploy-o-final'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(jobBlock('deploy-opoint'),/deploy-oid, deploy-oend/)
-  assert.match(jobBlock('deploy-omy-play'),/deploy-oid, deploy-oend/)
+  assert.ok(jobBlock('deploy-omy-play').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
+  assert.match(jobBlock('deploy-oend'),/deploy-omy-play/)
 })
 
 
@@ -71,7 +72,7 @@ test('production cutover verifies canonical Worker bindings and host ownership',
   assert.match(oend, /assert_service AUTH oid/)
   assert.match(oend, /assert_service AI_SUPPORT o/)
   assert.match(oend, /assert_service OPOINT_API opoint/)
-  assert.match(oend, /assert_service OMY_PLAY_API omy-play/)
+  assert.match(oend, /assert_service OMY_API omy/)
   assert.match(oend, /workers\/domains/)
   for (const host of ['otya.site','www.otya.site','docs.otya.site','status.otya.site','space.otya.site','api.otya.site']) {
     assert.ok(oend.includes(host), 'must verify ' + host)

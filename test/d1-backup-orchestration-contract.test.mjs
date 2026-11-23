@@ -8,7 +8,7 @@ const exporter = read("scripts/export-core-auth-d1.mjs");
 
 test("the daily D1 workflow covers every production data owner", () => {
   assert.ok(workflow.includes("cron: '15 4 * * *'"));
-  for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "omy-play-prod-db"]) {
+  for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "omy-prod-db"]) {
     assert.ok(exporter.includes(name) || workflow.includes(name), "backup target missing: " + name);
   }
   assert.ok(workflow.includes('name: "opoint-prod-db"'));

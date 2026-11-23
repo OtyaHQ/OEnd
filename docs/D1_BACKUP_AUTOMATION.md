@@ -8,7 +8,7 @@ Otya uses two recovery layers because D1 Time Travel and an exported SQL archive
 2. **R2 bookmark manifests** are small, private metadata records containing a verified D1 bookmark and an expiry estimate. They locate a restore point and retain evidence outside the database. They are not SQL data copies and do not extend Cloudflare's Time Travel retention.
 3. **Full SQL exports into private R2** provide portable, longer-term archives. The D1 export REST API requires account-scoped D1 Write permission because it locks the database during export. Cloudflare does not allow this permission to be restricted to individual D1 database IDs.
 
-All five canonical and both legacy production databases report `version: production`; a read-only bookmark request was successfully verified for all seven. The account is on Workers Free, so native restore points remain available for up to 7 days.
+All five pre-rename canonical databases and both older legacy databases had a read-only Time Travel bookmark verified (including the former `omy-play-prod-db`). The replacement `omy-prod-db` was created afterwards from the same 13-table schema and six application rows; its first bookmark is pending the new backup Worker deployment. The account is on Workers Free, so native restore points remain available for up to 7 days.
 
 ## Database-to-bucket mapping and daily sequence
 
@@ -18,15 +18,16 @@ All five canonical and both legacy production databases report `version: product
 | otya-id-db | OID | otya-auth-backups | 2 |
 | o-prod-db | O | otya-core-backups | 3 |
 | opoint-prod-db | Opoint | otyapoint-backups | 4 |
-| omy-play-prod-db | Omy Play | otya-core-backups | 5 |
+| omy-prod-db | Omy | otya-core-backups | 5 |
 | otya-store-db | Legacy Otya Core | otya-core-backups | 6 |
 | otya-auth-db | Legacy Otya Auth | otya-auth-backups | 7 |
+| omy-play-prod-db | Legacy Omy Play (rollback) | otya-core-backups | 8 |
 
-The private Worker `otya-d1-backup` is deployed with seven native D1 bindings and three private R2 bindings. It has no route, no workers.dev address and no preview hostname. Its Workflow has a concurrency limit of one.
+The private Worker `otya-d1-backup` is configured with eight native D1 bindings and three private R2 bindings, including both the new Omy database and the old Omy rollback database. It has no route, no workers.dev address and no preview hostname. Its Workflow has a concurrency limit of one.
 
 ## Manual recovery validation — 23 November 2026
 
-All seven databases have completed one manual Workflow bookmark capture. Each instance completed one bookmark step and each R2 object was retrieved independently; the SHA-256 digest of the retrieved object exactly matched the digest returned by the Workflow. The first initial test failed before any step because the REST API supplied JSON-text params; the resolver fix was merged as OEnd PR #356. The original failed zero-step instance is retained for audit.
+Seven pre-existing databases have completed one manual Workflow bookmark capture. The replacement `omy-prod-db` still needs its initial bookmark after the new backup Worker is deployed. Each instance completed one bookmark step and each R2 object was retrieved independently; the SHA-256 digest of the retrieved object exactly matched the digest returned by the Workflow. The first initial test failed before any step because the REST API supplied JSON-text params; the resolver fix was merged as OEnd PR #356. The original failed zero-step instance is retained for audit.
 
 All manifests remain `restoreCertified: false`. This does not certify a database restore; an isolated restore rehearsal is still required.
 
@@ -34,7 +35,7 @@ All manifests remain `restoreCertified: false`. This does not certify a database
 
 Cloudflare rejected attempts to attach recurring Workflow-owned cron schedules with HTTP 403 `workflows.api.error.workflow.cron_requires_paid_plan`. No Workflow schedules are active.
 
-The Free-plan design uses the existing O hourly Cron Trigger instead. At 04:00 UTC, O will call the private Workflow binding's `createBatch` API with seven deterministic daily instance IDs and database names. The backup Workflow concurrency limit of one queues the seven captures sequentially. The dispatcher consumes no additional Cron Trigger slot; it uses O's existing single hourly trigger.
+The Free-plan design uses the existing O hourly Cron Trigger instead. At 04:00 UTC, O will call the private Workflow binding's `createBatch` API with eight deterministic daily instance IDs and database names. The backup Workflow concurrency limit of one queues the seven captures sequentially. The dispatcher consumes no additional Cron Trigger slot; it uses O's existing single hourly trigger.
 
 This fallback is **source-prepared but not yet live**. It requires:
 1. Merge the O dispatcher source/configuration PR.
@@ -42,7 +43,7 @@ This fallback is **source-prepared but not yet live**. It requires:
 3. Obtain an authorized O production deployment so the existing O hourly trigger executes the new dispatcher.
 4. Verify the first scheduled 04:00 UTC run creates all seven new Workflow instances and each writes a new R2 manifest with a matching SHA-256.
 
-The account currently has five Free-plan Worker Cron slots in use: legacy `otya-core` hourly and five-minute triggers, and legacy `otya-next` hourly, daily and weekly triggers. Do not remove any of these until O's corresponding scheduled behavior is deployed and observed. Keep legacy Workers, queues and databases through the rollback window.
+The legacy `otya-core`, `otya-next` and `otya-auth` Workers and their four dedicated queue consumers have been retired after their deployed bundles and queue configuration were archived. The canonical schedules now belong to O, OEnd and OID. Keep both legacy D1 databases in backup coverage until their contents, rollback needs and restore rehearsal have been reconciled.
 
 ## Bookmark-only mode (no D1 API token required)
 
@@ -64,4 +65,4 @@ Do not place D1 tokens in GitHub Actions, Wrangler plaintext variables, or publi
 
 To restore a database while the bookmark remains inside native retention, review its manifest and use the documented `wrangler d1 time-travel restore <database> --bookmark=<bookmark>` procedure. Restore is destructive and overwrites the target database. Never test against production. Rehearse against an isolated disposable database, validate migration ledger and critical application invariants, and record recovery time.
 
-Keep all seven databases in coverage while legacy Workers still exist. Do not delete legacy databases, queues, R2 objects, secrets or Workers until inbound routes, service bindings, scheduled tasks, consumers and webhook-ledger drift are reconciled and a successful restore rehearsal is recorded.
+Keep all seven databases in backup coverage until the two legacy D1 databases have completed reconciliation and a successful isolated restore rehearsal is recorded. Do not remove legacy database resources or their rollback archives solely because the old Workers and queues have been retired.
