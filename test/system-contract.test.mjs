@@ -64,6 +64,7 @@ test('Admin owner step-up requires email OTP plus enrolled authenticator TOTP', 
   assert.match(worker, /admin_mfa_totp_pending/)
   assert.match(worker, /recovery_code/)
   assert.doesNotMatch(worker, /telegram-challenge|admin_mfa_telegram|Telegram/)
+  assert.match(worker, /Number\(user\.is_verified\) !== 1/)
   assert.match(page, /verify-totp/)
   assert.match(session, /action === 'verify-totp'/)
   assert.match(signIn, /owner-totp/)
