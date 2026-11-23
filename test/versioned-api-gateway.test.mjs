@@ -5,7 +5,7 @@ import { dispatchVersionedApiRequest, resolveVersionedApiRoute } from '../src/li
 test('the versioned public API has one route group per internal product service', () => {
   assert.equal(resolveVersionedApiRoute('/v1/auth/me')?.binding, 'AUTH')
   assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
-  assert.equal(resolveVersionedApiRoute('/v1/omy-play/health')?.binding, 'OMY_PLAY_API')
+  assert.equal(resolveVersionedApiRoute('/v1/omy-play/health')?.binding, 'OMY_API')
   assert.equal(resolveVersionedApiRoute('/v1/authentication/me'), null)
   assert.equal(resolveVersionedApiRoute('/v1/opointing/products'), null)
 })
@@ -36,7 +36,7 @@ test('Omy Play paths use the same gateway and preserve JSON bodies', async () =>
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: 'test' }),
   })
   const response = await dispatchVersionedApiRequest(request, {
-    OMY_PLAY_API: { async fetch(upstream) { forwarded = upstream; return new Response('ok', { status: 201 }) } },
+    OMY_API: { async fetch(upstream) { forwarded = upstream; return new Response('ok', { status: 201 }) } },
   })
   assert.equal(response.status, 201)
   assert.equal(new URL(forwarded.url).pathname, '/omy-play/devices/register')
