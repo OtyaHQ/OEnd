@@ -11,7 +11,7 @@ const TERMS_VERSION = '2026-11-21'
 const PRIVACY_VERSION = '2026-11-10'
 const DEFAULT_AFTER_AUTH = 'https://space.otya.site/'
 
-type Mode = 'signin' | 'register' | 'verify' | 'forgot' | 'reset' | 'twofactor' | 'email-otp' | 'owner' | 'owner-otp' | 'owner-telegram'
+type Mode = 'signin' | 'register' | 'verify' | 'forgot' | 'reset' | 'twofactor' | 'email-otp' | 'owner' | 'owner-otp'
 type Json = { error?: string; code?: string; message?: string; authenticated?: boolean; authorization_url?: string }
 type AdminState = { configured?: boolean; authenticated?: boolean; accountAdmin?: boolean; error?: string }
 type GoogleCredentialResponse = { credential?: string }
@@ -20,7 +20,7 @@ declare global { interface Window { google?: GoogleApi } }
 
 function accountError(data: Json, registration: boolean): string {
   if (!registration && data.error === 'Invalid email or password') {
-    return 'Email/password sign-in failed. If you created this account with Google or Telegram, use that same method below. You can also choose Forgot password to add or reset a password.'
+    return 'Email/password sign-in failed. If you created this account with Google, use that same method below. You can also choose Forgot password to add or reset a password.'
   }
   return data.error || (registration ? 'Account creation failed.' : 'Sign in failed.')
 }
@@ -73,28 +73,14 @@ export default function SignInPage() {
 
   const registration = mode === 'register'
   const providerMode = mode === 'signin' || mode === 'register'
-  const ownerMode = mode === 'owner' || mode === 'owner-otp' || mode === 'owner-telegram'
+  const ownerMode = mode === 'owner' || mode === 'owner-otp'
   const securityMode = mode === 'signin' || mode === 'register' || mode === 'forgot' || mode === 'reset' || mode === 'twofactor' || mode === 'email-otp'
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const owner = params.get('owner')
-    if (owner === 'verified') {
-      void completeOwnerVerification()
-      return
-    }
-
     void authFetch('session').then(async response => {
       const data = await response.json().catch(() => ({})) as Json
       if (response.ok && data.authenticated) await routeAuthenticatedSession()
     }).catch(() => undefined)
-
-    const telegram = params.get('telegram')
-    if (telegram === 'signed-in') void verifySessionAndOpen()
-    else if (telegram === 'not-linked') setNotice('That Telegram account is not linked yet. Sign in with your Otya account first, then connect Telegram from Space.')
-    else if (telegram === 'expired') setError('Telegram sign-in expired. Please try again.')
-    else if (telegram === 'error') setError('Telegram sign-in could not be completed.')
-    else if (telegram === 'cancelled') setNotice('Telegram sign-in was cancelled.')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -208,36 +194,19 @@ export default function SignInPage() {
   }
 
   async function completeOwnerVerification() {
-    setMode('owner-telegram')
+    setMode('owner-otp')
     setOwnerEligible(true)
-    setBusy(true); setError(''); setNotice('Completing owner verification…')
+    setBusy(true); setError(''); setNotice('Completing email verification…')
     try {
       const response = await adminFetch({ method: 'POST', body: JSON.stringify({ action: 'complete' }) })
       const data = await response.json().catch(() => ({})) as AdminState
       if (!response.ok) throw new Error(data.error || 'Owner verification could not be completed.')
-      setNotice('Owner verified. Opening your Otya Space…')
+      setNotice('Owner email verified. Opening your Otya Space…')
       openDestination()
     } catch (cause) {
       setError((cause as Error).message)
-      setNotice('Telegram returned to Otya, but the owner session was not completed.')
+      setNotice('Email verification returned to Otya, but owner access was not completed.')
     } finally { setBusy(false) }
-  }
-
-  async function startOwnerTelegram() {
-    setBusy(true); setError('')
-    try {
-      const query = new URLSearchParams({ mode: 'admin', return_to: 'sign-in' })
-      const destination = afterAuthDestination()
-      if (isAdminDestination(destination)) query.set('next', destination)
-      const response = await fetch(`/api/auth/telegram/start?${query.toString()}`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
-      const data = await response.json().catch(() => ({})) as Json
-      if (!response.ok || !data.authorization_url) throw new Error(data.error || 'Telegram owner verification could not start.')
-      setMode('owner-telegram')
-      window.location.assign(data.authorization_url)
-    } catch (cause) {
-      setError((cause as Error).message)
-      setBusy(false)
-    }
   }
 
   async function completeGoogle(response: GoogleCredentialResponse) {
@@ -337,9 +306,9 @@ export default function SignInPage() {
         const data = await response.json().catch(() => ({})) as AdminState
         if (!response.ok) throw new Error(data.error || 'The owner verification code is invalid or expired.')
         setOtp('')
-        setNotice('Email verification passed. Continue with the Telegram identity linked to this same Otya account.')
+        setNotice('Email verification passed. Completing trusted-device access…')
         setBusy(false)
-        await startOwnerTelegram()
+        await completeOwnerVerification()
         return
       }
       if (mode === 'verify') {
@@ -392,8 +361,8 @@ export default function SignInPage() {
     finally { if (protectedSubmit) resetSecurityChallenge(); setBusy(false) }
   }
 
-  const title = mode === 'register' ? 'Create your Otya account' : mode === 'email-otp' ? 'Sign in with an email code' : mode === 'verify' ? 'Verify your email' : mode === 'twofactor' ? 'Confirm it’s you' : mode === 'forgot' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : mode === 'owner-otp' ? 'Confirm owner access' : mode === 'owner-telegram' ? 'Confirm owner identity' : mode === 'owner' ? 'Owner access' : 'Sign in to Otya'
-  const subtitle = mode === 'email-otp' ? `Enter the 5-character sign-in code sent to ${email || 'your email'}. If two-step verification is enabled, provide an authenticator or recovery code too.` : mode === 'verify' ? `Enter the 5-character code sent to ${email || 'your email'}.` : mode === 'twofactor' ? 'Use your authenticator or a recovery code.' : mode === 'forgot' ? 'Enter your email to request a reset code.' : mode === 'reset' ? 'Enter the code from your email and choose a new password.' : mode === 'owner-otp' ? 'This is the same Otya account. Enter the fresh code sent to its verified owner email.' : mode === 'owner-telegram' ? 'Finish the owner check with the Telegram identity linked to this same Otya account.' : mode === 'owner' ? 'Admin is a role inside this Otya account, not a second account.' : registration ? 'Create one account for Otya.' : 'One account opens your Otya Space.'
+  const title = mode === 'register' ? 'Create your Otya account' : mode === 'email-otp' ? 'Sign in with an email code' : mode === 'verify' ? 'Verify your email' : mode === 'twofactor' ? 'Confirm it’s you' : mode === 'forgot' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : mode === 'owner-otp' ? 'Confirm owner access' : mode === 'owner' ? 'Owner access' : 'Sign in to Otya'
+  const subtitle = mode === 'email-otp' ? `Enter the 5-character sign-in code sent to ${email || 'your email'}. If two-step verification is enabled, provide an authenticator or recovery code too.` : mode === 'verify' ? `Enter the 5-character code sent to ${email || 'your email'}.` : mode === 'twofactor' ? 'Use your authenticator or a recovery code.' : mode === 'forgot' ? 'Enter your email to request a reset code.' : mode === 'reset' ? 'Enter the code from your email and choose a new password.' : mode === 'owner-otp' ? 'This is the same Otya account. Enter the fresh code sent to its verified owner email.' : mode === 'owner' ? 'Admin is a role inside this Otya account, not a second account.' : registration ? 'Create one account for Otya.' : 'One account opens your Otya Space.'
 
   return <main className="otya-auth-page min-h-screen text-[color:var(--cosmos-text-primary)] grid place-items-center px-4 py-8 sm:py-12">
     <section className="w-full max-w-[460px]">
@@ -432,7 +401,7 @@ export default function SignInPage() {
         </div>}
         {providerMode && <div className="mt-7 border-t border-white/[.08] pt-5">
           <p className="mb-2 text-center text-[11px] font-bold tracking-wide otya-muted">OTHER WAYS TO CONTINUE</p>
-          <p className="mx-auto mb-4 max-w-sm text-center text-xs leading-5 otya-muted">Use your Otya email and password, or continue with Google if this account is connected to Google. Telegram can be connected from Account settings after you sign in.</p>
+          <p className="mx-auto mb-4 max-w-sm text-center text-xs leading-5 otya-muted">Use your Otya email and password, or continue with Google if this account is connected to Google. Telegram can be connected separately as an optional notification channel. It cannot sign in or deliver verification codes.</p>
           <div className={`space-y-3 ${busy || !turnstileToken ? 'pointer-events-none opacity-55' : ''}`}>
             <div ref={googleButtonRef} className="min-h-11 w-full flex items-center justify-center overflow-hidden rounded-full" aria-label="Continue with Google" title="Continue with Google" />
           </div>
