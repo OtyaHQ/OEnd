@@ -12,12 +12,12 @@ const SPACE_HOST = 'space.otya.site' // isolated account/session surface
 
 const CANONICAL_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://accounts.google.com https://telegram.org https://challenges.cloudflare.com https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com",
+  "script-src 'self' 'unsafe-inline' https://accounts.google.com https://challenges.cloudflare.com https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://challenges.cloudflare.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https: https://pagead2.googlesyndication.com",
-  "connect-src 'self' https://otya.site https://space.otya.site https://accounts.google.com https://telegram.org https://oauth.telegram.org https://challenges.cloudflare.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://www.google-analytics.com",
-  "frame-src https://accounts.google.com https://oauth.telegram.org https://challenges.cloudflare.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com",
+  "connect-src 'self' https://otya.site https://space.otya.site https://accounts.google.com https://challenges.cloudflare.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://www.google-analytics.com",
+  "frame-src https://accounts.google.com https://challenges.cloudflare.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -81,8 +81,6 @@ function isSharedAppAssetPath(pathname) {
 function isSpaceSurfacePath(pathname) {
   return pathname === '/space'
     || pathname === '/space/'
-    || pathname === '/telegram'
-    || pathname === '/telegram/'
     || pathname === '/account'
     || pathname.startsWith('/account/')
     || pathname === '/admin'
@@ -114,7 +112,6 @@ function matchSpaceConsoleRoute(pathname) {
     ['notifications', '/account/notifications/'],
     ['settings', '/account/settings/'],
     ['o', '/admin/ai/'],
-    ['telegram', '/telegram/'],
     ['admin', '/admin'],
   ])
   const target = direct.get(section)
