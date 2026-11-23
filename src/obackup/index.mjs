@@ -291,7 +291,7 @@ export class OBackupWorkflow extends WorkflowEntrypoint {
         error: error instanceof Error ? error.message : "Unknown backup error.",
       });
       console.error(JSON.stringify({
-        event: "otya_d1_backup_failed",
+        event: "obackup_failed",
         database: target.name,
         workflowInstance: instanceId,
       }));
@@ -308,7 +308,7 @@ export class OBackupWorkflow extends WorkflowEntrypoint {
 
     if (failures.length > 0) {
       console.error(JSON.stringify({
-        event: "otya_d1_backup_partial_failure",
+        event: "obackup_partial_failure",
         workflowInstance: instanceId,
         completedCount: completed.length,
         failedCount: failures.length,
@@ -317,7 +317,7 @@ export class OBackupWorkflow extends WorkflowEntrypoint {
     }
 
     console.log(JSON.stringify({
-      event: "otya_d1_backup_completed",
+      event: "obackup_completed",
       workflowInstance: instanceId,
       backupMode: summary.backupMode,
       databaseCount: completed.length,
