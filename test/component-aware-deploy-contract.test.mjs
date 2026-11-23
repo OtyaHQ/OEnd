@@ -86,7 +86,7 @@ test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O 
 test('Omy deploys before OEnd switches the private binding and compatibility route', () => {
   assert.match(jobBlock('deploy-opoint'), /needs: \\[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-oend\\]/)
   assert.ok(jobBlock('deploy-omy-play').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
-  assert.match(jobBlock('deploy-omy-play'), /needs: \\[validate, authorize-deploy, plan-deploy, deploy-oid\\]/)
+  assert.ok(jobBlock('deploy-omy-play').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
   assert.match(jobBlock('deploy-oend'), /deploy-omy-play/)
   assert.match(jobBlock('deploy-oend'), /OMY_ENABLED/)
   assert.ok(workflow.indexOf('route_payload="$(jq -nc \'{pattern:"api.otya.site/omy-play*",script:"omy"}\')') > workflow.indexOf('deploy-oend:'), 'compatibility route must move only after Omy and OEnd have deployed')
