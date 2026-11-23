@@ -42,7 +42,7 @@ No public route should call a product Worker by a `workers.dev` URL or a second 
 - **Event-driven work:** Queues handle retryable jobs; dead-letter queues hold exhausted work; Workflows coordinate multi-step releases; D1 is the business transaction source of truth.
 - **Dynamic configuration:** feature flags and product settings are stored in the owning D1/KV/Worker configuration with audited, validated changes. Secrets stay in Cloudflare Secrets Store or Worker secrets, never in public config.
 - **Operations:** Analytics Engine captures bounded request metrics; Worker observability and alert workflows detect incidents; public Status exposes only safe component state.
-- **Recovery:** daily D1 Time Travel bookmarks for seven databases are stored as private R2 manifests with checksum read-back. The manifests are not SQL dumps and do not certify restore. A disposable restore rehearsal and longer-term SQL archive path remain open.
+- **Recovery:** daily D1 Time Travel bookmarks for eight current and legacy databases are stored as private R2 manifests with checksum read-back. The manifests are not SQL dumps and do not certify restore. A disposable restore rehearsal and longer-term SQL archive path remain open.
 
 ## Deferred decisions
 
