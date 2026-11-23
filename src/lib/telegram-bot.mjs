@@ -1,10 +1,5 @@
 const TELEGRAM_API = 'https://api.telegram.org'
-const MINI_APP_URL = 'https://space.otya.site/telegram/'
 const CHANNEL = '@otyaplayer'
-const CHANNEL_USERNAME = 'otyaplayer'
-const BOT_USERNAME = 'OtyaPlayerBot'
-const DISCUSSION_CHAT_KEY = 'telegram:discussion:chat_id'
-const MAX_TEXT = 3900
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -97,81 +92,31 @@ export async function sendOtyaChannelAnnouncement(text, env) {
   return sendTelegramMessage(CHANNEL, text, env)
 }
 
-function cleanMessage(value, max = 16000) {
-  return String(value ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max)
-}
-
-function splitTelegramText(text) {
-  const source = cleanMessage(text)
-  if (source.length <= MAX_TEXT) return [source]
-  const chunks = []
-  let rest = source
-  while (rest.length > MAX_TEXT) {
-    let cut = rest.lastIndexOf('\n', MAX_TEXT)
-    if (cut < MAX_TEXT * 0.6) cut = rest.lastIndexOf(' ', MAX_TEXT)
-    if (cut < MAX_TEXT * 0.6) cut = MAX_TEXT
-    chunks.push(rest.slice(0, cut).trim())
-    rest = rest.slice(cut).trim()
-  }
-  if (rest) chunks.push(rest)
-  return chunks
-}
-
-async function askO(text, env, { senderId = '', surface = 'telegram_private' } = {}) {
-  if (!env.AI_SUPPORT?.fetch) throw new Error('O service unavailable')
-  const headers = new Headers({
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-    'X-OTYA-Channel': 'telegram',
-  })
-  if (env.INTERNAL_SECRET) headers.set('X-OTYA-Internal-Secret', env.INTERNAL_SECRET)
-  const identity = clean(senderId, 120)
-  const body = {
-    message: clean(text, 3000),
-    channel: 'telegram',
-    surface,
-  }
-  if (identity) body.guest_id = `telegram:${identity}`
-  const response = await env.AI_SUPPORT.fetch(new Request('https://internal/api/ai/chat', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20000),
-  }))
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error('O request failed')
-  const answer = cleanMessage(data?.answer ?? data?.response ?? data?.message)
-  if (!answer) throw new Error('O returned an empty response')
-  return answer
-}
-
 function commandReply(text) {
   if (text === '/start' || text.startsWith('/start ')) return {
-    text: 'Welcome to O by Otya. Ask a question or open Otya Space.',
-    reply_markup: { inline_keyboard: [[{ text: 'Open Otya', web_app: { url: MINI_APP_URL } }]] },
+    text: 'OTYA uses this bot only for product announcements, release posts and event notifications. Follow @otyaplayer for public updates.',
   }
   if (text === '/help') return {
-    text: 'Ask O anything, use /account for your Otya Account, /updates for release status, or /privacy for privacy information. Music playback and library search are local to the Android app.',
+    text: 'This bot is an announcement channel only. Use /updates to check the latest public release and /privacy to read OTYA privacy information. Sign-in and account security are handled on OTYA websites, not in Telegram.',
   }
-  if (text === '/account') return { text: `Open your Otya Account: ${MINI_APP_URL}` }
-  if (text === '/privacy') return { text: 'Otya Privacy: https://otya.site/privacy' }
-  if (text === '/music' || text.startsWith('/music ')) return {
-    text: 'Otya Music is local-first. Open the Android app to search and play music already on your device; the built-in Online Music catalog has been retired.',
-  }
+  if (text === '/privacy') return { text: 'OTYA Privacy: https://otya.site/privacy' }
   return null
 }
 
 async function dynamicCommandReply(text) {
-  if (text === '/updates') {
-    const response = await fetch('https://otya.site/api/bootstrap', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) })
-    if (!response.ok) return 'Otya update information is temporarily unavailable.'
-    const data = await response.json().catch(() => ({}))
-    const release = data?.release ?? data?.latest ?? data
-    if (release?.published === false) return 'There is no public Otya release yet.'
-    const version = clean(release?.version ?? release?.versionName, 80)
-    return version ? `Current public Otya release: ${version}.` : 'Otya update information is available in the Mini App.'
-  }
-  return null
+  if (text !== '/updates') return null
+  const response = await fetch('https://otya.site/api/bootstrap', {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(8000),
+  })
+  if (!response.ok) return 'OTYA public update information is temporarily unavailable. Follow @otyaplayer for release posts and events.'
+  const data = await response.json().catch(() => ({}))
+  const release = data?.release ?? data?.latest ?? data
+  if (release?.published === false) return 'There is no public OTYA release yet. Follow @otyaplayer for announcements and event updates.'
+  const version = clean(release?.version ?? release?.versionName, 80)
+  return version
+    ? `Current public OTYA release: ${version}. Follow @otyaplayer for release notes and events.`
+    : 'Follow @otyaplayer for public release posts and event updates.'
 }
 
 async function reserveTelegramUpdate(updateId, env) {
@@ -201,96 +146,14 @@ async function finishTelegramUpdate(updateId, status, env, error = '') {
 async function processPrivateMessage(message, env) {
   if (!message || message?.from?.is_bot === true || message?.chat?.type !== 'private') return
   const chatId = message?.chat?.id
-  const senderId = message?.from?.id ?? chatId
   const text = clean(message?.text, 3000)
   if (!chatId || !text) return
-  let reply = commandReply(text)
-  if (!reply) {
-    const dynamic = await dynamicCommandReply(text)
-    if (dynamic) reply = { text: dynamic }
-  }
-  if (!reply) {
-    try { reply = { text: await askO(text, env, { senderId, surface: 'telegram_private' }) } }
-    catch { reply = { text: 'O is temporarily unavailable. Please try again shortly.' } }
-  }
-  const chunks = splitTelegramText(reply.text)
-  for (let i = 0; i < chunks.length; i++) {
-    await sendTelegramMessage(
-      chatId,
-      chunks[i],
-      env,
-      i === 0 && reply.reply_markup ? { reply_markup: reply.reply_markup } : {},
-    )
-  }
-}
 
-function normalizedUsername(value) {
-  return clean(value, 80).replace(/^@/, '').toLowerCase()
-}
-
-function isOfficialChannelForward(message) {
-  if (!message || message?.is_automatic_forward !== true) return false
-  const originChat = message?.forward_origin?.chat ?? message?.sender_chat
-  return originChat?.type === 'channel'
-    && normalizedUsername(originChat?.username) === CHANNEL_USERNAME
-}
-
-function isReplyToO(message) {
-  const from = message?.reply_to_message?.from
-  return from?.is_bot === true && normalizedUsername(from?.username) === BOT_USERNAME.toLowerCase()
-}
-
-function mentionsO(text) {
-  return clean(text, 3000).toLowerCase().includes(`@${BOT_USERNAME.toLowerCase()}`)
-}
-
-function stripOMention(text) {
-  return clean(text, 3000).replace(new RegExp(`@${BOT_USERNAME}\\b`, 'ig'), '').trim()
-}
-
-async function rememberDiscussionChat(chatId, env) {
-  if (!env.KV || chatId === undefined || chatId === null) return
-  await env.KV.put(DISCUSSION_CHAT_KEY, String(chatId))
-}
-
-async function isKnownDiscussionChat(chatId, env) {
-  if (!env.KV || chatId === undefined || chatId === null) return false
-  const stored = await env.KV.get(DISCUSSION_CHAT_KEY)
-  return Boolean(stored) && stored === String(chatId)
-}
-
-async function processDiscussionMessage(message, env) {
-  if (!message || message?.from?.is_bot === true) return
-  if (!['group', 'supergroup'].includes(message?.chat?.type)) return
-  const chatId = message?.chat?.id
-  const senderId = message?.from?.id
-  const rawText = clean(message?.text, 3000)
-  if (!chatId || !rawText) return
-
-  const directChannelComment = isOfficialChannelForward(message?.reply_to_message)
-  if (directChannelComment) await rememberDiscussionChat(chatId, env)
-
-  const knownDiscussion = directChannelComment || await isKnownDiscussionChat(chatId, env)
-  if (!knownDiscussion) return
-
-  const addressedToO = directChannelComment || isReplyToO(message) || mentionsO(rawText)
-  if (!addressedToO) return
-
-  const prompt = stripOMention(rawText)
-  const replyText = prompt
-    ? await askO(prompt, env, { senderId, surface: 'telegram_discussion' }).catch(() => 'O is temporarily unavailable. Please try again shortly.')
-    : 'How can I help with Otya?'
-  const chunks = splitTelegramText(replyText)
-  for (let i = 0; i < chunks.length; i++) {
-    const options = {
-      reply_parameters: {
-        message_id: message.message_id,
-        allow_sending_without_reply: true,
-      },
-    }
-    if (message?.message_thread_id) options.message_thread_id = message.message_thread_id
-    await sendTelegramMessage(chatId, chunks[i], env, options)
-  }
+  const reply = commandReply(text)
+  const dynamic = reply ? null : await dynamicCommandReply(text).catch(() => null)
+  const response = reply?.text ?? dynamic
+    ?? 'This bot is for OTYA announcements, release posts and event notifications only. Follow @otyaplayer for public updates.'
+  await sendTelegramMessage(chatId, response, env)
 }
 
 export async function handleTelegramWebhook(request, env, ctx) {
@@ -319,7 +182,6 @@ export async function handleTelegramWebhook(request, env, ctx) {
       }
       const message = update.message ?? update.edited_message
       await processPrivateMessage(message, env)
-      await processDiscussionMessage(message, env)
       await finishTelegramUpdate(update.update_id, 'done', env)
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'unknown error'

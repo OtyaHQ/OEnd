@@ -45,6 +45,16 @@ test('Telegram login fails closed when provider credentials are unavailable', as
   })
   assert.equal(response.status, 410)
   const body = await response.json()
-  assert.equal(body.code, 'TELEGRAM_SIGN_IN_DISABLED')
-  assert.match(String(body.error ?? ''), /sign-in is disabled/i)
+  assert.equal(body.code, 'TELEGRAM_AUTH_DISABLED')
+  assert.match(String(body.error ?? ''), /Telegram authentication is disabled/i)
+})
+
+
+test('Telegram Gateway phone OTP is retired', async () => {
+  const response = await server.fetch('http://localhost/auth/phone/request', {
+    method: 'POST', headers: { Authorization: 'Bearer invalid' }, body: '{}',
+  })
+  assert.equal(response.status, 410)
+  const body = await response.json()
+  assert.equal(body.code, 'TELEGRAM_OTP_DISABLED')
 })

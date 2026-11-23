@@ -1,6 +1,7 @@
 import { generateOtp, verifyJwt } from './crypto'
 import { sendResendEmail } from './resend'
 import { assertSchemaReady, getUserById, type D1Database } from './db'
+import { verifySecondFactor, type TwoFactorEnv } from './two-factor'
 
 interface KVNamespaceLike {
   get(key: string): Promise<string | null>
@@ -14,16 +15,14 @@ export interface AdminMfaEnv {
   AUTH_JWT_SECRET: string
   RESEND_API_KEY?: string
   ADMIN_EMAILS?: string
-  INTERNAL_SECRET?: string
+  ACCOUNT_ENCRYPTION_KEY?: string | { get(): Promise<string> }
 }
 
 const OTP_TTL = 10 * 60
 const OTP_WINDOW_TTL = 15 * 60
 const OTP_MAX_SENDS = 5
 const OTP_MAX_ATTEMPTS = 8
-const TELEGRAM_WINDOW_TTL = 10 * 60
 const COMPLETE_TTL = 5 * 60
-const TELEGRAM_CHALLENGE_PREFIX = 'admin_mfa_challenge:'
 // Next is a private owner device, not a browser admin session. Once the owner
 // completes the strong enrollment ceremony, keep the trusted device usable and
 // renew it at most weekly. A new enrollment automatically replaces the previous
@@ -91,10 +90,6 @@ async function digest(value: string): Promise<string> {
 
 async function otpDigest(userId: string, otp: string): Promise<string> {
   return digest(`otya-admin-mfa:${userId}:${otp.trim().toUpperCase()}`)
-}
-
-async function telegramChallengeDigest(challenge: string): Promise<string> {
-  return digest(`otya-admin-telegram-challenge:${challenge.trim()}`)
 }
 
 function deviceIdFrom(request: Request): string {
@@ -191,74 +186,15 @@ export async function consumeAdminMfaCompletion(request: Request, env: AdminMfaE
   return { ok: true, email: user.email!.toLowerCase() }
 }
 
-export async function markAdminTelegramComplete(env: AdminMfaEnv, userId: string): Promise<void> {
-  const pending = await env.AUTH_KV.get(`admin_mfa_telegram:${userId}`)
-  if (!pending) throw new Error('Admin email verification expired')
-  await env.AUTH_KV.delete(`admin_mfa_telegram:${userId}`)
-  await env.AUTH_KV.delete(`${TELEGRAM_CHALLENGE_PREFIX}${pending}`)
+export async function markAdminMfaComplete(env: AdminMfaEnv, userId: string): Promise<void> {
+  await env.AUTH_KV.delete(`admin_mfa_totp_pending:${userId}`)
   await env.AUTH_KV.put(`admin_mfa_complete:${userId}`, randomToken(), { expirationTtl: COMPLETE_TTL })
-}
-
-export async function adminTelegramPending(env: AdminMfaEnv, userId: string): Promise<boolean> {
-  return Boolean(await env.AUTH_KV.get(`admin_mfa_telegram:${userId}`))
-}
-
-export async function confirmAdminTelegramChallenge(
-  env: AdminMfaEnv,
-  challenge: string,
-  telegramUserId: string,
-): Promise<boolean> {
-  const normalizedChallenge = challenge.trim()
-  const telegramSubject = telegramUserId.trim()
-  if (!/^[A-Za-z0-9_-]{16,80}$/.test(normalizedChallenge)) return false
-  if (!/^\d{4,24}$/.test(telegramSubject)) return false
-
-  const challengeHash = await telegramChallengeDigest(normalizedChallenge)
-  const userId = await env.AUTH_KV.get(`${TELEGRAM_CHALLENGE_PREFIX}${challengeHash}`)
-  if (!userId) return false
-
-  const pending = await env.AUTH_KV.get(`admin_mfa_telegram:${userId}`)
-  if (!pending || !timingSafeEqual(pending, challengeHash)) return false
-
-  await assertSchemaReady(env.AUTH_DB)
-  const user = await getUserById(env.AUTH_DB, userId)
-  if (!user?.email || !allowlist(env).has(user.email.toLowerCase())) return false
-
-  const linked = await env.AUTH_DB.prepare(
-    "SELECT user_id FROM linked_identities WHERE provider = 'telegram' AND provider_subject = ? LIMIT 1",
-  ).bind(telegramSubject).first<{ user_id?: string }>()
-  if (!linked?.user_id || linked.user_id !== userId) return false
-
-  await env.AUTH_DB.prepare(
-    "UPDATE linked_identities SET last_used_at = datetime('now') WHERE provider = 'telegram' AND provider_subject = ? AND user_id = ?",
-  ).bind(telegramSubject, userId).run()
-  await markAdminTelegramComplete(env, userId)
-  return true
 }
 
 export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promise<Response | null> {
   const url = new URL(request.url)
   if (!url.pathname.startsWith('/auth/admin/')) return null
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
-
-  if (url.pathname === '/auth/admin/telegram-challenge/confirm') {
-    const suppliedSecret = request.headers.get('X-OTYA-Internal-Secret')?.trim() ?? ''
-    if (!env.INTERNAL_SECRET || !suppliedSecret || !timingSafeEqual(suppliedSecret, env.INTERNAL_SECRET)) {
-      return json({ error: 'Unauthorized' }, 401)
-    }
-    const body = await request.json().catch(() => ({})) as {
-      challenge?: string
-      telegram_user_id?: string | number
-    }
-    const ok = await confirmAdminTelegramChallenge(
-      env,
-      String(body.challenge ?? ''),
-      String(body.telegram_user_id ?? ''),
-    )
-    return ok
-      ? json({ ok: true, owner_verified: true })
-      : json({ error: 'This Next enrollment challenge is invalid, expired, or belongs to another Telegram account.', code: 'TELEGRAM_CHALLENGE_INVALID' }, 401)
-  }
 
   const user = await requireAllowedAdmin(request, env)
   if (!user) return json({ error: 'Additional verification is required.' }, 403)
@@ -274,13 +210,13 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
     await sendResendEmail(env.RESEND_API_KEY, {
       from: 'OTYA <noreply@otya.site>',
       to: [user.email!],
-      subject: 'Trust this phone for Next',
+      subject: 'OTYA owner security verification',
       text: [
-        'A request was made to enroll a trusted owner phone for Next.',
+        'A request was made to unlock OTYA owner controls.',
         '',
         `Verification code: ${otp}`,
         '',
-        'This code expires in 10 minutes. Telegram confirmation is also required for first-time device enrollment.',
+        'This code expires in 10 minutes. Your enrolled authenticator app or a single-use recovery code is also required.',
         '',
         'After enrollment, Next stays signed in on this phone until you sign out, revoke it, replace the trusted phone, or a security event requires re-verification.',
         '',
@@ -307,31 +243,45 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
     await env.AUTH_KV.delete(`admin_mfa_otp:${user.id}`)
     await env.AUTH_KV.delete(`admin_mfa_attempt:${user.id}`)
 
-    const oldChallengeHash = await env.AUTH_KV.get(`admin_mfa_telegram:${user.id}`)
-    if (oldChallengeHash) await env.AUTH_KV.delete(`${TELEGRAM_CHALLENGE_PREFIX}${oldChallengeHash}`)
+    const factorState = await verifySecondFactor(env as unknown as TwoFactorEnv, user.id)
+    if (factorState === 'not-enabled') {
+      await env.AUTH_KV.delete(`admin_mfa_otp:${user.id}`)
+      return json({ error: 'Set up an authenticator app in OTYA Account Security before unlocking owner controls.', code: 'ADMIN_TOTP_SETUP_REQUIRED' }, 403)
+    }
+    if (factorState === 'unavailable') return json({ error: 'Authenticator verification is not configured on this deployment.', code: 'ADMIN_TOTP_UNAVAILABLE' }, 503)
+    if (factorState !== 'required') return json({ error: 'Authenticator verification could not be prepared.', code: 'ADMIN_TOTP_UNAVAILABLE' }, 503)
+    await env.AUTH_KV.put(`admin_mfa_totp_pending:${user.id}`, '1', { expirationTtl: OTP_TTL })
+    return json({ ok: true, next: 'totp', expires_in: OTP_TTL })
+  }
 
-    const telegramChallenge = randomToken(18)
-    const challengeHash = await telegramChallengeDigest(telegramChallenge)
-    await env.AUTH_KV.put(`admin_mfa_telegram:${user.id}`, challengeHash, { expirationTtl: TELEGRAM_WINDOW_TTL })
-    await env.AUTH_KV.put(`${TELEGRAM_CHALLENGE_PREFIX}${challengeHash}`, user.id, { expirationTtl: TELEGRAM_WINDOW_TTL })
-    return json({
-      ok: true,
-      next: 'telegram',
-      telegram_challenge: telegramChallenge,
-      expires_in: TELEGRAM_WINDOW_TTL,
-    })
+  if (url.pathname === '/auth/admin/verify-totp') {
+    if (!(await env.AUTH_KV.get(`admin_mfa_totp_pending:${user.id}`))) return json({ error: 'Complete fresh email verification first.' }, 401)
+    if (!(await bump(env, `admin_mfa_totp_attempt:${user.id}`, OTP_MAX_ATTEMPTS, OTP_WINDOW_TTL))) {
+      return json({ error: 'Too many authenticator attempts. Request a new email code later.' }, 429)
+    }
+    const body = await request.json().catch(() => ({})) as { code?: string; recovery_code?: string }
+    const code = String(body.code ?? '').trim()
+    const recoveryCode = String(body.recovery_code ?? '').trim()
+    if (Boolean(code) === Boolean(recoveryCode)) return json({ error: 'Provide either an authenticator code or a recovery code.' }, 400)
+    const verified = await verifySecondFactor(env as unknown as TwoFactorEnv, user.id, code || undefined, recoveryCode || undefined)
+    if (verified === 'unavailable') return json({ error: 'Authenticator verification is temporarily unavailable.', code: 'ADMIN_TOTP_UNAVAILABLE' }, 503)
+    if (verified === 'not-enabled') return json({ error: 'Set up an authenticator app in OTYA Account Security first.', code: 'ADMIN_TOTP_SETUP_REQUIRED' }, 403)
+    if (verified !== 'valid') return json({ error: 'The authenticator or recovery code is invalid or expired.' }, 401)
+    await env.AUTH_KV.delete(`admin_mfa_totp_attempt:${user.id}`)
+    await markAdminMfaComplete(env, user.id)
+    return json({ ok: true, next: 'complete' })
   }
 
   if (url.pathname === '/auth/admin/consume') {
     const marker = await env.AUTH_KV.get(`admin_mfa_complete:${user.id}`)
-    if (!marker) return json({ error: 'Complete Telegram verification first.' }, 401)
+    if (!marker) return json({ error: 'Complete authenticator verification first.' }, 401)
     await env.AUTH_KV.delete(`admin_mfa_complete:${user.id}`)
     return json({ ok: true, email: user.email!.toLowerCase() })
   }
 
   if (url.pathname === '/auth/admin/mobile-grant') {
     const marker = await env.AUTH_KV.get(`admin_mfa_complete:${user.id}`)
-    if (!marker) return json({ error: 'Complete Telegram verification first.' }, 401)
+    if (!marker) return json({ error: 'Complete authenticator verification first.' }, 401)
     const deviceId = deviceIdFrom(request)
     if (!deviceId) return json({ error: 'A valid Next device identity is required.' }, 400)
     await env.AUTH_KV.delete(`admin_mfa_complete:${user.id}`)

@@ -59,15 +59,13 @@ async function telegramCoreStatus() {
     })
     const data = await response.json().catch(() => ({}))
     const configured = data?.webhook_configured === true
-    const aiReady = data?.ai_service_ready === true
     return {
       reachable: response.status === 200 || response.status === 503,
       configured,
-      ai_ready: aiReady,
-      connected: response.ok && data?.ok === true && configured && aiReady,
+      connected: response.ok && data?.ok === true && configured,
     }
   } catch {
-    return { reachable: false, configured: false, ai_ready: false, connected: false }
+    return { reachable: false, configured: false, connected: false }
   } finally {
     clearTimeout(timeout)
   }

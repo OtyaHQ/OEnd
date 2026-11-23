@@ -4,12 +4,11 @@ import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
-test('production auth wraps every provider in the refresh-safe KV boundary', () => {
+test('production auth applies the refresh-safe KV boundary before all routes', () => {
   const entry = read('auth-worker/src/production-entrypoint-miniapp.ts')
   assert.match(entry, /createRefreshSafeKv/)
-  assert.match(entry, /AUTH_KV: createRefreshSafeKv\(rawEnv\.AUTH_KV\)/)
-  assert.match(entry, /handleTelegramMiniApp\(request, miniEnv/)
-  assert.doesNotMatch(entry, /handleTelegramPrimaryLogin/)
+  assert.match(entry, /AUTH_KV: createRefreshSafeKv\(env\.AUTH_KV\)/)
+  assert.doesNotMatch(entry, /handleTelegramMiniApp|handleTelegramLogin|TELEGRAM_MINIAPP_BOT_TOKEN/)
   assert.match(entry, /worker\.fetch\(request, authEnv\)/)
 })
 

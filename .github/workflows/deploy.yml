@@ -264,16 +264,32 @@ jobs:
           verified="$(curl --fail --silent --show-error "$secrets_url?per_page=100" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")"
           printf '%s' "$verified" | jq -e '.success == true and any(.result[]; .name == "RESEND_WEBHOOK_SERVICE_TOKEN" and ((.scopes // []) | index("workers") != null))' >/dev/null
           echo "Cloudflare Secrets Store preflight passed."
+      - name: Ensure dedicated OID authenticator key exists in Cloudflare Secrets Store
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          store_id="a1df6b906c6e4c1da6e7687330ea0f9c"
+          secrets_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/secrets_store/stores/$store_id/secrets"
+          inventory="$(curl --fail --silent --show-error "$secrets_url?per_page=100" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")"
+          printf '%s' "$inventory" | jq -e '.success == true' >/dev/null
+          if ! printf '%s' "$inventory" | jq -e 'any(.result[]; .name == "OTYA_ACCOUNT_ENCRYPTION_KEY" and ((.scopes // []) | index("workers") != null))' >/dev/null; then
+            key="$(openssl rand -hex 32)"
+            payload="$(jq -n --arg value "$key" '[{name:"OTYA_ACCOUNT_ENCRYPTION_KEY",value:$value,scopes:["workers"],comment:"Persistent OID TOTP secret encryption key; do not rotate without migrating encrypted account secrets"}]')"
+            created="$(curl --fail --silent --show-error -X POST "$secrets_url" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload")"
+            printf '%s' "$created" | jq -e '.success == true' >/dev/null
+            unset key payload
+          fi
+          verified="$(curl --fail --silent --show-error "$secrets_url?per_page=100" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")"
+          printf '%s' "$verified" | jq -e '.success == true and any(.result[]; .name == "OTYA_ACCOUNT_ENCRYPTION_KEY" and ((.scopes // []) | index("workers") != null))' >/dev/null
+          echo "OID authenticator encryption key is present in Cloudflare Secrets Store."
       - name: Configure and deploy OID
         working-directory: auth-worker
         env:
           AUTH_JWT_SECRET: ${{ secrets.AUTH_JWT_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
-          TELEGRAM_LOGIN_CLIENT_ID: ${{ secrets.TELEGRAM_LOGIN_CLIENT_ID }}
-          TELEGRAM_LOGIN_CLIENT_SECRET: ${{ secrets.TELEGRAM_LOGIN_CLIENT_SECRET }}
-          TELEGRAM_GATEWAY_TOKEN: ${{ secrets.TELEGRAM_GATEWAY_TOKEN }}
-          ACCOUNT_ENCRYPTION_KEY: ${{ secrets.ACCOUNT_ENCRYPTION_KEY }}
           INTERNAL_SECRET: ${{ secrets.INTERNAL_SECRET }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -284,14 +300,25 @@ jobs:
           printf '%s' "$AUTH_JWT_SECRET" | npx wrangler secret put AUTH_JWT_SECRET
           printf '%s' "$RESEND_API_KEY" | npx wrangler secret put RESEND_API_KEY
           if [ -n "${FIREBASE_API_KEY:-}" ]; then printf '%s' "$FIREBASE_API_KEY" | npx wrangler secret put FIREBASE_API_KEY; fi
-          if [ -n "${TELEGRAM_LOGIN_CLIENT_ID:-}" ]; then printf '%s' "$TELEGRAM_LOGIN_CLIENT_ID" | npx wrangler secret put TELEGRAM_LOGIN_CLIENT_ID; fi
-          if [ -n "${TELEGRAM_LOGIN_CLIENT_SECRET:-}" ]; then printf '%s' "$TELEGRAM_LOGIN_CLIENT_SECRET" | npx wrangler secret put TELEGRAM_LOGIN_CLIENT_SECRET; fi
-          if [ -n "${TELEGRAM_GATEWAY_TOKEN:-}" ]; then printf '%s' "$TELEGRAM_GATEWAY_TOKEN" | npx wrangler secret put TELEGRAM_GATEWAY_TOKEN; fi
-          if [ -n "${ACCOUNT_ENCRYPTION_KEY:-}" ]; then printf '%s' "$ACCOUNT_ENCRYPTION_KEY" | npx wrangler secret put ACCOUNT_ENCRYPTION_KEY; fi
           if [ -n "${INTERNAL_SECRET:-}" ]; then printf '%s' "$INTERNAL_SECRET" | npx wrangler secret put INTERNAL_SECRET; fi
           npx wrangler deploy
           settings="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/oid/settings")"
           printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "AUTH_DB" and .type == "d1" and .database_id == "0501d1c1-7f7f-4760-9486-b594bae6436f")' >/dev/null
+          printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "ACCOUNT_ENCRYPTION_KEY" and .type == "secrets_store_secret" and .secret_name == "OTYA_ACCOUNT_ENCRYPTION_KEY")' >/dev/null
+          printf '%s' "$settings" | jq -e '.success == true and all(.result.bindings[]; .name != "TELEGRAM_MINIAPP_BOT_TOKEN")' >/dev/null
+          # Only after the authenticator-only OID version is live, remove the two
+          # obsolete per-Worker Telegram Login credentials. The shared
+          # TELEGRAM_BOT_TOKEN Secrets Store record belongs to OEnd notifications
+          # and is intentionally preserved.
+          legacy_secrets="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/oid/secrets")"
+          for legacy_name in TELEGRAM_LOGIN_CLIENT_ID TELEGRAM_LOGIN_CLIENT_SECRET; do
+            if printf '%s' "$legacy_secrets" | jq -e --arg name "$legacy_name" 'any(.result[]; .name == $name)' >/dev/null; then
+              deleted="$(curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/oid/secrets/$legacy_name")"
+              printf '%s' "$deleted" | jq -e '.success == true' >/dev/null
+            fi
+          done
+          legacy_secrets="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/oid/secrets")"
+          printf '%s' "$legacy_secrets" | jq -e '.success == true and (all(.result[]; .name != "TELEGRAM_LOGIN_CLIENT_ID" and .name != "TELEGRAM_LOGIN_CLIENT_SECRET"))' >/dev/null
           printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "RESEND_WEBHOOK_SERVICE_TOKEN" and .type == "secrets_store_secret" and .secret_name == "RESEND_WEBHOOK_SERVICE_TOKEN")' >/dev/null
           echo "OID is bound to the canonical otya-id-db and dedicated webhook service credential."
 

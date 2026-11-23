@@ -23,7 +23,7 @@ test('core service binding failures become controlled 503 responses', () => {
   assert.match(entrypoint, /serviceFetch\(env\.AI_SUPPORT,new Request\(request,\{headers\}\),'AI support service unavailable'\)/)
 })
 
-test('Telegram admin verification cannot wait indefinitely for Auth', () => {
+test('Telegram notification admin authorization cannot wait indefinitely for Auth', () => {
   assert.match(telegram, /const AUTH_TIMEOUT_MS = 5000/)
   assert.match(telegram, /signal: AbortSignal\.timeout\(AUTH_TIMEOUT_MS\)/)
   assert.match(telegram, /async function adminUser[\s\S]*?catch \{[\s\S]*?return null/)

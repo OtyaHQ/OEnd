@@ -17,7 +17,7 @@ test('production auth accepts only configured Android and Web Google audiences',
   assert.match(wrapper, /email_verified/)
 })
 
-test('production auth remains on hardened Firebase and Resend path behind Mini App wrapper', () => {
+test('production auth remains on hardened Firebase and Resend path behind refresh-safe wrapper', () => {
   const config = read('wrangler.toml')
   const miniWrapper = read('src/production-entrypoint-miniapp.ts')
   const hardenedWrapper = read('src/production-entrypoint.ts')
@@ -27,10 +27,10 @@ test('production auth remains on hardened Firebase and Resend path behind Mini A
   assert.match(config, /^main = "src\/production-entrypoint-miniapp\.ts"$/m)
   assert.match(miniWrapper, /import worker from '\.\/production-entrypoint'/)
   assert.match(miniWrapper, /createRefreshSafeKv/)
-  assert.match(miniWrapper, /AUTH_KV:\s*createRefreshSafeKv\(rawEnv\.AUTH_KV\)/)
+  assert.match(miniWrapper, /AUTH_KV:\s*createRefreshSafeKv\(env\.AUTH_KV\)/)
   assert.match(miniWrapper, /return worker\.fetch\(request, authEnv\)/)
   assert.doesNotMatch(miniWrapper, /return worker\.fetch\(request, env\)/)
-  assert.match(miniWrapper, /TELEGRAM_MINIAPP_BOT_TOKEN/)
+  assert.doesNotMatch(miniWrapper, /TELEGRAM_MINIAPP_BOT_TOKEN|handleTelegramMiniApp/)
   assert.match(hardenedWrapper, /handleSecureOtpRoute/)
   assert.match(hardenedWrapper, /handleSecureAccountRoute/)
   assert.match(config, /^FIREBASE_PROJECT_ID = "otya-player"$/m)

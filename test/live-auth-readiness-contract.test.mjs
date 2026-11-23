@@ -26,15 +26,15 @@ test('Account and Google deep smoke is manual and independent of Telegram creden
   assert.match(deploy, /Verify core trust surfaces and Smoke-test OTYA public surfaces/)
 })
 
-test('Telegram provider deep verification is manual and keeps the production security boundary', () => {
+test('Telegram notification deep verification is manual and confirms authentication stays disabled', () => {
   const smoke = read('.github/workflows/telegram-provider-smoke.yml')
   const deploy = read('.github/workflows/deploy.yml')
 
   assertManualDeepSmoke(smoke)
   assert.doesNotMatch(smoke, /Sync Telegram Auth Credential/)
-  assert.match(smoke, /Require Telegram Sign-In human security gate/)
-  assert.match(smoke, /TURNSTILE_REQUIRED/)
-  assert.match(smoke, /test "\$status" = "400"/)
+  assert.match(smoke, /Verify Telegram authentication endpoints are disabled/)
+  assert.match(smoke, /TELEGRAM_AUTH_DISABLED/)
+  assert.match(smoke, /test "\$status" = "410"/)
   assert.match(smoke, /Check Telegram handoff page/)
   assert.match(smoke, /test "\$status" = "200"/)
   assert.doesNotMatch(smoke, /grep -q 'authorization_url'/)

@@ -43,7 +43,10 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
 
 function AdminGate({ configured, accountAdmin, checkError, onRetry, onSuccess }: { configured: boolean; accountAdmin: boolean; checkError: string; onRetry: () => void; onSuccess: () => void }) {
   const [otp, setOtp] = useState('')
-  const [stage, setStage] = useState<'start' | 'otp' | 'telegram'>('start')
+  const [stage, setStage] = useState<'start' | 'otp' | 'totp'>('start')
+  const [factor, setFactor] = useState('')
+  const [useRecovery, setUseRecovery] = useState(false)
+  const [setupRequired, setSetupRequired] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -54,33 +57,15 @@ function AdminGate({ configured, accountAdmin, checkError, onRetry, onSuccess }:
       credentials: 'same-origin',
       body: JSON.stringify(body),
     })
-    const data = await res.json().catch(() => ({})) as { error?: string; ok?: boolean }
-    if (!res.ok) throw new Error(data.error ?? 'Admin verification failed')
+    const data = await res.json().catch(() => ({})) as { error?: string; ok?: boolean; code?: string }
+    if (!res.ok) {
+      const failure = new Error(data.error ?? 'Admin verification failed') as Error & { code?: string }
+      failure.code = data.code
+      throw failure
+    }
     clearAdminSessionCache()
     return data
   }, [])
-
-  useEffect(() => {
-    if (!accountAdmin || typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const telegram = params.get('telegram')
-    if (telegram === 'verified') {
-      setLoading(true)
-      post({ action: 'complete' })
-        .then(() => {
-          window.history.replaceState({}, '', '/admin')
-          onSuccess()
-        })
-        .catch(e => setError((e as Error).message))
-        .finally(() => setLoading(false))
-    } else if (telegram === 'not-linked') {
-      setStage('telegram')
-      setError('Link your Telegram account to this Otya account before using it for admin verification.')
-    } else if (telegram === 'error' || telegram === 'expired' || telegram === 'cancelled') {
-      setStage('telegram')
-      setError('Telegram verification was not completed. Try again.')
-    }
-  }, [accountAdmin, onSuccess, post])
 
   async function sendOtp() {
     setLoading(true); setError('')
@@ -93,16 +78,29 @@ function AdminGate({ configured, accountAdmin, checkError, onRetry, onSuccess }:
   async function verifyOtp(e: FormEvent) {
     e.preventDefault()
     if (!otp.trim()) return
-    setLoading(true); setError('')
+    setLoading(true); setError(''); setSetupRequired(false)
     try {
       await post({ action: 'verify-otp', otp: otp.trim() })
       setOtp('')
-      setStage('telegram')
-      const res = await fetch('/api/auth/telegram/start?mode=admin', { method: 'POST', credentials: 'same-origin' })
-      const data = await res.json().catch(() => ({})) as { authorization_url?: string; error?: string }
-      if (!res.ok || !data.authorization_url) throw new Error(data.error ?? 'Telegram verification could not start.')
-      window.location.assign(data.authorization_url)
-    } catch (e) { setError((e as Error).message) } finally { setLoading(false) }
+      setStage('totp')
+    } catch (e) {
+      const failure = e as Error & { code?: string }
+      if (failure.code === 'ADMIN_TOTP_SETUP_REQUIRED') setSetupRequired(true)
+      setError(failure.message)
+    } finally { setLoading(false) }
+  }
+
+  async function verifyTotp(e: FormEvent) {
+    e.preventDefault()
+    if (!factor.trim()) return
+    setLoading(true); setError('')
+    try {
+      await post({ action: 'verify-totp', ...(useRecovery ? { recovery_code: factor.trim() } : { code: factor.trim() }) })
+      await post({ action: 'complete' })
+      setFactor('')
+      onSuccess()
+    } catch (e) { setError((e as Error).message) }
+    finally { setLoading(false) }
   }
 
   return <main className="min-h-screen grid place-items-center px-4 py-10" style={{ background: 'var(--cosmos-scaffold)' }}>
@@ -112,7 +110,7 @@ function AdminGate({ configured, accountAdmin, checkError, onRetry, onSuccess }:
       </div>
       <h1 className="text-center text-2xl font-black">Otya Admin</h1>
       <p className="mt-2 text-center text-sm" style={{ color: 'var(--cosmos-text-secondary)' }}>
-        Admin uses your existing Otya sign-in. Owner controls are unlocked with fresh email and Telegram verification, not a second account login.
+        Admin uses your existing Otya sign-in. Owner controls require a fresh email code and your authenticator or a single-use recovery code.
       </p>
 
       {checkError ? <div className="mt-5 rounded-xl border p-4 text-xs leading-6" style={{ borderColor: 'var(--cosmos-divider)' }}>
@@ -125,26 +123,20 @@ function AdminGate({ configured, accountAdmin, checkError, onRetry, onSuccess }:
         <p className="text-sm text-center" style={{ color: 'var(--cosmos-text-secondary)' }}>Sign in to your Otya account first. Only allowlisted accounts can continue to Admin.</p>
         <a href="/sign-in?next=/admin" className="block w-full rounded-xl bg-violet-500 px-4 py-3 text-center text-sm font-black text-white">Sign in to Otya</a>
       </div> : stage === 'start' ? <div className="mt-6 space-y-3">
-        <p className="text-sm" style={{ color: 'var(--cosmos-text-secondary)' }}>You are already signed in. To unlock Admin, we will send a single-use code to the verified email on this Otya account, then confirm the linked Telegram identity.</p>
+        <p className="text-sm" style={{ color: 'var(--cosmos-text-secondary)' }}>You are already signed in. To unlock Admin, we will send a single-use code to your verified email, then verify your authenticator.</p>
         <button onClick={sendOtp} disabled={loading} className="w-full rounded-xl bg-violet-500 px-4 py-3 text-sm font-black text-white disabled:opacity-50">{loading ? 'Sending…' : 'Unlock Admin'}</button>
       </div> : stage === 'otp' ? <form onSubmit={verifyOtp} className="mt-6 space-y-3">
         <input className={input} style={surfaceStyle()} autoComplete="one-time-code" inputMode="text" placeholder="Email verification code" value={otp} onChange={e => setOtp(e.target.value.toUpperCase().slice(0, 5))} />
-        <button disabled={loading || otp.trim().length !== 5} className="w-full rounded-xl bg-violet-500 px-4 py-3 text-sm font-black text-white disabled:opacity-50">{loading ? 'Checking…' : 'Continue with Telegram'}</button>
+        <button disabled={loading || otp.trim().length !== 5} className="w-full rounded-xl bg-violet-500 px-4 py-3 text-sm font-black text-white disabled:opacity-50">{loading ? 'Checking…' : 'Continue to authenticator'}</button>
         <button type="button" onClick={sendOtp} disabled={loading} className="w-full rounded-xl border px-4 py-2.5 text-sm font-bold" style={{ borderColor: 'var(--cosmos-divider)' }}>Send a new code</button>
-      </form> : <div className="mt-6 space-y-3">
-        <p className="text-sm" style={{ color: 'var(--cosmos-text-secondary)' }}>Email verification passed. Complete verification with the Telegram identity linked to this same Otya account.</p>
-        <button onClick={() => verifyOtp({ preventDefault() {} } as FormEvent)} disabled className="hidden" />
-        <button onClick={async () => {
-          setLoading(true); setError('')
-          try {
-            const res = await fetch('/api/auth/telegram/start?mode=admin', { method: 'POST', credentials: 'same-origin' })
-            const data = await res.json().catch(() => ({})) as { authorization_url?: string; error?: string }
-            if (!res.ok || !data.authorization_url) throw new Error(data.error ?? 'Telegram verification could not start.')
-            window.location.assign(data.authorization_url)
-          } catch (e) { setError((e as Error).message); setLoading(false) }
-        }} disabled={loading} className="w-full rounded-xl bg-violet-500 px-4 py-3 text-sm font-black text-white disabled:opacity-50">{loading ? 'Opening Telegram…' : 'Continue with Telegram'}</button>
-      </div>}
+      </form> : <form onSubmit={verifyTotp} className="mt-6 space-y-3">
+        <p className="text-sm" style={{ color: 'var(--cosmos-text-secondary)' }}>Email verification passed. Enter the code from your authenticator app, or use one unused recovery code.</p>
+        <input className={input} style={surfaceStyle()} autoComplete="one-time-code" inputMode={useRecovery ? 'text' : 'numeric'} placeholder={useRecovery ? 'Recovery code' : '6-digit authenticator code'} value={factor} onChange={e => setFactor(e.target.value)} />
+        <button type="button" onClick={() => { setUseRecovery(v => !v); setFactor(''); setError('') }} className="w-full text-sm font-bold" style={{ color: 'var(--cosmos-text-secondary)' }}>{useRecovery ? 'Use authenticator code instead' : 'Use a recovery code instead'}</button>
+        <button disabled={loading || !factor.trim()} className="w-full rounded-xl bg-violet-500 px-4 py-3 text-sm font-black text-white disabled:opacity-50">{loading ? 'Verifying…' : 'Verify and unlock Admin'}</button>
+      </form>}
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {setupRequired && <a href="/account/security" className="mt-3 block text-sm font-bold underline">Set up an authenticator in Account Security</a>}
     </div>
   </main>
 }

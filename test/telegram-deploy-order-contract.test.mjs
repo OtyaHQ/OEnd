@@ -6,7 +6,7 @@ const telegramSmoke = readFileSync(new URL('../.github/workflows/telegram-provid
 const deploy = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 const obsoleteSecretSync = new URL('../.github/workflows/telegram-auth-secret.yml', import.meta.url)
 
-test('Telegram Sign-In deep smoke stays manual while canonical deploy performs lightweight verification', () => {
+test('Telegram notification deep smoke stays manual while canonical deploy performs lightweight verification', () => {
   assert.equal(existsSync(obsoleteSecretSync), false)
 
   // Deep provider diagnostics are intentionally manual. Do not restore a
@@ -18,9 +18,9 @@ test('Telegram Sign-In deep smoke stays manual while canonical deploy performs l
   assert.doesNotMatch(telegramSmoke, /workflow_run\.conclusion/)
   assert.doesNotMatch(telegramSmoke, /workflow_run\.head_branch/)
 
-  assert.match(telegramSmoke, /Require Telegram Sign-In human security gate/)
-  assert.match(telegramSmoke, /TURNSTILE_REQUIRED/)
-  assert.match(telegramSmoke, /test "\$status" = "400"/)
+  assert.match(telegramSmoke, /Verify Telegram authentication endpoints are disabled/)
+  assert.match(telegramSmoke, /TELEGRAM_AUTH_DISABLED/)
+  assert.match(telegramSmoke, /test "\$status" = "410"/)
   assert.match(telegramSmoke, /Check Telegram handoff page/)
   assert.match(telegramSmoke, /test "\$status" = "200"/)
   assert.doesNotMatch(telegramSmoke, /grep -q 'authorization_url'/)

@@ -26,7 +26,6 @@ test('account deletion purges auth-side consent security and backup pointers', (
     '2fa_pending:',
     'phone_verify_pending:',
     'admin_mfa_otp:',
-    'admin_mfa_telegram:',
     'admin_mfa_complete:',
   ]) assert.ok(auth.includes(required), `missing cleanup marker ${required}`)
 })

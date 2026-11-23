@@ -3,7 +3,6 @@ import {
   getTelegramWebhookInfo,
   handleTelegramAdmin,
   handleTelegramWebhook,
-  sendTelegramMessage,
   setTelegramWebhook,
 } from './lib/telegram-bot.mjs'
 export { OtyaReleaseWorkflow } from './entrypoint.mjs'
@@ -13,7 +12,6 @@ const ADMIN_COOKIE = 'otya_admin_session'
 const APP_ORIGIN = 'https://otya.site'
 const TELEGRAM_WEBHOOK_URL = 'https://otya.site/api/telegram/webhook'
 const TELEGRAM_WEBHOOK_FINGERPRINT_KEY = 'telegram:webhook:fingerprint:v1'
-const TELEGRAM_OWNER_UPDATE_PREFIX = 'telegram:owner-enrollment:update:'
 const TELEGRAM_HEALTH_CRON = '*/5 * * * *'
 const AUTH_TIMEOUT_MS = 5000
 
@@ -70,28 +68,6 @@ async function ensureTelegramWebhook(env, { force = false } = {}) {
   const updated = await getTelegramWebhookInfo(env)
   return { changed: true, info: updated }
 }
-async function probeO(env) {
-  const bound = Boolean(env.AI_SUPPORT?.fetch)
-  if (!bound) return { bound: false, ready: false }
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 3500)
-  try {
-    const response = await env.AI_SUPPORT.fetch(new Request('https://o/health', {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    }))
-    const data = await response.json().catch(() => ({}))
-    return {
-      bound: true,
-      ready: response.ok && data?.ok === true && data?.ai === true,
-    }
-  } catch {
-    return { bound: true, ready: false }
-  } finally {
-    clearTimeout(timeout)
-  }
-}
 async function adminUser(request, env) {
   const token = cookieValue(request, ACCESS_COOKIE)
   if (!token || !env.AUTH?.fetch) return null
@@ -137,98 +113,27 @@ async function authorizeAdmin(request, env) {
   return null
 }
 async function telegramStatus(env) {
-  const o = await probeO(env)
   try {
     const info = await getTelegramWebhookInfo(env)
     const webhookConfigured = String(info?.url || '') === TELEGRAM_WEBHOOK_URL
-    const ready = webhookConfigured && o.ready
     return json({
-      ok: ready,
+      ok: webhookConfigured,
       bot: '@OtyaPlayerBot',
       channel: '@otyaplayer',
+      purpose: 'announcements_release_posts_and_event_notifications',
       webhook_configured: webhookConfigured,
-      ai_service_bound: o.bound,
-      ai_service_ready: o.ready,
       pending_update_count: Number(info?.pending_update_count ?? 0),
       last_error_date: info?.last_error_date ?? null,
-    }, ready ? 200 : 503)
+    }, webhookConfigured ? 200 : 503)
   } catch {
     return json({
       ok: false,
       bot: '@OtyaPlayerBot',
       channel: '@otyaplayer',
+      purpose: 'announcements_release_posts_and_event_notifications',
       webhook_configured: false,
-      ai_service_bound: o.bound,
-      ai_service_ready: o.ready,
     }, 503)
   }
-}
-
-function ownerChallengeFromUpdate(update) {
-  const message = update?.message
-  if (!message || message?.from?.is_bot === true || message?.chat?.type !== 'private') return null
-  const text = String(message?.text || '').trim()
-  const match = text.match(/^\/start(?:@OtyaPlayerBot)?\s+owner_([A-Za-z0-9_-]{16,80})$/i)
-  if (!match) return null
-  const chatId = message?.chat?.id
-  const telegramUserId = message?.from?.id
-  if (!chatId || !telegramUserId) return null
-  return {
-    challenge: match[1],
-    chatId,
-    telegramUserId: String(telegramUserId),
-    updateId: Number.isSafeInteger(update?.update_id) ? update.update_id : null,
-  }
-}
-
-async function handleOwnerEnrollmentWebhook(request, env) {
-  if (request.method !== 'POST') return null
-  const expected = await bindingValue(env.TELEGRAM_WEBHOOK_SECRET)
-  const provided = request.headers.get('X-Telegram-Bot-Api-Secret-Token') || ''
-  if (!expected || !equal(provided, expected)) return null
-
-  const update = await request.clone().json().catch(() => null)
-  const enrollment = ownerChallengeFromUpdate(update)
-  if (!enrollment) return null
-
-  if (enrollment.updateId !== null && env.KV?.get && env.KV?.put) {
-    const key = `${TELEGRAM_OWNER_UPDATE_PREFIX}${enrollment.updateId}`
-    if (await env.KV.get(key)) return json({ ok: true, duplicate: true })
-    await env.KV.put(key, '1', { expirationTtl: 24 * 60 * 60 })
-  }
-
-  let verified = false
-  if (env.AUTH?.fetch && env.INTERNAL_SECRET) {
-    try {
-      const response = await env.AUTH.fetch(new Request('https://oid/auth/admin/telegram-challenge/confirm', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          'X-OTYA-Internal-Secret': String(env.INTERNAL_SECRET),
-        },
-        body: JSON.stringify({
-          challenge: enrollment.challenge,
-          telegram_user_id: enrollment.telegramUserId,
-        }),
-        signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-      }))
-      const data = await response.json().catch(() => ({}))
-      verified = response.ok && data?.ok === true && data?.owner_verified === true
-    } catch (error) {
-      console.error('[telegram] owner enrollment verification failed:', error instanceof Error ? error.message : 'unknown error')
-    }
-  }
-
-  const text = verified
-    ? 'Identity confirmed for O. Return to the O workspace; this phone will finish trusted-device enrollment automatically.'
-    : 'This O enrollment request is invalid, expired, or belongs to a different Telegram account. Return to O and start the trust step again.'
-  try {
-    await sendTelegramMessage(enrollment.chatId, text, env)
-  } catch (error) {
-    console.error('[telegram] owner enrollment reply failed:', error instanceof Error ? error.message : 'unknown error')
-  }
-  return json({ ok: true, owner_enrollment: true, verified })
 }
 
 export default {
@@ -236,8 +141,6 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
     if (url.pathname === '/api/telegram/webhook') {
-      const ownerEnrollment = await handleOwnerEnrollmentWebhook(request, env)
-      if (ownerEnrollment) return ownerEnrollment
       return handleTelegramWebhook(request, env, ctx)
     }
     if (url.pathname === '/api/telegram/status' && request.method === 'GET') return telegramStatus(env)

@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Sign in with the OTYA owner account first.' }, { status: 401 })
   }
 
-  const body = await request.json().catch(() => ({})) as { action?: string; otp?: string }
+  const body = await request.json().catch(() => ({})) as { action?: string; otp?: string; code?: string; recovery_code?: string }
   const action = body.action ?? ''
 
   try {
@@ -104,11 +104,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(data, { status: upstream.status, headers: { 'Cache-Control': 'no-store' } })
     }
 
+    if (action === 'verify-totp') {
+      const upstream = await authStep(request, recordEnv, '/auth/admin/verify-totp', { code: body.code, recovery_code: body.recovery_code })
+      const data = await upstream.json().catch(() => ({}))
+      return NextResponse.json(data, { status: upstream.status, headers: { 'Cache-Control': 'no-store' } })
+    }
+
     if (action === 'complete') {
       const upstream = await authStep(request, recordEnv, '/auth/admin/consume')
       const data = await upstream.json().catch(() => ({})) as { ok?: boolean; email?: string; error?: string }
       if (!upstream.ok || data.ok !== true || data.email?.toLowerCase() !== accountEmail) {
-        return NextResponse.json({ error: data.error ?? 'Complete Telegram verification first.' }, { status: 401 })
+        return NextResponse.json({ error: data.error ?? 'Complete authenticator verification first.' }, { status: 401 })
       }
 
       const session = await createAdminSession(recordEnv, accountEmail)

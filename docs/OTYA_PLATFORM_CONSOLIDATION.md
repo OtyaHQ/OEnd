@@ -46,7 +46,7 @@ No public route should call a product Worker by a `workers.dev` URL or a second 
 
 ## Deferred decisions
 
-- Do not remove `space.otya.site` until OID cookies, Google/Telegram callbacks, CSRF and sign-out are verified on the main origin.
+- Do not remove `space.otya.site` until OID cookies, Google sign-in, CSRF and sign-out are verified on the main origin. Telegram authentication is retired; Telegram is messaging-only.
 - Do not remove legacy API path aliases until Omy Play mobile and Opoint browser clients have moved to the versioned gateway.
 - Do not unpause AI Search, enable payment/provider execution, or enable FCM sending as part of routing consolidation.
 - Do not add Durable Objects or Vectorize without a concrete stateful coordination or vector-retrieval workload.

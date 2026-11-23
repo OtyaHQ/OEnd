@@ -111,7 +111,6 @@ async function purgeDirectAuthState(env: SecureAccountEnv, userId: string): Prom
     `2fa_pending:${userId}`,
     `phone_verify_pending:${userId}`,
     `admin_mfa_otp:${userId}`,
-    `admin_mfa_telegram:${userId}`,
     `admin_mfa_complete:${userId}`,
   ]
   await Promise.all(keys.map(key => env.AUTH_KV.delete(key)))

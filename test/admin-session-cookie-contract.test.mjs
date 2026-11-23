@@ -18,7 +18,7 @@ test('admin privilege remains an MFA-gated server session', () => {
 
 test('owner verification stays behind normal identity while the browser surface is retired', () => {
   assert.match(signIn, /'owner-otp'/)
-  assert.match(signIn, /'owner-telegram'/)
+  assert.match(signIn, /'owner-totp'/)
   assert.match(signIn, /action: 'verify-otp'/)
   assert.match(signIn, /action: 'complete'/)
   assert.match(adminLayout, /Owner control is in Next/)
