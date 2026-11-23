@@ -1,227 +1,101 @@
 # Otya ID — Cloudflare Worker
 
-Shared identity and account-security service for **Otya ID**. It powers registration, login, Google sign-in, email verification, password recovery, optional phone verification, linked identities, JWT issuance, consent and account security.
+OID is Otya's shared identity and account-security service. It owns account registration, email/password and email-code sign-in, Google identity, email verification, password recovery, authenticator-based two-step verification, sessions, linked notification destinations, consent and account controls.
 
-## Architecture
+OID does not own users' local music, video or file libraries. Omy Play's local playback and media scanning must remain functional without OID or an internet connection.
 
-OTYA Auth owns identity and security. It does not own the user's local music, video or file library.
+## Identity and security rules
 
-- Local OTYA playback must work without signing in.
-- Local media scanning must not depend on the auth service.
-- Account features can use the stable OTYA `user_id` from the JWT `sub` claim.
-- Backup, sync and connected features may require an account.
-- Phone numbers and recovery details are optional account-security information.
-- The auth design stays reusable internally, but the public product is simply OTYA.
+- Email/password and single-use email codes are Otya account sign-in methods.
+- Google sign-in is available for accounts linked to Google.
+- Authenticator (TOTP) and recovery codes are used when an account has two-step verification enabled.
+- Telegram is an optional notification and messaging destination for Otya notices, announcements, product updates and events. It is **not** a sign-in provider, OTP delivery service, phone verifier, authenticator, second factor or account-recovery method.
+- Telegram linking requires an existing authenticated Otya account. The OIDC/widget and Mini App flows only validate and attach a notification destination; they do not create Otya accounts, mint sessions or issue access/refresh tokens.
+- Owner-device enrollment uses the already verified Otya email and a one-time code. Telegram is not part of owner access or elevated verification.
+- Telegram Gateway phone verification is retired. Legacy `/auth/phone/request` and `/auth/phone/verify` endpoints return HTTP 410. Do not add a Telegram-based OTP fallback. A future phone-verification feature requires an explicitly approved non-Telegram provider and its own security/privacy review.
 
-## Setup
+## Core resources and deployment
 
-### Core resources
+Production binds the existing OID D1 database and AUTH_KV namespace declared in `wrangler.toml`. Apply the checked-in migrations using the repository deployment workflow. Do not create duplicate production databases or substitute test IDs.
 
-Create/bind the existing production D1 database and AUTH_KV namespace, then apply `schema.sql` for a new environment. Production deployments use the IDs in `wrangler.toml`.
-
-### Required secrets
-
-```sh
-wrangler secret put AUTH_JWT_SECRET
-wrangler secret put RESEND_API_KEY
-```
-
-Google identity uses the configured `GOOGLE_CLIENT_ID` variable. Sensitive values must remain server-side.
-
-### Optional Telegram account verification
-
-OTYA supports two Telegram verification paths:
-
-1. **Telegram Login / OIDC** — a signed-in user can link a Telegram identity.
-2. **Telegram Gateway** — an optional code fallback for phone verification.
-
-Configure the callback:
-
-```text
-https://otya.site/auth/telegram/callback
-```
-
-Optional secrets:
-
-```sh
-wrangler secret put TELEGRAM_LOGIN_CLIENT_ID
-wrangler secret put TELEGRAM_LOGIN_CLIENT_SECRET
-wrangler secret put TELEGRAM_GATEWAY_TOKEN
-```
-
-Never put Telegram client secrets or Gateway tokens in Flutter or browser code.
-
-## Email provider
-
-OTYA uses **Resend** for verification, password reset, welcome and security email.
-
-### Private Opoint staff invitations
-
-The Auth Worker owns the private `POST /internal/notifications/opoint/staff-invitation` service-binding route. It sends invitation messages on behalf of Opoint using the existing Resend account; Opoint does not receive a Resend API key. The route rejects requests without both the expected `x-otya-service: opoint` marker and a high-entropy shared service secret. The former private `/internal/notifications/retired-internal-path` path remains as a transition alias for the retired Cloudflare API only and is not a public API. New callers must use the Opoint path.
-
-Invitation role values use Opoint's canonical membership roles: `ADMIN`, `MANAGER`, `CASHIER`, `AGENT`, `ACCOUNTANT` and `AUDITOR`; `OWNER` is deliberately not an assignable invitation role and ownership changes require a separate controlled process. `ATTENDANT`, `MANAGING_DIRECTOR` and `CHAIRMAN` remain temporarily accepted only for the retired legacy caller and are not part of the canonical role model. To enable this integration after an approved isolated Opoint deployment, generate a unique high-entropy value and set the exact same value as a Worker secret in both Opoint and Otya Auth:
-
-```sh
-wrangler secret put OPOINT_INVITE_SERVICE_TOKEN
-```
-
-Do not use a Wrangler `[vars]` value, GitHub source file, app bundle, or browser storage for this secret. The invitation code is one-time, short-lived and stored only as a digest by Opoint. Do not configure this secret or enable invitation delivery on production during the development freeze. The internal route is not a public API and must not be attached to a public route or workers.dev hostname.
-
-## API
-
-All endpoints return `{ error: string }` on failure.
-
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| POST | `/auth/register` | None | Email + password signup |
-| POST | `/auth/login` | None | Email + password login |
-| POST | `/auth/login/otp/request` | None | Request an inbox-bound sign-in code; response does not disclose whether the account exists |
-| POST | `/auth/login/otp/verify` | One-time email code | Consume the short-lived code once and issue a standard Otya session; existing two-step verification still applies |
-| POST | `/auth/refresh` | Refresh token | Issue a new access token |
-| POST | `/auth/logout` | Refresh token | Revoke refresh token |
-| POST | `/auth/google` | Google token | Google login/signup |
-| POST | `/auth/forgot-password` | None | Send password-reset OTP |
-| POST | `/auth/reset-password` | OTP | Reset password and revoke refresh sessions |
-| POST | `/auth/send-verification` | Bearer JWT | Send email verification OTP |
-| POST | `/auth/verify-email` | Bearer JWT | Verify email |
-| GET | `/auth/account` | Bearer JWT | Account profile and linked identities |
-| PATCH | `/auth/account` | Bearer JWT | Update optional profile fields |
-| POST | `/auth/telegram/start` | Bearer JWT | Start Telegram linking |
-| GET | `/auth/telegram/callback` | OIDC state/code | Complete Telegram linking |
-| POST | `/auth/phone/request` | Bearer JWT | Send optional verification code |
-| POST | `/auth/phone/verify` | Bearer JWT | Verify phone |
-| POST | `/auth/delete-account` | Bearer JWT | Delete account and revoke tokens |
-| GET | `/auth/verify` | Bearer JWT | Validate JWT |
-| GET | `/auth/me` | Bearer JWT | Legacy/basic account response |
-| PATCH | `/auth/me` | Bearer JWT | Legacy/basic profile update |
-| POST | `/auth/backup` | Bearer JWT | Write Google Drive backup |
-| GET | `/auth/backup` | Bearer JWT | Read Google Drive backup |
-| DELETE | `/auth/backup` | Bearer JWT | Delete Google Drive backup |
-
-## Account information
-
-Signup stays small: email, authentication credential, optional name and legal consent. Users can later add profile photo, verified phone, recovery email, country/region, locale and timezone.
-
-Do not collect date of birth, gender, physical address, national ID/passport data or precise location unless OTYA has a clear future need and matching privacy controls.
-
-## Token and OTP contract
-
-- **Access token:** HS256 JWT, 15-minute TTL. Payload: `{ sub, email, iat, exp }`.
-- **Refresh token:** random token stored in KV with a 30-day TTL.
-- **Email verification/password-reset OTP:** exactly **5 characters** matching `^[A-Z][0-9]{4}# Otya ID — Cloudflare Worker
-
-Shared identity and account-security service for **Otya ID**. It powers registration, login, Google sign-in, email verification, password recovery, optional phone verification, linked identities, JWT issuance, consent and account security.
-
-## Architecture
-
-OTYA Auth owns identity and security. It does not own the user's local music, video or file library.
-
-- Local OTYA playback must work without signing in.
-- Local media scanning must not depend on the auth service.
-- Account features can use the stable OTYA `user_id` from the JWT `sub` claim.
-- Backup, sync and connected features may require an account.
-- Phone numbers and recovery details are optional account-security information.
-- The auth design stays reusable internally, but the public product is simply OTYA.
-
-## Setup
-
-### Core resources
-
-Create/bind the existing production D1 database and AUTH_KV namespace, then apply `schema.sql` for a new environment. Production deployments use the IDs in `wrangler.toml`.
-
-### Required secrets
+Required runtime secrets:
 
 ```sh
 wrangler secret put AUTH_JWT_SECRET
 wrangler secret put RESEND_API_KEY
 ```
 
-Google identity uses the configured `GOOGLE_CLIENT_ID` variable. Sensitive values must remain server-side.
+Google identity uses the configured `GOOGLE_CLIENT_ID` and registered OAuth client configuration. Keep all sensitive provider values server-side.
 
-### Optional Telegram account verification
+## Telegram notification configuration
 
-OTYA supports two Telegram verification paths:
+The public Telegram bot/webhook is owned by OEnd. OID provides the private account-linking and Mini App verification endpoint. The central bot token and webhook secret remain in Cloudflare Secrets Store and are consumed only by the Workers that need them.
 
-1. **Telegram Login / OIDC** — a signed-in user can link a Telegram identity.
-2. **Telegram Gateway** — an optional code fallback for phone verification.
-
-Configure the callback:
-
-```text
-https://otya.site/auth/telegram/callback
-```
-
-Optional secrets:
+Optional OIDC/widget linking credentials:
 
 ```sh
 wrangler secret put TELEGRAM_LOGIN_CLIENT_ID
 wrangler secret put TELEGRAM_LOGIN_CLIENT_SECRET
-wrangler secret put TELEGRAM_GATEWAY_TOKEN
 ```
 
-Never put Telegram client secrets or Gateway tokens in Flutter or browser code.
+These are used only to prove control of a Telegram destination while the user is already signed in to Otya. Do not configure a Telegram Gateway token. Do not use Telegram Login as a way to create a new Otya account or sign in.
 
 ## Email provider
 
-OTYA uses **Resend** for verification, password reset, welcome and security email.
+OID uses Resend for registration verification, passwordless email sign-in, password reset, security notices and account-related messages. Keep Resend API credentials in Cloudflare Worker secrets/Secrets Store. Never expose them in client code or another product Worker.
 
-### Private Opoint staff invitations
+## Private Opoint staff invitations
 
-The Auth Worker owns the private `POST /internal/notifications/opoint/staff-invitation` service-binding route. It sends invitation messages on behalf of Opoint using the existing Resend account; Opoint does not receive a Resend API key. The route rejects requests without both the expected `x-otya-service: opoint` marker and a high-entropy shared service secret. The former private `/internal/notifications/retired-internal-path` path remains as a transition alias for the retired Cloudflare API only and is not a public API. New callers must use the Opoint path.
+OID owns the private `POST /internal/notifications/opoint/staff-invitation` service-binding route and sends invitation messages using the shared Resend provider. Opoint must not receive a Resend API key. The route requires the `x-otya-service: opoint` marker and a high-entropy shared service secret; it must never be attached to a public route, workers.dev hostname or preview URL.
 
-Invitation role values use Opoint's canonical membership roles: `ADMIN`, `MANAGER`, `CASHIER`, `AGENT`, `ACCOUNTANT` and `AUDITOR`; `OWNER` is deliberately not an assignable invitation role and ownership changes require a separate controlled process. `ATTENDANT`, `MANAGING_DIRECTOR` and `CHAIRMAN` remain temporarily accepted only for the retired legacy caller and are not part of the canonical role model. To enable this integration after an approved isolated Opoint deployment, generate a unique high-entropy value and set the exact same value as a Worker secret in both Opoint and Otya Auth:
+Canonical invitation roles are `ADMIN`, `MANAGER`, `CASHIER`, `AGENT`, `ACCOUNTANT` and `AUDITOR`. `OWNER` is not assignable by invitation; ownership changes require a separate controlled process. Legacy role aliases are transitional only and should be removed after the retired caller is fully gone.
 
-```sh
-wrangler secret put OPOINT_INVITE_SERVICE_TOKEN
-```
+## API summary
 
-Do not use a Wrangler `[vars]` value, GitHub source file, app bundle, or browser storage for this secret. The invitation code is one-time, short-lived and stored only as a digest by Opoint. Do not configure this secret or enable invitation delivery on production during the development freeze. The internal route is not a public API and must not be attached to a public route or workers.dev hostname.
+All endpoints return JSON and use no-store responses for identity/security data.
 
-## API
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/register` | Email/password registration with legal consent |
+| POST | `/auth/login` | Email/password sign-in; existing TOTP/recovery gate applies |
+| POST | `/auth/login/otp/request` | Request a purpose-bound passwordless email sign-in code |
+| POST | `/auth/login/otp/verify` | Consume email code and complete the normal session/MFA gates |
+| POST | `/auth/google` | Verify Google identity and sign in/register |
+| POST | `/auth/refresh` | Rotate a refresh token |
+| POST | `/auth/logout` | Revoke a refresh session |
+| POST | `/auth/forgot-password` | Request an email password-reset code |
+| POST | `/auth/reset-password` | Reset password and revoke existing refresh sessions |
+| POST | `/auth/send-verification` | Send account email verification code |
+| POST | `/auth/verify-email` | Verify account email |
+| GET/PATCH | `/auth/account` | Read/update the authenticated account profile and linked destinations |
+| POST | `/auth/telegram/start` | Start authenticated Telegram notification-destination linking |
+| GET | `/auth/telegram/callback` | Complete Telegram destination linking; never issues an Otya session |
+| POST | `/auth/telegram/miniapp` | Validate signed Mini App data and link to an existing Otya session |
+| POST | `/auth/2fa/*` | Manage authenticator-based two-step verification and recovery codes |
+| GET/POST/DELETE | `/auth/sessions` | List and manage authenticated sessions |
+| POST | `/auth/admin/start` | Send verified-email owner-device enrollment code |
+| POST | `/auth/admin/verify-otp` | Verify owner-device email code and create a short-lived completion marker |
+| POST | `/auth/admin/mobile-grant` | Issue device-bound owner grant after email verification |
+| POST | `/auth/phone/request`, `/auth/phone/verify` | Retired; returns HTTP 410 until an approved non-Telegram phone provider exists |
+| POST | `/auth/delete-account` | Delete the account and revoke its sessions |
+| GET | `/auth/verify`, `/auth/me` | Validate token / legacy account response |
+| POST/GET/DELETE | `/auth/backup` | Manage supported Google Drive backup metadata |
 
-All endpoints return `{ error: string }` on failure.
+## Token, OTP and session contract
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| POST | `/auth/register` | None | Email + password signup |
-| POST | `/auth/login` | None | Email + password login |
-| POST | `/auth/login/otp/request` | None | Request an inbox-bound sign-in code; response does not disclose whether the account exists |
-| POST | `/auth/login/otp/verify` | One-time email code | Consume the short-lived code once and issue a standard Otya session; existing two-step verification still applies |
-| POST | `/auth/refresh` | Refresh token | Issue a new access token |
-| POST | `/auth/logout` | Refresh token | Revoke refresh token |
-| POST | `/auth/google` | Google token | Google login/signup |
-| POST | `/auth/forgot-password` | None | Send password-reset OTP |
-| POST | `/auth/reset-password` | OTP | Reset password and revoke refresh sessions |
-| POST | `/auth/send-verification` | Bearer JWT | Send email verification OTP |
-| POST | `/auth/verify-email` | Bearer JWT | Verify email |
-| GET | `/auth/account` | Bearer JWT | Account profile and linked identities |
-| PATCH | `/auth/account` | Bearer JWT | Update optional profile fields |
-| POST | `/auth/telegram/start` | Bearer JWT | Start Telegram linking |
-| GET | `/auth/telegram/callback` | OIDC state/code | Complete Telegram linking |
-| POST | `/auth/phone/request` | Bearer JWT | Send optional verification code |
-| POST | `/auth/phone/verify` | Bearer JWT | Verify phone |
-| POST | `/auth/delete-account` | Bearer JWT | Delete account and revoke tokens |
-| GET | `/auth/verify` | Bearer JWT | Validate JWT |
-| GET | `/auth/me` | Bearer JWT | Legacy/basic account response |
-| PATCH | `/auth/me` | Bearer JWT | Legacy/basic profile update |
-| POST | `/auth/backup` | Bearer JWT | Write Google Drive backup |
-| GET | `/auth/backup` | Bearer JWT | Read Google Drive backup |
-| DELETE | `/auth/backup` | Bearer JWT | Delete Google Drive backup |
+- Access tokens are short-lived HS256 JWTs. Refresh tokens are random, stored server-side and revocable.
+- Email verification, password reset and passwordless sign-in codes are five characters, single-use, purpose-bound, time-limited and rate-limited. Only digests are persisted; plaintext codes are sent using Resend and are never written to logs.
+- New code requests supersede earlier codes for the same purpose.
+- Successful email-code sign-in passes through existing TOTP/recovery checks and session-registration gates.
+- Elevated owner-device enrollment additionally requires the Otya email to be verified and on the approved owner allowlist. The email code is single-use; a completion marker is short-lived and consumed before the device-bound owner grant is issued.
+- Telegram link callbacks never set Otya access/refresh cookies or return credentials that can be used as a session.
 
-## Account information
+## Account data and privacy
 
-Signup stays small: email, authentication credential, optional name and legal consent. Users can later add profile photo, verified phone, recovery email, country/region, locale and timezone.
+Signup should collect only the information needed for account creation: email, authentication credential, optional name and legal consent. Profile photo, verified phone, recovery email, country/region, locale and timezone are optional. Phone verification is currently unavailable without a separate approved non-Telegram provider.
 
-Do not collect date of birth, gender, physical address, national ID/passport data or precise location unless OTYA has a clear future need and matching privacy controls.
-
-## Token and OTP contract
-
-- **Access token:** HS256 JWT, 15-minute TTL. Payload: `{ sub, email, iat, exp }`.
-- **Refresh token:** random token stored in KV with a 30-day TTL.
-.
-- **Passwordless email sign-in OTP:** exactly **5 characters**, expires after 10 minutes, and is single-use. Only a purpose-bound HMAC digest is stored in OID D1; plaintext codes are sent through the existing Resend adapter and never persisted. New requests supersede the previous code. Sends and verification attempts are rate-limited by hashed email and IP identifiers. Successful email-code sign-in still passes the existing Otya two-step verification and session-registration gates.
-- The new sign-in endpoints are separately schema-gated. Existing password, registration and Google sign-in remain available if the additive OTP migration has not yet been applied.
+Do not collect date of birth, gender, physical address, national ID/passport data or precise location unless a documented product need and matching privacy controls are approved.
 
 ## Branding
 
-The public identity product is **Otya ID**. The account is a supporting part of Otya, not a separate product. Otya is the public product brand. For provider accounts still contracted in an individual's name, the verified account holder remains the legal account identity until incorporation and formal provider approval.
+The identity product is **Otya ID**. The account is a supporting service of Otya, not a separate public product. Preserve the approved Otya/OID naming and product boundaries in code, deployment configuration and public UX.
