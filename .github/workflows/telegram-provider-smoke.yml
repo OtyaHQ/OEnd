@@ -1,4 +1,4 @@
-name: OTYA Telegram Provider Smoke
+name: OTYA Telegram Notifications Smoke
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: otya-telegram-provider-smoke-production
+  group: otya-telegram-notifications-smoke-production
   cancel-in-progress: true
 
 jobs:
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Require Telegram Sign-In human security gate
+      - name: Verify Telegram authentication endpoints are disabled
         shell: bash
         run: |
           set -euo pipefail
@@ -25,11 +25,8 @@ jobs:
           echo
           echo "HTTP $status"
 
-          # CI is intentionally not given a Turnstile bypass. Production must
-          # reject this automated login-start request and require the real
-          # human challenge before Telegram authorization can begin.
-          test "$status" = "400"
-          grep -q 'TURNSTILE_REQUIRED' "$response"
+          test "$status" = "410"
+          grep -q 'TELEGRAM_AUTH_DISABLED' "$response"
 
       - name: Check Telegram handoff page
         shell: bash
@@ -38,7 +35,7 @@ jobs:
           status="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' 'https://otya.site/telegram-login/?telegram_smoke=1')"
           test "$status" = "200"
 
-      - name: Check live Otya bot webhook and Next readiness
+      - name: Check live Otya notification bot webhook
         shell: bash
         run: |
           set -euo pipefail
@@ -47,16 +44,15 @@ jobs:
             status="$(curl -sS --max-time 20 -o "$response" -w '%{http_code}' 'https://otya.site/api/telegram/status' || true)"
             if [ "$status" = "200" ] \
               && grep -q '"webhook_configured":true' "$response" \
-              && grep -q '"ai_service_bound":true' "$response" \
-              && grep -q '"ai_service_ready":true' "$response"; then
+              && grep -q '"purpose":"announcements_release_posts_and_event_notifications"' "$response"; then
               cat "$response"
               echo
-              echo 'OTYA Telegram bot runtime and Next dependency are healthy.'
+              echo 'OTYA Telegram notification webhook is healthy.'
               exit 0
             fi
             echo "Telegram runtime not healthy yet (attempt $attempt, HTTP ${status:-network-error})."
             sleep 10
           done
           cat "$response" || true
-          echo '::error::OTYA Telegram bot webhook or live Next dependency is not healthy.'
+          echo '::error::OTYA Telegram notification webhook is not healthy.'
           exit 1
