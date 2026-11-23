@@ -28,28 +28,11 @@ wrangler secret put RESEND_API_KEY
 
 Google identity uses the configured `GOOGLE_CLIENT_ID` variable. Sensitive values must remain server-side.
 
-### Optional Telegram account verification
+### Authenticator security
 
-OTYA supports two Telegram verification paths:
+OTYA owner and account step-up verification use an authenticator app (TOTP) and single-use recovery codes. The TOTP encryption key is stored in Cloudflare Secrets Store and bound to the OID Worker as `ACCOUNT_ENCRYPTION_KEY`. Do not store this key in GitHub or rotate it without first migrating encrypted TOTP records.
 
-1. **Telegram Login / OIDC** — a signed-in user can link a Telegram identity.
-2. **Telegram Gateway** — an optional code fallback for phone verification.
-
-Configure the callback:
-
-```text
-https://otya.site/auth/telegram/callback
-```
-
-Optional secrets:
-
-```sh
-wrangler secret put TELEGRAM_LOGIN_CLIENT_ID
-wrangler secret put TELEGRAM_LOGIN_CLIENT_SECRET
-wrangler secret put TELEGRAM_GATEWAY_TOKEN
-```
-
-Never put Telegram client secrets or Gateway tokens in Flutter or browser code.
+Telegram is not an authentication or account-linking provider. The Telegram bot is reserved for announcements, release posts and event notifications.
 
 ## Email provider
 
