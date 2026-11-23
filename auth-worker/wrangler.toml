@@ -20,9 +20,9 @@ head_sampling_rate = 0.05
 enabled = true
 
 [[secrets_store_secrets]]
-binding = "TELEGRAM_MINIAPP_BOT_TOKEN"
+binding = "ACCOUNT_ENCRYPTION_KEY"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
-secret_name = "TELEGRAM_BOT_TOKEN"
+secret_name = "OTYA_ACCOUNT_ENCRYPTION_KEY"
 
 [[secrets_store_secrets]]
 binding = "OPOINT_INVITE_SERVICE_TOKEN"
@@ -66,16 +66,9 @@ CORS_ORIGIN = "https://otya.site"
 GOOGLE_CLIENT_ID = "82776565585-77b1t8epvmn3mpdvstdg1rtprlju4suv.apps.googleusercontent.com"
 GOOGLE_WEB_CLIENT_ID = "82776565585-obr8k53b8n6djsggissv8qne81cm3u5u.apps.googleusercontent.com"
 FIREBASE_PROJECT_ID = "otya-player"
-TELEGRAM_LOGIN_REDIRECT_URI = "https://otya.site/api/auth/telegram/callback"
-TELEGRAM_LOGIN_BOT_USERNAME = "OtyaPlayerBot"
 APP_NAME = "OID"
 ADMIN_EMAILS = "petersmartlink@gmail.com"
 RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
-
-# Telegram browser sign-in stays OIDC + PKCE. Mini App signature verification
-# reads the same centralized Secrets Store entry through a purpose-specific
-# local binding so the legacy Login Widget path cannot mistake the binding
-# object for a raw token. No secret value is duplicated in GitHub.
 
 
 [triggers]
