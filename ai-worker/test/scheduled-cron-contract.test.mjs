@@ -33,8 +33,8 @@ test('O dispatches exactly the eight current and legacy D1 bookmark workflows at
   assert.ok(wrangler.includes('binding = "OBACKUP_WORKFLOW"'))
   assert.ok(wrangler.includes('script_name = "obackup"'))
   assert.ok(scheduled.includes('dispatchDailyD1Backups({'))
-  assert.ok(backupDispatch.includes('workflow.createBatch(instances)'))
-  assert.ok(!backupDispatch.includes('workflow.createBatch({instances})'))
+  assert.ok(backupDispatch.includes('workflow.createBatch({ instances })'))
+  assert.ok(backupDispatch.includes('DUPLICATE_INSTANCE_ID = 10405'))
   assert.ok(backupDispatch.includes('alreadyCompleteCount'))
   assert.ok(scheduled.includes('scheduledDate.getUTCHours()===4&&scheduledDate.getUTCMinutes()===0'))
 
