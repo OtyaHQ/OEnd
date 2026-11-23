@@ -28,7 +28,7 @@ export default {
       if (response) return response
     }
 
-    // Remaining Telegram routes are handled by the shared worker and require an existing Otya identity.
+    // Telegram OIDC/widget routes are notification-destination linking only. They require an existing Otya account and never create or refresh an Otya session.
     return worker.fetch(request, authEnv)
   },
 }
