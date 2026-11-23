@@ -42,7 +42,9 @@ test('OEnd is the sole Telegram transport credential owner in production', () =>
   assert.doesNotMatch(deploy, /secrets\.TELEGRAM_BOT_TOKEN/)
   assert.doesNotMatch(deploy, /secrets\.TELEGRAM_WEBHOOK_SECRET/)
   assert.doesNotMatch(deploy, /wrangler secret put TELEGRAM_BOT_TOKEN/)
-  assert.doesNotMatch(deploy, /TELEGRAM_LOGIN_CLIENT_ID|TELEGRAM_LOGIN_CLIENT_SECRET|TELEGRAM_GATEWAY_TOKEN/)
+  assert.doesNotMatch(deploy, /secrets\\.TELEGRAM_LOGIN_CLIENT_ID|secrets\\.TELEGRAM_LOGIN_CLIENT_SECRET|secrets\\.TELEGRAM_GATEWAY_TOKEN/)
+  assert.doesNotMatch(deploy, /wrangler secret put TELEGRAM_LOGIN_CLIENT_ID|wrangler secret put TELEGRAM_LOGIN_CLIENT_SECRET|wrangler secret put TELEGRAM_GATEWAY_TOKEN/)
+  assert.match(deploy, /for legacy_name in TELEGRAM_LOGIN_CLIENT_ID TELEGRAM_LOGIN_CLIENT_SECRET/)
   assert.match(deploy, /OTYA_ACCOUNT_ENCRYPTION_KEY/)
 })
 
