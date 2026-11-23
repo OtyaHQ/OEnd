@@ -449,17 +449,15 @@ jobs:
             consumers="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$consumer_url")"
           fi
           printf '%s' "$consumers" | jq -e '.success == true and any(.result[]; .type == "worker" and .script == "oend" and .dead_letter_queue == "oend-push-dlq" and .settings.batch_size == 1 and .settings.max_retries == 3)' >/dev/null
-          # When Omy is part of this release, switch the stable compatibility route
-          # only after both Omy and OEnd have deployed and their private bindings verify.
+          # The existing compatibility route is updated through the connected
+          # Cloudflare control plane. This deployment token is intentionally
+          # read-only for zone routes, so verify the one-time cutover instead
+          # of attempting a route write on every OEnd release.
           if [[ "$OMY_ENABLED" == "true" ]]; then
             zone_id="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=otya.site" | jq -er '.result[0].id')"
             routes_url="https://api.cloudflare.com/client/v4/zones/$zone_id/workers/routes"
             routes="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$routes_url")"
-            route_id="$(printf '%s' "$routes" | jq -er '[.result[] | select(.pattern == "api.otya.site/omy-play*")] | if length == 1 then .[0].id else error("Expected exactly one Omy Play API compatibility route") end')"
-            route_payload="$(jq -nc '{pattern:"api.otya.site/omy-play*",script:"omy"}')"
-            curl --fail --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$route_payload" "$routes_url/$route_id" >/dev/null
-            routes="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$routes_url")"
-            printf '%s' "$routes" | jq -e 'any(.result[]; .pattern == "api.otya.site/omy-play*" and .script == "omy")' >/dev/null
+            printf '%s' "$routes" | jq -e '[.result[] | select(.pattern == "api.otya.site/omy-play*")] | length == 1 and .[0].script == "omy"' >/dev/null
           fi
           echo "All six canonical hosts route to OEnd; OID, O, Opoint and Omy Play bindings are canonical."
 
