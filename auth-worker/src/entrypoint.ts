@@ -63,11 +63,7 @@ interface ResendEnv extends Record<string, unknown> {
   RESEND_API_KEY?: string
   GOOGLE_CLIENT_ID?: string
   PREVERIFIED_GOOGLE_PAYLOAD?: GoogleTokenPayload
-  TELEGRAM_LOGIN_CLIENT_ID?: string
-  TELEGRAM_LOGIN_CLIENT_SECRET?: string
-  TELEGRAM_LOGIN_REDIRECT_URI?: string
-  TELEGRAM_GATEWAY_TOKEN?: string
-  ACCOUNT_ENCRYPTION_KEY?: string
+  ACCOUNT_ENCRYPTION_KEY?: string | { get(): Promise<string> }
   AUTH_JWT_SECRET: string
   AUTH_KV: KVNamespace
   AUTH_DB: D1Database
