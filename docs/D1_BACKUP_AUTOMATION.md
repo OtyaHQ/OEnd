@@ -65,4 +65,4 @@ Do not place D1 tokens in GitHub Actions, Wrangler plaintext variables, or publi
 
 To restore a database while the bookmark remains inside native retention, review its manifest and use the documented `wrangler d1 time-travel restore <database> --bookmark=<bookmark>` procedure. Restore is destructive and overwrites the target database. Never test against production. Rehearse against an isolated disposable database, validate migration ledger and critical application invariants, and record recovery time.
 
-Keep all seven databases in backup coverage until the two legacy D1 databases have completed reconciliation and a successful isolated restore rehearsal is recorded. Do not remove legacy database resources or their rollback archives solely because the old Workers and queues have been retired.
+Keep all eight databases in backup coverage until the two legacy D1 databases have completed reconciliation and a successful isolated restore rehearsal is recorded. Do not remove legacy database resources or their rollback archives solely because the old Workers and queues have been retired.
