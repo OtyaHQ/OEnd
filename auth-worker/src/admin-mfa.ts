@@ -114,7 +114,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 
 async function requireAllowedAdmin(request: Request, env: AdminMfaEnv) {
   const user = await currentUser(request, env)
-  if (!user?.email || !allowlist(env).has(user.email.toLowerCase())) return null
+  if (!user?.email || Number(user.is_verified) !== 1 || !allowlist(env).has(user.email.toLowerCase())) return null
   return user
 }
 
