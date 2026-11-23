@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 
 const wrangler = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
 const scheduled = readFileSync(new URL('../src/scheduled-entry.mjs', import.meta.url), 'utf8')
+const backupDispatch = readFileSync(new URL('../src/backup-dispatch.mjs', import.meta.url), 'utf8')
 
 test('O uses one hourly cron trigger as its only scheduled slot', () => {
   assert.match(wrangler, /^\[triggers\]$/m)
@@ -31,7 +32,10 @@ test('O scheduled tasks fail independently and log a bounded sanitized reason', 
 test('O dispatches exactly the eight current and legacy D1 bookmark workflows at 04:00 UTC', () => {
   assert.ok(wrangler.includes('binding = "OBACKUP_WORKFLOW"'))
   assert.ok(wrangler.includes('script_name = "obackup"'))
-  assert.ok(scheduled.includes('workflow.createBatch({instances})'))
+  assert.ok(scheduled.includes('dispatchDailyD1Backups({'))
+  assert.ok(backupDispatch.includes('workflow.createBatch({ instances })'))
+  assert.ok(backupDispatch.includes('DUPLICATE_INSTANCE_ID = 10405'))
+  assert.ok(backupDispatch.includes('alreadyCompleteCount'))
   assert.ok(scheduled.includes('scheduledDate.getUTCHours()===4&&scheduledDate.getUTCMinutes()===0'))
 
   const targetBlock = scheduled.match(/const DAILY_D1_BACKUP_TARGETS=\[([\s\S]*?)\n\]/)
@@ -49,7 +53,7 @@ test('O dispatches exactly the eight current and legacy D1 bookmark workflows at
     ['otya-store-db', 'legacy-core'],
     ['otya-auth-db', 'legacy-auth'],
   ])
-  assert.ok(scheduled.includes("id:'o-backup-'+dateKey+'-'+key"))
+  assert.ok(backupDispatch.includes('id: "o-backup-" + dateKey + "-" + key'))
 })
 
 test('O Worker public and preview subdomains are disabled in top-level Wrangler configuration', () => {

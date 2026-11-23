@@ -5,6 +5,7 @@ import { gmailStatus, handleGmailConnector, listGmailMessages } from './gmail-co
 import { handleOwnerActions } from './owner-actions.mjs'
 import { sendOtyaOwnerReport } from './oid-mail-client.mjs'
 import { ownerAgentFetch } from './owner-agent.mjs'
+import { dispatchDailyD1Backups } from './backup-dispatch.mjs'
 
 const FAST_MODEL='@cf/meta/llama-3.1-8b-instruct-fast'
 const MAX_CHURN_SIGNALS=50
@@ -199,30 +200,6 @@ async function churnSignals(env){
   }
 }
 
-async function dispatchDailyD1Backups(env,scheduledTime){
-  const workflow=env.OBACKUP_WORKFLOW
-  if(!workflow||typeof workflow.createBatch!=='function'){
-    throw new Error('OBackup Workflow binding is unavailable.')
-  }
-  const dateKey=new Date(scheduledTime).toISOString().slice(0,10)
-  const instances=DAILY_D1_BACKUP_TARGETS.map(([databaseName,key])=>({
-    id:'o-backup-'+dateKey+'-'+key,
-    params:{databaseName},
-  }))
-  const result=await workflow.createBatch({instances})
-  const createdCount=Array.isArray(result?.created)?result.created.length:0
-  const errors=Array.isArray(result?.errors)?result.errors:[]
-  console.log('[O scheduled] OBackup dispatch:',JSON.stringify({
-    dateKey,
-    requestedCount:instances.length,
-    createdCount,
-    failedCount:errors.length,
-  }))
-  if(errors.length){
-    throw new Error('D1 backup Workflow dispatch failed for '+errors.length+' target(s).')
-  }
-  return {dateKey,requestedCount:instances.length,createdCount}
-}
 
 export default {
   ...aiWorker,
@@ -254,7 +231,15 @@ export default {
     const scheduledDate=new Date(scheduledTime)
     const tasks=[['urgent-review',()=>urgent(runtimeEnv,scheduledTime)]]
     if(scheduledDate.getUTCHours()===4&&scheduledDate.getUTCMinutes()===0) {
-      tasks.push(['daily-d1-backup-dispatch',()=>dispatchDailyD1Backups(runtimeEnv,scheduledTime)])
+      tasks.push(['daily-d1-backup-dispatch',async()=>{
+        const summary=await dispatchDailyD1Backups({
+          workflow:runtimeEnv.OBACKUP_WORKFLOW,
+          scheduledTime,
+          targets:DAILY_D1_BACKUP_TARGETS,
+        })
+        console.log('[O scheduled] OBackup dispatch:',JSON.stringify(summary))
+        return summary
+      }])
     }
     if(scheduledDate.getUTCHours()===5) {
       tasks.push(['daily-brief',()=>daily(runtimeEnv,scheduledTime)])
