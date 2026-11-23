@@ -72,10 +72,11 @@ APP_NAME = "OID"
 ADMIN_EMAILS = "petersmartlink@gmail.com"
 RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
 
-# Telegram browser sign-in stays OIDC + PKCE. Mini App signature verification
-# reads the same centralized Secrets Store entry through a purpose-specific
-# local binding so the legacy Login Widget path cannot mistake the binding
-# object for a raw token. No secret value is duplicated in GitHub.
+# Telegram OIDC/widget and Mini App verification are used only to attach an
+# optional notification destination to an already-authenticated Otya account.
+# They do not issue sessions, sign users in, or deliver OTP/phone verification.
+# Bot credentials are centralized in Cloudflare Secrets Store; no secret value
+# is duplicated in GitHub.
 
 
 [triggers]
