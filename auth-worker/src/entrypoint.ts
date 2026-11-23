@@ -67,7 +67,6 @@ interface ResendEnv extends Record<string, unknown> {
   TELEGRAM_LOGIN_CLIENT_ID?: string
   TELEGRAM_LOGIN_CLIENT_SECRET?: string
   TELEGRAM_LOGIN_REDIRECT_URI?: string
-  TELEGRAM_GATEWAY_TOKEN?: string
   ACCOUNT_ENCRYPTION_KEY?: string
   AUTH_JWT_SECRET: string
   AUTH_KV: KVNamespace
@@ -320,7 +319,7 @@ export default {
     }
 
     if (url.pathname.startsWith('/auth/phone/') && request.method !== 'OPTIONS') {
-      const phoneResponse = await handlePhoneVerification(request, env)
+      const phoneResponse = await handlePhoneVerification(request)
       if (phoneResponse) return phoneResponse
     }
 
