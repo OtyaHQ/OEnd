@@ -41,6 +41,7 @@ test('runtime component selection is explicit and dependency-aware', () => {
   assert.match(plan, /case "\$COMPONENT" in/)
   assert.match(plan, /all\)[\s\S]*oid=true[\s\S]*o=true[\s\S]*oend=true[\s\S]*opoint=true[\s\S]*omy_play=true/)
   assert.ok(plan.includes('d1-backup) d1_backup=true'))
+  assert.match(plan, /omy\) o=true; oend=true; omy_play=true; d1_backup=true; any_runtime=true/)
   assert.ok(plan.includes('d1_backup=true'))
   assert.match(plan, /any_runtime=false/)
   assert.match(plan, /any_runtime=true/)
@@ -61,7 +62,7 @@ test('the D1 recovery Worker deploy is production-gated, private and unscheduled
   assert.ok(backup.includes("workers/scripts/otya-d1-backup/subdomain"))
   assert.ok(backup.includes("workflows/otya-d1-backup"))
   assert.ok(backup.includes("((.result.schedules // []) | length) == 0"))
-  for (const id of ['8639040c-2365-45ea-9e49-8f6228116471','0501d1c1-7f7f-4760-9486-b594bae6436f','92d2af72-bb6e-401c-8240-61a0a224ee64','06ded416-1ae9-4f28-b50a-d408317ad60c','1863a908-b89e-4787-8789-cd4a22d45417','ab157fc6-2cbb-4d46-9789-2e4392e16aea','b05595f6-260a-4720-acca-4f8b13f5c43e']) {
+  for (const id of ['8639040c-2365-45ea-9e49-8f6228116471','0501d1c1-7f7f-4760-9486-b594bae6436f','92d2af72-bb6e-401c-8240-61a0a224ee64','06ded416-1ae9-4f28-b50a-d408317ad60c','d12834f7-eb22-4e25-99b7-c7c6ef03b342','ab157fc6-2cbb-4d46-9789-2e4392e16aea','b05595f6-260a-4720-acca-4f8b13f5c43e']) {
     assert.ok(backup.includes(id), 'must verify D1 binding ' + id)
   }
   for (const bucket of ['otya-core-backups','otya-auth-backups','otyapoint-backups']) {
