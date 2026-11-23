@@ -29,7 +29,7 @@ Use these canonical names; do not invent replacements or casually rename deploye
 - **Otya** — umbrella ecosystem brand.
 - **Otya OS** — unified platform and shared experience.
 - **OEnd / Otya End** — shared backend, service integration and infrastructure layer.
-- **OID** — shared identity service hosted by OEnd; account identity, email OTP and optional linked Telegram OTP delivery.
+- **OID** — shared identity service hosted by OEnd; account identity, email verification/OTP and authenticator MFA. Telegram is a notification channel only, never an identity or OTP provider.
 - **O** — private owner-facing AI coordinator/intelligence workspace. In conversation the owner has called the assistant/AI “Leo”; preserve the code/product identity **O** unless the owner explicitly approves a naming change.
 - **Opoint** — retail and business operations, including inventory and mobile-money agency workflows. Its financial ledgers and operational data remain isolated in its own data store. OEnd's README identifies the physical shop brand/location as Mbirizi, Uganda.
 - **Omy Play** — local-first music and video application. Core playback must remain functional without the backend.
