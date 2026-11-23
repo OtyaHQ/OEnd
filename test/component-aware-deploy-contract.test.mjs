@@ -102,3 +102,12 @@ test('live verification remains behind selected deployment jobs and authorizatio
   assert.match(verify, /needs\.plan-deploy\.outputs\.any_runtime == 'true'/)
   assert.match(config, /name = "oend"/)
 })
+
+
+test('Omy private hostname is verified from the Cloudflare subdomain endpoint', () => {
+  const job = jobBlock('deploy-omy-play')
+  assert.ok(job.includes('workers/scripts/omy/subdomain'))
+  assert.ok(job.includes('.result.enabled == false'))
+  assert.ok(job.includes('.result.previews_enabled == false'))
+  assert.ok(!job.includes('.result.workers_dev'))
+})
