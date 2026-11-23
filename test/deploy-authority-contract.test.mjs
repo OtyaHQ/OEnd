@@ -23,7 +23,7 @@ test('only canonical production component names may be selected', () => {
   const authorize = jobBlock('authorize-deploy')
   assert.match(authorize, /oid\|o\|oend\|opoint\|omy\|obackup\|all/)
   const plan = jobBlock('plan-deploy')
-  for (const name of ['oid','o','oend','opoint','omy_play','d1_backup']) {
+  for (const name of ['oid','o','oend','opoint','omy_play','obackup']) {
     assert.match(plan, new RegExp('^\\s*' + name + '=false$', 'm'))
     assert.ok(plan.includes(name + '=true'))
   }
