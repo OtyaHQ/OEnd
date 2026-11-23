@@ -91,6 +91,7 @@ test('Omy deploys before OEnd switches the private binding and compatibility rou
   assert.ok(jobBlock('deploy-oend').includes('deploy-omy-play'))
   assert.ok(jobBlock('deploy-oend').includes('OMY_ENABLED'))
   assert.ok(workflow.indexOf('route_payload="$(jq -nc \'{pattern:"api.otya.site/omy-play*",script:"omy"}\')') > workflow.indexOf('deploy-oend:'), 'compatibility route must move only after Omy and OEnd have deployed')
+  assert.ok(workflow.indexOf('route_payload="$(jq -nc \'{pattern:"api.otya.site/omy-play*",script:"omy"}\')') > workflow.indexOf('dead_letter_queue == "oend-push-dlq"'), 'compatibility route must move after OEnd cron, Turnstile and queue checks')
 })
 test('live verification remains behind selected deployment jobs and authorization', () => {
   const verify=jobBlock('verify-production')
