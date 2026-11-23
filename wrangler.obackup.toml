@@ -19,6 +19,9 @@ head_sampling_rate = 1
 enabled = true
 head_sampling_rate = 0.05
 
+[observability.issues]
+enabled = true
+
 [vars]
 CLOUDFLARE_ACCOUNT_ID = "6c76d2a9e5f95d5f9b393e97374d9afb"
 TIME_TRAVEL_RETENTION_DAYS = "7"
