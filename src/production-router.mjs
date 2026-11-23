@@ -123,7 +123,10 @@ function matchSpaceConsoleRoute(pathname) {
 }
 
 function isCoreBackendRoute(pathname) {
-  return pathname === '/auth'
+  // The O service binding calls this credential-protected route privately.
+  // It must bypass OpenNext and reach handleAiInternalRequest in the backend.
+  return pathname.startsWith('/internal/ai/')
+    || pathname === '/auth'
     || pathname.startsWith('/auth/')
     || pathname === '/api/ai'
     || pathname.startsWith('/api/ai/')
