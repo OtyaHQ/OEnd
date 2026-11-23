@@ -44,7 +44,7 @@ export const DATABASE_TARGETS = Object.freeze([
     bucketBinding: "CORE_BACKUPS",
     cron: "55 4 * * *",
   }),
-  // Preserve legacy production data while the old Workers remain active.
+  // Preserve legacy production data after legacy Worker retirement until restore reconciliation is complete.
   Object.freeze({
     product: "Legacy Otya Core",
     name: "otya-store-db",
