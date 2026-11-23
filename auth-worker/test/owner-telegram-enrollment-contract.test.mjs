@@ -2,33 +2,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const auth = readFileSync(new URL('../src/admin-mfa.ts', import.meta.url), 'utf8')
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+const auth = read('src/admin-mfa.ts')
+const phone = read('src/phone-verification.ts')
 const telegram = readFileSync(new URL('../../src/telegram-entrypoint.mjs', import.meta.url), 'utf8')
 
-test('owner email OTP creates a short-lived single-use Telegram challenge', () => {
-  assert.match(auth, /const TELEGRAM_WINDOW_TTL = 10 \* 60/)
-  assert.match(auth, /const telegramChallenge = randomToken\(18\)/)
-  assert.match(auth, /telegramChallengeDigest\(telegramChallenge\)/)
-  assert.match(auth, /TELEGRAM_CHALLENGE_PREFIX/)
-  assert.match(auth, /telegram_challenge: telegramChallenge/)
-  assert.match(auth, /await env\.AUTH_KV\.delete\(`\$\{TELEGRAM_CHALLENGE_PREFIX\}\$\{pending\}`\)/)
+test('owner step-up uses email OTP followed by authenticator TOTP or a single-use recovery code', () => {
+  assert.match(auth, /verifySecondFactor/)
+  assert.match(auth, /auth\/admin\/verify-totp/)
+  assert.match(auth, /admin_mfa_totp_pending/)
+  assert.match(auth, /recovery_code/)
+  assert.doesNotMatch(auth, /telegram|Telegram|admin_mfa_telegram/)
 })
 
-test('Telegram challenge confirmation is private and bound to the linked Telegram subject', () => {
-  assert.match(auth, /\/auth\/admin\/telegram-challenge\/confirm/)
-  assert.match(auth, /X-OTYA-Internal-Secret/)
-  assert.match(auth, /timingSafeEqual\(suppliedSecret, env\.INTERNAL_SECRET\)/)
-  assert.match(auth, /provider = 'telegram' AND provider_subject = \?/)
-  assert.match(auth, /linked\.user_id !== userId/)
-  assert.match(auth, /markAdminTelegramComplete\(env, userId\)/)
+test('Telegram Gateway phone verification is disabled and fails closed', () => {
+  assert.match(phone, /TELEGRAM_OTP_DISABLED/)
+  assert.match(phone, /status/)
+  assert.doesNotMatch(phone, /gatewayapi\.telegram\.org|TELEGRAM_GATEWAY_TOKEN|sendVerificationMessage|checkVerificationStatus/)
 })
 
-test('Otya Core handles only signed private owner deep-link starts and confirms through Auth binding', () => {
-  assert.match(telegram, /X-Telegram-Bot-Api-Secret-Token/)
-  assert.match(telegram, /chat\?\.type !== 'private'/)
-  assert.match(telegram, /owner_\(\[A-Za-z0-9_-\]\{16,80\}\)/)
-  assert.match(telegram, /env\.AUTH\.fetch/)
-  assert.match(telegram, /auth\/admin\/telegram-challenge\/confirm/)
-  assert.match(telegram, /X-OTYA-Internal-Secret/)
-  assert.match(telegram, /telegram_user_id: enrollment\.telegramUserId/)
+test('Telegram webhook is retained for announcements but carries no owner challenge handler', () => {
+  assert.match(telegram, /handleTelegramWebhook/)
+  assert.match(telegram, /purpose: 'announcements_release_posts_and_event_notifications'/)
+  assert.doesNotMatch(telegram, /ownerChallengeFromUpdate|handleOwnerEnrollmentWebhook|telegram-challenge\/confirm/)
 })
