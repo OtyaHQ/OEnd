@@ -158,10 +158,8 @@ All endpoints return `{ error: string }` on failure.
 | POST | `/auth/verify-email` | Bearer JWT | Verify email |
 | GET | `/auth/account` | Bearer JWT | Account profile and linked identities |
 | PATCH | `/auth/account` | Bearer JWT | Update optional profile fields |
-| POST | `/auth/telegram/start` | Bearer JWT | Start Telegram linking |
-| GET | `/auth/telegram/callback` | OIDC state/code | Complete Telegram linking |
-| POST | `/auth/phone/request` | Bearer JWT | Send optional verification code |
-| POST | `/auth/phone/verify` | Bearer JWT | Verify phone |
+| POST | `/auth/phone/request` | Bearer JWT | Retired; returns HTTP 410 (`TELEGRAM_OTP_DISABLED`) |
+| POST | `/auth/phone/verify` | Bearer JWT | Retired; returns HTTP 410 (`TELEGRAM_OTP_DISABLED`) |
 | POST | `/auth/delete-account` | Bearer JWT | Delete account and revoke tokens |
 | GET | `/auth/verify` | Bearer JWT | Validate JWT |
 | GET | `/auth/me` | Bearer JWT | Legacy/basic account response |
