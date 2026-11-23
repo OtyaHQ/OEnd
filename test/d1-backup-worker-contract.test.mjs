@@ -14,7 +14,7 @@ const config = read("wrangler.d1-backup.toml");
 const legacyWorkflow = read(".github/workflows/backup-core-auth-d1.yml");
 
 test("the backend backup inventory covers all seven production D1 databases", () => {
-  assert.equal(DATABASE_TARGETS.length, 7);
+  assert.equal(DATABASE_TARGETS.length, 8);
   assert.equal(new Set(DATABASE_TARGETS.map(target => target.id)).size, 7);
   assert.deepEqual(DATABASE_TARGETS.map(target => target.name), [
     "otya-end-db",
@@ -22,16 +22,18 @@ test("the backend backup inventory covers all seven production D1 databases", ()
     "o-prod-db",
     "opoint-prod-db",
     "omy-prod-db",
+    "omy-play-prod-db",
     "otya-store-db",
     "otya-auth-db",
   ]);
+  assert.equal(DATABASE_TARGETS.find(target => target.name === "omy-play-prod-db").legacy, true);
   assert.equal(DATABASE_TARGETS.find(target => target.name === "otya-store-db").legacy, true);
   assert.equal(DATABASE_TARGETS.find(target => target.name === "otya-auth-db").legacy, true);
 });
 
 test("each unique scheduled cron selects exactly one production database", () => {
   const crons = DATABASE_TARGETS.map(target => target.cron);
-  assert.equal(new Set(crons).size, 7);
+  assert.equal(new Set(crons).size, 8);
   for (const target of DATABASE_TARGETS) {
     assert.equal(resolveBackupTarget({ schedule: { cron: target.cron } })?.name, target.name);
   }
