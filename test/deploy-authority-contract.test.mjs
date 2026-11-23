@@ -21,7 +21,7 @@ test('production workflow defaults to validation-only and requires exact DEPLOY 
 })
 test('only canonical production component names may be selected', () => {
   const authorize = jobBlock('authorize-deploy')
-  assert.match(authorize, /oid\|o\|oend\|opoint\|omy\|d1-backup\|all/)
+  assert.match(authorize, /oid\|o\|oend\|opoint\|omy\|obackup\|all/)
   const plan = jobBlock('plan-deploy')
   for (const name of ['oid','o','oend','opoint','omy_play','d1_backup']) {
     assert.match(plan, new RegExp('^\\s*' + name + '=false$', 'm'))
@@ -29,7 +29,7 @@ test('only canonical production component names may be selected', () => {
   }
 })
 test('every live deployment job requires main, validation, authorization and plan', () => {
-  for (const name of ['deploy-oid','deploy-o','deploy-oend','deploy-o-final','deploy-opoint','deploy-omy-play','deploy-d1-backup','verify-production']) {
+  for (const name of ['deploy-oid','deploy-o','deploy-oend','deploy-o-final','deploy-opoint','deploy-omy-play','deploy-obackup','verify-production']) {
     const block=jobBlock(name)
     assert.match(block,/github\.ref == 'refs\/heads\/main'/,name)
     assert.match(block,/needs\.validate\.result == 'success'/,name)
@@ -38,19 +38,19 @@ test('every live deployment job requires main, validation, authorization and pla
   }
 })
 test('the D1 recovery Worker is protected by production approval and stays private', () => {
-  const backup=jobBlock('deploy-d1-backup')
+  const backup=jobBlock('deploy-obackup')
   assert.ok(backup.includes("github.ref == 'refs/heads/main'"))
   assert.ok(backup.includes("needs.validate.result == 'success'"))
   assert.ok(backup.includes("needs.authorize-deploy.result == 'success'"))
   assert.ok(backup.includes("needs.plan-deploy.result == 'success'"))
   assert.ok(backup.includes("environment: production"))
-  assert.ok(backup.includes("workers/scripts/otya-d1-backup/subdomain"))
-  assert.ok(backup.includes("workers/domains?service=otya-d1-backup"))
+  assert.ok(backup.includes("workers/scripts/otya-obackup/subdomain"))
+  assert.ok(backup.includes("workers/domains?service=otya-obackup"))
   assert.ok(backup.includes("((.result.schedules // []) | length) == 0"))
 })
 
 test('dependent products cannot deploy before their shared services', () => {
-  assert.ok(jobBlock('deploy-o').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-d1-backup]'))
+  assert.ok(jobBlock('deploy-o').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-obackup]'))
   assert.match(jobBlock('deploy-oend'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy-play\]/)
   assert.match(jobBlock('deploy-o-final'),/needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(jobBlock('deploy-opoint'),/deploy-oid, deploy-oend/)
