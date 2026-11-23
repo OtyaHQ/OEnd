@@ -78,7 +78,7 @@ Keep these switches unchanged. The absence of a current Opoint binding is not au
 
 ## 4. Legacy Worker caution
 
-The legacy Workers `otya-core`, `otya-auth` and `otya-next` have been retired. The former Omy Play Worker `omy-play` is the production rollback source while the new `omy` Worker is staged for cutover. Keep its old secret and database until the new Worker passes the production health, configuration, theme and device-token encryption checks; do not expose or copy secret values.
+The legacy Workers `otya-core`, `otya-auth` and `otya-next` have been retired. The former Omy Play Worker `omy-play` was the pre-rename runtime for the same product, not a rollback source. It was deleted after the canonical `omy` Worker, OEnd service binding and `/omy-play` compatibility route passed production health, configuration, theme and device-token encryption checks. The legacy source D1 and R2 resources remain archived separately; do not expose or copy secret values.
 
 ## 5. Cloudflare deployment build state
 
@@ -115,8 +115,8 @@ This inventory does not change production Workers, D1, R2, payment/provider/AI f
 
 The sections above are a dated snapshot and should not be read as the current deployment inventory. A subsequent connected-account verification on 23 November found the following changes:
 
-- The canonical Omy Worker `omy` is deployed with the production D1 database `omy-prod-db`, private R2 bucket `omy-prod-assets`, OID service binding and Workers-scoped `OMY_FCM_TOKEN_ENCRYPTION_KEY`. The old `omy-play` Worker remains private as a rollback runtime pending final production smoke verification and legacy-data reconciliation.
+- The canonical Omy Worker `omy` is deployed with the production D1 database `omy-prod-db`, private R2 bucket `omy-prod-assets`, OID service binding and Workers-scoped `OMY_FCM_TOKEN_ENCRYPTION_KEY`. The old pre-rename `omy-play` Worker has been deleted; it was not a rollback runtime. The legacy D1 source and asset bucket remain archived and are still covered by OBackup.
 - The canonical OBackup Worker `obackup` and Workflow `obackup` are deployed with eight D1 bindings and three private R2 destinations. The first eight manual bookmark instances completed and each R2 manifest passed read-after-write and SHA-256 equality checks.
 - The old `otya-d1-backup` Worker and Workflow were retired after OBackup passed those first-capture checks. No D1 database or R2 bucket was deleted. The capture mode is Cloudflare Time Travel bookmark metadata, not SQL exports; manifests remain `restoreCertified: false` and subject to the seven-day account retention.
-- The six canonical `otya.site` Worker hostnames are attached to OEnd. Production API routing and service-binding migration for Omy must still be verified by the current OEnd production deployment workflow before deleting the rollback Worker.
+- The six canonical `otya.site` Worker hostnames are attached to OEnd. The OEnd `OMY_API` service binding and `api.otya.site/omy-play*` compatibility route are verified against `omy`; the duplicate pre-rename Worker has been deleted.
 - No credential values were retrieved, copied or rotated during this update. GitHub deployment credentials remain in use by the repository workflows; they should not be deleted until every workflow and Environment reference is audited and a least-privilege Cloudflare deployment identity is validated.
