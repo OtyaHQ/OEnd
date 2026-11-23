@@ -88,6 +88,7 @@ test("the Worker streams D1 exports to private R2 and verifies stored size and E
 test("the backup Worker is private and supports native Time Travel without D1 Write credentials", () => {
   assert.ok(config.includes('name = "obackup"'));
   assert.ok(config.includes("workers_dev = false"));
+  assert.ok(config.includes("preview_urls = false"));
   assert.ok(!config.includes("[[routes]]"));
   assert.ok(!config.includes("[triggers]"));
   assert.equal(config.includes('binding = "D1_BACKUP_API_TOKEN"'), false, "bookmark-only mode must not require D1 Write");
