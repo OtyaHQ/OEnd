@@ -297,8 +297,8 @@ jobs:
 
   deploy-o:
     name: Deploy O
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && needs.plan-deploy.outputs.o == 'true' }}
-    needs: [validate, authorize-deploy, plan-deploy, deploy-oid]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-d1-backup.result == 'success' || needs.deploy-d1-backup.result == 'skipped') && needs.plan-deploy.outputs.o == 'true' }}
+    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-d1-backup]
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -307,7 +307,7 @@ jobs:
         with: { node-version: '22.23.4', package-manager-cache: false }
       - working-directory: ai-worker
         run: npm ci --ignore-scripts
-      - name: Bootstrap O with temporary OEnd compatibility binding
+      - name: Deploy O with the canonical OEnd and D1 recovery bindings
         working-directory: ai-worker
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -315,10 +315,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
-          sed 's/service = "oend"/service = "otya-core"/' wrangler.toml > wrangler.bootstrap.toml
-          grep -q 'service = "otya-core"' wrangler.bootstrap.toml
-          # Create the Worker before attempting any secret API operation.
-          npx wrangler deploy --config wrangler.bootstrap.toml
+          npx wrangler deploy --config wrangler.toml
 
       - name: Configure O production secrets after bootstrap
         working-directory: ai-worker
