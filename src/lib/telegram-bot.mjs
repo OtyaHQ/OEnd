@@ -49,7 +49,10 @@ async function telegramApi(method, body, env) {
       signal: controller.signal,
     })
     const data = await response.json().catch(() => ({}))
-    if (!response.ok || data?.ok !== true) throw new Error(`Telegram ${method} failed`)
+    if (!response.ok || data?.ok !== true) {
+      const errorCode = Number.isSafeInteger(data?.error_code) ? data.error_code : 'unknown'
+      throw new Error(`Telegram ${method} failed (HTTP ${response.status}, API error ${errorCode})`)
+    }
     return data.result
   } finally {
     clearTimeout(timeout)
