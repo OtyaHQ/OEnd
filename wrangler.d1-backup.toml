@@ -43,9 +43,9 @@ database_name = "opoint-prod-db"
 database_id = "06ded416-1ae9-4f28-b50a-d408317ad60c"
 
 [[d1_databases]]
-binding = "OMY_PLAY_DB"
-database_name = "omy-play-prod-db"
-database_id = "1863a908-b89e-4787-8789-cd4a22d45417"
+binding = "OMY_DB"
+database_name = "omy-prod-db"
+database_id = "d12834f7-eb22-4e25-99b7-c7c6ef03b342"
 
 [[d1_databases]]
 binding = "LEGACY_CORE_DB"
