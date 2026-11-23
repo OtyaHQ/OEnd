@@ -1,6 +1,5 @@
 import { verifyJwt } from './crypto'
 import { assertSchemaReady, getUserById, type D1Database } from './db'
-import { adminTelegramPending, markAdminTelegramComplete } from './admin-mfa'
 
 interface KVNamespaceLike {
   get(key: string): Promise<string | null>
@@ -28,12 +27,10 @@ type TelegramClaims = {
   nonce?: string
   name?: string
   preferred_username?: string
-  phone_number?: string
-  phone_number_verified?: boolean
 }
 
 type JoseWebKey = JsonWebKey & { kid?: string }
-type TelegramMode = 'login' | 'link' | 'admin'
+type TelegramMode = 'link'
 type StoredTelegramState = {
   mode: TelegramMode
   userId?: string
@@ -201,63 +198,19 @@ async function validateWidgetPayload(url: URL, botToken: string): Promise<Telegr
   }
 }
 
-async function applyVerifiedPhone(env: TelegramLoginEnv, userId: string, claims: TelegramClaims): Promise<string | null> {
-  const phone = claims.phone_number_verified === true ? normalizePhone(claims.phone_number) : null
-  if (!phone) return null
-  const owner = await env.AUTH_DB.prepare('SELECT id FROM users WHERE phone_number = ? AND id <> ? LIMIT 1').bind(phone, userId).first<{ id: string }>()
-  if (owner) return null
-  await env.AUTH_DB.prepare(`
-    UPDATE users SET
-      phone_number = ?,
-      phone_verified_at = datetime('now'),
-      phone_verification_method = 'telegram_oidc',
-      updated_at = datetime('now')
-    WHERE id = ?
-  `).bind(phone, userId).run()
-  return phone
-}
-
 async function completeTelegramIdentity(
   env: TelegramLoginEnv,
   stored: StoredTelegramState,
   providerSubject: string,
   providerUsername?: string,
-  claims?: TelegramClaims,
 ): Promise<Response> {
-  if (stored.mode === 'login') return telegramSignInDisabled()
-
+  if (stored.mode !== 'link' || !stored.userId) return telegramSignInDisabled()
+  const userId = stored.userId
   const existingIdentity = await env.AUTH_DB.prepare(
     'SELECT user_id FROM linked_identities WHERE provider = ? AND provider_subject = ? LIMIT 1',
   ).bind('telegram', providerSubject).first<{ user_id: string }>()
-
-  const userId = stored.userId
-  if (!userId) throw new Error('Telegram state is missing the OTYA account')
-  if (existingIdentity && existingIdentity.user_id !== userId) throw new Error('This Telegram account is already linked to another OTYA account')
-
-  if (stored.mode === 'admin') {
-    if (!existingIdentity || existingIdentity.user_id !== userId) {
-      return Response.redirect('https://otya.site/admin?telegram=not-linked', 302)
-    }
-    const user = await getUserById(env.AUTH_DB, userId)
-    if (!user) return Response.redirect('https://otya.site/admin?telegram=account-missing', 302)
-    await env.AUTH_DB.prepare(
-      `UPDATE linked_identities SET provider_username = ?, last_used_at = datetime('now') WHERE provider = 'telegram' AND provider_subject = ?`,
-    ).bind(providerUsername ?? null, providerSubject).run()
-    if (claims) await applyVerifiedPhone(env, user.id, claims)
-    await markAdminTelegramComplete(env, userId)
-    return json({
-      ok: true,
-      telegram_login: true,
-      admin_mfa: true,
-      user: {
-        id: user.id,
-        otya_id: user.otya_id,
-        email: user.email,
-        name: user.name,
-        avatar_url: user.avatar_url,
-        is_verified: user.is_verified,
-      },
-    })
+  if (existingIdentity && existingIdentity.user_id !== userId) {
+    throw new Error('This Telegram account is already linked to another Otya account')
   }
 
   await env.AUTH_DB.prepare(`
@@ -269,8 +222,11 @@ async function completeTelegramIdentity(
       last_used_at = datetime('now')
   `).bind(userId, providerSubject, providerUsername ?? null).run()
 
-  const phone = claims ? await applyVerifiedPhone(env, userId, claims) : null
-  return Response.redirect(`https://otya.site/account?telegram=${phone ? 'verified' : 'linked'}`, 302)
+  const linked = await env.AUTH_DB.prepare(
+    "SELECT user_id FROM linked_identities WHERE provider = 'telegram' AND provider_subject = ? LIMIT 1",
+  ).bind(providerSubject).first<{ user_id?: string }>()
+  if (linked?.user_id !== userId) throw new Error('Telegram notification destination could not be linked safely')
+  return Response.redirect('https://otya.site/account/sign-in-methods?telegram=notifications-linked', 302)
 }
 
 export async function handleTelegramLogin(request: Request, env: TelegramLoginEnv): Promise<Response | null> {
@@ -292,12 +248,10 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
   if (isStart) {
     if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
     const requested = url.searchParams.get('mode')
-    const mode: TelegramMode = requested === 'admin' ? 'admin' : 'link'
+    if (requested && requested !== 'link') return telegramSignInDisabled()
+    const mode: TelegramMode = 'link'
     const userId = await requireUser(request, env)
-    if (!userId) return json({ error: 'Sign in to OTYA first' }, 401)
-    if (mode === 'admin' && userId && !(await adminTelegramPending(env, userId))) {
-      return json({ error: 'Verify your admin email code first.' }, 401)
-    }
+    if (!userId) return json({ error: 'Sign in to Otya with email or Google before connecting Telegram notifications.' }, 401)
 
     if (oidcConfigured) {
       const redirectUri = env.TELEGRAM_LOGIN_REDIRECT_URI || DEFAULT_REDIRECT
@@ -312,7 +266,7 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
       authUrl.searchParams.set('client_id', env.TELEGRAM_LOGIN_CLIENT_ID!)
       authUrl.searchParams.set('redirect_uri', redirectUri)
       authUrl.searchParams.set('response_type', 'code')
-      authUrl.searchParams.set('scope', 'openid profile phone')
+      authUrl.searchParams.set('scope', 'openid profile')
       authUrl.searchParams.set('state', state)
       authUrl.searchParams.set('nonce', nonce)
       authUrl.searchParams.set('code_challenge', challenge)
@@ -344,7 +298,7 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
     if (!storedRaw) return Response.redirect('https://otya.site/sign-in?telegram=expired', 302)
     try {
       const stored = JSON.parse(storedRaw) as StoredTelegramState
-      if (stored.mode === 'login') return telegramSignInDisabled()
+      if (stored.mode !== 'link' || !stored.userId) return telegramSignInDisabled()
       const payload = await validateWidgetPayload(url, env.TELEGRAM_BOT_TOKEN!)
       return await completeTelegramIdentity(env, stored, payload.id, payload.username)
     } catch (error) {
@@ -386,7 +340,7 @@ export async function handleTelegramLogin(request: Request, env: TelegramLoginEn
     if (!tokenResponse.ok || !tokenData.id_token) throw new Error(tokenData.error || 'Telegram token exchange failed')
 
     const claims = await validateIdToken(tokenData.id_token, env.TELEGRAM_LOGIN_CLIENT_ID!, stored.nonce)
-    return await completeTelegramIdentity(env, stored, claims.sub!, claims.preferred_username, claims)
+    return await completeTelegramIdentity(env, stored, claims.sub!, claims.preferred_username)
   } catch (error) {
     console.error('[telegram-login]', (error as Error)?.message)
     return Response.redirect('https://otya.site/sign-in?telegram=error', 302)
