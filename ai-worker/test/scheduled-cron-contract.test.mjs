@@ -27,9 +27,9 @@ test('O scheduled tasks fail independently and log only task and error type', ()
   assert.match(scheduled, /error instanceof Error\?error\.name:'UnknownError'/)
 })
 
-test('O dispatches all seven private D1 bookmark workflows from the existing 04:00 UTC hourly trigger', () => {
-  assert.ok(wrangler.includes('binding = "OTYA_D1_BACKUP_WORKFLOW"'));
-  assert.ok(wrangler.includes('script_name = "otya-d1-backup"'));
+test('O dispatches all eight private OBackup bookmark workflows from the existing 04:00 UTC hourly trigger', () => {
+  assert.ok(wrangler.includes('binding = "OBACKUP_WORKFLOW"'));
+  assert.ok(wrangler.includes('script_name = "obackup"'));
   assert.ok(scheduled.includes("workflow.createBatch({instances})"));
   assert.ok(scheduled.includes("scheduledDate.getUTCHours()===4&&scheduledDate.getUTCMinutes()===0"));
   for (const name of [
@@ -41,5 +41,13 @@ test('O dispatches all seven private D1 bookmark workflows from the existing 04:
     "otya-store-db",
     "otya-auth-db",
   ]) assert.ok(scheduled.includes("'" + name + "'"));
-  assert.ok(scheduled.includes("o-d1-"));
+  assert.ok(scheduled.includes("o-backup-"));
 });
+
+
+test('O Worker public and preview subdomains are disabled in top-level Wrangler configuration', () => {
+  assert.match(wrangler, /^workers_dev = false$/m)
+  assert.match(wrangler, /^preview_urls = false$/m)
+  assert.ok(wrangler.indexOf('workers_dev = false') < wrangler.indexOf('[triggers]'))
+  assert.ok(wrangler.indexOf('preview_urls = false') < wrangler.indexOf('[triggers]'))
+})

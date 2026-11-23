@@ -22,7 +22,7 @@ on:
           - oend
           - opoint
           - omy
-          - d1-backup
+          - obackup
           - all
       confirm:
         description: 'Type DEPLOY to authorize the selected production release'
@@ -132,7 +132,7 @@ jobs:
             exit 1
           }
           case "$COMPONENT" in
-            oid|o|oend|opoint|omy|d1-backup|all) ;;
+            oid|o|oend|opoint|omy|obackup|all) ;;
             *) echo "ERROR: unsupported production component $COMPONENT"; exit 1 ;;
           esac
           echo "Production deploy authorized for component: $COMPONENT"
@@ -148,7 +148,7 @@ jobs:
       oend: ${{ steps.plan.outputs.oend }}
       opoint: ${{ steps.plan.outputs.opoint }}
       omy_play: ${{ steps.plan.outputs.omy_play }}
-      d1_backup: ${{ steps.plan.outputs.d1_backup }}
+      obackup: ${{ steps.plan.outputs.obackup }}
       any_runtime: ${{ steps.plan.outputs.any_runtime }}
     steps:
       - name: Select requested runtime components
@@ -163,22 +163,22 @@ jobs:
           oend=false
           opoint=false
           omy_play=false
-          d1_backup=false
+          obackup=false
           any_runtime=false
           case "$COMPONENT" in
-            d1-backup) d1_backup=true ;;
+            obackup) obackup=true ;;
             oid) oid=true; any_runtime=true ;;
-            o) o=true; any_runtime=true ;;
-            oend) oid=true; o=true; oend=true; any_runtime=true ;;
-            opoint) oid=true; o=true; oend=true; opoint=true; any_runtime=true ;;
-            omy) o=true; oend=true; omy_play=true; d1_backup=true; any_runtime=true ;;
+            o) obackup=true; o=true; any_runtime=true ;;
+            oend) obackup=true; oid=true; o=true; oend=true; any_runtime=true ;;
+            opoint) obackup=true; oid=true; o=true; oend=true; opoint=true; any_runtime=true ;;
+            omy) o=true; oend=true; omy_play=true; obackup=true; any_runtime=true ;;
             all)
               oid=true
               o=true
               oend=true
               opoint=true
               omy_play=true
-              d1_backup=true
+              obackup=true
               any_runtime=true
               ;;
             *)
@@ -191,9 +191,9 @@ jobs:
           echo "oend=$oend" >> "$GITHUB_OUTPUT"
           echo "opoint=$opoint" >> "$GITHUB_OUTPUT"
           echo "omy_play=$omy_play" >> "$GITHUB_OUTPUT"
-          echo "d1_backup=$d1_backup" >> "$GITHUB_OUTPUT"
+          echo "obackup=$obackup" >> "$GITHUB_OUTPUT"
           echo "any_runtime=$any_runtime" >> "$GITHUB_OUTPUT"
-          echo "Deploy plan: OID=$oid O=$o OEnd=$oend Opoint=$opoint OmyPlay=$omy_play D1Backup=$d1_backup"
+          echo "Deploy plan: OID=$oid O=$o OEnd=$oend Opoint=$opoint OmyPlay=$omy_play D1Backup=$obackup"
 
   deploy-oid:
     name: Deploy OID
@@ -297,8 +297,8 @@ jobs:
 
   deploy-o:
     name: Deploy O
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-d1-backup.result == 'success' || needs.deploy-d1-backup.result == 'skipped') && needs.plan-deploy.outputs.o == 'true' }}
-    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-d1-backup]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-obackup.result == 'success' || needs.deploy-obackup.result == 'skipped') && needs.plan-deploy.outputs.o == 'true' }}
+    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-obackup]
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -316,6 +316,10 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           npx wrangler deploy --config wrangler.toml
+          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/o"
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$base/subdomain" >/dev/null
+          subdomain="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/subdomain")"
+          printf '%s' "$subdomain" | jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' >/dev/null
 
       - name: Configure O production secrets after bootstrap
         working-directory: ai-worker
@@ -624,6 +628,7 @@ jobs:
           set -euo pipefail
           base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/omy"
           settings="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/settings")"
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$base/subdomain" >/dev/null
           subdomain="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$base/subdomain")"
           printf '%s' "$settings" | jq -e '
             .success == true and
@@ -635,9 +640,9 @@ jobs:
           printf '%s' "$subdomain" | jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' >/dev/null
 
 
-  deploy-d1-backup:
-    name: Deploy private D1 recovery Worker
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && needs.plan-deploy.outputs.d1_backup == 'true' }}
+  deploy-obackup:
+    name: Deploy private OBackup
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && needs.plan-deploy.outputs.obackup == 'true' }}
     needs: [validate, authorize-deploy, plan-deploy]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -648,15 +653,15 @@ jobs:
         with: { node-version: '22.23.4', package-manager-cache: false }
       - name: Install locked deployment dependencies
         run: npm ci --ignore-scripts
-      - name: Dry-run and deploy the private D1 recovery Worker
+      - name: Dry-run and deploy the private OBackup
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
-          npx wrangler deploy --dry-run --config wrangler.d1-backup.toml
-          npx wrangler deploy --config wrangler.d1-backup.toml
+          npx wrangler deploy --dry-run --config wrangler.obackup.toml
+          npx wrangler deploy --config wrangler.obackup.toml
       - name: Verify private Worker bindings, deployment and unscheduled Workflow
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -666,7 +671,11 @@ jobs:
           set -euo pipefail
           base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
           auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
-          settings="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/scripts/otya-d1-backup/settings")"
+          backup_subdomain_url="$base/workers/scripts/obackup/subdomain"
+          curl --fail --silent --show-error -X POST "${auth[@]}" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$backup_subdomain_url" >/dev/null
+          backup_subdomain="$(curl --fail --silent --show-error "${auth[@]}" "$backup_subdomain_url")"
+          printf '%s' "$backup_subdomain" | jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' >/dev/null
+          settings="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/scripts/obackup/settings")"
           assert_d1_binding() {
             local binding="$1"
             local database_id="$2"
@@ -690,27 +699,27 @@ jobs:
           assert_r2_binding CORE_BACKUPS otya-core-backups
           assert_r2_binding AUTH_BACKUPS otya-auth-backups
           assert_r2_binding OPOINT_BACKUPS otyapoint-backups
-          printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "OTYA_D1_BACKUP_WORKFLOW" and .type == "workflow" and .workflow_name == "otya-d1-backup") and (any(.result.bindings[]; .name == "D1_BACKUP_API_TOKEN") | not)' >/dev/null
-          deployments="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/scripts/otya-d1-backup/deployments?per_page=1")"
+          printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "OBACKUP_WORKFLOW" and .type == "workflow" and .workflow_name == "obackup") and (any(.result.bindings[]; .name == "D1_BACKUP_API_TOKEN") | not)' >/dev/null
+          deployments="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/scripts/obackup/deployments?per_page=1")"
           printf '%s' "$deployments" | jq -e '.success == true and (.result.deployments | length) > 0 and .result.deployments[0].versions[0].percentage == 100' >/dev/null
-          subdomain="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/scripts/otya-d1-backup/subdomain")"
+          subdomain="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/scripts/obackup/subdomain")"
           printf '%s' "$subdomain" | jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' >/dev/null
-          domains="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/domains?service=otya-d1-backup")"
+          domains="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/domains?service=obackup")"
           printf '%s' "$domains" | jq -e '.success == true and (.result | length) == 0' >/dev/null
-          workflow_url="$base/workflows/otya-d1-backup"
+          workflow_url="$base/workflows/obackup"
           workflow="$(curl --silent --show-error "${auth[@]}" "$workflow_url")"
-          if ! printf '%s' "$workflow" | jq -e '.success == true and .result.name == "otya-d1-backup" and .result.script_name == "otya-d1-backup" and .result.class_name == "OtyaD1BackupWorkflow"' >/dev/null; then
-            payload="$(jq -nc '{script_name:"otya-d1-backup",class_name:"OtyaD1BackupWorkflow"}')"
+          if ! printf '%s' "$workflow" | jq -e '.success == true and .result.name == "obackup" and .result.script_name == "obackup" and .result.class_name == "OBackupWorkflow"' >/dev/null; then
+            payload="$(jq -nc '{script_name:"obackup",class_name:"OBackupWorkflow"}')"
             curl --fail --silent --show-error -X PUT "${auth[@]}" -H "Content-Type: application/json" --data "$payload" "$workflow_url" >/dev/null
             workflow="$(curl --fail --silent --show-error "${auth[@]}" "$workflow_url")"
           fi
-          printf '%s' "$workflow" | jq -e '.success == true and .result.name == "otya-d1-backup" and .result.script_name == "otya-d1-backup" and .result.class_name == "OtyaD1BackupWorkflow" and ((.result.schedules // []) | length) == 0' >/dev/null
-          echo "Private D1 recovery Worker deployed, all eight D1 and three R2 bindings verified, Workflow registered without schedules or public ingress."
+          printf '%s' "$workflow" | jq -e '.success == true and .result.name == "obackup" and .result.script_name == "obackup" and .result.class_name == "OBackupWorkflow" and ((.result.schedules // []) | length) == 0' >/dev/null
+          echo "Private OBackup deployed, all eight D1 and three R2 bindings verified, Workflow registered without schedules or public ingress."
 
   verify-production:
     name: Verify live Otya platform after deploy
-    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && needs.plan-deploy.outputs.any_runtime == 'true' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-o.result == 'success' || needs.deploy-o.result == 'skipped') && (needs.deploy-oend.result == 'success' || needs.deploy-oend.result == 'skipped') && (needs.deploy-o-final.result == 'success' || needs.deploy-o-final.result == 'skipped') && (needs.deploy-opoint.result == 'success' || needs.deploy-opoint.result == 'skipped') && (needs.deploy-omy-play.result == 'success' || needs.deploy-omy-play.result == 'skipped') && (needs.deploy-d1-backup.result == 'success' || needs.deploy-d1-backup.result == 'skipped') }}
-    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-omy-play, deploy-d1-backup]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' && needs.authorize-deploy.result == 'success' && needs.plan-deploy.result == 'success' && needs.plan-deploy.outputs.any_runtime == 'true' && (needs.deploy-oid.result == 'success' || needs.deploy-oid.result == 'skipped') && (needs.deploy-o.result == 'success' || needs.deploy-o.result == 'skipped') && (needs.deploy-oend.result == 'success' || needs.deploy-oend.result == 'skipped') && (needs.deploy-o-final.result == 'success' || needs.deploy-o-final.result == 'skipped') && (needs.deploy-opoint.result == 'success' || needs.deploy-opoint.result == 'skipped') && (needs.deploy-omy-play.result == 'success' || needs.deploy-omy-play.result == 'skipped') && (needs.deploy-obackup.result == 'success' || needs.deploy-obackup.result == 'skipped') }}
+    needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-omy-play, deploy-obackup]
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:

@@ -10,7 +10,7 @@ import {
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const worker = read("src/d1-backup-worker/index.mjs");
-const config = read("wrangler.d1-backup.toml");
+const config = read("wrangler.obackup.toml");
 const legacyWorkflow = read(".github/workflows/backup-core-auth-d1.yml");
 
 test("the backend backup inventory covers all eight production and rollback D1 databases", () => {
@@ -86,8 +86,9 @@ test("the Worker streams D1 exports to private R2 and verifies stored size and E
 });
 
 test("the backup Worker is private and supports native Time Travel without D1 Write credentials", () => {
-  assert.ok(config.includes('name = "otya-d1-backup"'));
+  assert.ok(config.includes('name = "obackup"'));
   assert.ok(config.includes("workers_dev = false"));
+  assert.ok(config.includes("preview_urls = false"));
   assert.ok(!config.includes("[[routes]]"));
   assert.ok(!config.includes("[triggers]"));
   assert.equal(config.includes('binding = "D1_BACKUP_API_TOKEN"'), false, "bookmark-only mode must not require D1 Write");
@@ -100,7 +101,7 @@ test("the backup Worker is private and supports native Time Travel without D1 Wr
   for (const bucket of ["otya-core-backups", "otya-auth-backups", "otyapoint-backups"]) {
     assert.ok(config.includes('bucket_name = "' + bucket + '"'));
   }
-  assert.ok(config.includes('class_name = "OtyaD1BackupWorkflow"'));
+  assert.ok(config.includes('class_name = "OBackupWorkflow"'));
   const activeConfigLines = config.split("\n").filter(line => !line.trim().startsWith("#"));
   assert.equal(activeConfigLines.some(line => line.trim().startsWith("schedules")), false);
 });
