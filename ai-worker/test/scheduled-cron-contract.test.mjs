@@ -21,10 +21,11 @@ test('O preserves the prior daily and weekly UTC report times under the hourly t
   assert.match(scheduled, /urgent\(runtimeEnv,scheduledTime\)/)
 })
 
-test('O scheduled tasks fail independently and log only task and error type', () => {
+test('O scheduled tasks fail independently and log a bounded sanitized reason', () => {
   assert.match(scheduled, /Promise\.all\(tasks\.map\(async \(\[name,run\]\)=>/)
   assert.match(scheduled, /catch\(error\)/)
-  assert.match(scheduled, /error instanceof Error\?error\.name:'UnknownError'/)
+  assert.match(scheduled, /crashEmailDetail\(error\.message,180\)/)
+  assert.match(scheduled, /console\.error\(\'[O] scheduled] Task failed:/)
 })
 
 test('O dispatches all eight private OBackup bookmark workflows from the existing 04:00 UTC hourly trigger', () => {
