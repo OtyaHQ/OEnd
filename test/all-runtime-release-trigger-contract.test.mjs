@@ -10,7 +10,10 @@ test('all-runtime release requires a main-branch DEPLOY-ALL commit marker', () =
   assert.ok(workflow.includes("contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')"))
   assert.ok(workflow.includes("&& 'DEPLOY'"))
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '\[DEPLOY-O\]'\)/)
-  assert.match(workflow, /o\) o=true; any_runtime=true/)
+  assert.match(workflow, /o\\) obackup=true; o=true; any_runtime=true/)
+  assert.ok(workflow.includes("contains(github.event.head_commit.message, '[DEPLOY-OMY]')"))
+  assert.ok(workflow.includes("obackup) obackup=true"))
+  assert.ok(workflow.includes("deploy-obackup"))
   assert.match(config, /comment-only commit triggers the existing guarded \[DEPLOY-ALL\] release workflow/)
 })
 
