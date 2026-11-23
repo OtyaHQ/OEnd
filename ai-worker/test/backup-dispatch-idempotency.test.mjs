@@ -101,7 +101,7 @@ test("existing successful completed instances are verified and counted as idempo
 
 test("existing active and paused instances are accounted for without duplicate starts", async () => {
   const selected = targets.slice(0, 2);
-  const ids = selected.map(([name, key]) => "o-backup-2026-11-24-" + key);
+  const ids = selected.map(([, key]) => "o-backup-2026-11-24-" + key);
   const workflow = fakeWorkflow({
     statuses: {
       [ids[0]]: { status: "running" },
