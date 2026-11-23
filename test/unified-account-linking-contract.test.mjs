@@ -19,7 +19,10 @@ test('Telegram-first Otya identities can add a unique primary email without repl
 })
 
 test('Otya Space separates Email/Google sign-in from Telegram notifications', () => {
-  assert.match(methods, /Email and Google are sign-in methods/)\n  assert.match(methods, /Telegram is an optional notification destination only/)\n  assert.match(methods, /Connect Telegram notifications/)\n  assert.match(methods, /cannot sign in, receive OTP codes or recover your account/)
+  assert.match(methods, /Email and Google are sign-in methods/)
+  assert.match(methods, /Telegram is an optional notification destination only/)
+  assert.match(methods, /Connect Telegram notifications/)
+  assert.match(methods, /cannot sign in, receive OTP codes or recover your account/)
   assert.match(methods, /accountFetch\('google\/link'/)
   assert.match(methods, /accountFetch\('account', \{ method: 'PATCH', body: JSON\.stringify\(\{ email \}\) \}\)/)
   assert.match(methods, /accountFetch\('send-verification'/)
