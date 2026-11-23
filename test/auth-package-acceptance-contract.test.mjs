@@ -13,18 +13,18 @@ test('browser auth defaults to OTYA Space and only accepts safe same-site return
   assert.match(signIn, /window\.location\.replace\(afterAuthDestination\(\)\)/)
 })
 
-test('Telegram is a linked identity and is not offered as a primary sign-in provider', () => {
+test('Telegram is not an OTYA identity provider or sign-in option', () => {
   const signIn = read('src/app/sign-in/page.tsx')
   const methods = read('src/app/account/sign-in-methods/page.tsx')
   assert.doesNotMatch(signIn, /\/api\/auth\/telegram\/start\?mode=login/)
   assert.doesNotMatch(signIn, /startTelegram/)
-  assert.match(methods, /Connect Telegram/)
+  assert.doesNotMatch(methods, /Connect Telegram|telegram\/start|provider === 'telegram'/)
 })
 
 test('provider-created accounts receive clear mobile sign-in guidance', () => {
   const signIn = read('src/app/sign-in/page.tsx')
   assert.match(signIn, /Google if this account is connected to Google/)
-  assert.match(signIn, /Telegram can be connected from Account settings after you sign in\./)
+  assert.doesNotMatch(signIn, /Telegram|telegram|startTelegram/)
   assert.match(signIn, /type: 'standard'/)
   assert.match(signIn, /shape: 'pill'/)
   assert.doesNotMatch(signIn, /startTelegram/)
