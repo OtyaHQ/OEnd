@@ -785,6 +785,7 @@ jobs:
           check "https://otya.site/opoint" "^(200|301|302|307|308)$"
 
           check "https://api.otya.site/v1/auth/me" "^401$"
+          check "https://otya.site/api/auth/telegram/status" "^410$"
           check "https://api.otya.site/v1/opoint/products" "^401$"
           check "https://api.otya.site/v1/omy-play/health" "^200$"
           check "https://api.otya.site/v1/omy-play/latest" "^200$"
