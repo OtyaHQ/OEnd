@@ -57,6 +57,19 @@ When a dedicated `D1_BACKUP_API_TOKEN` Secrets Store binding is approved and pro
 
 Do not place D1 tokens in GitHub Actions, Wrangler plaintext variables, or public Workers. If the account owner provisions a dedicated expiring D1 Write token via an approved Cloudflare account-owner workflow, store it directly in the existing Workers-scoped Secrets Store and bind it only to this private Worker.
 
+## Direct D1 SQL export endpoint check — 23 November 2026
+
+A read-only Cloudflare control-plane check was run against the live `opoint-prod-db` D1 database:
+
+- The connected Cloudflare account session successfully started a D1 SQL export in D1-compatible format.
+- The export task reached `complete` and Cloudflare returned a signed download URL with a one-hour lifetime.
+- The signed URL was not downloaded or copied into `otyapoint-backups`; the Cloudflare API connector's request helper only targets the Cloudflare API origin and could not fetch the external signed R2 URL.
+- No durable SQL object was written to the backup bucket, no D1 rows were changed, and no new runtime token or GitHub secret was created.
+
+This proves that the connected account session can invoke the D1 export operation, but it does **not** prove durable SQL backup or restore. Do not count this temporary export task as a backup. The next implementation must transfer the export to the private product backup bucket through a trusted Cloudflare-side path, verify the stored object's size and digest, and perform a disposable-D1 import/restore rehearsal.
+
+A standalone `D1_BACKUP_API_TOKEN` has still not been created or stored in Secrets Store. This export test used the existing connected Cloudflare account session; it did not provision a new credential for `obackup`.
+
 ## Restore and retirement safety
 
 To restore a database while the bookmark remains inside native retention, review its manifest and use the documented `wrangler d1 time-travel restore <database> --bookmark=<bookmark>` procedure. Restore is destructive and overwrites the target database. Never test against production. Rehearse against an isolated disposable database, validate migration ledger and critical application invariants, and record recovery time.
