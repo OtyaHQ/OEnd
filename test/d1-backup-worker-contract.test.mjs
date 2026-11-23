@@ -10,7 +10,7 @@ import {
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const worker = read("src/d1-backup-worker/index.mjs");
-const config = read("wrangler.d1-backup.toml");
+const config = read("wrangler.obackup.toml");
 const legacyWorkflow = read(".github/workflows/backup-core-auth-d1.yml");
 
 test("the backend backup inventory covers all eight production and rollback D1 databases", () => {
