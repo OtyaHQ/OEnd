@@ -200,19 +200,19 @@ async function churnSignals(env){
 }
 
 async function dispatchDailyD1Backups(env,scheduledTime){
-  const workflow=env.OTYA_D1_BACKUP_WORKFLOW
+  const workflow=env.OBACKUP_WORKFLOW
   if(!workflow||typeof workflow.createBatch!=='function'){
-    throw new Error('Private D1 backup Workflow binding is unavailable.')
+    throw new Error('OBackup Workflow binding is unavailable.')
   }
   const dateKey=new Date(scheduledTime).toISOString().slice(0,10)
   const instances=DAILY_D1_BACKUP_TARGETS.map(([databaseName,key])=>({
-    id:'o-d1-'+dateKey+'-'+key,
+    id:'o-backup-'+dateKey+'-'+key,
     params:{databaseName},
   }))
   const result=await workflow.createBatch({instances})
   const createdCount=Array.isArray(result?.created)?result.created.length:0
   const errors=Array.isArray(result?.errors)?result.errors:[]
-  console.log('[O scheduled] D1 backup dispatch:',JSON.stringify({
+  console.log('[O scheduled] OBackup dispatch:',JSON.stringify({
     dateKey,
     requestedCount:instances.length,
     createdCount,
