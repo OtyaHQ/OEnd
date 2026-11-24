@@ -1,0 +1,41 @@
+name: Python code health audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "auth-worker/**"
+      - "ai-worker/**"
+      - "scripts/**"
+      - "tests/**"
+      - ".github/workflows/code-health.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "auth-worker/**"
+      - "ai-worker/**"
+      - "scripts/**"
+      - "tests/**"
+      - ".github/workflows/code-health.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: otya-code-health
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Read-only Python code health audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test the audit tool
+        run: python3 -m unittest discover -s tests -p 'test_code_health_audit.py' -v
+      - name: Publish maintenance inventory
+        run: python3 scripts/audit_code_health.py --format text | tee "$GITHUB_STEP_SUMMARY"
