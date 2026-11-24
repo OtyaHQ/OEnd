@@ -1,5 +1,5 @@
-const COOKIE_NAME = 'otya_admin_session'
-const ACCOUNT_ACCESS_COOKIE = '__Secure-otya_access'
+const COOKIE_NAME = '__Host-otya_admin_session'
+const ACCOUNT_ACCESS_COOKIE = '__Host-otya_access'
 const SESSION_TTL_SECONDS = 60 * 60
 const AUTH_LOOKUP_TIMEOUT_MS = 5000
 
