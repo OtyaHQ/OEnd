@@ -73,6 +73,8 @@ export const metadata: Metadata = {
     title: 'Otya — Offline Music & Video for Android',
     description: 'One ecosystem. Endless possibilities. Innovate | Connect | Grow.',
     images: ['https://otya.site/otya-release-card.jpg'],
+    site: '@otyahq',
+    creator: '@otyahq',
   },
   icons: {
     icon: [{ url: OTYA_MARK, sizes: '512x512', type: 'image/webp' }],
@@ -102,6 +104,12 @@ const schemaOrg = {
       url: SITE_URL,
       logo: OTYA_MARK,
       email: 'support@otya.site',
+      sameAs: [
+        'https://www.tiktok.com/@otyahq',
+        'https://www.youtube.com/@otyahq',
+        'https://www.instagram.com/otyahq/',
+        'https://x.com/otyahq',
+      ],
     },
     {
       '@type': 'SoftwareApplication',
