@@ -25,6 +25,12 @@ test('Opoint gateway only accepts HttpOnly Otya account cookies and private serv
   assert.match(route, /Authorization: `Bearer \$\{token\}`/)
   assert.match(route, /isAllowedOpointProxyRequest/)
   assert.match(route, /This Opoint request must come from the same origin/)
+  const originGuard = route.slice(
+    route.indexOf('if (!isAllowedOpointProxyRequest'),
+    route.indexOf('if (request.method !== \'GET\'', route.indexOf('if (!isAllowedOpointProxyRequest')),
+  )
+  assert.match(originGuard, /return NextResponse\.json/)
+  assert.doesNotMatch(originGuard, /return json\(/)
   assert.match(route, /NextResponse\.json\(\s*\{ error: 'This Opoint request must come from the same origin\.'/)
   assert.match(route, /__Host-otya_access/)
   assert.match(route, /clearLegacySessionCookies/)
