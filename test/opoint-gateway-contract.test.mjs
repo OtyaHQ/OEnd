@@ -11,7 +11,7 @@ test('Opoint gateway only accepts HttpOnly Otya account cookies and private serv
   assert.match(route, /__Host-otya_refresh/)
   assert.ok(route.includes("const LEGACY_COOKIE_DOMAIN = '.otya.site'"))
   assert.match(route, /clearLegacySessionCookies/)
-  const cookieOptions = route.match(/function cookieOptions[\\s\\S]*?\\n}/)?.[0] ?? ''
+  const cookieOptions = route.slice(route.indexOf('function cookieOptions'), route.indexOf('function clearLegacySessionCookies'))
   assert.doesNotMatch(cookieOptions, /domain:/)
   assert.doesNotMatch(route, /domain: COOKIE_DOMAIN/)
 
