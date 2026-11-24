@@ -24,6 +24,13 @@ export function SiteFooter() {
           </div>)}
         </div>
       </div>
+      <nav className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-black/[.05] pt-5 text-sm dark:border-white/[.06]" aria-label="Official Otya social channels">
+        <span className="font-bold otya-muted">Follow Otya</span>
+        <a href="https://www.tiktok.com/@otyahq" target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-[color:var(--cosmos-primary)]">TikTok</a>
+        <a href="https://www.youtube.com/@otyahq" target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-[color:var(--cosmos-primary)]">YouTube</a>
+        <a href="https://www.instagram.com/otyahq/" target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-[color:var(--cosmos-primary)]">Instagram</a>
+        <a href="https://x.com/otyahq" target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-[color:var(--cosmos-primary)]">X</a>
+      </nav>
       <div className="mt-7 flex justify-center"><img src="/otya-company-footer.webp" width="560" height="85" alt="Otya Holdings Limited — Powering a smarter, more connected world." className="h-auto w-full max-w-[560px] object-contain" /></div>
       <div className="mt-6 flex flex-col gap-1 border-t border-black/[.05] pt-4 text-xs otya-muted sm:flex-row sm:items-center sm:justify-between dark:border-white/[.06]">
         <span>© {new Date().getFullYear()} Otya</span>
