@@ -102,7 +102,7 @@ function fallbackPayload(email:ResendEmail):Record<string,unknown>{return{from:e
 
 export async function sendResendEmail(apiKey:string|undefined,email:ResendEmail):Promise<string>{
   if(!apiKey)throw new Error('RESEND_API_KEY is not configured')
-  const template=email.skipTemplate ? null : selectTemplate(email)
+  const template=email.skipTemplate ? null : (email.template ?? selectTemplate(email))
   if (template) {
     try {
       const data = await postEmail(apiKey, {
