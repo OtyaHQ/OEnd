@@ -28,29 +28,43 @@ Target ownership after staging acceptance:
 
 The website Worker owns the single public Otya website, public pages, static assets, public news, sitemap, robots policy and public support content. OEnd keeps identity integration, API gateway, product bindings, email, Telegram outbound notifications, webhooks and background jobs. Do not move identity or product authorization into OWeb.
 
-### One public website with a private OPoint workspace
+### One corporate website, product application subdomains
 
-The canonical browser address remains `https://otya.site`. OPoint is not a second public website and does not need a separate `opoint.otya.site` domain. The public product directory is at `/apps` and the physical Opoint shop remains at `/shop`. Preserve the existing `/opoint` compatibility redirect to `/shop`. The authenticated staff app lives at `/portal/opoint/`.
+Keep one corporate website at `https://otya.site`. Do not create a separate Otya corporate site for each product. Give applications their own subdomains when their users, security boundaries or release cycles differ.
 
-| Request path on `otya.site` | Owner | OWeb behavior |
+| Hostname | Purpose | Owner |
 |---|---|---|
-| `/`, public pages, news, contact, product pages | OWeb | Serve the public website |
-| `/apps` and `/shop` | OWeb | Serve the public product directory and physical Opoint shop information; keep `/opoint` redirecting to `/shop` |
-| `/portal/opoint/*` | OPoint | Forward unchanged through a private service binding to the existing `opoint` Worker, which serves its own Flutter Web assets |
-| `/api/opoint/*` | OEnd | Forward the existing same-origin OPoint browser BFF through a private service binding to OEnd; retain its OID session refresh and OPoint upstream policy |
-| `/docs/*`, `/status/*` | OWeb (after accepted extraction) | Serve public help/status pages or safe public status content |
+| `otya.site`, `www.otya.site` | Corporate home, about, product directory, news, contact and public support | OWeb |
+| `opoint.otya.site` | Authenticated company workspace; OID sign-in followed by OPoint membership/branch/role checks | OPoint application, fronted by OEnd gateway |
+| `omy.otya.site` | Public Omy consumer entry and future web companion; public user registration is permitted through OID, but no OPoint company membership is required | OWeb initially; Omy-owned browser build when one is ready |
+| `space.otya.site` | Otya Account, devices, security and account settings | OEnd |
+| `api.otya.site` | Versioned API gateway for mobile clients and approved integrations | OEnd |
+| `docs.otya.site`, `status.otya.site` | Public developer docs and platform status | OHub / OWeb after accepted migration |
+| `o.otya.site` | Future owner-only web workspace, if it is separated from Space | O, protected by Cloudflare Access and owner app authorization |
 
-The Flutter Web build remains in the OPoint repository beside the Android target. OPoint's own release workflow builds the same Flutter project for Android and Web, then packages the Web output as static assets with its private `opoint` Worker. This is an additional asset bundle on the existing product Worker, not a new Worker and not a new website. OWeb only dispatches `/portal/opoint/*` to that Worker using a service binding. OPoint owns app UI, feature releases, Python API, D1, R2, permissions and app tests; OWeb owns the public shell and the route table.
+Keep `otya.site/opoint` as its existing public compatibility redirect to `/shop`. It is not the company portal. Public `/apps` and `/shop` remain on the corporate site. Do not expose OID or OBackup as public applications.
 
-Use Flutter's `/portal/opoint/` base href/path configuration and Cloudflare asset `base_path`/SPA fallback for this prefix. Test deep-link reloads and static asset resolution. Scope Flutter's service worker/cache to `/portal/opoint/`; it must not capture `/`, `/apps`, `/shop` or any other public route. Keep the existing `/opoint` to `/shop` redirect intact. Keep public and portal cache policies distinct: public pages may be cacheable, while authenticated portal HTML/API responses must be private/no-store as appropriate. Never serve authenticated responses from shared public cache.
+### OPoint company workspace
 
-The browser portal preserves the existing same-origin `/api/opoint/*` BFF route, which OWeb forwards to OEnd; OEnd retains its OID session-refresh and OPoint service-binding protections. Android clients and approved integrations continue to use `api.otya.site/v1/opoint/*` with OID bearer tokens. OEnd remains a gateway only and must not acquire OPoint's business rules.
+The Flutter Android + Web client is owned and built in the OPoint repository. The browser workspace opens at `opoint.otya.site`; OPoint supplies the UI/static asset bundle and Python business API. OEnd fronts the app hostname and preserves the existing browser BFF/session and gateway boundary, routing product operations through the private OPoint service binding. Do not copy the Flutter UI into OWeb or put OPoint business logic into OEnd.
 
-OID remains the identity authority. Use Secure, HttpOnly, SameSite browser sessions, CSRF protection and strict Origin validation for state-changing requests. Do not put long-lived refresh tokens in browser localStorage. OPoint independently enforces company membership, branch scope, role and permissions on every business request. The public Otya website must not receive access to company data or become an authentication/authorization shortcut.
+Keep the existing `opoint` Worker inaccessible from `workers.dev`. Attach the `opoint.otya.site` Custom Domain only after its static asset build, host-specific OEnd BFF, origin/CSRF rules, role/branch checks, deep links and rollback have passed in staging. The app hostname is public to reach the sign-in screen, not public to read company data. Do not use Cloudflare Access as the normal staff gate: company staff are external customers, not members of the Otya Cloudflare team.
 
-This achieves one public website and one public origin while keeping separate product source ownership, worker execution, data, permissions, staging and deployments. A separate repository or product route does not imply a separate public website.
+Browser sessions must be host-only, Secure, HttpOnly and SameSite; do not share OPoint refresh cookies with all sibling subdomains. Mutations require CSRF and exact Origin checks. OID authenticates a person; OPoint separately authorizes company, branch, role and financial scope on every request. Android continues to use OID-issued tokens.
 
-OWeb may call OEnd and OPoint only through narrow service bindings and explicit route allowlists. Never expose private Worker origins, credentials, account APIs or admin routes. OEnd remains authoritative for gateway policy and product service bindings.
+### Omy Play consumer entry
+
+Omy Play is public-consumer software. Any user may register or sign in to Omy's consumer account; no business invitation or OPoint company membership is required. The current Flutter Android application remains the primary media experience and its existing product-scoped account flow must be preserved.
+
+Use `omy.otya.site` as the Omy public entry and future browser companion origin. Initially, OWeb may serve a public Omy product entry/download/account-information page there. Only add browser account features that have a genuine use case; local playback, Private/Vault, media scanning, Nearby Send and local files remain device-local. Do not expose the private `omy` API Worker directly on this hostname. Omy API traffic continues through the approved OEnd gateway/service binding.
+
+If a browser companion is later built, Omy owns its source and its app-specific release; OWeb or the existing private Omy Worker can serve the built static assets after compatibility review. Do not add another Worker only to create a landing page. Any browser session gets its own host-only cookie and explicit OID policy.
+
+### Identity and product authorization
+
+OID is the shared identity service, not a shared product authorization system. Omy grants consumer account permissions. OPoint grants business membership, branch, employee role and financial permissions. A public Omy account does not automatically create an OPoint employee; an OPoint invitation does not expose Omy Private/Vault content. Telegram remains outbound communications only and is never sign-in, OTP, account linking or recovery.
+
+OWeb and OEnd never read product databases. OWeb owns public presentation and any safe public entry pages. OEnd owns gateway/session integration. Product services enforce their own authorization and own their data.
 
 ## Migration sequence
 
