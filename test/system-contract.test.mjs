@@ -202,4 +202,13 @@ test('public website footer links to the four official Otya social profiles safe
   assert.match(footer, /https:\\/\\/www\\.instagram\\.com\\/@otyahq\\//)
   assert.match(footer, /https:\\/\\/x\\.com\\/@otyahq/)
   assert.match(footer, /target="_blank" rel="noopener noreferrer"/)
+
+  const layout = read('src/app/layout.tsx')
+  assert.match(layout, /site: '@otyahq'/)
+  assert.match(layout, /creator: '@otyahq'/)
+  assert.match(layout, /sameAs: \[/)
+  assert.match(layout, /https:\/\/www\.tiktok\.com\/@otyahq/)
+  assert.match(layout, /https:\/\/www\.youtube\.com\/@otyahq/)
+  assert.match(layout, /https:\/\/www\.instagram\.com\/@otyahq\//)
+  assert.match(layout, /https:\/\/x\.com\/@otyahq/)
 })
