@@ -88,3 +88,24 @@ Keep the current product Workers: `oend`, `oid`, `opoint`, `omy`, `o`, `obackup`
 ## Account plan and cost controls
 
 The currently audited zone is on Cloudflare's Free Website plan. This is not proof that every account-level product feature or usage quota is enabled. Before enabling a capability, verify its current plan availability, account permissions, usage/retention limits and expected charges in the Cloudflare dashboard/API. Prefer built-in Workers bindings and existing runtimes first; do not add another service or Worker just because Cloudflare offers it.
+
+
+## Verified live snapshot — 2026-11-24
+
+The target map above is not the live topology. The sanitized machine-readable read-only snapshot is maintained in [`platform-runtime-registry.json`](platform-runtime-registry.json). It intentionally excludes resource UUIDs, account identifiers, secret values, personal addresses and customer data.
+
+Key verified differences from the target:
+
+- Six production Workers are present: `o`, `obackup`, `oend`, `oid`, `omy` and `opoint`. All six have `workers.dev` disabled and preview URLs disabled. Worker logs and traces are enabled; Logpush is off.
+- `oend` currently owns the `otya.site`, `www`, `api`, `space`, `docs` and `status` Custom Domains and serves the corporate site through its own Worker assets. There is no deployed `oweb` Worker yet; the public `OWeb` GitHub repository is currently the OHub documentation repository.
+- Live internal service bindings include OEnd to OID, O, Omy and OPoint; Omy and OPoint to OID; and O to OID/OEnd. Product Workers are not exposed through `workers.dev`.
+- The current zone has no `opoint.otya.site` or `omy.otya.site` DNS/Custom Domain attachment. These are planned ingress surfaces, not live endpoints.
+- An explicit compatibility route `api.otya.site/omy-play*` currently targets `omy` directly, while OEnd also has an `OMY_API` service binding. Preserve it until the route's compatibility and gateway ownership are reconciled and tested.
+- OPoint's production configuration currently has both payment and provider execution disabled. Keep them disabled until the independent provider, reconciliation and release gates pass.
+- The backup Worker is configured against current and legacy D1 databases and the backup R2 buckets. Its Workflow had 16 complete and zero errored instances at the audit snapshot; this is not evidence of a successful restore. A separate isolated restore drill is required.
+- The `otya-release-events` queue has an R2 producer and DLQ but no consumer. This is intentional until the idempotent release-event intake handler is built and tested.
+- Resend reports `otya.site` verified and sending-enabled. Receiving and open/click tracking are disabled. Delivery, delay, bounce, complaint, failure and suppression events are configured on the enabled webhook.
+- The current DMARC policy is `p=none` (monitoring only). Review aggregate reports and all authorized senders before considering quarantine/reject enforcement.
+
+The registry is an evidence snapshot, not a declaration that all target architecture has been deployed. Re-run the read-only inventory after infrastructure changes and update the verification date. The remaining owner/deployment separation, staging provisioning, product ingress, BFF and backup-restore work remains tracked in the existing issues.
+
