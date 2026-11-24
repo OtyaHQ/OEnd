@@ -70,8 +70,8 @@ test('legacy domain-wide session cookies are only expired and never authenticate
     assert.match(source, /LEGACY_ACCESS_COOKIE = '__Secure-otya_access'/)
     assert.match(source, /LEGACY_REFRESH_COOKIE = '__Secure-otya_refresh'/)
     assert.match(source, /clearLegacySessionCookies/)
-    assert.doesNotMatch(source, /cookies\\.get\\(LEGACY_ACCESS_COOKIE/)
-    assert.doesNotMatch(source, /cookies\\.get\\(LEGACY_REFRESH_COOKIE/)
+    assert.ok(!source.includes('cookies.get(LEGACY_ACCESS_COOKIE'))
+    assert.ok(!source.includes('cookies.get(LEGACY_REFRESH_COOKIE'))
   }
   assert.match(accountProxy, /const ACCESS_COOKIE = '__Host-otya_access'/)
   assert.match(accountProbe, /const REFRESH_COOKIE = '__Host-otya_refresh'/)
