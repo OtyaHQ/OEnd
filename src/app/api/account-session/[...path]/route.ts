@@ -165,7 +165,7 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
     requestOrigin: new URL(request.url).origin,
     secFetchSite: request.headers.get('sec-fetch-site'),
   })) {
-    return sessionJson(
+    return NextResponse.json(
       { error: 'This account-session request must come from the same origin.' },
       { status: 403, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } },
     )
