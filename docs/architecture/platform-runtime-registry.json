@@ -1,0 +1,351 @@
+{
+  "schema_version": 1,
+  "verified_at": "2026-11-24",
+  "scope": "Read-only Cloudflare and Resend inventory. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses.",
+  "cloudflare": {
+    "zone": {
+      "name": "otya.site",
+      "status": "active",
+      "plan": "Free Website"
+    },
+    "workers": [
+      {
+        "name": "o",
+        "role": "owner-only AI workspace and scheduled jobs",
+        "environment": "production",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability": {
+          "logs": true,
+          "traces": true
+        },
+        "logpush": false,
+        "bindings": {
+          "services": [
+            "oid",
+            "oend"
+          ],
+          "d1": [
+            "o-prod-db"
+          ],
+          "kv": [
+            "o-kv"
+          ],
+          "workflows": [
+            "obackup"
+          ],
+          "queues": [
+            "o-jobs"
+          ],
+          "durable_objects": [
+            "OtyaOwnerAgent"
+          ]
+        }
+      },
+      {
+        "name": "obackup",
+        "role": "private backup and recovery orchestration",
+        "environment": "production",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability": {
+          "logs": true,
+          "traces": true
+        },
+        "logpush": false,
+        "bindings": {
+          "d1": [
+            "otya-end-db",
+            "otya-id-db",
+            "o-prod-db",
+            "opoint-prod-db",
+            "omy-prod-db",
+            "omy-play-prod-db",
+            "otya-store-db",
+            "otya-auth-db"
+          ],
+          "r2": [
+            "otya-auth-backups",
+            "otya-core-backups",
+            "otyapoint-backups"
+          ],
+          "workflows": [
+            "obackup"
+          ]
+        }
+      },
+      {
+        "name": "oend",
+        "role": "public website edge, API gateway and cross-product integration",
+        "environment": "production",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability": {
+          "logs": true,
+          "traces": true
+        },
+        "logpush": false,
+        "bindings": {
+          "services": [
+            "oid",
+            "o",
+            "omy",
+            "opoint"
+          ],
+          "d1": [
+            "otya-end-db"
+          ],
+          "kv": [
+            "oend-kv"
+          ],
+          "r2": [
+            "otya-player-releases"
+          ],
+          "queues": [
+            "oend-push",
+            "o-jobs"
+          ],
+          "workflows": [
+            "oend-release"
+          ]
+        }
+      },
+      {
+        "name": "oid",
+        "role": "shared identity and account security",
+        "environment": "production",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability": {
+          "logs": true,
+          "traces": true
+        },
+        "logpush": false,
+        "bindings": {
+          "d1": [
+            "otya-id-db"
+          ],
+          "kv": [
+            "oid-kv"
+          ]
+        }
+      },
+      {
+        "name": "omy",
+        "role": "Omy Play product API",
+        "environment": "production",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability": {
+          "logs": true,
+          "traces": true
+        },
+        "logpush": false,
+        "bindings": {
+          "services": [
+            "oid"
+          ],
+          "d1": [
+            "omy-prod-db"
+          ],
+          "r2": [
+            "omy-prod-assets"
+          ]
+        }
+      },
+      {
+        "name": "opoint",
+        "role": "Opoint business API",
+        "environment": "production",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability": {
+          "logs": true,
+          "traces": true
+        },
+        "logpush": false,
+        "bindings": {
+          "services": [
+            "oid"
+          ],
+          "d1": [
+            "opoint-prod-db"
+          ],
+          "execution_flags": {
+            "payment": false,
+            "provider": false
+          }
+        }
+      }
+    ],
+    "custom_domains": [
+      {
+        "hostname": "otya.site",
+        "worker": "oend"
+      },
+      {
+        "hostname": "www.otya.site",
+        "worker": "oend"
+      },
+      {
+        "hostname": "api.otya.site",
+        "worker": "oend"
+      },
+      {
+        "hostname": "space.otya.site",
+        "worker": "oend"
+      },
+      {
+        "hostname": "docs.otya.site",
+        "worker": "oend"
+      },
+      {
+        "hostname": "status.otya.site",
+        "worker": "oend"
+      }
+    ],
+    "routes": [
+      {
+        "pattern": "api.otya.site/omy-play*",
+        "worker": "omy",
+        "classification": "existing compatibility route; preserve until gateway-routing tests authorize a change"
+      }
+    ],
+    "data": {
+      "d1": [
+        {
+          "name": "otya-id-db",
+          "owner": "oid",
+          "status": "active binding"
+        },
+        {
+          "name": "opoint-prod-db",
+          "owner": "opoint",
+          "status": "active binding"
+        },
+        {
+          "name": "omy-prod-db",
+          "owner": "omy",
+          "status": "active binding"
+        },
+        {
+          "name": "otya-end-db",
+          "owner": "oend",
+          "status": "active binding"
+        },
+        {
+          "name": "o-prod-db",
+          "owner": "o",
+          "status": "active binding"
+        },
+        {
+          "name": "omy-play-prod-db",
+          "owner": "legacy Omy data",
+          "status": "legacy backup binding; retention/reuse review"
+        },
+        {
+          "name": "otya-auth-db",
+          "owner": "legacy identity data",
+          "status": "legacy backup binding; retention/reuse review"
+        },
+        {
+          "name": "otya-store-db",
+          "owner": "legacy core data",
+          "status": "legacy backup binding; retention/reuse review"
+        }
+      ],
+      "kv": [
+        "oend-kv",
+        "oid-kv",
+        "o-kv"
+      ],
+      "r2": [
+        "omy-prod-assets",
+        "otya-assets",
+        "otya-auth-backups",
+        "otya-core-backups",
+        "otya-player-releases",
+        "otyapoint-backups"
+      ],
+      "queues": [
+        {
+          "name": "oend-push",
+          "producer": "oend",
+          "consumer": "oend",
+          "dead_letter_queue": "oend-push-dlq"
+        },
+        {
+          "name": "o-jobs",
+          "producer": "oend",
+          "consumer": "o",
+          "dead_letter_queue": "o-jobs-dlq"
+        },
+        {
+          "name": "otya-release-events",
+          "producer": "otya-player-releases R2",
+          "consumer": null,
+          "dead_letter_queue": "otya-release-events-dlq",
+          "status": "consumer intentionally not attached; release event intake must be idempotent and tested first"
+        }
+      ],
+      "workflows": [
+        {
+          "name": "obackup",
+          "worker": "obackup",
+          "observed_state": "16 complete, 0 errored at audit time",
+          "restore_proof": "not established by instance counts"
+        },
+        {
+          "name": "oend-release",
+          "worker": "oend",
+          "observed_state": "configured; no instances observed at audit time"
+        }
+      ]
+    },
+    "known_gaps": [
+      "No deployed oweb Worker; the current corporate website host is served by oend Worker assets.",
+      "No opoint.otya.site custom domain or DNS record.",
+      "No omy.otya.site custom domain or DNS record.",
+      "No isolated opoint staging Worker or staging D1 database was found in the earlier inventory; do not bind staging to production D1.",
+      "All six current Workers have workers.dev and preview URLs disabled; use reviewed, isolated staging ingress rather than enabling public preview URLs.",
+      "Legacy Omy API route api.otya.site/omy-play* currently targets the omy Worker directly; reconcile it with OEnd gateway ownership before changing it.",
+      "DMARC is currently p=none (monitoring); do not tighten policy until aggregate reports and all legitimate senders are confirmed.",
+      "Backup workflow completion counts are not a restore drill. A separate isolated restore test is required."
+    ]
+  },
+  "resend": {
+    "domain": "otya.site",
+    "domain_status": "verified",
+    "sending_enabled": true,
+    "receiving_enabled": false,
+    "open_tracking": false,
+    "click_tracking": false,
+    "dkim": "verified",
+    "spf_mx": "verified",
+    "spf_txt": "verified",
+    "webhook": {
+      "status": "enabled",
+      "events": [
+        "email.sent",
+        "email.delivered",
+        "email.delivery_delayed",
+        "email.complained",
+        "email.bounced",
+        "email.failed",
+        "email.suppressed"
+      ]
+    },
+    "notes": [
+      "Domain verification and sending are active.",
+      "Inbound receiving is disabled.",
+      "The event webhook is configured for delivery and suppression lifecycle events."
+    ]
+  },
+  "security_rules": [
+    "OID is the only person identity authority; products authorize their own domain actions.",
+    "Never place secret values, account IDs, database IDs, customer data or personal email addresses in this registry.",
+    "Do not mutate production DNS, Worker domains, bindings, D1, R2, KV, queues, workflows or secrets based on this inventory alone.",
+    "Staging must use separately provisioned resources and never share production business databases.",
+    "Production changes require a reviewed change, explicit authorization, backup/rollback plan and post-change smoke checks."
+  ]
+}
