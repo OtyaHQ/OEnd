@@ -98,7 +98,7 @@ function matchSpaceConsoleRoute(pathname) {
   const parts = pathname.split('/').filter(Boolean)
   if (parts[0] !== 'u' || !/^2IS\d{8}$/i.test(parts[1] || '')) return null
 
-  const publicId = parts[1].toUpperCase()
+  const publicId = /^3id\\d{5}$/i.test(parts[1]) ? parts[1].toLowerCase() : parts[1].toUpperCase()
   const section = parts.slice(2).join('/') || 'overview'
   const direct = new Map([
     ['overview', '/space/'],
