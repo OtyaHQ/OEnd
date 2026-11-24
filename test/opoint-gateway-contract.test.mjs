@@ -9,8 +9,10 @@ test('Opoint gateway only accepts HttpOnly Otya account cookies and private serv
   const config = read('../wrangler.toml')
   assert.match(route, /__Host-otya_access/)
   assert.match(route, /__Host-otya_refresh/)
-  assert.match(route, /LEGACY_COOKIE_DOMAIN = '\\.otya\\.site'/)
+  assert.ok(route.includes("const LEGACY_COOKIE_DOMAIN = '.otya.site'"))
   assert.match(route, /clearLegacySessionCookies/)
+  const cookieOptions = route.match(/function cookieOptions[\\s\\S]*?\\n}/)?.[0] ?? ''
+  assert.doesNotMatch(cookieOptions, /domain:/)
   assert.doesNotMatch(route, /domain: COOKIE_DOMAIN/)
 
   assert.match(route, /OPOINT_API/)
