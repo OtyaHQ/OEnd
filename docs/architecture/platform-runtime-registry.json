@@ -311,7 +311,69 @@
       "Legacy Omy API route api.otya.site/omy-play* currently targets the omy Worker directly; reconcile it with OEnd gateway ownership before changing it.",
       "DMARC is currently p=none (monitoring); do not tighten policy until aggregate reports and all legitimate senders are confirmed.",
       "Backup workflow completion counts are not a restore drill. A separate isolated restore test is required."
-    ]
+    ],
+    "edge_security": {
+      "verified_at": "2026-11-24",
+      "tls": {
+        "mode": "Full",
+        "minimum_version": "1.2",
+        "tls_1_3": "on",
+        "always_use_https": "on",
+        "automatic_https_rewrites": "on",
+        "hsts": {
+          "enabled": true,
+          "max_age_seconds": 31536000,
+          "include_subdomains": true,
+          "preload": false
+        },
+        "http2": "on",
+        "http3": "on",
+        "zero_rtt": "off"
+      },
+      "edge_protection": {
+        "security_level": "medium",
+        "browser_check": "on",
+        "managed_free_waf": {
+          "active": true,
+          "version": "88",
+          "enabled_rules": [
+            "Log4j Headers",
+            "Log4j URI",
+            "Shellshock",
+            "Selected framework and CMS exploit signatures"
+          ]
+        },
+        "otya_custom_waf": {
+          "active": true,
+          "policies": [
+            "Verified bot allow/skip for selected edge controls",
+            "Managed challenge for medium threat score",
+            "Block for high threat score"
+          ]
+        },
+        "sensitive_endpoint_rate_limit": {
+          "active": true,
+          "threshold": "20 requests per 10 seconds per source IP and Cloudflare colo",
+          "paths": [
+            "/api/auth/*",
+            "/api/admin/*",
+            "/api/owner/*",
+            "/api/ai/chat",
+            "/v1/auth/*"
+          ],
+          "verified_bots_exempt": true
+        },
+        "ddos_l7_managed_ruleset": "active",
+        "http_response_managed_firewall": "active"
+      },
+      "findings": [
+        "HTTPS redirects, TLS 1.2 minimum and TLS 1.3 are enabled; HSTS covers subdomains for one year and preload is off.",
+        "The managed Free WAF ruleset and Otya custom challenge/block and sensitive-path rate-limit rules are active. The older legacy WAF packages endpoint returned no packages; use the current Rulesets API as the authoritative rules inventory.",
+        "Zone SSL mode is Full, not Full (strict). Validate all non-Worker origins and certificate coverage before considering a change to Full (strict); do not change the mode during this audit.",
+        "Zone security level is medium and Browser Check is on; tune against false positives using request analytics rather than raising challenges globally.",
+        "DMARC remains p=none (monitoring). Review aggregate reports and confirm every legitimate sender before tightening policy."
+      ]
+    }
   },
   "resend": {
     "domain": "otya.site",
