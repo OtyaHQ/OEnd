@@ -6,8 +6,8 @@ const source = readFileSync(new URL('../src/app/api/account-session/[...path]/ro
 const session = readFileSync(new URL('../src/app/api/account-session/session/route.ts', import.meta.url), 'utf8')
 
 test('browser account proxy uses host-only cookies and retires shared legacy cookies', () => {
-  assert.match(source, /data\\.sign_in_again === true/)
-  assert.match(source, /clearSessionCookies\\(response\\)/)
+  assert.ok(source.includes('data.sign_in_again === true'))
+  assert.ok(source.includes('clearSessionCookies(response)'))
   assert.match(source, /__Host-otya_access/)
   assert.match(source, /__Host-otya_refresh/)
   assert.match(source, /LEGACY_ACCESS_COOKIE = '__Secure-otya_access'/)
