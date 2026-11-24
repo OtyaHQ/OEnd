@@ -72,6 +72,21 @@ This proves that the connected account session can invoke the D1 export operatio
 
 A standalone `D1_BACKUP_API_TOKEN` has still not been created or stored in Secrets Store. This export test used the existing connected Cloudflare account session; it did not provision a new credential for `obackup`.
 
+## Disposable D1 Time Travel restore rehearsal — 24 November 2026
+
+A controlled restore rehearsal was completed against a temporary disposable D1 database named `otya-backup-restore-test-20261124`:
+
+1. Created a fixture table and inserted one pre-bookmark row.
+2. Captured a native D1 Time Travel bookmark.
+3. Inserted a second row after the bookmark and verified both rows were present.
+4. Restored the disposable database to the captured bookmark.
+5. Queried the fixture table and confirmed only the original pre-bookmark row remained.
+6. Deleted the temporary database after the verification completed.
+
+The rehearsal passed. No production database, production bookmark, user record, R2 backup object, Worker binding or production schedule was changed.
+
+**Scope:** this validates the D1 bookmark/restore procedure against a disposable database. It does not restore any of the eight production databases and does not certify any of their daily manifests. All eight production manifests must remain `restoreCertified: false` until each database has its own approved isolated restore rehearsal and application-level integrity checks.
+
 ## Restore and retirement safety
 
 To restore a database while the bookmark remains inside native retention, review its manifest and use the documented `wrangler d1 time-travel restore <database> --bookmark=<bookmark>` procedure. Restore is destructive and overwrites the target database. Never test against production. Rehearse against an isolated disposable database, validate migration ledger and critical application invariants, and record recovery time.
