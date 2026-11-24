@@ -10,6 +10,8 @@ Otya uses two recovery layers because D1 Time Travel and an exported SQL archive
 
 On 23 November 2026, the deployed `obackup` Workflow completed a first capture for all eight configured databases, including the replacement `omy-prod-db`. Each of the eight instances reached `complete`; the Worker wrote its private R2 bookmark manifest and passed upload-size, R2 HEAD size/ETag, GET read-back and SHA-256 equality checks. The account is on Workers Free, so native restore points remain available for up to 7 days. These captures are bookmark manifests, not SQL exports, and every manifest remains `restoreCertified: false`.
 
+The first scheduled daily dispatcher run was verified on **24 November 2026 at 04:00 UTC**. Cloudflare reported eight deterministic `obackup` instances (`o-backup-2026-11-24-*`): OEnd, OID, O, Opoint, Omy, legacy Omy Play, legacy Otya Core and legacy Otya Auth. All eight reached `complete`; the account-level Workflow summary reported 16 completed, zero errored, zero queued and zero running instances. Each per-database capture step succeeded and emitted a Time Travel bookmark manifest to the expected private R2 key. All eight outputs still correctly report `restoreCertified: false`.
+
 ## Database-to-bucket mapping and daily sequence
 
 | Production database | Product/service | Private R2 destination | Daily UTC sequence |
@@ -37,7 +39,7 @@ Cloudflare rejected attempts to attach recurring Workflow-owned cron schedules w
 
 The Free-plan design uses the existing O hourly Cron Trigger instead. At 04:00 UTC, O will call the private `OBACKUP_WORKFLOW` binding's `createBatch` API with eight deterministic daily instance IDs and database names. The OBackup Workflow concurrency limit of one queues the eight captures sequentially. The dispatcher consumes no additional Cron Trigger slot; it uses O's existing single hourly trigger.
 
-The O dispatcher is deployed in O's existing hourly Cron Trigger configuration and the `OBACKUP_WORKFLOW` binding points to `obackup`. Its daily batch dispatch is configured for 04:00 UTC and uses eight deterministic instance IDs. The manual eight-instance run on 23 November verified the Workflow and manifest path. The first scheduled dispatcher run is due at 04:00 UTC on 24 November 2026; verify its eight instance IDs and successful completion before treating recurring automation as fully proven.
+The O dispatcher is deployed in O's existing hourly Cron Trigger configuration and the `OBACKUP_WORKFLOW` binding points to `obackup`. Its daily batch dispatch is configured for 04:00 UTC and uses eight deterministic instance IDs. The manual eight-instance run on 23 November verified the Workflow and manifest path. The first scheduled dispatcher run completed successfully at 04:00 UTC on 24 November 2026, and all eight expected instances were checked directly in Cloudflare. This verifies the first automated cycle; continue monitoring subsequent daily cycles.
 
 The legacy `otya-core`, `otya-next` and `otya-auth` Workers and their four dedicated queue consumers have been retired after their deployed bundles and queue configuration were archived. The canonical schedules now belong to O, OEnd and OID. Keep the legacy D1 databases in backup coverage until their contents, retention requirements and isolated restore rehearsal have been reconciled. Their presence does not imply that a legacy Worker remains available for rollback.
 
