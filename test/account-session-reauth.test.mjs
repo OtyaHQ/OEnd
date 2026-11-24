@@ -23,6 +23,12 @@ test('browser account proxy uses host-only cookies and retires shared legacy coo
   assert.doesNotMatch(source, /domain: COOKIE_DOMAIN/)
   assert.match(source, /isAllowedSameOriginBrowserRequest/)
   assert.match(source, /This account-session request must come from the same origin/)
+  const originGuard = source.slice(
+    source.indexOf('if (!isAllowedSameOriginBrowserRequest'),
+    source.indexOf('const auth = await getAuthBinding()', source.indexOf('if (!isAllowedSameOriginBrowserRequest')),
+  )
+  assert.match(originGuard, /return NextResponse\.json/)
+  assert.doesNotMatch(originGuard, /sessionJson|clearLegacySessionCookies/)
 })
 
 test('account session probe also uses host-only cookies and exact-origin policy', () => {
