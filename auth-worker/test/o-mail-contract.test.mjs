@@ -19,7 +19,7 @@ test('OID support mail route is service-token protected and uses the central Res
   assert.ok(resend.includes('email.headers'))
   assert.ok(resend.includes('email.tags'))
   assert.ok(resend.includes('skipTemplate?: boolean'))
-  assert.ok(resend.includes('email.skipTemplate ? null : selectTemplate(email)'))
+  assert.ok(resend.includes('email.skipTemplate ? null : (email.template ?? selectTemplate(email))'))
   assert.ok(entry.includes('skipTemplate: true'))
 })
 
