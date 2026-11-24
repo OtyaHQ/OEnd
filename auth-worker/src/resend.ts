@@ -14,6 +14,8 @@ export interface ResendEmail {
   headers?: Record<string, string>
   /** Provider tags for operational classification; never used for recipient authorization. */
   tags?: Array<{ name: string; value: string }>
+  /** Explicit published Resend template for a typed product/account message. */
+  template?: TemplateSelection
   /** Force plain HTML/text rendering rather than matching an account-notice template. */
   skipTemplate?: boolean
 }
