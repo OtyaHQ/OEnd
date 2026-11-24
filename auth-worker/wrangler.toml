@@ -29,6 +29,11 @@ store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OPOINT_INVITE_SERVICE_TOKEN"
 
 [[secrets_store_secrets]]
+binding = "PRODUCT_UPDATE_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "PRODUCT_UPDATE_SERVICE_TOKEN"
+
+[[secrets_store_secrets]]
 binding = "OTYA_O_MAIL_SERVICE_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OTYA_O_MAIL_SERVICE_TOKEN"
@@ -72,4 +77,4 @@ RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
 
 [triggers]
 # Remove expired HMAC-only OTP quota windows once per hour.
-crons = ["0 * * * *"]
+crons = ["*/5 * * * *", "0 * * * *"]
