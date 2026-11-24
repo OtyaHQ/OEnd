@@ -3,14 +3,21 @@ const WRITE_METHODS = new Set(['POST', 'PATCH'])
 const ALLOWED_METHODS = new Set([...SAFE_METHODS, ...WRITE_METHODS])
 
 /**
- * Enforce the same-origin browser boundary before any request is sent to the
- * private Opoint service. Mutations require an exact Origin match.
+ * Enforce the exact browser origin before a request reaches the private
+ * Opoint Worker. "same-site" is deliberately not enough: a sibling Otya
+ * subdomain is not trusted to send authenticated mutations.
  */
 export function isAllowedOpointProxyRequest({ method, origin, requestOrigin, secFetchSite }) {
-  if (!ALLOWED_METHODS.has(String(method || '').toUpperCase())) return false
-  if (origin && origin !== requestOrigin) return false
-  if (secFetchSite && !['same-origin', 'same-site', 'none'].includes(secFetchSite)) return false
-  if (WRITE_METHODS.has(String(method || '').toUpperCase()) && origin !== requestOrigin) return false
+  const normalizedMethod = String(method || '').toUpperCase()
+  if (!ALLOWED_METHODS.has(normalizedMethod)) return false
+  if (!requestOrigin || (origin && origin !== requestOrigin)) return false
+
+  const fetchSite = String(secFetchSite || '').toLowerCase()
+  if (fetchSite && !['same-origin', 'none'].includes(fetchSite)) return false
+
+  if (WRITE_METHODS.has(normalizedMethod)) {
+    return origin === requestOrigin && (!fetchSite || fetchSite === 'same-origin')
+  }
   return true
 }
 
