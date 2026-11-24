@@ -24,6 +24,8 @@ test('Opoint gateway only accepts HttpOnly Otya account cookies and private serv
   assert.match(route, /Opoint write protection is temporarily unavailable/)
   assert.match(route, /Authorization: `Bearer \$\{token\}`/)
   assert.match(route, /isAllowedOpointProxyRequest/)
+  assert.match(route, /This Opoint request must come from the same origin/)
+  assert.match(route, /NextResponse\.json\(\s*\{ error: 'This Opoint request must come from the same origin\.'/)
   assert.match(route, /__Host-otya_access/)
   assert.match(route, /clearLegacySessionCookies/)
   assert.match(route, /type RefreshResult = \{ accessToken: string; refreshToken\?: string \}/)
