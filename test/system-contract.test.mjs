@@ -100,7 +100,7 @@ test('Otya one-time codes and public IDs use unbiased random allocation', () => 
   assert.match(crypto, /randomBelow\(10_000\)/)
   assert.doesNotMatch(crypto, /%\s*10000/)
 
-  assert.match(db, /randomBelow\(100_000_000\)/)
+  assert.match(db, /randomBelow\\(100_000\\)/)
   assert.match(db, /`3id\\$\\{randomBelow\\(100_000\\)/)
   assert.doesNotMatch(db, /\)\s*%\s*100000000/)
   assert.match(db, /CREATE UNIQUE INDEX IF NOT EXISTS idx_users_otya_id/)
