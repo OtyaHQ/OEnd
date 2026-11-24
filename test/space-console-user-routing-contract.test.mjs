@@ -8,7 +8,7 @@ const db = readFileSync(new URL('../auth-worker/src/db.ts', import.meta.url), 'u
 
 test('Otya exposes a public account ID that is separate from the private users.id primary key', () => {
   assert.match(db, /Format: 3id#####/)
-  assert.match(db, /Existing \`2IS########\` identifiers are retained as legacy aliases/)
+  assert.match(db, /Existing 2IS######## identifiers are retained as legacy aliases/)
   assert.match(db, /users\.id remains the private\/internal primary key/)
 })
 
