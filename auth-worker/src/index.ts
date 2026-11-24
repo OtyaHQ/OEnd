@@ -48,6 +48,7 @@ import {
 import {
   assertSchemaReady,
   getUserByEmail,
+  getUserByOtyaId,
   getUserById,
   insertUser,
   upsertGoogleUser,
@@ -510,10 +511,9 @@ async function handleRegister(req: Request, env: Env): Promise<Response> {
   }, env, 201)
 }
 
-/** POST /auth/login */
+/** POST /auth/login — email or public Otya ID + password */
 async function handleLogin(req: Request, env: Env): Promise<Response> {
-  // ── IP-based rate limit (Bug 6 fix) ──────────────────────────────────────
-  // Max 20 login attempts per IP per 15 minutes (across all accounts).
+  // Shared IP limit protects both email and public-ID login aliases.
   const ip = getClientIp(req)
   const ipRate = await checkRateLimit(
     env.AUTH_KV, `login_ip_rate:${ip}`, MAX_LOGIN_ATTEMPTS_IP, LOGIN_IP_RATE_TTL_SECS,
@@ -526,49 +526,70 @@ async function handleLogin(req: Request, env: Env): Promise<Response> {
   try { body = await req.json() as Record<string, unknown> }
   catch { return jsonErr('Invalid JSON body', env) }
 
-  const { email, password } = body as { email?: string; password?: string }
+  // "identifier" is the current cross-product contract. "email" remains
+  // accepted for existing Omy clients; "otya_id" is an explicit alias for
+  // callers that prefer a named field.
+  const rawIdentifier = body.identifier ?? body.otya_id ?? body.email
+  const identifier = typeof rawIdentifier === 'string' ? rawIdentifier.trim() : ''
+  const password = body.password
 
-  if (!email || !password) return jsonErr('email and password are required', env)
+  if (!identifier || typeof password !== 'string' || password.length === 0 || password.length > 1024) {
+    return jsonErr('identifier and password are required', env)
+  }
+  if (identifier.length > 254) {
+    return jsonErr('Invalid email or Otya ID', env)
+  }
 
-  const normalizedEmail = (email as string).toLowerCase().trim()
+  const isEmail = identifier.includes('@')
+  const isOtyaId = /^2IS[0-9]{8}$/i.test(identifier)
+  const normalizedIdentifier = isEmail
+    ? identifier.toLowerCase()
+    : identifier.toUpperCase()
 
-  // ── Per-email brute force check ───────────────────────────────────────────
-  const attempts = await getLoginAttempts(env.AUTH_KV, normalizedEmail)
+  // Resolve either public login alias to one private account. This makes the
+  // per-account brute-force counter common to email and Otya ID sign-in.
+  const user = isEmail
+    ? await getUserByEmail(env.AUTH_DB, normalizedIdentifier)
+    : isOtyaId
+      ? await getUserByOtyaId(env.AUTH_DB, normalizedIdentifier)
+      : null
+  const loginKey = user?.id ?? await sha256Hex(normalizedIdentifier)
+
+  const attempts = await getLoginAttempts(env.AUTH_KV, loginKey)
   if (attempts >= MAX_LOGIN_ATTEMPTS) {
     return jsonErr('Too many failed attempts. Try again in 15 minutes.', env, 429)
   }
 
-  const user = await getUserByEmail(env.AUTH_DB, normalizedEmail)
-
   if (!user || !user.password_hash) {
-    await incrementLoginAttempts(env.AUTH_KV, normalizedEmail)
+    await incrementLoginAttempts(env.AUTH_KV, loginKey)
     return jsonErr('Invalid email or password', env, 401)
   }
 
-  const valid = await verifyPassword(password as string, user.password_hash)
+  const valid = await verifyPassword(password, user.password_hash)
   if (!valid) {
-    await incrementLoginAttempts(env.AUTH_KV, normalizedEmail)
+    await incrementLoginAttempts(env.AUTH_KV, loginKey)
     return jsonErr('Invalid email or password', env, 401)
   }
 
-  // Successful login — reset attempt counter
-  await resetLoginAttempts(env.AUTH_KV, normalizedEmail)
+  await resetLoginAttempts(env.AUTH_KV, loginKey)
 
-  const accessToken  = await issueAccessToken(user.id, user.email, env.AUTH_JWT_SECRET)
+  const accessToken = await issueAccessToken(user.id, user.email, env.AUTH_JWT_SECRET)
   const refreshToken = await issueRefreshToken(env.AUTH_KV, user.id)
 
-  // New device login alert (Task 4) — fire-and-forget
-  if (user.email) checkAndAlertNewDeviceLogin(env.AUTH_KV, env, user.id, user.email, req).catch(() => {})
+  if (user.email) {
+    checkAndAlertNewDeviceLogin(env.AUTH_KV, env, user.id, user.email, req).catch(() => {})
+  }
 
   return jsonOk({
-    ok:            true,
-    access_token:  accessToken,
+    ok: true,
+    access_token: accessToken,
     refresh_token: refreshToken,
     user: {
-      id:          user.id,
-      email:       user.email,
-      name:        user.name,
-      avatar_url:  user.avatar_url,
+      id: user.id,
+      otya_id: user.otya_id,
+      email: user.email,
+      name: user.name,
+      avatar_url: user.avatar_url,
       is_verified: user.is_verified,
     },
   }, env)
