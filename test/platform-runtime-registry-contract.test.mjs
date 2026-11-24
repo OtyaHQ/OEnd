@@ -66,6 +66,22 @@ test('Resend domain and delivery event posture are represented without secrets',
   assert.ok(registry.resend.webhook.events.includes('email.bounced'))
 })
 
+test('live edge security posture is accurately represented', () => {
+  const edge = registry.cloudflare.edge_security
+  assert.equal(edge.tls.minimum_version, '1.2')
+  assert.equal(edge.tls.tls_1_3, 'on')
+  assert.equal(edge.tls.always_use_https, 'on')
+  assert.equal(edge.tls.hsts.enabled, true)
+  assert.equal(edge.tls.hsts.include_subdomains, true)
+  assert.equal(edge.edge_protection.managed_free_waf.active, true)
+  assert.equal(edge.edge_protection.otya_custom_waf.active, true)
+  assert.equal(edge.edge_protection.sensitive_endpoint_rate_limit.active, true)
+  assert.equal(edge.edge_protection.ddos_l7_managed_ruleset, 'active')
+  assert.equal(edge.tls.mode, 'Full')
+  assert.ok(edge.findings.some(item => item.includes('Full (strict)')))
+  assert.ok(edge.findings.some(item => item.includes('DMARC remains p=none')))
+})
+
 test('registry contains no account IDs, resource UUIDs, emails or credential values', () => {
   const serialized = JSON.stringify(registry)
   assert.doesNotMatch(serialized, /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i)
