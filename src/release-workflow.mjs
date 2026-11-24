@@ -1,5 +1,6 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers'
 import { announceRelease } from './lib/release-announcement.mjs'
+import { queueOmyReleaseEmail } from './lib/product-update-email.mjs'
 import { queueReleaseOnce, sendReleaseReport as sendAdminReport } from './lib/release-delivery.mjs'
 import { mirrorApkToFirebaseAppDistribution } from './lib/firebase_app_distribution'
 import { decodeWorkflowPayload } from './lib/workflow_payload.mjs'
@@ -252,6 +253,10 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
         announceRelease(this.env, release),
       )
 
+      const emailUpdates = await step.do('queue opted-in Omy product update emails', async () =>
+        queueOmyReleaseEmail(this.env, release),
+      )
+
       const analytics = await step.do('record release analytics', async () => {
         try {
           if (!this.env.OTYA_ANALYTICS?.writeDataPoint) return { written: false, reason: 'binding-unavailable' }
@@ -279,7 +284,7 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
               `arm32: ${release.arm32Key}`,
               `Firebase test mirror: ${firebaseDistribution.mirrored ? 'yes' : 'no'}`,
               `Push queue submission: ${notification.status || (notification.queued ? "queued" : "failed")}`,
-              `Telegram announcement: ${telegram.status}`,
+              `Telegram announcement: ${telegram.status}`,\n              `Opted-in Omy email updates: ${emailUpdates.status}`,
               'Status: completed',
             ].join('\n'),
           )
@@ -299,6 +304,7 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
         firebaseDistribution,
         notification,
         telegram,
+        emailUpdates,
         analytics,
         report,
       }
