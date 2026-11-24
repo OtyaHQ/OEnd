@@ -284,7 +284,8 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
               `arm32: ${release.arm32Key}`,
               `Firebase test mirror: ${firebaseDistribution.mirrored ? 'yes' : 'no'}`,
               `Push queue submission: ${notification.status || (notification.queued ? "queued" : "failed")}`,
-              `Telegram announcement: ${telegram.status}`,\n              `Opted-in Omy email updates: ${emailUpdates.status}`,
+              `Telegram announcement: ${telegram.status}`,
+              `Opted-in Omy email updates: ${emailUpdates.status}`,
               'Status: completed',
             ].join('\n'),
           )
