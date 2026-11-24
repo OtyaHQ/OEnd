@@ -62,9 +62,9 @@ test('Space uses public Otya ID in browser paths and never email/provider IDs', 
   const gate = read('src/components/OtyaSpaceGate.tsx')
   const chrome = read('src/components/OtyaSpaceChrome.tsx')
 
-  assert.match(router, /\^2IS\\d\{8\}\$/)
+  assert.match(router, /\^\(\?:3id\\d\{5\}\|2IS\\d\{8\}\)\$/i)
   assert.match(router, /Internal users\.id values, provider subjects, emails and auth tokens never/)
-  assert.match(gate, /PUBLIC_OTYA_ID = \/\^2IS\\d\{8\}\$\/i/)
+  assert.match(gate, /PUBLIC_OTYA_ID = \/\^(?:3id\\d\{5\}|2IS\\d\{8\})\$\//i)
   assert.match(chrome, /`\/u\/\$\{id\}\/\$\{section\}`/)
   assert.doesNotMatch(chrome, /`\/u\/\$\{user\.email/)
 })
