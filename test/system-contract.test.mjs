@@ -61,6 +61,31 @@ test('browser auth and elevated admin sessions use host-only cookies', () => {
   }
 })
 
+test('legacy domain-wide session cookies are only expired and never authenticated', () => {
+  const accountProxy = read('src/app/api/account-session/[...path]/route.ts')
+  const accountProbe = read('src/app/api/account-session/session/route.ts')
+  const opointProxy = read('src/app/api/opoint/[...path]/route.ts')
+
+  for (const source of [accountProxy, accountProbe, opointProxy]) {
+    assert.match(source, /LEGACY_ACCESS_COOKIE = '__Secure-otya_access'/)
+    assert.match(source, /LEGACY_REFRESH_COOKIE = '__Secure-otya_refresh'/)
+    assert.match(source, /clearLegacySessionCookies/)
+    assert.doesNotMatch(source, /cookies\\.get\\(LEGACY_ACCESS_COOKIE/)
+    assert.doesNotMatch(source, /cookies\\.get\\(LEGACY_REFRESH_COOKIE/)
+  }
+  assert.match(accountProxy, /const ACCESS_COOKIE = '__Host-otya_access'/)
+  assert.match(accountProbe, /const REFRESH_COOKIE = '__Host-otya_refresh'/)
+  assert.match(opointProxy, /const ACCESS_COOKIE = '__Host-otya_access'/)
+})
+
+test('host-only browser session documentation describes one-time reauthentication', () => {
+  const docs = read('docs/architecture/HOST_ONLY_BROWSER_SESSIONS.md')
+  assert.match(docs, /One OID account, separate host sessions/)
+  assert.match(docs, /__Host-otya_access/)
+  assert.match(docs, /no `Domain` attribute/)
+  assert.match(docs, /signs in again on each web host/)
+})
+
 test('Admin MFA OTPs are format-checked, single-use, and hashed at rest', () => {
   const source = read('auth-worker/src/admin-mfa.ts')
   assert.match(source, /\^\[A-Z\]\[0-9\]\{4\}\$/)
