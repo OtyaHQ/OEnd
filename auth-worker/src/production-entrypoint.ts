@@ -7,6 +7,7 @@ import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from '.
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
+import { dispatchProductUpdateCampaigns, handleOmyReleaseUpdate, handleOpointStaffAccountEvent } from './product-notifications'
 import {
   isAllowedOpointStaffInvitationRole,
   isOpointStaffInvitationPath,
@@ -29,6 +30,7 @@ type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & Secu
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
   OPOINT_INVITE_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  PRODUCT_UPDATE_SERVICE_TOKEN?: string | { get(): Promise<string> }
   OTYA_O_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
   RESEND_WEBHOOK_SERVICE_TOKEN?: string | { get(): Promise<string> }
   RESEND_WEBHOOK_ID?: string
@@ -611,14 +613,21 @@ async function audited(request: Request, response: Response, env: ProductionEnv)
 }
 
 export default {
-  async scheduled(_controller: ScheduledController, env: ProductionEnv, context: ExecutionContext): Promise<void> {
-    if (!env.AUTH_DB) throw new Error('OID auth database binding is unavailable for OTP quota cleanup')
-    context.waitUntil(cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }))
+  async scheduled(controller: ScheduledController, env: ProductionEnv, context: ExecutionContext): Promise<void> {
+    if (controller.cron === '0 * * * *') {
+      if (!env.AUTH_DB) throw new Error('OID auth database binding is unavailable for OTP quota cleanup')
+      context.waitUntil(cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }))
+    }
+    context.waitUntil(dispatchProductUpdateCampaigns(env))
   },
 
   async fetch(request: Request, env: ProductionEnv): Promise<Response> {
     const url = new URL(request.url)
 
+    const omyReleaseResponse = await handleOmyReleaseUpdate(request, env)
+    if (omyReleaseResponse) return omyReleaseResponse
+    const opointAccountEventResponse = await handleOpointStaffAccountEvent(request, env)
+    if (opointAccountEventResponse) return opointAccountEventResponse
     const invitationResponse = await handleOpointStaffInvitation(request, env)
     if (invitationResponse) return invitationResponse
     const opsEmailResponse = await handleOtyaNextOpsEmail(request, env)
