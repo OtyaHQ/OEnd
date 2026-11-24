@@ -10,7 +10,7 @@ It provides reusable server-side identity, product-scoped APIs, integrations, de
 - **Otya End** — shared backend and integration layer.
 - **Opoint** — the public-facing physical shop brand in Mbirizi, Uganda and the retail/business application; customer-facing shop pages and signage use Opoint.
 - **Opoint** — owns its shop operations, retail, inventory and mobile-money agency workflows. Its financial ledgers remain isolated in its own data store.
-- **Omy Play** — local-first music and video. Core playback must remain available without the backend.
+- **Omy Play** — local-first music and video. Core playback must remain available without the backend. It uses the same OID person account as other Otya products; media display and creator names are product profiles, not duplicate logins.
 - **OHub** — public developer and partner documentation. Private infrastructure and credentials do not belong there.
 - **O** — the private owner-facing AI coordinator and intelligence workspace. Privileged execution stays server-side and approval-gated.
 
@@ -18,7 +18,7 @@ Legacy repository slugs, Worker names, API paths, and database identifiers may r
 
 ## Shared responsibilities
 
-- OID identity, session and account-security services.
+- OID identity, session and account-security services. See [Identity, product profiles and official social channels](docs/architecture/IDENTITY_PRODUCTS_AND_SOCIAL_CHANNELS.md) for the single-account and product-persona contract.
 - Server-side authorization and product-scoped service contracts.
 - Transactional email through the existing Resend integration.
 - Omy Play release delivery and supporting APIs.

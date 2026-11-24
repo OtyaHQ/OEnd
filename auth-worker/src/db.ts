@@ -159,13 +159,16 @@ function randomBelow(maxExclusive: number): number {
 /**
  * Public Otya account identifier.
  *
- * Format: 2IS######## (fixed 2IS prefix + exactly eight cryptographically
+ * Format: 3id##### (fixed lowercase 3id prefix + exactly five cryptographically
  * random decimal digits). This identifier is public and human-friendly;
  * users.id remains the private/internal primary key used for joins and auth.
+ *
+ * Existing 2IS######## identifiers are retained as legacy aliases until a
+ * separately reviewed, data-preserving public-ID migration is approved.
  */
 export async function generateOtyaId(db: D1Database): Promise<string> {
   for (let attempt = 0; attempt < 32; attempt++) {
-    const candidate = `2IS${randomBelow(100_000_000).toString().padStart(8, '0')}`
+    const candidate = `3id${randomBelow(100_000).toString().padStart(5, '0')}`
     const existing = await db.prepare('SELECT 1 FROM users WHERE otya_id = ? LIMIT 1').bind(candidate).first()
     if (!existing) return candidate
   }
@@ -261,7 +264,11 @@ export async function getUserById(db: D1Database, id: string): Promise<UserRow |
 }
 
 export async function getUserByOtyaId(db: D1Database, otyaId: string): Promise<UserRow | null> {
-  return db.prepare('SELECT * FROM users WHERE otya_id = ?').bind(otyaId.trim().toUpperCase()).first<UserRow>()
+  const candidate = otyaId.trim()
+  const normalized = /^3id[0-9]{5}$/i.test(candidate)
+    ? candidate.toLowerCase()
+    : candidate.toUpperCase()
+  return db.prepare('SELECT * FROM users WHERE otya_id = ?').bind(normalized).first<UserRow>()
 }
 
 export async function getUserByGoogleId(db: D1Database, googleId: string): Promise<UserRow | null> {
