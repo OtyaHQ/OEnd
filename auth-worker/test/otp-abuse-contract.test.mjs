@@ -81,7 +81,7 @@ test('edge burst limits have an atomic HMAC-keyed D1 quota fallback and bounded 
 test('OID schedules expiry cleanup for privacy-minimal OTP quota buckets', () => {
   const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
   const entry = readFileSync(new URL('../src/production-entrypoint.ts', import.meta.url), 'utf8')
-  assert.match(config, /crons = \["0 \* \* \* \*"\]/)
+  assert.match(config, /crons = \["\*\/5 \* \* \* \*", "0 \* \* \* \*"\]/)
   assert.match(entry, /async scheduled\(/)
   assert.match(entry, /cleanupOtpRateLimits/)
 })
