@@ -30,6 +30,6 @@ test('public Otya ID remains separate from the internal identity primary key', (
   assert.match(db, /id:\s+string/)
   assert.match(db, /otya_id:\s+string/)
   assert.match(db, /users\.id remains the private\/internal primary key/)
-  assert.match(db, /format: 2IS########/)
+  assert.match(db, /Format: 2IS########/)
   assert.match(db, /CREATE UNIQUE INDEX IF NOT EXISTS idx_users_otya_id/)
 })
