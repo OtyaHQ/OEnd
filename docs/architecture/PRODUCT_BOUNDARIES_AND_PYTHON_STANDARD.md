@@ -12,7 +12,7 @@ A separate repository does not always require another Worker. Keep one runtime p
 
 | Product / repository | Runtime | Owns | Must not own |
 |---|---|---|---|
-| OWeb | `oweb` | Public Otya website, public product pages, news, public help/docs entry points, SEO, sitemap, robots and assets | Identity, staff accounts, admin tools, product databases or financial records |
+| OWeb | `oweb` | The single public Otya website and front door, public pages/news/SEO, plus path routing for the private OPoint web app | Identity, staff accounts, admin tools, product databases, business rules or financial records |
 | OHub | No Worker required | Public developer/partner documentation, safe examples, public product guidance and release notes | Private source, secrets, operational runbooks or user data |
 | OEnd | `oend` | `api.otya.site/v1` gateway, service directory, cross-product integration contracts, webhook intake/routing, event/notification transport, request correlation and platform-level telemetry | Product-specific ledgers, stock, private media, identity passwords/tokens, owner memory or product-specific authorization |
 | OID | `oid` | Shared identity, verified email, password/account recovery, OTP, Google linking, sessions, refresh-token rotation, MFA/passkeys, account security and identity audit | Opoint company membership/financial approvals or Omy local media |
@@ -113,6 +113,28 @@ For each migration, run both implementations against the same non-production con
 The OPoint main branch currently contains no Flutter/Dart mobile project. It contains two web application structures: a root Next.js app and a separate Vite/Vinext `dashboard/`. The current workforce portal pull request is still a draft and its staging resources have not been provisioned. Do not treat either web project as a live, accepted production portal.
 
 Recommended end state: one OPoint Flutter client project with Android and Web targets, because the portal is a private, app-centric staff/management experience rather than a public SEO website. The same Dart feature/domain/UI code can serve mobile and desktop browser layouts. Keep public Opoint marketing pages in OWeb, not in Flutter Web.
+
+### One website, separate OPoint workspace
+
+There is one public website and one canonical public origin: `https://otya.site`. Do not launch a second public OPoint website or make a separate public portal domain the primary experience. Use a path inside the same site:
+
+| URL | Experience | Access |
+|---|---|---|
+| `otya.site/` | Public Otya home and company pages | Public |
+| `otya.site/products/opoint` | Public OPoint product information and sign-in entry | Public |
+| `otya.site/opoint/` | OPoint Flutter Web workspace | Authenticated OPoint users only |
+| `otya.site/api/v1/*` | Same-origin browser API gateway path | Authenticated / policy-controlled |
+| `api.otya.site/v1/*` | API host for Android clients and approved external integrations | Token and policy-controlled |
+
+The Flutter Web application is built and owned by the OPoint repository, not copied into the OWeb source tree. The OPoint release pipeline builds Android and Web from the same Flutter project and packages the Web build as static assets on the existing private `opoint` Worker. That Worker serves the `/opoint/` application shell/assets and its Python API, but it does not become a second public website. OWeb handles the public domain and forwards only the allowlisted `/opoint/*` requests to the private OPoint Worker through a Cloudflare service binding. Keep `opoint` inaccessible through public `workers.dev` or a new public custom domain.
+
+For browser API calls, OWeb forwards the same-origin `/api/v1/*` path to OEnd through a narrow service binding; OEnd remains the gateway and forwards product calls to OPoint. OEnd can retain `api.otya.site` for Android and approved integrations, so the mobile client and browser client share the same versioned API contract without forcing browser sessions across origins. OWeb must not inspect business payloads or implement product permissions. OEnd must not become a second OPoint business API.
+
+Configure the Flutter Web build for the `/opoint/` base path and configure the OPoint asset serving/fallback rules for that prefix. Test deep links, refresh, nested routes, missing assets, cache/version skew and service-worker scope. The OPoint app's service worker/cache must be scoped to `/opoint/` so it cannot cache or intercept the public homepage. Never add a broad SPA fallback that rewrites public website URLs to the OPoint app.
+
+Browser authentication uses a Secure, HttpOnly, SameSite session boundary with CSRF protection and strict Origin checks on mutations; do not put long-lived refresh tokens in localStorage. OID remains the identity authority. OPoint re-checks company, branch, role and permission scope on every business request. Android continues to use OID-issued tokens in platform secure storage. Public pages remain usable without signing in, and the public website never receives permission to read OPoint company data.
+
+This is presentation separation, not a merging of product ownership: OWeb owns the public website and the path router; OPoint owns its Flutter app, Python business API, data and authorisation; OEnd owns gateway routing and integration contracts; OID owns identity. Each repository has an independent build, test and release pipeline.
 
 Create a single Flutter project in OPoint (for example `apps/client/`) with platform-aware shells:
 - Android shell: fast staff workflows, barcode/camera/device features, secure local token storage and push notifications;
