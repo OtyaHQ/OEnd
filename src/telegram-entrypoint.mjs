@@ -7,8 +7,8 @@ import {
 } from './lib/telegram-bot.mjs'
 export { OtyaReleaseWorkflow } from './entrypoint.mjs'
 
-const ACCESS_COOKIE = '__Secure-otya_access'
-const ADMIN_COOKIE = 'otya_admin_session'
+const ACCESS_COOKIE = '__Host-otya_access'
+const ADMIN_COOKIE = '__Host-otya_admin_session'
 const APP_ORIGIN = 'https://otya.site'
 const TELEGRAM_WEBHOOK_URL = 'https://otya.site/api/telegram/webhook'
 const TELEGRAM_WEBHOOK_FINGERPRINT_KEY = 'telegram:webhook:fingerprint:v1'
