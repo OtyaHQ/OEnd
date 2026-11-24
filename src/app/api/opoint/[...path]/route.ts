@@ -113,7 +113,10 @@ async function forward(
       requestOrigin: url.origin,
       secFetchSite: request.headers.get('sec-fetch-site'),
     })) {
-      return json({ error: 'This Opoint request must come from the same origin.' }, 403)
+      return NextResponse.json(
+        { error: 'This Opoint request must come from the same origin.' },
+        { status: 403, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } },
+      )
     }
 
     if (request.method !== 'GET'
