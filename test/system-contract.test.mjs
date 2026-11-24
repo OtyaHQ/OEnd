@@ -194,3 +194,12 @@ test('Telegram private chats are announcement-only and never invoke AI or media 
   assert.match(telegram, /Follow @otyaplayer/)
   assert.doesNotMatch(telegram, /askO\(|askNext\(|AI_SUPPORT|Search OTYA music for:|streamUrl|MINI_APP_URL|web_app:/)
 })
+test('public website footer links to the four official Otya social profiles safely', () => {
+  const footer = read('src/components/SiteFooter.tsx')
+  assert.match(footer, /aria-label="Official Otya social channels"/)
+  assert.match(footer, /https:\\/\\/www\\.tiktok\\.com\\/@otyahq/)
+  assert.match(footer, /https:\\/\\/www\\.youtube\\.com\\/@otyahq/)
+  assert.match(footer, /https:\\/\\/www\\.instagram\\.com\\/@otyahq\\//)
+  assert.match(footer, /https:\\/\\/x\\.com\\/@otyahq/)
+  assert.match(footer, /target="_blank" rel="noopener noreferrer"/)
+})
