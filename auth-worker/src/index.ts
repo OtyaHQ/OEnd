@@ -541,10 +541,14 @@ async function handleLogin(req: Request, env: Env): Promise<Response> {
   }
 
   const isEmail = identifier.includes('@')
-  const isOtyaId = /^2IS[0-9]{8}$/i.test(identifier)
+  const isNewOtyaId = /^3id[0-9]{5}$/i.test(identifier)
+  const isLegacyOtyaId = /^2IS[0-9]{8}$/i.test(identifier)
+  const isOtyaId = isNewOtyaId || isLegacyOtyaId
   const normalizedIdentifier = isEmail
     ? identifier.toLowerCase()
-    : identifier.toUpperCase()
+    : isNewOtyaId
+      ? identifier.toLowerCase()
+      : identifier.toUpperCase()
 
   // Resolve either public login alias to one private account. This makes the
   // per-account brute-force counter common to email and Otya ID sign-in.
