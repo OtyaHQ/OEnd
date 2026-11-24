@@ -38,6 +38,7 @@ test('admin uses unified OTYA identity but keeps separate elevated MFA', () => {
   assert.match(session, /\/auth\/admin\/start/)
   assert.match(session, /\/auth\/admin\/verify-otp/)
   assert.match(session, /\/auth\/admin\/consume/)
+  assert.match(session, /isAllowedSameOriginBrowserRequest/)
 })
 
 
