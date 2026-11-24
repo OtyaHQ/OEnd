@@ -21,7 +21,7 @@ class CodeHealthAuditTests(unittest.TestCase):
             legacy.parent.mkdir(parents=True)
             legacy.write_text("#!/bin/sh\necho review\n", encoding="utf-8")
             large = root / "src" / "large.py"
-            large.parent.mkdir(parents=True)
+            large.parent.mkdir(parents=True, exist_ok=True)
             large.write_text("value = 1\n" * 600, encoding="utf-8")
             ignored = root / "node_modules" / "ignored.js"
             ignored.parent.mkdir(parents=True)
