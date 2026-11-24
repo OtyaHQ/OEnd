@@ -26,9 +26,31 @@ Target ownership after staging acceptance:
 - oweb: otya.site, www.otya.site, docs.otya.site and status.otya.site.
 - oend: api.otya.site and space.otya.site.
 
-The website Worker owns public pages, static assets, public news, sitemap, robots policy and public support content. OEnd keeps identity, account/session/admin surfaces, API gateway, product bindings, email, Telegram outbound notifications, webhooks and background jobs. Do not move identity or product authorization into OWeb.
+The website Worker owns the single public Otya website, public pages, static assets, public news, sitemap, robots policy and public support content. OEnd keeps identity integration, API gateway, product bindings, email, Telegram outbound notifications, webhooks and background jobs. Do not move identity or product authorization into OWeb.
 
-OWeb may call OEnd only through a narrow service binding and explicit route allowlist. Never expose OEnd's private origin, credentials, account APIs or admin routes. OEnd remains authoritative for authorization and product service bindings.
+### One public website with a private OPoint workspace
+
+The canonical browser address remains `https://otya.site`. OPoint is not a second public website and does not need a separate `opoint.otya.site` domain. Public OPoint product/marketing information lives at `/products/opoint`; the authenticated app lives at `/opoint/`.
+
+| Request path on `otya.site` | Owner | OWeb behavior |
+|---|---|---|
+| `/`, public pages, news, contact, product pages | OWeb | Serve the public website |
+| `/products/opoint` | OWeb | Serve public OPoint product information and sign-in entry |
+| `/opoint/*` | OPoint | Forward unchanged through a private service binding to the existing `opoint` Worker, which serves its own Flutter Web assets |
+| `/api/v1/*` | OEnd | Forward through a private service binding to OEnd's gateway; OEnd then routes to the owning product |
+| `/docs/*`, `/status/*` | OWeb (after accepted extraction) | Serve public help/status pages or safe public status content |
+
+The Flutter Web build remains in the OPoint repository beside the Android target. OPoint's own release workflow builds the same Flutter project for Android and Web, then packages the Web output as static assets with its private `opoint` Worker. This is an additional asset bundle on the existing product Worker, not a new Worker and not a new website. OWeb only dispatches `/opoint/*` to that Worker using a service binding. OPoint owns app UI, feature releases, Python API, D1, R2, permissions and app tests; OWeb owns the public shell and the route table.
+
+Use Flutter's `/opoint/` base href/path configuration and Cloudflare asset `base_path`/SPA fallback for this prefix. Test deep-link reloads and static asset resolution. Scope Flutter's service worker/cache to `/opoint/`; it must not capture `/` or any public route. Keep public and portal cache policies distinct: public pages may be cacheable, while authenticated portal HTML/API responses must be private/no-store as appropriate. Never serve authenticated responses from shared public cache.
+
+The browser portal calls the same-origin `/api/v1/*` route, which OWeb forwards to OEnd; OEnd uses its existing private product binding to reach OPoint. Keep `api.otya.site/v1/*` for Android clients and approved integrations during the transition. This avoids browser CORS and cross-origin session complexity without removing the established API host. OEnd remains a gateway only and must not acquire OPoint's business rules.
+
+OID remains the identity authority. Use Secure, HttpOnly, SameSite browser sessions, CSRF protection and strict Origin validation for state-changing requests. Do not put long-lived refresh tokens in browser localStorage. OPoint independently enforces company membership, branch scope, role and permissions on every business request. The public Otya website must not receive access to company data or become an authentication/authorization shortcut.
+
+This achieves one public website and one public origin while keeping separate product source ownership, worker execution, data, permissions, staging and deployments. A separate repository or product route does not imply a separate public website.
+
+OWeb may call OEnd and OPoint only through narrow service bindings and explicit route allowlists. Never expose private Worker origins, credentials, account APIs or admin routes. OEnd remains authoritative for gateway policy and product service bindings.
 
 ## Migration sequence
 
