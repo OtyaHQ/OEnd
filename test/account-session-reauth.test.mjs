@@ -18,7 +18,7 @@ test('browser account proxy uses host-only cookies and retires shared legacy coo
   assert.match(source, /httpOnly: true/)
   assert.match(source, /secure: true/)
   assert.match(source, /sameSite: 'lax'/)
-  const cookieOptions = source.match(/function cookieOptions[\\s\\S]*?\\n}/)?.[0] ?? ''
+  const cookieOptions = source.slice(source.indexOf('function cookieOptions'), source.indexOf('function clearLegacySessionCookies'))
   assert.doesNotMatch(cookieOptions, /domain:/)
   assert.doesNotMatch(source, /domain: COOKIE_DOMAIN/)
   assert.match(source, /isAllowedSameOriginBrowserRequest/)
