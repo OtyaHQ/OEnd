@@ -76,6 +76,24 @@ test('CORS preflight permits only approved Otya origins and headers', async () =
   assert.equal(badHeader.status, 403)
 })
 
+test('Omy public consumer origin can use the OID bearer API without cookie credentials', async () => {
+  let forwarded
+  const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/auth/register', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://omy.otya.site',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type',
+    },
+  }), {
+    AUTH: { async fetch(request) { forwarded = request; return new Response('unexpected') } },
+  })
+  assert.equal(response.status, 204)
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://omy.otya.site')
+  assert.equal(response.headers.get('access-control-allow-credentials'), null)
+  assert.equal(forwarded, undefined)
+})
+
 test('unknown versioned API paths fail closed and absent private bindings return 503', async () => {
   const unknown = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/system/private'))
   assert.equal(unknown.status, 404)

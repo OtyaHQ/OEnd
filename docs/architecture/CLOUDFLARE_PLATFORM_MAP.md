@@ -1,0 +1,90 @@
+# Cloudflare platform map for the Otya ecosystem
+
+**Status:** target architecture and implementation checklist. This document does not change live DNS, custom domains, Worker configuration, databases, secrets or plan settings.
+
+## Design rules
+
+1. A hostname is not a reason to create a Worker. Keep Workers aligned to independently secured product runtimes and data ownership.
+2. Public web entry points are separate from private product APIs. The gateway may receive public traffic, but each product Worker remains private and re-authorizes its own requests.
+3. Prefer Cloudflare bindings over public HTTP calls between services in the same account.
+4. Use each platform service for one clear job. Do not put authoritative financial state in cache, queues, analytics or object storage.
+5. Enable a feature only after its plan availability, permissions, limits, retention and cost are checked in this account.
+
+## Product hostname map
+
+| Hostname | Edge Worker | Internal destination | Audience |
+|---|---|---|---|
+| `otya.site`, `www.otya.site` | OWeb (`oweb`) | Public website and public assets | Everyone |
+| `opoint.otya.site` | OEnd (`oend`) | Host-specific browser BFF and private `OPOINT_API` service binding | Public sign-in page; company membership required for business data |
+| `omy.otya.site` | OWeb (`oweb`) | Public Omy entry/download/help page; optional Omy-owned web companion later | Public consumers |
+| `space.otya.site` | OEnd (`oend`) | Account/session and owner/admin surfaces | Signed-in account users; internal controls separately restricted |
+| `api.otya.site` | OEnd (`oend`) | Versioned `/v1/auth`, `/v1/opoint`, `/v1/omy-play` gateway groups | Native clients and approved integrations |
+| `docs.otya.site`, `status.otya.site` | OWeb (`oweb`) after staging acceptance | OHub docs/status presentation | Public |
+| `o.otya.site` | Reserve; no new Worker by default | Could route to the existing owner surface after the user experience is designed | Owner only; Cloudflare Access plus O app authorization |
+
+The public Otya marketing website remains one site. Product subdomains are application origins, not separate corporate websites. Keep the legacy public `otya.site/opoint` redirect to `/shop`.
+
+## Existing runtimes: no per-subdomain Workers
+
+Keep the current product Workers: `oend`, `oid`, `opoint`, `omy`, `o`, `obackup`. The only planned additional runtime is `oweb`, because the public website needs its own source and release boundary. The existing repository called OWeb is OHub documentation and must be renamed before a clean OWeb website repository is created.
+
+- **OEnd:** public edge/API gateway; route `opoint.otya.site` to a dedicated OPoint browser BFF policy and the private OPoint Worker; do not move company data or ledger rules into OEnd.
+- **OWeb:** public corporate site and public Omy entry. It must not access company databases, user private media or product authorization secrets.
+- **OPoint:** its one Flutter client produces Android and Web builds. The Web bundle is owned by OPoint and is served by the existing private `opoint` Worker as static assets; OEnd fronts the subdomain and its browser BFF.
+- **Omy:** native Flutter app remains primary. Its public identity calls OID through `api.otya.site/v1/auth`; connected Omy APIs remain under `api.otya.site/v1/omy-play` (or the established compatibility alias) through OEnd. The `omy.otya.site` hostname serves public Omy entry content; do not expose the private API Worker there.
+- **OID:** identity only. Public consumers can register; OPoint company authorization remains independent.
+- **OBackup:** private backup/recovery runtime with no public application hostname.
+
+## Cloudflare services and intended use
+
+| Cloudflare capability | Otya use | Boundary |
+|---|---|---|
+| Workers Custom Domains | Attach `opoint.otya.site` to OEnd and attach corporate/Omy public hostnames to OWeb after staging; use for exact app/API origins | Custom Domain makes the Worker the origin and manages DNS/certificate setup. Do not create attachments before host routing, tests and rollback are ready |
+| Workers Static Assets | Corporate public site assets in OWeb; OPoint Flutter Web bundle on the private OPoint Worker; Omy static entry/companion only when useful | Public marketing assets may be cacheable. Authenticated OPoint HTML and API responses must be private/no-store |
+| Service Bindings | OEnd -> OID, OPoint, Omy and O; OWeb -> only approved public backend contracts | Keep product API Workers inaccessible directly from `workers.dev`; service bindings are internal service calls, not a reason to duplicate endpoints |
+| D1 | One authoritative database per product: OID, OPoint, Omy, OEnd | No cross-product direct reads/writes. Use parameterized prepared statements and forward-only migrations |
+| R2 | OPoint private receipts/documents; Omy release assets/product-owned content; OBackup encrypted backup objects | Do not store user media libraries or Private/Vault content by default. Enforce object ownership and signed/authorized downloads |
+| KV | Short-lived configuration/cache, non-authoritative throttling hints and ephemeral indexes where suitable | Never use KV as a ledger, company membership source or refresh-token database without explicit design review |
+| Queues + dead-letter queues | Reliable notifications, product event delivery, retryable integration work and webhook fan-out | Producer/consumer contracts must be versioned and idempotent; failed messages need replay/inspection controls |
+| Workflows | Durable backup orchestration, reconciliation, long-running provider follow-up and controlled operational jobs | Keep money posting in the owning service and database transaction; Workflows orchestrate, they do not become the ledger |
+| Durable Objects | Omy Together live room coordination; OPoint live operational sessions/locks only where needed | Use for strongly coordinated live state, not as a general replacement for D1 |
+| Turnstile | Public signup, contact and abuse-prone forms after its verification is enforced server-side | Not authentication and not an authorization decision |
+| WAF and rate limiting | Protect public website, API gateway, login and high-risk write endpoints; tune per path and method | Do not rate-limit legitimate external customer users using owner-only assumptions; product-level quotas and edge abuse controls remain distinct |
+| Workers Logs, Traces and Analytics Engine | Request correlation, failure/latency trends, queue outcomes and product service health | Redact query strings and sensitive data; never log passwords, OTPs, bearer tokens, media contents or payment PINs |
+| Cloudflare Access | Owner-only admin and internal tools, such as a future `o.otya.site` control surface | Do not gate the public Omy consumer app or the normal OPoint customer-company workspace with Otya-account-only Access policies |
+
+## Session and trust boundaries
+
+### OPoint
+
+- OID authenticates a person. OPoint authorizes company membership, branch scope, role and financial permissions on every business request.
+- The browser BFF on `opoint.otya.site` must use host-only Secure, HttpOnly, SameSite cookies. Use exact Origin checks and CSRF controls on mutations. Do not share a broad refresh cookie across every `*.otya.site` application.
+- Do not use Cloudflare Access as the normal staff gate; customer staff are not members of the Otya Cloudflare account.
+- Android continues to use OID-issued tokens in OS secure storage.
+- Keep company responses and private assets out of shared CDN cache.
+
+### Omy Play
+
+- Public email/password registration and login go to OID at `api.otya.site/v1/auth/*`; Google linking remains optional according to OID policy.
+- Omy's own connected-service API stays product-scoped and is reached through OEnd, not by exposing the private `omy` Worker.
+- Omy ID does not grant OPoint company access. Local media, Private/Vault and playback remain local-first and work signed out.
+
+### Owner operations
+
+- Owner/admin routes use Cloudflare Access plus application-level owner authorization, audit records and explicit action approval.
+- Never give the public website or product apps owner Cloudflare credentials.
+
+## Deployment sequence
+
+1. Confirm repository ownership: rename the public documentation repository from OWeb to OHub; create the actual OWeb source repository.
+2. Complete OPoint Flutter client, OID company membership integration, OpenAPI client generation, Python API parity and isolated D1/OID staging.
+3. Add the OPoint browser BFF hostname policy to OEnd, including host-only session cookies, CSRF, Origin checks, private/no-store responses and service-binding tests.
+4. Build and test the OPoint Flutter Web assets in the existing private `opoint` Worker; keep its `workers.dev` hostname and previews disabled.
+5. Deploy OWeb and OPoint changes to staging hostnames, verify route isolation, deep links, asset versioning, session scope, CORS policy, access checks and rollback.
+6. Attach `opoint.otya.site` as an OEnd Custom Domain only after all host-specific tests pass. Attach `omy.otya.site` to OWeb for the public entry page after that page is ready.
+7. Run smoke checks for public routes, unauthenticated OPoint access (must show sign-in/401 or safe onboarding), authorized user access, cross-company denial, Omy public registration, Omy connected APIs and owner-only controls.
+8. Retain previous Worker versions and DNS rollback steps through the observation window. Do not delete compatibility aliases until client telemetry proves they are unused.
+
+## Account plan and cost controls
+
+The currently audited zone is on Cloudflare's Free Website plan. This is not proof that every account-level product feature or usage quota is enabled. Before enabling a capability, verify its current plan availability, account permissions, usage/retention limits and expected charges in the Cloudflare dashboard/API. Prefer built-in Workers bindings and existing runtimes first; do not add another service or Worker just because Cloudflare offers it.

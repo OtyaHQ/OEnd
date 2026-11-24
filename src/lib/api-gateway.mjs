@@ -3,7 +3,7 @@ const ROUTES = Object.freeze([
   { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
   { prefix: '/v1/omy-play', binding: 'OMY_API', origin: 'https://omy.internal', upstreamPrefix: '/omy-play' },
 ])
-const ALLOWED_ORIGINS = new Set(['https://otya.site', 'https://space.otya.site'])
+const ALLOWED_ORIGINS = new Set(['https://otya.site', 'https://space.otya.site', 'https://omy.otya.site'])
 const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'])
 const ALLOWED_HEADERS = new Set(['accept', 'authorization', 'content-type', 'x-request-id'])
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store, max-age=0','x-content-type-options':'nosniff','x-otya-api-version':'1'}})
