@@ -15,7 +15,7 @@ type SessionState = {
   user?: SpaceUser
 }
 
-const PUBLIC_OTYA_ID = /^2IS\d{8}$/i
+const PUBLIC_OTYA_ID = /^(?:3id\d{5}|2IS\d{8})$/i
 
 function sectionForLegacyPath(pathname: string, hash: string) {
   if (pathname === '/' || pathname === '/space' || pathname === '/space/') return 'overview'
@@ -33,12 +33,12 @@ function sectionForLegacyPath(pathname: string, hash: string) {
 function canonicalizeSpaceLocation(publicId: string) {
   if (!PUBLIC_OTYA_ID.test(publicId)) return false
 
-  const canonicalId = /^3id\\d{5}$/i.test(publicId) ? publicId.toLowerCase() : publicId.toUpperCase()
+  const canonicalId = /^3id\d{5}$/i.test(publicId) ? publicId.toLowerCase() : publicId.toUpperCase()
   const { pathname, hash, search } = window.location
   const parts = pathname.split('/').filter(Boolean)
 
   if (parts[0] === 'u') {
-    const routeId = parts[1] && /^3id\\d{5}$/i.test(parts[1]) ? parts[1].toLowerCase() : parts[1]?.toUpperCase()
+    const routeId = parts[1] && /^3id\d{5}$/i.test(parts[1]) ? parts[1].toLowerCase() : parts[1]?.toUpperCase()
     const section = parts.slice(2).join('/') || 'overview'
     if (routeId !== canonicalId) {
       window.location.replace(`/u/${canonicalId}/${section}${search}${hash}`)
