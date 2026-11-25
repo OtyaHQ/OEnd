@@ -133,7 +133,7 @@ async function sendErrorAlert(env, subject, body) {
   try {
     if (!env.EMAIL?.send) throw new Error('Resend email adapter unavailable')
     await env.EMAIL.send({
-      from: { email: 'noreply@otya.site', name: 'Otya' },
+      from: { email: 'noreply@otya.site', name: 'Otya Communications' },
       to: [{ email: to }],
       subject,
       text: body,
