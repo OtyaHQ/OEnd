@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dispatchVersionedApiRequest, resolveVersionedApiRoute } from '../src/lib/api-gateway.mjs'
 
+const productionRouter = readFileSync(new URL('../src/production-router.mjs', import.meta.url), 'utf8')
+
 test('the public API has one canonical route group per service and bounded legacy aliases', () => {
   assert.equal(resolveVersionedApiRoute('/v1/auth/me')?.binding, 'AUTH')
   assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
@@ -31,6 +33,10 @@ test('Opoint gateway forwards bearer auth, strips browser cookies and maps the s
   assert.equal(forwarded.headers.get('x-otya-gateway-version'), '1')
   assert.equal(response.headers.get('access-control-allow-origin'), 'https://otya.site')
   assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
+})
+
+test('OEnd production router accepts legacy Omy paths through the shared API gateway', () => {
+  assert.match(productionRouter, /host === API_HOST && \([\s\S]*url\.pathname === '\/omy-play'[\s\S]*url\.pathname\.startsWith\('\/omy-play\/'\)[\s\S]*dispatchVersionedApiRequest\(request, env\)/)
 })
 
 test('Omy health probes map to the product workers non-versioned health handler', async () => {
