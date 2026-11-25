@@ -393,7 +393,7 @@ export async function handleTwoFactorRoute(
     catch { return json({ error: 'Could not read authenticator settings' }, 503) }
     if (!body.code || !(await verifyTotp(secret, body.code))) return json({ error: 'Authenticator code is invalid' }, 401)
     const recoveryCodes = generateRecoveryCodes()
-    const hashes = await Promise.all(recoveryCodes.map(hashRecovery))
+    const hashes = await Promise.all(recoveryCodes.map(hashRecoveryCode))
     await env.AUTH_DB.prepare(
       "UPDATE account_two_factor SET recovery_hashes = ?, updated_at = datetime('now') WHERE user_id = ?",
     ).bind(JSON.stringify(hashes), userId).run()
