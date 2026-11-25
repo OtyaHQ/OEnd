@@ -1,12 +1,21 @@
 import { Queue, Worker } from "bullmq";
-import { Redis } from "ioredis";
 import { config } from "./config.js";
 import { pool } from "./database.js";
 
-const connection = new Redis(config.REDIS_URL, {
+const redisUrl = new URL(config.REDIS_URL);
+if (redisUrl.protocol !== "redis:" && redisUrl.protocol !== "rediss:") {
+  throw new Error("REDIS_URL must use redis:// or rediss://");
+}
+const connection = {
+  host: redisUrl.hostname,
+  port: Number(redisUrl.port || (redisUrl.protocol === "rediss:" ? 6380 : 6379)),
+  username: redisUrl.username ? decodeURIComponent(redisUrl.username) : undefined,
+  password: redisUrl.password ? decodeURIComponent(redisUrl.password) : undefined,
+  db: redisUrl.pathname.length > 1 ? Number(redisUrl.pathname.slice(1)) : 0,
+  tls: redisUrl.protocol === "rediss:" ? { rejectUnauthorized: true } : undefined,
   maxRetriesPerRequest: null,
   enableReadyCheck: true
-});
+};
 const queueName = "otya-ug-connector";
 const queue = new Queue(queueName, { connection });
 
@@ -109,7 +118,6 @@ async function shutdown(): Promise<void> {
   clearInterval(dispatcher);
   await worker.close();
   await queue.close();
-  await connection.quit();
   await pool.end();
 }
 
