@@ -9,9 +9,8 @@ export default defineConfig([
     rules: {
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-empty-object-type": "warn",
-      // Existing UI hooks use effects to hydrate client-only state. Keep this visible
-      // while the components are refactored individually; do not block the secure release.
-      "react-hooks/set-state-in-effect": "warn",
+      // Re-enable react-hooks/set-state-in-effect after the official react-hooks
+      // plugin is explicitly installed and pinned in the root dependency lockfile.
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }
