@@ -1,0 +1,42 @@
+{
+  "release": "otya-sender-and-opoint-phone-boundary",
+  "date": "2026-11-25",
+  "ref": "main",
+  "scope": [
+    "all"
+  ],
+  "reason": "Deploy the approved Otya sender identity, shared account communication preference and Opoint-only phone-verification boundary through the guarded six-Worker production release.",
+  "included": [
+    "The six published Resend transactional templates use Otya <noreply@otya.site> with support@otya.site as Reply-To.",
+    "OID/OEnd server-side transactional mail senders use Otya and the public shared phone-SMS routes remain retired.",
+    "Opoint phone verification is authenticated through the Opoint company-membership boundary and private OID service-binding routes using the dedicated OPOINT_PHONE_SERVICE_TOKEN.",
+    "Opoint production phone verification remains explicitly disabled by PHONE_VERIFICATION_ENABLED=false.",
+    "Otya Space and Omy expose the same optional OID-backed account-wide product-update consent preference, default off.",
+    "Omy account verification and recovery remain email-based; Telegram remains public announcements only."
+  ],
+  "safety": [
+    "Run the full current-main OEnd/OID/O/Opoint/Omy Play release validation before any production Worker update.",
+    "Verify the OID D1 Time Travel recovery bookmark and preserve the existing identity database.",
+    "Apply only the reviewed additive OID migrations; do not reset or replace identity data.",
+    "Use the production environment gate and the guarded DEPLOY-ALL workflow path.",
+    "Keep OPOINT PHONE VERIFICATION disabled until a controlled staging request/verification roundtrip and authenticated EgoSMS delivery-callback test pass.",
+    "Keep marketing campaigns and re-engagement disabled until durable outbox, send-time suppression, signed unsubscribe and per-message delivery reconciliation are implemented and tested.",
+    "Run the post-deploy smoke tests for public Otya surfaces, OID, Opoint, Omy Play, Resend webhook authentication and EgoSMS callback authentication."
+  ],
+  "canonical_runtime": [
+    "o",
+    "obackup",
+    "oend",
+    "oid",
+    "omy",
+    "opoint"
+  ],
+  "targeted_change": [
+    "oid",
+    "o",
+    "oend",
+    "opoint",
+    "omy",
+    "obackup"
+  ]
+}
