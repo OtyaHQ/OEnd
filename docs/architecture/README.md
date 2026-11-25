@@ -109,7 +109,9 @@ As last checked on 2026-11-25:
 - Six Workers are deployed; no OWeb Worker is deployed yet.
 - All currently configured website and API custom hostnames still terminate at OEnd. The website hostname transfer is not complete.
 - The GitHub repository named `OWeb` is still the public OHub documentation repository. Its main branch has no website build configuration or application source. The repository rename/create operations require GitHub organization administration not available through the connected GitHub actions.
-- The Cloudflare zone still has a direct route for `api.otya.site/omy-play*` to OMY. OEnd compatibility code and tests are under review; do not move the live route until the new OEnd code is deployed and end-to-end verified.
+- The Cloudflare zone still has a direct route for `api.otya.site/omy-play*` to OMY. Omy mobile currently uses `https://api.otya.site/omy-play` as its base URL. OEnd compatibility code and tests are under review; do not move the live route until the new OEnd code is deployed and end-to-end verified.
+- The current OEnd gateway has separate versioned groups for OID, Opoint and the Omy compatibility path. The pending OEnd change introduces the shorter `/v1/omy/*` group. A complete OpenAPI specification and generated client set were not found in the repositories at this review; the current gateway source is the routing implementation, not a full documented API contract.
+- OEnd also serves legacy unversioned `/api/*` routes while it still hosts the website. These include blog publishing and Omy-related bookmark/equalizer endpoints. They must be inventoried and migrated behind the correct OWeb BFF or owning product API before the OEnd website routes are removed.
 - OEnd still contains website rendering/application code. The backend-only extraction is not complete.
 - The Opoint dashboard source exists, but production dashboard/domain acceptance is not complete.
 - Production data stores and legacy database resources have not been merged or deleted by this architecture programme.
@@ -120,7 +122,7 @@ These statements are evidence snapshots, not desired end state. Refresh them aft
 
 A read-only inspection of the live `otya-end-db` schema on 2026-11-25 found:
 
-- `blog_posts` is used by the OEnd public blog API. It supports published post reads and admin writes, but the current POST route publishes immediately; an immutable revision history and full draft/reviewer/scheduled-publish workflow are not yet evidenced.
+- `blog_posts` is used by the OEnd public blog API. It supports published post reads and admin writes, but the current POST route publishes immediately; an immutable revision history and full draft/reviewer/scheduled-publish workflow are not yet evidenced. Thus dynamic content is partial, not complete.
 - `announcements` and `faq` tables exist, but their complete editor/API/rendering flows were not established by this audit.
 - Omy-origin tables such as `bookmarks` and `eq_presets` also exist in the OEnd database and OEnd has corresponding browser API routes. The current Omy Flutter main branch appears to keep playlists, history and equalizer local-first and no direct calls to these two OEnd routes were found in the code search. This does not prove that no older installed client or web surface uses them.
 - Other tables such as `play_history`, `history`, `playlists` and `pro_status` require route, migration, client-version and traffic-reference checks before any retirement.
