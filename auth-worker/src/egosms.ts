@@ -14,6 +14,7 @@ export interface EgoSmsEnv {
 }
 
 const EGOSMS_LIVE_ENDPOINT = "https://comms.egosms.co/api/v1/json/";
+export const UGANDA_E164_PHONE_RE = /^\+256[0-9]{9}$/;
 
 export class EgoSmsRejectedError extends Error {
   constructor() {
@@ -104,7 +105,7 @@ export async function sendEgoSms(
 ): Promise<EgoSmsAccepted> {
   const enabled = env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === "true";
   if (!enabled) throw new EgoSmsConfigurationError();
-  if (!/^\\+256[0-9]{9}$/.test(recipientE164) || !message.trim() || message.length > 800) {
+  if (!UGANDA_E164_PHONE_RE.test(recipientE164) || !message.trim() || message.length > 800) {
     throw new Error("Invalid Otya SMS request");
   }
   const senderId = env.EGOSMS_SENDER_ID?.trim() ?? "";
