@@ -113,7 +113,7 @@ Use one public API host and one versioned OpenAPI contract:
 
 Do not introduce another gateway, API hostname, GraphQL service or service for every UI feature. Keep endpoint groups resource-oriented. Use explicit command endpoints only for high-value domain transactions that require strong idempotency and audit.
 
-The existing Omy mobile path `/omy-play/*` is a compatibility path and currently has a separate Cloudflare route directly to OMY. OEnd already implements the versioned private Omy gateway at `/v1/omy-play/*`. The migration must:
+The canonical Omy path is `/v1/omy/*`. The older `/v1/omy-play/*` and `/omy-play/*` paths are compatibility aliases routed through the same OEnd gateway. The current Cloudflare `/omy-play*` route still targets OMY directly. The migration must:
 
 1. Add a tested OEnd compatibility rewrite from `/omy-play/*` to the internal Omy gateway.
 2. Keep the old path behavior and response headers stable.
