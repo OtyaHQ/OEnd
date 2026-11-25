@@ -7,8 +7,8 @@ const HEALTH_CHECK_CRON = '*/5 * * * *'
 const HEALTH_INCIDENT_KEY = 'monitor:health:incident:v2'
 const HEALTH_PATHS = ['/', '/download/omy-play', '/api/omy-play/latest']
 const OTYA_NOREPLY_EMAIL = 'noreply@otya.site'
-const ACCESS_COOKIE = '__Secure-otya_access'
-const ADMIN_COOKIE = 'otya_admin_session'
+const ACCESS_COOKIE = '__Host-otya_access'
+const ADMIN_COOKIE = '__Host-otya_admin_session'
 const UPSTREAM_TIMEOUT_MS = 8000
 const SERVICE_HEALTH_TIMEOUT_MS = 5000
 
