@@ -46,7 +46,7 @@ test('Opoint gateway forwards bearer auth, strips browser cookies and maps the s
   let forwarded
   const request = new Request('https://api.otya.site/v1/opoint/products?limit=10', {
     method: 'GET',
-    headers: { Authorization: 'Bearer test-access-token', Cookie: '__Secure-otya_access=never-forward', Origin: 'https://otya.site' },
+    headers: { Authorization: 'Bearer test-access-token', Cookie: '__Host-otya_access=never-forward', Origin: 'https://otya.site' },
   })
   const response = await dispatchVersionedApiRequest(request, {
     OPOINT_API: { async fetch(upstream) { forwarded = upstream; return new Response('unauthorized', { status: 401 }) } },
