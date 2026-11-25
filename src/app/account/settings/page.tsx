@@ -47,7 +47,7 @@ export default function SettingsPage() {
         throw new Error(accountData.error || 'Could not load account preferences.')
       }
       if (!consentResponse.ok || !consentData.consent) {
-        throw new Error(consentData.error || 'Could not load Otya Communications preferences.')
+        throw new Error(consentData.error || 'Could not load Otya preferences.')
       }
       if (!active) return
       setLocale(accountData.user.locale || navigator.language || '')
@@ -97,12 +97,12 @@ export default function SettingsPage() {
       })
       const data = await response.json().catch(() => ({})) as ConsentPayload
       if (!response.ok || !data.consent) {
-        throw new Error(data.error || 'Could not update Otya Communications preferences.')
+        throw new Error(data.error || 'Could not update Otya preferences.')
       }
       setMarketingConsent(consentEnabled(data.consent.marketing_consent))
       setNotice(enabled
-        ? 'Otya Communications product updates are enabled.'
-        : 'Otya Communications product updates are turned off.')
+        ? 'Otya product updates are enabled.'
+        : 'Otya product updates are turned off.')
     } catch (cause) {
       setMarketingConsent(previous)
       setError((cause as Error).message)
@@ -112,7 +112,7 @@ export default function SettingsPage() {
   }
 
   return <main className="px-4 sm:px-7 lg:px-10 py-7 sm:py-9 max-w-[840px]">
-    <header className="mb-7"><div className="text-sm font-black uppercase tracking-[.16em] otya-muted">Otya Space</div><h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-[-.045em]">Preferences</h1><p className="mt-2 text-sm sm:text-base otya-muted">Manage your account region and optional Otya Communications updates. Device playback settings remain inside the Android app.</p></header>
+    <header className="mb-7"><div className="text-sm font-black uppercase tracking-[.16em] otya-muted">Otya Space</div><h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-[-.045em]">Preferences</h1><p className="mt-2 text-sm sm:text-base otya-muted">Manage your account region and optional Otya updates. Device playback settings remain inside the Android app.</p></header>
     {error && <Message tone="error">{error}</Message>}{notice && <Message tone="ok">{notice}</Message>}
     <form onSubmit={save} className="rounded-[24px] border p-5 sm:p-6 grid gap-4" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
       <div><h2 className="text-lg font-black">Regional preferences</h2><p className="mt-1 text-sm otya-muted">Used for language and local-time presentation.</p></div>
@@ -125,7 +125,7 @@ export default function SettingsPage() {
     </form>
 
     <section className="mt-5 rounded-[24px] border p-5 sm:p-6" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
-      <div className="mb-4"><h2 className="text-lg font-black">Otya Communications</h2><p className="mt-1 text-sm otya-muted">Choose whether to receive optional product news, announcements and promotions from Otya Communications.</p></div>
+      <div className="mb-4"><h2 className="text-lg font-black">Otya</h2><p className="mt-1 text-sm otya-muted">Choose whether to receive optional product news, announcements and promotions from Otya.</p></div>
       <label className="flex items-start gap-3">
         <input
           type="checkbox"
