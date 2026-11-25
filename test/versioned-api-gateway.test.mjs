@@ -33,6 +33,18 @@ test('Opoint gateway forwards bearer auth, strips browser cookies and maps the s
   assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
 })
 
+test('Omy health probes map to the product workers non-versioned health handler', async () => {
+  for (const path of ['/v1/omy/health', '/v1/omy-play/health']) {
+    let forwarded
+    const response = await dispatchVersionedApiRequest(
+      new Request('https://api.otya.site' + path),
+      { OMY_API: { async fetch(request) { forwarded = request; return new Response('ready') } } },
+    )
+    assert.equal(response.status, 200)
+    assert.equal(new URL(forwarded.url).pathname, '/health')
+  }
+})
+
 test('Omy Play paths use the same gateway and preserve JSON bodies', async () => {
   let forwarded
   const request = new Request('https://api.otya.site/v1/omy/devices/register', {
@@ -42,7 +54,7 @@ test('Omy Play paths use the same gateway and preserve JSON bodies', async () =>
     OMY_API: { async fetch(upstream) { forwarded = upstream; return new Response('ok', { status: 201 }) } },
   })
   assert.equal(response.status, 201)
-  assert.equal(new URL(forwarded.url).pathname, '/omy-play/devices/register')
+  assert.equal(new URL(forwarded.url).pathname, '/v1/devices/register')
   assert.deepEqual(await forwarded.json(), { device: 'test' })
   assert.equal(response.headers.get('x-otya-api-version'), '1')
   assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
@@ -56,7 +68,7 @@ test('versioned Omy Play alias remains compatible with supported clients', async
     { OMY_API: { async fetch(request) { forwarded = request; return new Response('ok') } } },
   )
   assert.equal(response.status, 200)
-  assert.equal(new URL(forwarded.url).pathname, '/omy-play/notifications')
+  assert.equal(new URL(forwarded.url).pathname, '/v1/notifications')
   assert.equal(new URL(forwarded.url).search, '?limit=5')
 })
 
