@@ -50,11 +50,11 @@ test('Telegram login fails closed when provider credentials are unavailable', as
 })
 
 
-test('Telegram Gateway phone OTP is retired', async () => {
+test('EgoSMS phone verification requires a valid Otya Account bearer token', async () => {
   const response = await server.fetch('http://localhost/auth/phone/request', {
     method: 'POST', headers: { Authorization: 'Bearer invalid' }, body: '{}',
   })
-  assert.equal(response.status, 410)
+  assert.equal(response.status, 401)
   const body = await response.json()
-  assert.equal(body.code, 'TELEGRAM_OTP_DISABLED')
+  assert.match(String(body.error ?? ''), /Sign in to Otya first/i)
 })
