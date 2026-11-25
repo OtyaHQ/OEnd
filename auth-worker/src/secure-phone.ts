@@ -1,6 +1,6 @@
 import { generateOtp, verifyJwt } from './crypto'
 import { getUserById, type D1Database, type D1Statement } from './db'
-import { EgoSmsConfigurationError, EgoSmsRejectedError, sendEgoSms, type EgoSmsEnv } from './egosms'
+import { EgoSmsConfigurationError, EgoSmsRejectedError, resolveEgoSmsSecret, sendEgoSms, type EgoSmsEnv } from './egosms'
 
 interface RateLimitBinding { limit(input: { key: string; delta?: number }): Promise<{ success: boolean }> }
 interface BatchDb extends D1Database {
@@ -91,6 +91,105 @@ export async function cleanupExpiredPhoneVerificationChallenges(
   `).bind(cutoff, cutoff).run()
 }
 
+/**
+ * EgoSMS delivery webhook. The unguessable query token is stored only in
+ * Cloudflare Secrets Store; OID observability redacts query strings.
+ */
+export async function handleEgoSmsDeliveryWebhook(
+  request: Request,
+  env: SecurePhoneEnv,
+): Promise<Response | null> {
+  const url = new URL(request.url)
+  if (url.pathname !== '/internal/webhooks/egosms') return null
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+
+  const expectedToken = await resolveEgoSmsSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN)
+  const suppliedToken = url.searchParams.get('token') ?? ''
+  if (!expectedToken || !/^[a-f0-9]{64}$/.test(expectedToken)
+    || !constantTimeEqual(suppliedToken, expectedToken)) {
+    return json({ error: 'Webhook authentication failed' }, 401)
+  }
+
+  const contentLength = Number(request.headers.get('content-length') ?? 0)
+  if (Number.isFinite(contentLength) && contentLength > 4096) {
+    return json({ error: 'Webhook payload too large' }, 413)
+  }
+  const rawBody = await request.text()
+  if (new TextEncoder().encode(rawBody).byteLength > 4096) {
+    return json({ error: 'Webhook payload too large' }, 413)
+  }
+
+  let body: Record<string, unknown>
+  try {
+    const parsed = JSON.parse(rawBody)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return json({ error: 'Invalid webhook payload' }, 400)
+    }
+    body = parsed as Record<string, unknown>
+  } catch {
+    return json({ error: 'Invalid webhook JSON' }, 400)
+  }
+
+  const trackingCode = typeof body.MsgFollowUpUniqueCode === 'string'
+    ? body.MsgFollowUpUniqueCode.trim()
+    : ''
+  const number = typeof body.number === 'string' ? body.number.trim() : ''
+  const providerStatus = typeof body.Status === 'string' ? body.Status.trim().slice(0, 64) : ''
+  const deliveryDateRaw = typeof body.deliveryDate === 'string' ? body.deliveryDate.trim() : ''
+  const deliveryDateMs = deliveryDateRaw ? Date.parse(deliveryDateRaw) : Number.NaN
+  const deliveryDate = Number.isFinite(deliveryDateMs)
+    ? new Date(deliveryDateMs).toISOString()
+    : null
+
+  if (!/^[A-Za-z0-9._-]{8,256}$/.test(trackingCode)
+    || !/^256[0-9]{9}$/.test(number)
+    || !providerStatus) {
+    return json({ error: 'Invalid delivery report fields' }, 400)
+  }
+
+  const normalizedStatus = ['success', 'delivered'].includes(providerStatus.toLowerCase())
+    ? 'DELIVERED'
+    : ['failed', 'failure', 'undelivered', 'rejected'].includes(providerStatus.toLowerCase())
+      ? 'FAILED'
+      : 'UNKNOWN'
+  const recipientDigest = await hmac(env, `egosms-delivery-recipient:${number}`)
+
+  try {
+    await env.AUTH_DB.prepare(`
+      INSERT INTO egosms_delivery_receipts
+        (tracking_code, recipient_digest, provider_status, provider_delivery_at, received_at)
+      VALUES (?, ?, ?, ?, datetime('now'))
+      ON CONFLICT(tracking_code) DO UPDATE SET
+        recipient_digest=excluded.recipient_digest,
+        provider_status=CASE
+          WHEN egosms_delivery_receipts.provider_status='DELIVERED' THEN 'DELIVERED'
+          ELSE excluded.provider_status
+        END,
+        provider_delivery_at=COALESCE(excluded.provider_delivery_at, egosms_delivery_receipts.provider_delivery_at),
+        received_at=datetime('now')
+    `).bind(trackingCode, recipientDigest, normalizedStatus, deliveryDate).run()
+
+    await env.AUTH_DB.prepare(`
+      UPDATE phone_verification_challenges
+      SET delivery_status=(
+            SELECT provider_status FROM egosms_delivery_receipts
+            WHERE tracking_code=? AND recipient_digest=?
+          ),
+          delivery_at=(
+            SELECT provider_delivery_at FROM egosms_delivery_receipts
+            WHERE tracking_code=? AND recipient_digest=?
+          )
+      WHERE provider_tracking_code=? AND replace(phone_number, '+', '')=?
+    `).bind(trackingCode, recipientDigest, trackingCode, recipientDigest, trackingCode, number).run()
+
+    // Acknowledge quickly; no customer-facing action is performed in the webhook.
+    return new Response(null, { status: 200, headers: { 'Cache-Control': 'no-store' } })
+  } catch (error) {
+    console.error('[auth/egosms-webhook] receipt persistence failed:', error instanceof Error ? error.name : 'UnknownError')
+    return json({ error: 'Webhook persistence unavailable' }, 503)
+  }
+}
+
 export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
   const path = new URL(request.url).pathname
   if (path !== '/auth/phone/request' && path !== '/auth/phone/verify') return null
@@ -146,9 +245,22 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
     try {
       const sent = await sendEgoSms(env, phone, message)
       await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges
-        SET provider_status='ACCEPTED',provider_tracking_code=?
+        SET provider_status='ACCEPTED',provider_tracking_code=?,
+            delivery_status=COALESCE((
+              SELECT provider_status FROM egosms_delivery_receipts
+              WHERE tracking_code=? AND recipient_digest=?
+            ), delivery_status),
+            delivery_at=COALESCE((
+              SELECT provider_delivery_at FROM egosms_delivery_receipts
+              WHERE tracking_code=? AND recipient_digest=?
+            ), delivery_at)
         WHERE user_id=? AND challenge_id=? AND status='PENDING'`)
-        .bind(sent.trackingCode, user.id, challengeId).run()
+        .bind(
+          sent.trackingCode,
+          sent.trackingCode, await hmac(env, `egosms-delivery-recipient:${phone.slice(1)}`),
+          sent.trackingCode, await hmac(env, `egosms-delivery-recipient:${phone.slice(1)}`),
+          user.id, challengeId,
+        ).run()
       return json({ ok: true, status: 'accepted', expires_in: OTP_TTL_SECONDS }, 202)
     } catch (error) {
       if (error instanceof EgoSmsRejectedError) {

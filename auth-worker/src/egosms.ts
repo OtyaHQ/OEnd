@@ -1,54 +1,145 @@
-/** EgoSMS transport: OID owns OTPs; this module only sends SMS. */
+/**
+ * Live EgoSMS transport owned by OID.
+ * OID generates, stores, expires and verifies OTPs; EgoSMS only sends SMS.
+ */
+export interface EgoSmsSecretBinding { get(): Promise<string> }
+export type EgoSmsSecret = string | EgoSmsSecretBinding;
+
 export interface EgoSmsEnv {
-  EGOSMS_USERNAME?: string; EGOSMS_PASSWORD?: string; EGOSMS_SENDER_ID?: string;
-  EGOSMS_ENV?: string; EGOSMS_ENABLED?: string | boolean;
+  EGOSMS_USERNAME?: EgoSmsSecret;
+  EGOSMS_PASSWORD?: EgoSmsSecret;
+  EGOSMS_WEBHOOK_PATH_TOKEN?: EgoSmsSecret;
+  EGOSMS_SENDER_ID?: string;
+  EGOSMS_ENABLED?: string | boolean;
 }
+
+const EGOSMS_LIVE_ENDPOINT = "https://comms.egosms.co/api/v1/json/";
+
 export class EgoSmsRejectedError extends Error {
-  constructor() { super("EgoSMS rejected the SMS request"); this.name = "EgoSmsRejectedError"; }
+  constructor() {
+    super("EgoSMS rejected the request");
+    this.name = "EgoSmsRejectedError";
+  }
 }
 export class EgoSmsConfigurationError extends Error {
-  constructor() { super("EgoSMS is not configured or enabled"); this.name = "EgoSmsConfigurationError"; }
+  constructor() {
+    super("EgoSMS credentials or configuration are unavailable");
+    this.name = "EgoSmsConfigurationError";
+  }
 }
-export interface EgoSmsAccepted { trackingCode: string; cost?: number; }
-function endpointFor(environment?: string): string {
-  const mode = (environment ?? "sandbox").trim().toLowerCase();
-  if (mode === "sandbox") return "https://comms-test.pahappa.net/api/v1/json/";
-  if (mode === "live") return "https://comms.egosms.co/api/v1/json/";
-  throw new EgoSmsConfigurationError();
+export class EgoSmsOutcomeUnknownError extends Error {
+  constructor() {
+    super("EgoSMS did not return a conclusive response");
+    this.name = "EgoSmsOutcomeUnknownError";
+  }
 }
-/** Sends one SMS. EgoSMS does not document a send idempotency-key field. */
-export async function sendEgoSms(env: EgoSmsEnv, recipientE164: string, message: string): Promise<EgoSmsAccepted> {
-  const username = env.EGOSMS_USERNAME?.trim() ?? "";
-  const password = env.EGOSMS_PASSWORD ?? "";
-  const senderId = env.EGOSMS_SENDER_ID?.trim() ?? "";
-  const enabled = env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === "true";
-  if (!enabled || !username || !password || !/^[A-Za-z0-9]{1,11}$/.test(senderId)) throw new EgoSmsConfigurationError();
-  if (!/^\\+256[0-9]{9}$/.test(recipientE164) || !message.trim() || message.length > 800) throw new Error("Invalid Otya SMS request");
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
+
+export interface EgoSmsAccepted {
+  trackingCode: string;
+  cost?: number;
+}
+
+export async function resolveEgoSmsSecret(value: EgoSmsSecret | undefined): Promise<string> {
+  if (typeof value === "string") return value.trim();
+  if (!value || typeof value.get !== "function") return "";
   try {
-    const response = await fetch(endpointFor(env.EGOSMS_ENV), {
+    const resolved = await value.get();
+    return typeof resolved === "string" ? resolved.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+async function credentials(env: EgoSmsEnv): Promise<{ username: string; password: string }> {
+  const [username, password] = await Promise.all([
+    resolveEgoSmsSecret(env.EGOSMS_USERNAME),
+    resolveEgoSmsSecret(env.EGOSMS_PASSWORD),
+  ]);
+  if (!username || !password) throw new EgoSmsConfigurationError();
+  return { username, password };
+}
+
+async function callEgoSms(
+  env: EgoSmsEnv,
+  method: "SendSms" | "Balance",
+  extra: Record<string, unknown> = {},
+): Promise<Record<string, unknown>> {
+  const auth = await credentials(env);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetch(EGOSMS_LIVE_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        method: "SendSms", userdata: { username, password },
-        msgdata: [{ number: recipientE164.slice(1), message, senderid: senderId, priority: 1 }],
+        method,
+        userdata: auth,
+        ...extra,
       }),
       signal: controller.signal,
     });
-    const payload = await response.json().catch(() => null) as {
-      Status?: unknown; MsgFollowUpUniqueCode?: unknown; Cost?: unknown;
-    } | null;
-    // EgoSMS may return HTTP 200 while reporting Status=Failed.
+    const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
+    // EgoSMS can return HTTP 200 for an API-level failure. Status is authoritative.
     if (payload?.Status === "Failed") throw new EgoSmsRejectedError();
-    if (!response.ok || payload?.Status !== "OK") throw new Error("EgoSMS outcome is unknown");
-    const trackingCode = typeof payload.MsgFollowUpUniqueCode === "string" ? payload.MsgFollowUpUniqueCode.trim() : "";
-    if (!trackingCode || trackingCode.length > 256) throw new Error("EgoSMS outcome is unknown");
-    const cost = typeof payload.Cost === "number" && Number.isFinite(payload.Cost) ? payload.Cost : undefined;
-    return { trackingCode, ...(cost !== undefined ? { cost } : {}) };
+    if (!response.ok || payload?.Status !== "OK") throw new EgoSmsOutcomeUnknownError();
+    return payload;
   } catch (error) {
-    if (error instanceof EgoSmsRejectedError || error instanceof EgoSmsConfigurationError) throw error;
-    // A timeout or malformed response is UNKNOWN. Callers must not blindly resend.
-    throw new Error("EgoSMS outcome is unknown");
-  } finally { clearTimeout(timeout); }
+    if (
+      error instanceof EgoSmsRejectedError
+      || error instanceof EgoSmsConfigurationError
+      || error instanceof EgoSmsOutcomeUnknownError
+    ) throw error;
+    // No automatic retry: the request may have reached EgoSMS before a timeout.
+    throw new EgoSmsOutcomeUnknownError();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Send one live transactional SMS. No blind retry on ambiguous transport failures. */
+export async function sendEgoSms(
+  env: EgoSmsEnv,
+  recipientE164: string,
+  message: string,
+): Promise<EgoSmsAccepted> {
+  const enabled = env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === "true";
+  if (!enabled) throw new EgoSmsConfigurationError();
+  if (!/^\\+256[0-9]{9}$/.test(recipientE164) || !message.trim() || message.length > 800) {
+    throw new Error("Invalid Otya SMS request");
+  }
+  const senderId = env.EGOSMS_SENDER_ID?.trim() ?? "";
+  if (senderId && !/^[A-Za-z0-9]{1,11}$/.test(senderId)) {
+    throw new Error("Invalid configured EgoSMS sender ID");
+  }
+  const messageItem: Record<string, unknown> = {
+    number: recipientE164.slice(1),
+    message,
+    priority: 1,
+    // Omit senderid when blank so EgoSMS uses the approved account default.
+    ...(senderId ? { senderid: senderId } : {}),
+  };
+  const payload = await callEgoSms(env, "SendSms", { msgdata: [messageItem] });
+  const trackingCode = typeof payload.MsgFollowUpUniqueCode === "string"
+    ? payload.MsgFollowUpUniqueCode.trim()
+    : "";
+  if (!trackingCode || trackingCode.length > 256) throw new EgoSmsOutcomeUnknownError();
+  const costValue = payload.Cost;
+  const cost = typeof costValue === "number"
+    ? costValue
+    : typeof costValue === "string" && costValue.trim()
+      ? Number(costValue)
+      : undefined;
+  return {
+    trackingCode,
+    ...(cost !== undefined && Number.isFinite(cost) ? { cost } : {}),
+  };
+}
+
+/** Read the Uganda local-wallet balance without sending a message. */
+export async function getEgoSmsLocalBalance(env: EgoSmsEnv): Promise<number> {
+  const payload = await callEgoSms(env, "Balance", { walletType: "Local" });
+  const raw = payload.Balance;
+  const balance = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : Number.NaN;
+  if (!Number.isFinite(balance) || balance < 0) throw new EgoSmsOutcomeUnknownError();
+  return balance;
 }

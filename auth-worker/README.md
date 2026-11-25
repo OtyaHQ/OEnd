@@ -186,29 +186,57 @@ Do not collect date of birth, gender, physical address, national ID/passport dat
 
 The public identity product is **Otya ID**. The account is a supporting part of Otya, not a separate product. Otya is the public product brand. For provider accounts still contracted in an individual's name, the verified account holder remains the legal account identity until incorporation and formal provider approval.
 
-## SMS and optional phone verification (EgoSMS)
+## Live SMS and optional phone verification (EgoSMS)
 
-OID remains the identity authority: it generates and verifies OTPs. EgoSMS is only the SMS transport. It cannot create accounts, authenticate sessions, verify OTPs, or enable phone-number sign-in. Resend remains the email provider. Telegram remains for announcements and event notifications only.
+OID is the identity authority. It generates the existing `A1234` codes, stores only HMAC digests, enforces expiry and rate limits, and verifies each code once. EgoSMS is the delivery transport only; it does not create accounts, authenticate sessions, issue Otya credentials, or enable phone-number sign-in. Resend remains the transactional email provider. Telegram remains for announcements and event notifications.
 
-The initial feature is optional phone verification for a signed-in Otya Account. POST /auth/phone/request accepts a bearer token and JSON { phone_number: "+2567XXXXXXXX" }. OID generates the existing A1234 code, stores only its HMAC digest, and gives it a 10-minute expiry. POST /auth/phone/verify accepts the same bearer token and JSON { otp: "A1234" }; a successful challenge is consumed once. A verified number cannot be changed through a routine profile update; account recovery is required.
+### Live API
 
-Sending is disabled by default. EgoSMS Status: OK means provider acceptance, not handset delivery. The integration stores the provider follow-up code and does not automatically retry an ambiguous timeout, because EgoSMS does not document an idempotency key for SMS send requests. No delivery callback is enabled in this initial integration.
+Production uses the live Comms endpoint only:
 
-Set credentials as OID Worker secrets; do not place them in source control, mobile apps, browser storage, GitHub issues, or chat messages:
-
-```sh
-npx wrangler secret put EGOSMS_USERNAME
-npx wrangler secret put EGOSMS_PASSWORD
+```text
+POST https://comms.egosms.co/api/v1/json/
 ```
 
-The Worker is configured to fail closed:
+The API body uses `method: "SendSms"`, with `userdata.username`, `userdata.password`, and one or more `msgdata` records. Uganda destination numbers are sent as `2567XXXXXXXX` (without `+` or `00`). A blank Otya sender ID omits `senderid`, allowing the default Sender ID configured and approved on the EgoSMS account. A custom sender ID must be the exact approved value and no more than 11 alphanumeric characters.
 
-```toml
-EGOSMS_ENABLED = "false"
-EGOSMS_ENV = "sandbox"
-EGOSMS_SENDER_ID = ""
+`Status: "OK"` means that EgoSMS accepted the message; it does not confirm handset delivery. OID saves `MsgFollowUpUniqueCode`. Delivery reports arrive asynchronously at the Otya webhook and update the receipt state. EgoSMS's `Balance` method is also implemented for the Local wallet.
+
+### Credentials and callback token
+
+Do not put these values in GitHub, GitHub Actions, Wrangler `[vars]`, source code, mobile apps, browser storage, logs or chat. Add the three values directly to the existing **Otya Cloudflare Secrets Store** with scope `workers`:
+
+- `EGOSMS_USERNAME`: the live API username from EgoSMS Settings → API Settings.
+- `EGOSMS_PASSWORD`: the live API password/API key from EgoSMS Settings → API Settings.
+- `EGOSMS_WEBHOOK_PATH_TOKEN`: a random 64-character lowercase hexadecimal token (32 random bytes). Generate it locally, for example with `openssl rand -hex 32`. Use the same value in Cloudflare Secrets Store and in the callback URL below.
+
+The OID Worker binds those secret names from Secrets Store. The production code is already set to the live endpoint. The SMS enable switch remains false until all three secret values exist, the D1 migration has been applied, and the live configuration has been verified.
+
+Configure the **Forward Message URL** in EgoSMS Settings → API Settings as:
+
+```text
+https://api.otya.site/v1/webhooks/egosms?token=YOUR_64_CHARACTER_TOKEN
 ```
 
-Set the exact sender ID after EgoSMS has approved it. Keep sending disabled until the sandbox route, credentials, sender ID, destination normalization, response handling, and delivery behavior have been checked. Live mode is a separate reviewed release step; do not switch EGOSMS_ENV to live or enable live SMS merely because sandbox credentials work.
+Replace the placeholder with the exact value stored as `EGOSMS_WEBHOOK_PATH_TOKEN`. Do not publish or share the completed URL. Otya checks the token in constant time, limits the callback body, stores a privacy-minimal receipt, and acknowledges a valid callback with HTTP 200. The callback body is matched using `MsgFollowUpUniqueCode` and a keyed digest of the recipient. It does not accept callback data as proof of account identity.
 
-EgoSMS accepts a SendSms JSON request with API username/password in the request body. Uganda phone numbers are sent without the leading + (for example 2567XXXXXXXX). The response MsgFollowUpUniqueCode is stored for support and reconciliation; it is not proof of delivery or identity.
+The OID and OEnd Worker observability settings must redact query strings. Do not enable callback delivery until the redaction setting is confirmed on both Workers. The callback token is a separate secret; it is not the EgoSMS API password.
+
+### Otya Account API
+
+- `POST /auth/phone/request` requires a valid Otya bearer token and JSON `{ "phone_number": "+2567XXXXXXXX" }`.
+- `POST /auth/phone/verify` requires the same account's bearer token and JSON `{ "otp": "A1234" }`.
+
+A code expires after 10 minutes. Sends are capped per account, phone number and source IP. Verification is capped at five attempts. A verified number cannot be silently replaced from a normal profile edit; account recovery is required. Phone verification does not enable phone login or phone-based password recovery.
+
+### Live rollout gates
+
+1. Add the username, password and callback token to the Otya Secrets Store using the exact names above.
+2. Confirm the sender ID configured in EgoSMS is approved for Otya traffic, or leave Otya's sender-ID override blank to use the account default.
+3. Set the EgoSMS Forward Message URL in the provider portal.
+4. Apply `20261125_phone_verification_challenges.sql` to the existing OID D1 database through the reviewed deployment migration. The migration adds phone challenges, delivery receipts and the required index; it does not replace account tables.
+5. Enable the OID Worker only after the secret names and D1 schema are verified.
+6. Send one controlled live test message to an Otya-controlled number, confirm the provider follow-up code, receive the delivery report, and verify that the receipt is associated with the same challenge.
+7. Monitor the EgoSMS Local wallet balance and message costs. Do not bulk-send tests or send OTPs to users without a user-requested verification flow.
+
+There is no sandbox assumption in this production configuration. Automated development tests mock the provider response and do not spend live SMS credit. Production live sends must be explicitly enabled after the gates above pass.

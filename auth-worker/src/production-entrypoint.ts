@@ -5,7 +5,7 @@ import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
 import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
-import { cleanupExpiredPhoneVerificationChallenges, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
+import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import {
@@ -622,6 +622,9 @@ export default {
 
   async fetch(request: Request, env: ProductionEnv): Promise<Response> {
     const url = new URL(request.url)
+
+    const egoSmsWebhookResponse = await handleEgoSmsDeliveryWebhook(request, env)
+    if (egoSmsWebhookResponse) return egoSmsWebhookResponse
 
     const invitationResponse = await handleOpointStaffInvitation(request, env)
     if (invitationResponse) return invitationResponse

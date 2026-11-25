@@ -6,6 +6,8 @@ import { dispatchVersionedApiRequest, resolveVersionedApiRoute } from '../src/li
 const productionRouter = readFileSync(new URL('../src/production-router.mjs', import.meta.url), 'utf8')
 
 test('the public API has one canonical route group per service and bounded legacy aliases', () => {
+  assert.equal(resolveVersionedApiRoute('/v1/webhooks/egosms')?.binding, 'AUTH')
+  assert.equal(resolveVersionedApiRoute('/v1/webhooks/egosms/extra'), null)
   assert.equal(resolveVersionedApiRoute('/v1/auth/me')?.binding, 'AUTH')
   assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
   assert.equal(resolveVersionedApiRoute('/v1/omy/health')?.binding, 'OMY_API')
@@ -14,6 +16,28 @@ test('the public API has one canonical route group per service and bounded legac
   assert.equal(resolveVersionedApiRoute('/omy-player/health'), null)
   assert.equal(resolveVersionedApiRoute('/v1/authentication/me'), null)
   assert.equal(resolveVersionedApiRoute('/v1/opointing/products'), null)
+})
+
+test('EgoSMS delivery webhook is routed to OID and preserves the protected query token', async () => {
+  let forwarded
+  const response = await dispatchVersionedApiRequest(
+    new Request('https://api.otya.site/v1/webhooks/egosms?token=' + 'a'.repeat(64), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        MsgFollowUpUniqueCode: 'track-12345678',
+        number: '256700111222',
+        Status: 'Success',
+        deliveryDate: new Date().toISOString(),
+      }),
+    }),
+    { AUTH: { async fetch(request) { forwarded = request; return new Response(null, { status: 200 }) } } },
+  )
+  assert.equal(response.status, 200)
+  assert.equal(new URL(forwarded.url).origin, 'https://oid.internal')
+  assert.equal(new URL(forwarded.url).pathname, '/internal/webhooks/egosms')
+  assert.equal(new URL(forwarded.url).searchParams.get('token'), 'a'.repeat(64))
+  assert.equal(await forwarded.json().then(body => body.Status), 'Success')
 })
 
 test('Opoint gateway forwards bearer auth, strips browser cookies and maps the stable path', async () => {
