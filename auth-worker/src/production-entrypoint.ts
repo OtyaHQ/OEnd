@@ -148,7 +148,7 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
   const digestHex = Array.from(tokenDigest).map(byte => byte.toString(16).padStart(2, '0')).join('')
   try {
     await sendResendEmail(env.RESEND_API_KEY, {
-      from: 'Otya <noreply@otya.site>',
+      from: 'Otya Communications <noreply@otya.site>',
       to: [email],
       replyTo: 'support@otya.site',
       subject: 'You have been invited to Opoint',
@@ -167,7 +167,7 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
         'After you accept, the shop owner must activate your membership before you can access shop operations.',
         '',
         'If you were not expecting this invitation, you can ignore this email.',
-        '— The Otya Team',
+        '— Otya Communications',
       ].join('\n'),
     })
     return new Response(JSON.stringify({ accepted: true }), {
@@ -219,7 +219,7 @@ async function handleOtyaNextOpsEmail(request: Request, env: ProductionEnv): Pro
 
   try {
     const emailId = await sendResendEmail(env.RESEND_API_KEY, {
-      from: 'Otya <noreply@otya.site>',
+      from: 'Otya Communications <noreply@otya.site>',
       to: recipients,
       replyTo: 'support@otya.site',
       subject,
