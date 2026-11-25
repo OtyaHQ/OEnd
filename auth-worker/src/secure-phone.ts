@@ -10,6 +10,7 @@ export interface SecurePhoneEnv extends EgoSmsEnv {
   AUTH_DB: D1Database
   AUTH_JWT_SECRET: string
   AUTH_EDGE_RATE_LIMITER?: RateLimitBinding
+  OPOINT_PHONE_SERVICE_TOKEN?: string | { get(): Promise<string> }
 }
 
 const OTP_TTL_SECONDS = 10 * 60
@@ -189,7 +190,7 @@ export async function handleEgoSmsDeliveryWebhook(
   }
 }
 
-export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
+async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
   const path = new URL(request.url).pathname
   if (path !== '/auth/phone/request' && path !== '/auth/phone/verify') return null
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
@@ -240,7 +241,7 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
       return json({ error: 'Phone verification is temporarily unavailable.' }, 503)
     }
 
-    const message = `Your Otya verification code is ${code}. It expires in 10 minutes. Do not share this code.`
+    const message = `Otya Communications · Opoint: your phone verification code is ${code}. It expires in 10 minutes. Never share it.`
     try {
       const sent = await sendEgoSms(env, phone, message)
       await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges
@@ -341,3 +342,36 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
     return json({ error: 'Phone verification could not be completed safely.' }, 409)
   }
 }
+
+/**
+ * Phone verification is an Opoint-only capability. Public shared OID paths
+ * are retired; Opoint calls the private service-binding paths only after its
+ * API has verified an active company membership.
+ */
+export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
+  const url = new URL(request.url)
+  const publicPaths = new Set(['/auth/phone/request', '/auth/phone/verify'])
+  if (publicPaths.has(url.pathname)) {
+    return json({ error: 'Phone verification is available only through Opoint.', code: 'OPOINT_PHONE_VERIFICATION_ONLY' }, 404)
+  }
+
+  const privatePaths = new Map([
+    ['/internal/opoint/phone/request', '/auth/phone/request'],
+    ['/internal/opoint/phone/verify', '/auth/phone/verify'],
+  ])
+  const targetPath = privatePaths.get(url.pathname)
+  if (!targetPath) return null
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+
+  const expectedSecret = await resolveEgoSmsSecret(env.OPOINT_PHONE_SERVICE_TOKEN)
+  const suppliedSecret = request.headers.get('x-otya-service-token') ?? ''
+  if (request.headers.get('x-otya-service') !== 'opoint'
+    || expectedSecret.length < 32
+    || !constantTimeEqual(suppliedSecret, expectedSecret)) {
+    return json({ error: 'Service not allowed' }, 403)
+  }
+
+  url.pathname = targetPath
+  return handleSecurePhoneRequest(new Request(url, request), env)
+}
+
