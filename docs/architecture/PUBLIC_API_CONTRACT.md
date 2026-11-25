@@ -46,7 +46,7 @@ The Omy product API Worker remains named `omy` and is called privately through t
 
 | Public path | Upstream mapping | Use |
 |---|---|---|
-| `/v1/omy/*` | OMY `/v1/*` (except health) | Canonical path for new clients |
+| `/v1/omy/*` | OMY `/v1/*`; explicit APK asset paths map to OMY `/apk/arm32` and `/apk/arm64`; health maps to `/health` | Canonical path for new clients |
 | `/v1/omy/health` | OMY `/health` | Health/readiness probe |
 | `/v1/omy-play/*` | OMY `/v1/*` (except health) | Transitional alias |
 | `/v1/omy-play/health` | OMY `/health` | Transitional health alias |
@@ -63,7 +63,7 @@ Omy's currently installed Flutter app continues using `https://api.otya.site/omy
 
 ### Verified Omy backend endpoint families
 
-The Omy Worker source exposes these families; verify any contract change against its tests before changing the API:
+The Omy Worker source exposes these families; the gateway has explicit root-path mappings for health and APK assets. Verify any contract change against its tests before changing the API:
 
 - Public configuration and themes: `/v1/config`, `/v1/themes`.
 - Release metadata and downloads: `/v1/releases/latest`, `/latest`, `/apk/arm32`, `/apk/arm64`.
