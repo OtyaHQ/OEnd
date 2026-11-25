@@ -710,7 +710,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
 
   try {
     await env.EMAIL.send({
-      from: { email: 'noreply@otya.site', name: 'OTYA' },
+      from: { email: 'noreply@otya.site', name: 'Otya Communications' },
       to: [{ email: user.email }],
       subject: 'Your Otya sign-in code',
       text: [
