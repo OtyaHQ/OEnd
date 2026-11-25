@@ -1,6 +1,6 @@
 import { generateOtp, verifyJwt } from './crypto'
 import { getUserById, type D1Database, type D1Statement } from './db'
-import { EgoSmsConfigurationError, EgoSmsRejectedError, resolveEgoSmsSecret, sendEgoSms, UGANDA_E164_PHONE_RE, type EgoSmsEnv } from './egosms'
+import { EgoSmsConfigurationError, EgoSmsRejectedError, resolveEgoSmsSecret, sendEgoSms, type EgoSmsEnv } from './egosms'
 
 interface RateLimitBinding { limit(input: { key: string; delta?: number }): Promise<{ success: boolean }> }
 interface BatchDb extends D1Database {
@@ -18,6 +18,7 @@ const MAX_SENDS_PER_PHONE = 3
 const MAX_SENDS_PER_IP = 12
 const MAX_ATTEMPTS = 5
 const CODE_RE = /^[A-Z][0-9]{4}$/
+const PHONE_RE = /^\\+256[0-9]{9}$/
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: {
@@ -205,7 +206,7 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
     let body: { phone_number?: unknown }
     try { body = await request.json() as typeof body } catch { return json({ error: 'Invalid JSON body' }, 400) }
     const phone = typeof body.phone_number === 'string' ? body.phone_number.trim() : ''
-    if (!UGANDA_E164_PHONE_RE.test(phone)) return json({ error: 'Enter a valid Uganda phone number in +256 format.' }, 400)
+    if (!PHONE_RE.test(phone)) return json({ error: 'Enter a valid Uganda phone number in +256 format.' }, 400)
     if (user.phone_verified_at && user.phone_number === phone) return json({ ok: true, status: 'already_verified' })
     if (user.phone_verified_at) return json({ error: 'Changing a verified phone number requires account recovery.', code: 'PHONE_CHANGE_REQUIRES_RECOVERY' }, 409)
 

@@ -111,15 +111,15 @@ jobs:
 
   authorize-deploy:
     name: Authorize explicit production deploy
-    if: (github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
+    if: (github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OEND]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
     needs: validate
     runs-on: ubuntu-latest
     steps:
       - name: Verify production authority
         shell: bash
         env:
-          COMPONENT: ${{ github.event_name == 'workflow_dispatch' && inputs.component || (contains(github.event.head_commit.message, '[DEPLOY-ALL]') && 'all' || contains(github.event.head_commit.message, '[DEPLOY-OMY]') && 'omy' || contains(github.event.head_commit.message, '[DEPLOY-O]') && 'o' || 'validate-only') }}
-          CONFIRM: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm || ((contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')) && 'DEPLOY' || '') }}
+          COMPONENT: ${{ github.event_name == 'workflow_dispatch' && inputs.component || (contains(github.event.head_commit.message, '[DEPLOY-ALL]') && 'all' || contains(github.event.head_commit.message, '[DEPLOY-OEND]') && 'oend' || contains(github.event.head_commit.message, '[DEPLOY-OMY]') && 'omy' || contains(github.event.head_commit.message, '[DEPLOY-O]') && 'o' || 'validate-only') }}
+          CONFIRM: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm || ((contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OEND]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')) && 'DEPLOY' || '') }}
           TARGET_REF: ${{ github.ref }}
         run: |
           set -euo pipefail
@@ -139,7 +139,7 @@ jobs:
 
   plan-deploy:
     name: Plan explicitly authorized Otya runtime deploy
-    if: (github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
+    if: (github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OEND]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
     needs: [validate, authorize-deploy]
     runs-on: ubuntu-latest
     outputs:
@@ -155,7 +155,7 @@ jobs:
         id: plan
         shell: bash
         env:
-          COMPONENT: ${{ github.event_name == 'workflow_dispatch' && inputs.component || (contains(github.event.head_commit.message, '[DEPLOY-ALL]') && 'all' || contains(github.event.head_commit.message, '[DEPLOY-OMY]') && 'omy' || contains(github.event.head_commit.message, '[DEPLOY-O]') && 'o' || 'validate-only') }}
+          COMPONENT: ${{ github.event_name == 'workflow_dispatch' && inputs.component || (contains(github.event.head_commit.message, '[DEPLOY-ALL]') && 'all' || contains(github.event.head_commit.message, '[DEPLOY-OEND]') && 'oend' || contains(github.event.head_commit.message, '[DEPLOY-OMY]') && 'omy' || contains(github.event.head_commit.message, '[DEPLOY-O]') && 'o' || 'validate-only') }}
         run: |
           set -euo pipefail
           oid=false
