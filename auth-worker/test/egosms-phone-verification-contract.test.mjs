@@ -98,6 +98,18 @@ test('EgoSMS transport uses the documented live JSON endpoint and Uganda number 
   assert.doesNotMatch(provider, /Authorization:/)
 })
 
+test('Uganda E.164 validation accepts +256 numbers and rejects malformed numbers', () => {
+  const pattern = provider.match(/UGANDA_E164_PHONE_RE = \/(.*?)\//)?.[1]
+  assert.ok(pattern, 'shared Uganda E.164 regex must be defined')
+  const validPhone = new RegExp(pattern)
+  assert.equal(validPhone.test('+256700111222'), true)
+  assert.equal(validPhone.test('256700111222'), false)
+  assert.equal(validPhone.test('+25670011122'), false)
+  assert.equal(validPhone.test('+255700111222'), false)
+  assert.match(provider, /UGANDA_E164_PHONE_RE\.test\(recipientE164\)/)
+  assert.match(phone, /UGANDA_E164_PHONE_RE\.test\(phone\)/)
+})
+
 test('EgoSMS account default sender ID is supported and the local balance method is available', () => {
   assert.match(provider, /senderId \? \{ senderid: senderId \} : \{\}/)
   assert.match(provider, /getEgoSmsLocalBalance/)
