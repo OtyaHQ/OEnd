@@ -85,3 +85,99 @@ Keep the existing Next.js/React interface in TypeScript. Do not rewrite browser 
 ## Cleanup policy
 
 A small page may be an intentional redirect; HTTP 410 may be a compatibility tombstone; and Telegram-named code may implement the still-required notifications bot. None is proof of dead code. Check imports, workflows, routes, bindings, tests, client versions and request logs before removal. Delete in small reviewed PRs with tests and rollback paths.
+
+## Frontend and backend request boundary
+
+OWeb is a separately deployed website Worker. The browser must not call product Workers, D1, R2, Resend or payment providers directly.
+
+### Browser requests
+
+1. Browser code calls relative, same-origin OWeb routes only, for example `/api/site/content/home` or `/api/account/session` where the route is owned by OWeb.
+2. OWeb server-side handlers validate the session, origin/CSRF policy, request body, permissions and rate limits.
+3. OWeb calls OEnd with a private Cloudflare Service Binding. The browser never receives internal service names, access tokens or provider credentials.
+4. OEnd validates the shared request contract and calls the owning internal service through a narrowly scoped service binding.
+5. The owning service enforces the final business permission and data-scope checks. OEnd is a gateway, not a replacement for product authorization.
+
+### Native application requests
+
+Native applications use one public API host: `https://api.otya.site/v1/*`. OEnd owns this gateway and routes product groups to private services.
+
+| Canonical route | Purpose |
+|---|---|
+| `/v1/auth/*` | OID-backed authentication and account security |
+| `/v1/me` | Current person's safe account summary |
+| `/v1/omy/*` | Omy product API |
+| `/v1/opoint/*` | Opoint business API |
+| `/v1/notifications/*` | Notification preferences and delivery state |
+| `/v1/webhooks/*` | Signed callbacks from approved providers |
+| `/v1/owner/*` | Restricted owner actions with explicit approval and audit |
+
+This is one API host and one versioned contract, not one API deployment per Worker, screen, product or provider. Use one OpenAPI specification to generate typed client contracts and shared validation/error models. Avoid creating endpoints solely for individual UI buttons; expose stable domain resources and explicit action commands only for important transactions.
+
+### Omy API compatibility
+
+The canonical route for new Omy clients is `/v1/omy/*`. Preserve `/v1/omy-play/*` and `/omy-play/*` as temporary compatibility aliases. Both aliases must route through OEnd to the private OMY service. Do not route new browser or mobile clients directly to OMY.
+
+A Cloudflare zone route currently directs `api.otya.site/omy-play*` to the OMY Worker. The OEnd compatibility handler and contract tests are being prepared in the OEnd review change. The Cloudflare route must remain unchanged until that OEnd version is deployed and staging/production smoke tests confirm that old app paths, response bodies, download headers, update checks and device/feedback calls still work through OEnd. Only then move the zone route to OEnd. Retire legacy paths only after telemetry shows supported installed app versions no longer depend on them.
+
+## Dynamic OWeb content
+
+Routine public site changes should not require a website code deployment. OWeb renders validated content and settings owned through OEnd's content API.
+
+### Content model
+
+Keep the first version deliberately small and schema-driven. Reuse the existing OEnd shared data store for structured content metadata; use R2 for media assets. Do not add another database or an external CMS vendor without a concrete need.
+
+A single versioned content-document model can support:
+- Page records keyed by slug and locale.
+- Validated page sections from an allowlist of blocks: hero, rich text, product grid, feature list, CTA, FAQ and download panel.
+- Site-wide settings, navigation, footer links and contact details.
+- Product entries, public release/download metadata and product announcements.
+- FAQ/help pages, public service notices and events.
+- SEO title/description, canonical URLs, social preview references and sitemap visibility.
+- English and Luganda variants with explicit locale fallback.
+
+Content payloads are structured JSON validated against a versioned schema. Do not render arbitrary scripts or unsanitized HTML from editable content. Only approved HTTPS URLs and known media keys should be accepted.
+
+### Publishing and operations
+
+1. Authorized editor creates a draft; the change is validated before storage.
+2. Reviewer approves it where the content policy requires separation of duties.
+3. Publishing creates an immutable revision and audit event recording actor, time and revision.
+4. OWeb reads the published snapshot and caches only public content.
+5. A publish event invalidates the affected page/cache keys and regenerates sitemap/metadata as required.
+6. Rollback selects an earlier published revision; it does not require reverting website application code.
+
+Support draft, review, publish, scheduled publish, archive and restore states. Provide preview links that cannot expose drafts to anonymous visitors. A content role must not grant access to identity settings, product administration or financial actions.
+
+Cache public content at the edge with explicit versioning/invalidation. Use private/no-store for authenticated or company-specific responses. Keep content history and media object lifecycle covered by the platform backup policy.
+
+### Runtime configuration and feature flags
+
+Site settings and feature flags are server-controlled, typed and environment-scoped. They may change public presentation, banners, navigation, product visibility and rollout percentages. They must never enable financial provider execution, weaken authentication, bypass authorization or grant owner privileges.
+
+## Performance, security and quality
+
+- Use SSR or pre-rendered pages where SEO matters; hydrate only interactive components.
+- Keep static bundles cacheable and small; avoid fetching every page section separately from the browser.
+- Aggregate related reads server-side and parallelize independent requests.
+- Use same-origin OWeb browser requests, host-only Secure/HttpOnly/SameSite cookies, strict CSRF/origin checks and session rotation.
+- Apply route-specific request limits, timeouts, body-size limits, stable error codes and request IDs.
+- Do not put access tokens in localStorage or public build-time configuration.
+- Product services verify tenant, company, branch, role and action permissions for every protected operation.
+- Redact logs and correlate OWeb, OEnd and service logs with one request ID.
+- Provide loading, empty, offline/unavailable, not-found, forbidden, validation and recovery states.
+- Keep semantic HTML, keyboard navigation, focus visibility, reduced-motion and contrast checks as release acceptance requirements.
+- Use privacy-conscious analytics and do not collect sensitive account or media activity through public website analytics.
+
+## Revised migration gates
+
+1. Rename the current documentation repository `OWeb` to `OHub`; create a clean `OWeb` website-source repository. The currently connected GitHub actions cannot perform repository rename/create operations.
+2. Build the OWeb website Worker from source with its own CI, staging environment and production deployment gate. Do not put website code into the OHub documentation repository.
+3. Configure OWeb's staging Service Binding to OEnd staging and test every required same-origin BFF route against staging services and data.
+4. Confirm dynamic content draft/review/publish, localization, preview, cache invalidation, revision rollback, SEO, accessibility, responsive layouts and error states.
+5. Stage the Omy legacy path through OEnd, then change the direct Cloudflare route only after successful end-to-end checks.
+6. Move `otya.site`, `www.otya.site`, `docs.otya.site` and `status.otya.site` to OWeb after staging acceptance. Retain `api.otya.site` on OEnd and preserve the separate protected `space.otya.site` surface per the host ownership plan.
+7. Run production smoke checks and retain a tested rollback to the existing OEnd website route until the new OWeb deployment is stable.
+8. Remove OEnd's duplicate public website pages/assets only after no references or production traffic remain. Retain its backend integrations, service bindings, API, queues, workflows, callbacks and product orchestration.
+
