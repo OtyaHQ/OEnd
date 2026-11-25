@@ -38,9 +38,9 @@ test('Worker-level admin AI and release workflow require elevated admin verifica
   const source = read('src/entrypoint.mjs')
   assert.match(source, /hasElevatedAdminSession/)
   assert.match(source, /Elevated administrator verification required/)
-  assert.match(source, /ACCESS_COOKIE = '__Secure-otya_access'/)
-  assert.doesNotMatch(source, /ACCESS_COOKIE = '__Host-otya_access'/)
-  assert.match(source, /ADMIN_COOKIE = 'otya_admin_session'/)
+  assert.match(source, /ACCESS_COOKIE = '__Host-otya_access'/)
+  assert.doesNotMatch(source, /ACCESS_COOKIE = '__Secure-otya_access'/)
+  assert.match(source, /ADMIN_COOKIE = '__Host-otya_admin_session'/)
   assert.match(source, /authorizeReleaseWorkflow/)
 })
 
@@ -211,4 +211,28 @@ test('public website footer links to the four official Otya social profiles safe
   assert.ok(layout.includes('https://www.youtube.com/@otyahq'))
   assert.ok(layout.includes('https://www.instagram.com/otyahq/'))
   assert.ok(layout.includes('https://x.com/otyahq'))
+})
+
+test('browser session routes issue host-only cookies and retire legacy domain cookies', () => {
+  const accountProxy = read('src/app/api/account-session/[...path]/route.ts')
+  const accountProbe = read('src/app/api/account-session/session/route.ts')
+  const opointProxy = read('src/app/api/opoint/[...path]/route.ts')
+  const admin = read('src/lib/admin_auth.ts')
+  for (const source of [accountProxy, accountProbe, opointProxy]) {
+    assert.match(source, /__Host-otya_access/)
+    assert.match(source, /__Host-otya_refresh/)
+    assert.match(source, /LEGACY_ACCESS_COOKIE = '__Secure-otya_access'/)
+    assert.match(source, /LEGACY_REFRESH_COOKIE = '__Secure-otya_refresh'/)
+    assert.match(source, /clearLegacySessionCookies/)
+    assert.doesNotMatch(source, /domain: COOKIE_DOMAIN/)
+  }
+  assert.match(admin, /COOKIE_NAME = '__Host-otya_admin_session'/)
+  assert.match(admin, /ACCOUNT_ACCESS_COOKIE = '__Host-otya_access'/)
+})
+
+test('account and admin browser session routes reject untrusted origins', () => {
+  assert.match(read('src/app/api/account-session/[...path]/route.ts'), /isAllowedSameOriginBrowserRequest/)
+  assert.match(read('src/app/api/account-session/session/route.ts'), /isAllowedSameOriginBrowserRequest/)
+  assert.match(read('src/app/api/admin/session/route.ts'), /isAllowedSameOriginBrowserRequest/)
+  assert.match(read('src/lib/opoint-proxy-policy.mjs'), /same-origin/)
 })
