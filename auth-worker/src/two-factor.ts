@@ -1,4 +1,5 @@
 import { verifyJwt } from './crypto'
+import { consumeRecoveryCode, hashRecoveryCode } from './recovery-codes'
 import type { D1Database } from './db'
 
 interface KVNamespaceLike {
@@ -197,13 +198,6 @@ async function verifyTotp(secret: string, rawCode: string): Promise<boolean> {
   return false
 }
 
-async function hashRecovery(code: string): Promise<string> {
-  const digest = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.toUpperCase())),
-  )
-  return Array.from(digest).map((byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
 function generateRecoveryCodes(): string[] {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   const codes: string[] = []
@@ -219,25 +213,6 @@ async function getRow(db: D1Database, userId: string): Promise<TwoFactorRow | nu
   return db.prepare(
     'SELECT * FROM account_two_factor WHERE user_id = ? LIMIT 1',
   ).bind(userId).first<TwoFactorRow>()
-}
-
-async function consumeRecoveryCode(
-  db: D1Database,
-  row: TwoFactorRow,
-  rawCode: string,
-): Promise<boolean> {
-  const hash = await hashRecovery(rawCode.trim())
-  let hashes: string[] = []
-  try {
-    hashes = JSON.parse(row.recovery_hashes) as string[]
-  } catch {}
-  const index = hashes.indexOf(hash)
-  if (index < 0) return false
-  hashes.splice(index, 1)
-  await db.prepare(
-    "UPDATE account_two_factor SET recovery_hashes = ?, updated_at = datetime('now') WHERE user_id = ?",
-  ).bind(JSON.stringify(hashes), row.user_id).run()
-  return true
 }
 
 async function revokeAllUserRefreshTokens(env: TwoFactorEnv, userId: string): Promise<void> {
@@ -368,7 +343,7 @@ export async function handleTwoFactorRoute(
 
     if (!(await verifyTotp(secret, body.code))) return json({ error: 'Authenticator code is invalid' }, 400)
     const recoveryCodes = generateRecoveryCodes()
-    const hashes = await Promise.all(recoveryCodes.map(hashRecovery))
+    const hashes = await Promise.all(recoveryCodes.map(hashRecoveryCode))
     await env.AUTH_DB.prepare(`
       INSERT INTO account_two_factor (user_id, encrypted_secret, recovery_hashes)
       VALUES (?, ?, ?)
@@ -418,7 +393,7 @@ export async function handleTwoFactorRoute(
     catch { return json({ error: 'Could not read authenticator settings' }, 503) }
     if (!body.code || !(await verifyTotp(secret, body.code))) return json({ error: 'Authenticator code is invalid' }, 401)
     const recoveryCodes = generateRecoveryCodes()
-    const hashes = await Promise.all(recoveryCodes.map(hashRecovery))
+    const hashes = await Promise.all(recoveryCodes.map(hashRecoveryCode))
     await env.AUTH_DB.prepare(
       "UPDATE account_two_factor SET recovery_hashes = ?, updated_at = datetime('now') WHERE user_id = ?",
     ).bind(JSON.stringify(hashes), userId).run()
