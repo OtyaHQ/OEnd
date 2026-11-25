@@ -1,0 +1,44 @@
+name: Uganda Payment Connector
+
+on:
+  pull_request:
+    paths:
+      - "services/ug-payment-connector/**"
+      - ".github/workflows/ug-payment-connector.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/ug-payment-connector/**"
+      - ".github/workflows/ug-payment-connector.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ug-payment-connector-ci
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: TypeScript build and security tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ug-payment-connector
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install exact direct dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run build and tests
+        run: npm run check
+
+      - name: Check dependency advisories
+        run: npm audit --audit-level=high
