@@ -143,7 +143,7 @@ async function sendDailyAbuseReport(env) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: 'OTYA Backend <noreply@otya.site>',
+        from: 'Otya <noreply@otya.site>',
         to: [env.ADMIN_REPORT_EMAIL || 'otyahq@gmail.com'],
         subject: `[OTYA Backend] Daily Abuse Report — ${new Date().toDateString()}`,
         text,

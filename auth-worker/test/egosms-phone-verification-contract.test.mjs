@@ -148,3 +148,15 @@ test('expired phone challenges are removed on the existing OID hourly schedule',
   assert.match(phone, /cleanupExpiredPhoneVerificationChallenges/)
   assert.ok(entrypoint.includes('cleanupExpiredPhoneVerificationChallenges({ AUTH_DB: env.AUTH_DB })'))
 })
+test('shared OID phone routes are retired and only private Opoint service routes reach EgoSMS', () => {
+  assert.match(phone, /OPOINT_PHONE_SERVICE_TOKEN/)
+  assert.match(phone, /OPOINT_PHONE_VERIFICATION_ONLY/)
+  assert.ok(phone.includes("'/internal/opoint/phone/request'"))
+  assert.ok(phone.includes("'/internal/opoint/phone/verify'"))
+  assert.match(phone, /x-otya-service-token/)
+  assert.match(phone, /x-otya-service/)
+  assert.match(phone, /expectedSecret.length < 32/)
+  assert.match(phone, /Otya Communications · Opoint/)
+  assert.match(wrangler, /binding = "OPOINT_PHONE_SERVICE_TOKEN"/)
+})
+

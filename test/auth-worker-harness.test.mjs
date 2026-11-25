@@ -50,11 +50,12 @@ test('Telegram login fails closed when provider credentials are unavailable', as
 })
 
 
-test('EgoSMS phone verification requires a valid Otya Account bearer token', async () => {
+test('shared OID phone verification route is retired for Opoint-only SMS', async () => {
   const response = await server.fetch('http://localhost/auth/phone/request', {
     method: 'POST', headers: { Authorization: 'Bearer invalid' }, body: '{}',
   })
-  assert.equal(response.status, 401)
+  assert.equal(response.status, 404)
   const body = await response.json()
-  assert.match(String(body.error ?? ''), /Sign in to Otya first/i)
+  assert.equal(body.code, 'OPOINT_PHONE_VERIFICATION_ONLY')
+  assert.match(String(body.error ?? ''), /available only through Opoint/i)
 })

@@ -76,7 +76,7 @@ const GOOGLE_VERIFY_TIMEOUT_MS = 8000
 const PRIMARY_ORIGIN = 'https://otya.site'
 const OTYA_NOREPLY_EMAIL = 'noreply@otya.site'
 const OTYA_SUPPORT_EMAIL = 'support@otya.site'
-const OTYA_NOREPLY_FROM = `OTYA <${OTYA_NOREPLY_EMAIL}>`
+const OTYA_NOREPLY_FROM = `Otya <${OTYA_NOREPLY_EMAIL}>`
 const LEGAL_ACCEPTANCE_REQUIRED = 428
 
 function normalizeEmailText(text: string): string {

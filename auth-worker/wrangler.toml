@@ -29,6 +29,11 @@ store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OPOINT_INVITE_SERVICE_TOKEN"
 
 [[secrets_store_secrets]]
+binding = "OPOINT_PHONE_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "OPOINT_PHONE_SERVICE_TOKEN"
+
+[[secrets_store_secrets]]
 binding = "OTYA_O_MAIL_SERVICE_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OTYA_O_MAIL_SERVICE_TOKEN"

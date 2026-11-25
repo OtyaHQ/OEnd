@@ -301,7 +301,7 @@ async function checkAndAlertNewDeviceLogin(
     if (storedIp && storedIp !== currentIp && env.EMAIL) {
       const now = new Date().toUTCString()
       env.EMAIL.send({
-        from:    { email: 'noreply@otya.site', name: 'Otya Account Security' },
+        from:    { email: 'noreply@otya.site', name: 'Otya' },
         to:      [{ email }],
         subject: 'New sign-in to your Otya account',
         text: [
@@ -317,7 +317,7 @@ async function checkAndAlertNewDeviceLogin(
           'If you did NOT log in, please change your password immediately at:',
           'https://otya.site',
           '',
-          '— Otya Account Security',
+          '— Otya',
         ].join('\n'),
       }).catch(e => console.error('[auth] New device alert email failed:', (e as Error)?.message))
     }
@@ -407,7 +407,7 @@ async function sendVerificationOtp(env: Env, userId: string, email: string): Pro
 
   if (env.EMAIL) {
     await env.EMAIL.send({
-      from:    { email: 'noreply@otya.site', name: 'Otya Account' },
+      from:    { email: 'noreply@otya.site', name: 'Otya' },
       to:      [{ email }],
       subject: 'Your Otya verification code',
       text: [
@@ -474,7 +474,7 @@ async function handleRegister(req: Request, env: Env): Promise<Response> {
   if (env.EMAIL) {
     try {
       await env.EMAIL.send({
-        from:    { email: 'noreply@otya.site', name: 'Otya Account' },
+        from:    { email: 'noreply@otya.site', name: 'Otya' },
         to:      [{ email: normalizedEmail }],
         subject: 'Welcome to Otya!',
         text: [
@@ -710,7 +710,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
 
   try {
     await env.EMAIL.send({
-      from: { email: 'noreply@otya.site', name: 'OTYA' },
+      from: { email: 'noreply@otya.site', name: 'Otya' },
       to: [{ email: user.email }],
       subject: 'Your Otya sign-in code',
       text: [
@@ -720,7 +720,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
         '',
         'This code expires in 10 minutes and can be used once.',
         'If you did not request this code, you can ignore this email.',
-        '— The Otya Team',
+        '— Otya',
       ].join('\n'),
     })
   } catch (error) {
@@ -981,7 +981,7 @@ async function handleForgotPassword(req: Request, env: Env): Promise<Response> {
   if (env.EMAIL) {
     try {
       await env.EMAIL.send({
-        from:    { email: 'noreply@otya.site', name: 'Otya Account' },
+        from:    { email: 'noreply@otya.site', name: 'Otya' },
         to:      [{ email: normalizedEmail }],
         subject: 'Your Otya password reset code',
         text: [

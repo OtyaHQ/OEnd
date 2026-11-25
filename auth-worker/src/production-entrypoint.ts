@@ -167,7 +167,7 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
         'After you accept, the shop owner must activate your membership before you can access shop operations.',
         '',
         'If you were not expecting this invitation, you can ignore this email.',
-        '— The Otya Team',
+        '— Otya',
       ].join('\n'),
     })
     return new Response(JSON.stringify({ accepted: true }), {

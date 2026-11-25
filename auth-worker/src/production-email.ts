@@ -65,7 +65,7 @@ export async function deliverRegistrationEmails(response: Response, env: Product
         'Only the newest verification code will work.',
         '',
         'If you did not create this Otya account, you can ignore this message.',
-        '— The Otya Team',
+        '— Otya',
       ].join('\n'),
     })
   } catch (error) {
@@ -104,7 +104,7 @@ export async function deliverNewDeviceAlert(request: Request, response: Response
 
   try {
     await sendResendEmail(env.RESEND_API_KEY, {
-      from: 'Otya Security <noreply@otya.site>',
+      from: 'Otya <noreply@otya.site>',
       to: [email],
       subject: 'New login to your Otya account',
       text: [
