@@ -38,7 +38,7 @@ test('phone challenges are rate-limited, digest-only, locked and consumed atomic
   assert.match(phone, /MAX_SENDS_PER_USER = 3/)
   assert.match(phone, /MAX_SENDS_PER_PHONE = 3/)
   assert.match(phone, /MAX_SENDS_PER_IP = 12/)
-  assert.match(phone, /MAX_VERIFY_ATTEMPTS = 5/)
+  assert.match(phone, /MAX_ATTEMPTS = 5/)
   assert.match(phone, /batchDb\.batch\(\[/)
   assert.match(phone, /status='CONSUMED'/)
   assert.match(phone, /attempt_count=attempt_count\+1/)
@@ -65,7 +65,7 @@ test('provider rejection differs from ambiguous acceptance and sends are not aut
 
 test('expired challenges are removed by the existing scheduled OID cleanup', () => {
   assert.match(phone, /cleanupExpiredPhoneVerificationChallenges/)
-  assert.match(entrypoint, /cleanupExpiredPhoneVerificationChallenges\\(\\{ AUTH_DB: env\\.AUTH_DB \\}\\)/)
+  assert.ok(entrypoint.includes('cleanupExpiredPhoneVerificationChallenges({ AUTH_DB: env.AUTH_DB })'))
 })
 
 test('EgoSMS remains disabled with sandbox as the default', () => {
