@@ -180,6 +180,16 @@ The live Cloudflare and repository inventory was inspected on 25 November 2026. 
 | D1 integrity | Foreign-key checks returned no violations in the read-only check performed; PRAGMA integrity_check was rejected by the D1 query API | Do not mark database integrity certified; use supported export/restore and schema verification |
 | Portable backup and restore | Backup workflow exists; manifest/bookmark evidence is not equivalent to a portable restore certification | Prove repeatable export, restore and application-level acceptance |
 
+
+
+### Additional live inventory evidence (25 November 2026)
+
+- The R2 `otya-release-events` bucket producer is present and the Queue has zero consumers. This is intentional in the current OEnd source: do not attach a consumer until idempotent release-event intake and replay behavior are implemented and tested.
+- The `obackup` Workflow currently reports 24 completed instances and zero queued, running or errored instances. It covers eight current/legacy D1 targets and writes Time Travel bookmark/manifest evidence to three R2 backup destinations. The current manifests are not portable SQL archives and are not restore-certified; an isolated export/restore rehearsal remains mandatory.
+- Six R2 buckets are present: `omy-prod-assets`, `otya-assets`, `otya-auth-backups`, `otya-core-backups`, `otya-player-releases` and `otyapoint-backups`.
+- The repository contains `public/.well-known/security.txt` and a contract test, with an expiry of 1 September 2027. Security Center still returned an unresolved `security_txt_not_enabled` finding on `otya.site`. Do not close that finding based on repository presence alone: verify the public URL from the live Worker/edge after deployment, then allow Security Center to refresh or document the stale finding.
+- OEnd's internal `SECURITY.md` now uses the same `support@otya.site` reporting address as the public security.txt and OHub disclosure policy; a regression test enforces this consistency.
+
 ## 10. Change-control rules
 
 - No destructive SQL, production D1 restore, bulk export of customer data, DNS move, WAF-wide block, secret rotation or provider activation without explicit scope, backup, rollback and post-change verification.
