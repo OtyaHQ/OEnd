@@ -1,4 +1,4 @@
-# Otya Communications Standard
+# Otya Standard
 
 **Status:** Canonical ecosystem standard  
 **Owner:** OEnd / OID communications platform  
@@ -6,18 +6,18 @@
 
 ## 1. Shared communications identity
 
-**Otya Communications** is the common, user-visible communications identity for official Otya ecosystem messages. It is a communications brand and operating capability, not a new company, product login, identity provider or independent customer account.
+**Otya** is the common, user-visible communications identity for official Otya ecosystem messages. It is a communications brand and operating capability, not a new company, product login, identity provider or independent customer account.
 
-Use the exact display name **Otya Communications** for shared transactional email and approved cross-product service messages. Product names remain visible in the subject, heading and message context, for example:
+Use the exact display name **Otya** for shared transactional email and approved cross-product service messages. Product names remain visible in the subject, heading and message context, for example:
 
-- Otya Communications · Omy Play
-- Otya Communications · Opoint
-- Otya Communications · Otya Account
-- Otya Communications · O
+- Otya · Omy Play
+- Otya · Opoint
+- Otya · Otya Account
+- Otya · O
 
 The shared email sender is:
 
-- **From:** `Otya Communications <noreply@otya.site>`
+- **From:** `Otya <noreply@otya.site>`
 - **Reply-To:** `support@otya.site`
 
 Keep the sender address and display name consistent across OID, OEnd and product-triggered email. Do not create one sending domain, sender address or independent email provider per product merely to change the label. Before advertising `support@otya.site` as a monitored support address, confirm that its Cloudflare Email Routing destination reaches an actively monitored support inbox. The current routing configuration forwards it to a verified Otya destination, but mailbox monitoring coverage and response-time ownership have not yet been verified.
@@ -31,7 +31,7 @@ Omy / Opoint / O / OEnd
         |
         | signed or service-bound, product-scoped event
         v
-Otya Communications (OID / OEnd)
+Otya (OID / OEnd)
         |
         +--> preference, consent and policy checks
         +--> approved templates and locale selection
@@ -56,11 +56,11 @@ Products must not embed provider credentials or send email/SMS by calling provid
 
 | Channel | Allowed purpose | Product boundary |
 |---|---|---|
-| Email / Resend | Account verification, password recovery, security alerts, staff lifecycle notices, service notices and consented product updates | Shared Otya Communications sender; product-scoped templates and event permissions |
+| Email / Resend | Account verification, password recovery, security alerts, staff lifecycle notices, service notices and consented product updates | Shared Otya sender; product-scoped templates and event permissions |
 | SMS / EgoSMS | Opoint phone-number verification requested by an authenticated Opoint member | Opoint only; no Omy Play SMS and no generic shared-account SMS endpoint |
 | App push / FCM | Time-sensitive Omy app notifications and release/service hints | Omy app and its dedicated Firebase project; payload is a hint, authoritative state comes from Omy API |
 | Telegram | Public announcements, posts, product/release updates and event notices | Public broadcast only; never sign-in, account linking, OTP, MFA, recovery or private staff notification |
-| In-app notices | Product workflow status, approvals, service messages and relevant operational alerts | Rendered by the owning product; message source remains attributable to Otya Communications |
+| In-app notices | Product workflow status, approvals, service messages and relevant operational alerts | Rendered by the owning product; message source remains attributable to Otya |
 
 A channel being available does not authorize a product to use it. Each message category must have an explicit owner, audience, trigger, data classification and delivery policy.
 
@@ -78,7 +78,7 @@ Users must be able to manage optional product-update preferences without disabli
 ### Current implementation and remaining gates
 
 - OID already owns `user_consents.marketing_consent`, which defaults to off, and `consent_events`, which records marketing acceptance, decline and withdrawal with source and timestamp. The authenticated `/auth/consent` endpoint is the source of truth.
-- Omy exposes this account-wide preference in its account settings. Otya Space also exposes the same OID preference in **Preferences → Otya Communications**; both controls update the same OID record, not separate local copies.
+- Omy exposes this account-wide preference in its account settings. Otya Space also exposes the same OID preference in **Preferences → Otya**; both controls update the same OID record, not separate local copies.
 - This is currently one account-wide preference for optional Otya news and promotions. It is not yet split by product, email/push/SMS channel or content category. Opoint SMS verification is a separate user-requested transactional flow and does not use this marketing setting.
 - A public one-click unsubscribe token endpoint, centralized campaign suppression list, channel-specific preferences, and per-recipient marketing delivery history are not yet implemented. Live re-engagement/campaign sending therefore remains disabled and must continue to fail closed until those controls exist and are tested.
 - Essential account, security and requested transactional email must remain independent of marketing consent. Never interpret a marketing opt-out as an account-wide email block.
@@ -96,7 +96,7 @@ Phone SMS verification is an Opoint business-workspace capability. It is not an 
 - OID remains the verification authority: it creates the `A1234` code, stores only a keyed digest, enforces expiry, rate limits and one-time consumption, and records delivery receipts. EgoSMS transports the message only.
 - Uganda numbers use the approved `+256` format. A code expires after 10 minutes; sending is limited per account, phone and IP; verification attempts are bounded.
 - Phone verification does not create an account, enable phone login or authorize phone-based password recovery. It is only an Opoint phone-verification step.
-- SMS content identifies Opoint and Otya Communications. Use a sender ID only when the exact value is approved by the provider; never assume a sender ID is approved.
+- SMS content identifies Opoint and Otya. Use a sender ID only when the exact value is approved by the provider; never assume a sender ID is approved.
 - No marketing SMS or bulk SMS is part of this feature. Send only after a user-initiated Opoint verification request.
 - Provider acceptance is not handset delivery. Use the authenticated delivery callback for receipt status and never treat an SMS notification as proof of business/payment completion.
 
