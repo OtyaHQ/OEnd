@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { dispatchVersionedApiRequest, resolveVersionedApiRoute } from '../src/lib/api-gateway.mjs'
 
 const productionRouter = readFileSync(new URL('../src/production-router.mjs', import.meta.url), 'utf8')
