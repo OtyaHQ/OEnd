@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dispatchVersionedApiRequest, resolveVersionedApiRoute } from '../src/lib/api-gateway.mjs'
 
-test('the versioned public API has one route group per internal product service', () => {
+test('the public API has one canonical route group per service and bounded legacy aliases', () => {
   assert.equal(resolveVersionedApiRoute('/v1/auth/me')?.binding, 'AUTH')
   assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
+  assert.equal(resolveVersionedApiRoute('/v1/omy/health')?.binding, 'OMY_API')
   assert.equal(resolveVersionedApiRoute('/v1/omy-play/health')?.binding, 'OMY_API')
   assert.equal(resolveVersionedApiRoute('/omy-play/health')?.binding, 'OMY_API')
   assert.equal(resolveVersionedApiRoute('/omy-player/health'), null)
@@ -34,7 +35,7 @@ test('Opoint gateway forwards bearer auth, strips browser cookies and maps the s
 
 test('Omy Play paths use the same gateway and preserve JSON bodies', async () => {
   let forwarded
-  const request = new Request('https://api.otya.site/v1/omy-play/devices/register', {
+  const request = new Request('https://api.otya.site/v1/omy/devices/register', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: 'test' }),
   })
   const response = await dispatchVersionedApiRequest(request, {
@@ -46,6 +47,17 @@ test('Omy Play paths use the same gateway and preserve JSON bodies', async () =>
   assert.equal(response.headers.get('x-otya-api-version'), '1')
   assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+})
+
+test('versioned Omy Play alias remains compatible with supported clients', async () => {
+  let forwarded
+  const response = await dispatchVersionedApiRequest(
+    new Request('https://api.otya.site/v1/omy-play/notifications?limit=5'),
+    { OMY_API: { async fetch(request) { forwarded = request; return new Response('ok') } } },
+  )
+  assert.equal(response.status, 200)
+  assert.equal(new URL(forwarded.url).pathname, '/omy-play/notifications')
+  assert.equal(new URL(forwarded.url).search, '?limit=5')
 })
 
 test('legacy Omy mobile paths are forwarded through OEnd to the private OMY binding', async () => {
