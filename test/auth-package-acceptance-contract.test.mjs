@@ -33,11 +33,12 @@ test('provider-created accounts receive clear mobile sign-in guidance', () => {
 test('admin uses unified OTYA identity but keeps separate elevated MFA', () => {
   const admin = read('src/lib/admin_auth.ts')
   const session = read('src/app/api/admin/session/route.ts')
-  assert.match(admin, /ACCOUNT_ACCESS_COOKIE = '__Secure-otya_access'/)
-  assert.match(admin, /COOKIE_NAME = 'otya_admin_session'/)
+  assert.match(admin, /ACCOUNT_ACCESS_COOKIE = '__Host-otya_access'/)
+  assert.match(admin, /COOKIE_NAME = '__Host-otya_admin_session'/)
   assert.match(session, /\/auth\/admin\/start/)
   assert.match(session, /\/auth\/admin\/verify-otp/)
   assert.match(session, /\/auth\/admin\/consume/)
+  assert.match(session, /isAllowedSameOriginBrowserRequest/)
 })
 
 
