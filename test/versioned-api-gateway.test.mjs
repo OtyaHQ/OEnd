@@ -9,6 +9,8 @@ test('the public API has one canonical route group per service and bounded legac
   assert.equal(resolveVersionedApiRoute('/v1/webhooks/egosms')?.binding, 'AUTH')
   assert.equal(resolveVersionedApiRoute('/v1/webhooks/egosms/extra'), null)
   assert.equal(resolveVersionedApiRoute('/v1/auth/me')?.binding, 'AUTH')
+  assert.equal(resolveVersionedApiRoute('/v1/auth/phone/request'), null)
+  assert.equal(resolveVersionedApiRoute('/v1/auth/phone/verify'), null)
   assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
   assert.equal(resolveVersionedApiRoute('/v1/omy/health')?.binding, 'OMY_API')
   assert.equal(resolveVersionedApiRoute('/v1/omy-play/health')?.binding, 'OMY_API')
@@ -227,3 +229,20 @@ test('unknown versioned API paths fail closed and absent private bindings return
   const missing = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/opoint/products'), {})
   assert.equal(missing.status, 503)
 })
+test('shared OID phone verification paths are not routed to consumer clients', async () => {
+  let called = false
+  for (const path of ['/v1/auth/phone/request', '/v1/auth/phone/verify']) {
+    const response = await dispatchVersionedApiRequest(
+      new Request('https://api.otya.site' + path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone_number: '+256700123456', otp: 'A1234' }),
+      }),
+      { AUTH: { async fetch() { called = true; return new Response('unexpected') } } },
+    )
+    assert.equal(response.status, 404)
+    assert.deepEqual(await response.json(), { error: 'api_route_not_found' })
+  }
+  assert.equal(called, false)
+})
+
