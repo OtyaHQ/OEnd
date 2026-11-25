@@ -128,6 +128,20 @@ test('Omy public consumer origin can use the OID bearer API without cookie crede
   assert.equal(forwarded, undefined)
 })
 
+test('upstream binding failures return a stable 503 with approved CORS headers', async () => {
+  const response = await dispatchVersionedApiRequest(
+    new Request('https://api.otya.site/v1/omy/health', {
+      headers: { Origin: 'https://omy.otya.site' },
+    }),
+    { OMY_API: { async fetch() { throw new Error('private service unavailable') } } },
+  )
+  assert.equal(response.status, 503)
+  assert.deepEqual(await response.json(), { error: 'upstream_unavailable' })
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://omy.otya.site')
+  assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+})
+
 test('unknown versioned API paths fail closed and absent private bindings return 503', async () => {
   const unknown = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/system/private'))
   assert.equal(unknown.status, 404)
