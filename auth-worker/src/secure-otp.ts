@@ -219,7 +219,7 @@ async function revokeRefreshTokens(env: SecureOtpEnv, userId: string): Promise<v
 
 async function sendCode(env: SecureOtpEnv, to: string, subject: string, intro: string, code: string): Promise<void> {
   await sendResendEmail(env.RESEND_API_KEY, {
-    from: 'Otya Communications <noreply@otya.site>',
+    from: 'Otya <noreply@otya.site>',
     to: [to],
     subject,
     text: [
@@ -231,7 +231,7 @@ async function sendCode(env: SecureOtpEnv, to: string, subject: string, intro: s
       'It contains 1 uppercase letter followed by 4 digits.',
       '',
       'If you did not request this, you can ignore this message.',
-      '— Otya Communications',
+      '— Otya',
     ].join('\n'),
   })
 }
