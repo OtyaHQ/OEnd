@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs'
 
 const auth = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
 
-test('transactional account emails use Otya Communications with Otya Account copy', () => {
+test('transactional account emails use Otya with Otya Account copy', () => {
   assert.ok(
-    auth.includes("from:    { email: 'noreply@otya.site', name: 'Otya Communications' }"),
-    'central Otya Communications sender',
+    auth.includes("from:    { email: 'noreply@otya.site', name: 'Otya' }"),
+    'central Otya sender',
   )
 
   for (const expected of [
