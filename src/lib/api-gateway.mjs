@@ -32,8 +32,10 @@ function vary(headers, value) {
   values.add(value)
   headers.set('vary', [...values].join(', '))
 }
+const RETIRED_SHARED_PHONE_PATHS = new Set(['/v1/auth/phone/request', '/v1/auth/phone/verify'])
+
 export function resolveVersionedApiRoute(pathname) {
-  if (typeof pathname !== 'string') return null
+  if (typeof pathname !== 'string' || RETIRED_SHARED_PHONE_PATHS.has(pathname)) return null
   return ROUTES.find(route => route.exact
     ? pathname === route.prefix
     : pathname === route.prefix || pathname.startsWith(route.prefix + '/')) ?? null
