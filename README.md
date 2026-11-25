@@ -1,13 +1,13 @@
 # Otya End
 
-**OEnd** is the shared backend and integration layer for **Otya OS** and its connected products.
+**OEnd** is the shared application edge, API gateway and integration layer for **Otya OS** and its connected products.
 
-It provides reusable server-side identity, product-scoped APIs, integrations, delivery services, audit and operational capabilities. It is one shared backend—not a reason to merge every product's private data into one database.
+It serves the Otya web properties and is the single public API entry point. Product services, identity, data stores and provider credentials remain behind this edge; the browser does not address those internal services directly.
 
 ## Product boundaries
 
 - **Otya OS** — the unified platform and shared experience.
-- **Otya End** — shared backend and integration layer.
+- **Otya End** — shared application edge, web delivery, backend-for-frontend (BFF), API gateway and integrations.
 - **Opoint** — the public-facing physical shop brand in Mbirizi, Uganda and the retail/business application; customer-facing shop pages and signage use Opoint.
 - **Opoint** — owns its shop operations, retail, inventory and mobile-money agency workflows. Its financial ledgers remain isolated in its own data store.
 - **Omy Play** — local-first music and video. Core playback must remain available without the backend. It uses the same OID person account as other Otya products; media display and creator names are product profiles, not duplicate logins.
@@ -38,16 +38,20 @@ Legacy repository slugs, Worker names, API paths, and database identifiers may r
 - Production migrations, deployments, DNS changes, secret rotation and payment-provider activation require explicit authorization and a reviewed recovery plan.
 - Preserve user data, local-first guarantees and existing compatibility contracts.
 
-## Current backend layout
+## Deployed runtime layout
 
-| Runtime | Responsibility |
-|---|---|
-| `oid` | OID identity, account security and Resend transport |
-| `oend` | OEnd shared APIs, product gateways, notifications and integrations |
-| `o` | O private owner assistant, scheduled operations and AI workflows |
-| `opoint` | Opoint retail, inventory and agency operations, isolated from shared account data |
+The live Cloudflare account currently has six Workers. All six configured custom hostnames are attached to `oend`; the other Workers are internal service runtimes rather than separate public API origins.
 
-These names describe separate runtime responsibilities; they are not duplicate backends. Do not add another Worker or database for a capability already owned by one of these services without a concrete isolation or scaling reason.
+| Worker | Responsibility | Exposure |
+|---|---|---|
+| `oend` | Web delivery, same-origin BFF routes, the single public API gateway, shared integrations and notification entry points | Public application and API edge |
+| `oid` | OID identity, account security, sessions and Resend-backed identity mail | Internal service |
+| `omy` | Omy Play product APIs, device/release support and product data | Internal service through OEnd |
+| `opoint` | Opoint retail, inventory, workforce and agency operations; isolated business and financial data | Internal service through OEnd |
+| `o` | Private owner assistant, intelligence, support and approval-gated operational actions | Private control plane |
+| `obackup` | Backup manifests, recovery orchestration and backup-specific access | Private recovery plane |
+
+The current API hostname is `api.otya.site`. Product API paths are grouped behind this hostname; they are not separate public API services. The target client-access and runtime-consolidation plan is documented in [Single public entry point and controlled runtime consolidation](docs/architecture/SINGLE_PUBLIC_ENTRY_POINT_AND_RUNTIME_CONSOLIDATION.md).
 
 ## Production and compatibility
 
