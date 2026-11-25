@@ -12,10 +12,10 @@ export interface SecurePhoneEnv extends EgoSmsEnv {
   AUTH_EDGE_RATE_LIMITER?: RateLimitBinding
 }
 
-const TTL = 10 * 60
-const MAX_SENDS_USER = 3
-const MAX_SENDS_PHONE = 3
-const MAX_SENDS_IP = 12
+const OTP_TTL_SECONDS = 10 * 60
+const MAX_SENDS_PER_USER = 3
+const MAX_SENDS_PER_PHONE = 3
+const MAX_SENDS_PER_IP = 12
 const MAX_ATTEMPTS = 5
 const CODE_RE = /^[A-Z][0-9]{4}$/
 const PHONE_RE = /^\\+256[0-9]{9}$/
@@ -102,16 +102,16 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
     if (existing) return json({ error: 'This phone number cannot be used for this account.' }, 409)
 
     const [byUser, byPhone, byIp] = await Promise.all([
-      bump(env, `phone-send-user:${user.id}`, MAX_SENDS_USER, 3600),
-      bump(env, `phone-send-number:${phone}`, MAX_SENDS_PHONE, 3600),
-      bump(env, `phone-send-ip:${clientIp(request)}`, MAX_SENDS_IP, 3600),
+      bump(env, `phone-send-user:${user.id}`, MAX_SENDS_PER_USER, 3600),
+      bump(env, `phone-send-number:${phone}`, MAX_SENDS_PER_PHONE, 3600),
+      bump(env, `phone-send-ip:${clientIp(request)}`, MAX_SENDS_PER_IP, 3600),
     ])
     if (!byUser || !byPhone || !byIp) return json({ error: 'Too many verification messages requested. Try again later.' }, 429)
 
     const challengeId = crypto.randomUUID()
     const code = generateOtp()
     const codeDigest = await digest(env, user.id, phone, code)
-    const expiresAt = new Date(Date.now() + TTL * 1000).toISOString()
+    const expiresAt = new Date(Date.now() + OTP_TTL_SECONDS * 1000).toISOString()
     try {
       await env.AUTH_DB.prepare(`
         INSERT INTO phone_verification_challenges
@@ -135,7 +135,7 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
         SET provider_status='ACCEPTED',provider_tracking_code=?
         WHERE user_id=? AND challenge_id=? AND status='PENDING'`)
         .bind(sent.trackingCode, user.id, challengeId).run()
-      return json({ ok: true, status: 'accepted', expires_in: TTL }, 202)
+      return json({ ok: true, status: 'accepted', expires_in: OTP_TTL_SECONDS }, 202)
     } catch (error) {
       if (error instanceof EgoSmsRejectedError) {
         await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges SET status='FAILED',provider_status='FAILED'
