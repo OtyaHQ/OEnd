@@ -90,6 +90,6 @@ export async function dispatchVersionedApiRequest(request, env) {
   } catch (error) {
     console.error('[otya-api-gateway]', route.binding, error instanceof Error ? error.name : 'UnknownError')
     const response = json({ error: 'upstream_unavailable' }, 503)
-    return origin ? applyCors(response, origin) : response
+    return origin ? applyGatewayHeaders(response, origin) : response
   }
 }
