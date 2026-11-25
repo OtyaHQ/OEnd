@@ -85,15 +85,19 @@ Opoint dashboard and other product web surfaces may be delivered through OWeb. T
 
 ## 4. Public hostnames and migration
 
-Target hostname ownership:
+Target hostname ownership follows the reviewed OWeb extraction plan:
 
-- `otya.site` and `www.otya.site`: OWeb public website.
-- `docs.otya.site`: OHub documentation surface, rendered by OWeb only if it is a shared website deployment; otherwise a dedicated docs host may remain separate.
-- `status.otya.site`: public status UI delivered by OWeb; live service health comes from an OEnd status resource.
-- `space.otya.site`: account/owner/portal UI delivered by OWeb, with session and authorization checked server-side.
+- `otya.site` and `www.otya.site`: OWeb corporate website.
+- `docs.otya.site`: OHub public developer documentation, served by the accepted OWeb deployment.
+- `status.otya.site`: public status presentation served by OWeb; live health data comes from an OEnd status API.
+- `omy.otya.site`: OWeb's public Omy consumer entry/download and product-information page initially; only add browser account features when they have a genuine use case.
+- `space.otya.site`: retain the existing isolated account/session surface on OEnd under the reviewed extraction plan. Keep it separate from the public corporate website and protect it with host-only sessions and server-side OID authorization.
 - `api.otya.site`: OEnd API only.
+- `opoint.otya.site`: OPoint-owned authenticated company workspace, fronted by OEnd's gateway/BFF boundary after OPoint staging acceptance.
 
 Do not transfer a hostname until the new OWeb deployment serves the expected route, passes TLS/security and SEO checks, has production assets, and can complete real end-to-end API requests. Keep the current site working during transition. Use a tested cutover and rollback plan; do not leave two Workers competing for the same hostname.
+
+Reference: [OWeb website and Worker extraction](OWEB_WORKER_EXTRACTION.md).
 
 OEnd should end up with only the API hostname as its public custom domain. Internal service Workers should have no public hostname or `workers.dev` access for production workloads.
 
