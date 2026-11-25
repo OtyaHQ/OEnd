@@ -69,8 +69,8 @@ All endpoints return `{ error: string }` on failure.
 | POST | `/auth/verify-email` | Bearer JWT | Verify email |
 | GET | `/auth/account` | Bearer JWT | Account profile and linked identities |
 | PATCH | `/auth/account` | Bearer JWT | Update optional profile fields |
-| POST | `/auth/phone/request` | Bearer JWT | Retired; returns HTTP 410 (`TELEGRAM_OTP_DISABLED`) |
-| POST | `/auth/phone/verify` | Bearer JWT | Retired; returns HTTP 410 (`TELEGRAM_OTP_DISABLED`) |
+| POST | `/auth/phone/request` | Bearer JWT | Request optional phone verification SMS via EgoSMS |
+| POST | `/auth/phone/verify` | Bearer JWT | Verify and consume a one-time SMS code |
 | POST | `/auth/delete-account` | Bearer JWT | Delete account and revoke tokens |
 | GET | `/auth/verify` | Bearer JWT | Validate JWT |
 | GET | `/auth/me` | Bearer JWT | Legacy/basic account response |
@@ -121,7 +121,7 @@ Google identity uses the configured `GOOGLE_CLIENT_ID` variable. Sensitive value
 
 ### Telegram notifications only
 
-The Telegram bot is retained for public announcements, product release posts and event notifications. It is not an OTYA sign-in, identity-linking, phone-verification or OTP provider. Legacy account-auth endpoints return HTTP 410. Keep the Telegram bot token and webhook secret only on OEnd, the notification transport owner.
+The Telegram bot is retained for public announcements, product release posts and event notifications. It is not an OTYA sign-in, identity-linking, phone-verification or OTP provider. Legacy Telegram account-auth endpoints return HTTP 410. Optional phone verification uses the separate OID-owned EgoSMS adapter described below. Keep the Telegram bot token and webhook secret only on OEnd, the notification transport owner.
 
 ## Email provider
 
@@ -185,3 +185,30 @@ Do not collect date of birth, gender, physical address, national ID/passport dat
 ## Branding
 
 The public identity product is **Otya ID**. The account is a supporting part of Otya, not a separate product. Otya is the public product brand. For provider accounts still contracted in an individual's name, the verified account holder remains the legal account identity until incorporation and formal provider approval.
+
+## SMS and optional phone verification (EgoSMS)
+
+OID remains the identity authority: it generates and verifies OTPs. EgoSMS is only the SMS transport. It cannot create accounts, authenticate sessions, verify OTPs, or enable phone-number sign-in. Resend remains the email provider. Telegram remains for announcements and event notifications only.
+
+The initial feature is optional phone verification for a signed-in Otya Account. POST /auth/phone/request accepts a bearer token and JSON { phone_number: "+2567XXXXXXXX" }. OID generates the existing A1234 code, stores only its HMAC digest, and gives it a 10-minute expiry. POST /auth/phone/verify accepts the same bearer token and JSON { otp: "A1234" }; a successful challenge is consumed once. A verified number cannot be changed through a routine profile update; account recovery is required.
+
+Sending is disabled by default. EgoSMS Status: OK means provider acceptance, not handset delivery. The integration stores the provider follow-up code and does not automatically retry an ambiguous timeout, because EgoSMS does not document an idempotency key for SMS send requests. No delivery callback is enabled in this initial integration.
+
+Set credentials as OID Worker secrets; do not place them in source control, mobile apps, browser storage, GitHub issues, or chat messages:
+
+```sh
+npx wrangler secret put EGOSMS_USERNAME
+npx wrangler secret put EGOSMS_PASSWORD
+```
+
+The Worker is configured to fail closed:
+
+```toml
+EGOSMS_ENABLED = "false"
+EGOSMS_ENV = "sandbox"
+EGOSMS_SENDER_ID = ""
+```
+
+Set the exact sender ID after EgoSMS has approved it. Keep sending disabled until the sandbox route, credentials, sender ID, destination normalization, response handling, and delivery behavior have been checked. Live mode is a separate reviewed release step; do not switch EGOSMS_ENV to live or enable live SMS merely because sandbox credentials work.
+
+EgoSMS accepts a SendSms JSON request with API username/password in the request body. Uganda phone numbers are sent without the leading + (for example 2567XXXXXXXX). The response MsgFollowUpUniqueCode is stored for support and reconciliation; it is not proof of delivery or identity.

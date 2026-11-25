@@ -67,6 +67,9 @@ GOOGLE_WEB_CLIENT_ID = "82776565585-obr8k53b8n6djsggissv8qne81cm3u5u.apps.google
 FIREBASE_PROJECT_ID = "otya-player"
 APP_NAME = "OID"
 ADMIN_EMAILS = "otyahq@gmail.com"
+EGOSMS_ENABLED = "false"
+EGOSMS_ENV = "sandbox"
+EGOSMS_SENDER_ID = ""
 RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
 
 

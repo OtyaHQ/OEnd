@@ -5,6 +5,7 @@ import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
 import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
+import { handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import {
@@ -24,7 +25,7 @@ interface GoogleTokenPayload {
   picture?: string
 }
 
-type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & {
+type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & {
   GOOGLE_CLIENT_ID?: string
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
@@ -645,6 +646,9 @@ export default {
 
     const secureAccountResponse = await handleSecureAccountRoute(request, env)
     if (secureAccountResponse) return audited(request, secureAccountResponse, env)
+
+    const securePhoneResponse = await handleSecurePhoneRoute(request, env)
+    if (securePhoneResponse) return audited(request, securePhoneResponse, env)
 
     if (
       request.method === 'POST'
