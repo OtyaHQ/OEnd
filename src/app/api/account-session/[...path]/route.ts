@@ -65,7 +65,7 @@ function clearSessionCookies(response: NextResponse) {
 }
 
 function sessionJson(data: unknown, init?: ResponseInit) {
-  const response = sessionJson(data, init)
+  const response = NextResponse.json(data, init)
   clearLegacySessionCookies(response)
   return response
 }
