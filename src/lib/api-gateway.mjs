@@ -1,11 +1,20 @@
+const OMY_SERVICE = Object.freeze({ binding: 'OMY_API', origin: 'https://omy.internal' })
 const ROUTES = Object.freeze([
   { prefix: '/v1/auth', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/auth' },
   { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
-  { prefix: '/v1/omy', binding: 'OMY_API', origin: 'https://omy.internal', upstreamPrefix: '/omy-play' },
-  // Compatibility aliases for installed clients. Keep until telemetry proves
-  // that supported app versions have migrated to /v1/omy.
-  { prefix: '/v1/omy-play', binding: 'OMY_API', origin: 'https://omy.internal', upstreamPrefix: '/omy-play', legacy: true },
-  { prefix: '/omy-play', binding: 'OMY_API', origin: 'https://omy.internal', upstreamPrefix: '/omy-play', legacy: true },
+
+  // Omy health is a non-versioned readiness endpoint in the product Worker.
+  { prefix: '/v1/omy/health', ...OMY_SERVICE, upstreamPrefix: '/health', exact: true },
+  { prefix: '/v1/omy-play/health', ...OMY_SERVICE, upstreamPrefix: '/health', exact: true, legacy: true },
+
+  // New clients use /v1/omy/*; the Omy Worker owns the /v1/* contract.
+  { prefix: '/v1/omy', ...OMY_SERVICE, upstreamPrefix: '/v1' },
+
+  // Compatibility aliases for previously published route groups.
+  { prefix: '/v1/omy-play', ...OMY_SERVICE, upstreamPrefix: '/v1', legacy: true },
+
+  // Installed Omy clients still use /omy-play/*; Omy normalizes this prefix.
+  { prefix: '/omy-play', ...OMY_SERVICE, upstreamPrefix: '/omy-play', legacy: true },
 ])
 const ALLOWED_ORIGINS = new Set(['https://otya.site', 'https://space.otya.site', 'https://omy.otya.site'])
 const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'])
@@ -18,7 +27,9 @@ function vary(headers, value) {
 }
 export function resolveVersionedApiRoute(pathname) {
   if (typeof pathname !== 'string') return null
-  return ROUTES.find(route => pathname === route.prefix || pathname.startsWith(route.prefix + '/')) ?? null
+  return ROUTES.find(route => route.exact
+    ? pathname === route.prefix
+    : pathname === route.prefix || pathname.startsWith(route.prefix + '/')) ?? null
 }
 function corsHeaders(origin) {
   const headers = new Headers({
@@ -52,9 +63,10 @@ function applyGatewayHeaders(response, origin = '') {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 /**
- * External clients use one host and a versioned route contract. The legacy
- * /omy-play path is temporarily accepted by this same gateway for installed
- * mobile clients. Product Workers are called only via internal service bindings.
+ * External clients use one host and a versioned route contract. The Omy
+ * gateway maps canonical /v1/omy resources to the Omy Worker's /v1 API and
+ * maps its health probe to /health. Legacy /omy-play routes remain available
+ * during installed-client migration. Product Workers are private bindings.
  */
 export async function dispatchVersionedApiRequest(request, env) {
   const incoming = new URL(request.url)
