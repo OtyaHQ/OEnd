@@ -28,6 +28,6 @@ test('security.txt expiry cannot silently approach production staleness', () => 
 
 test('internal disclosure guidance matches the published security contact', () => {
   const policy = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8')
-  assert.match(policy, /support@otya\\.site/)
-  assert.doesNotMatch(policy, /security@otya\\.site/)
+  assert.ok(policy.includes('support@otya.site'))
+  assert.equal(policy.includes('security@otya.site'), false)
 })
