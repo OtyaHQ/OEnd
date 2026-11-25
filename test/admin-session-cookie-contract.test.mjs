@@ -9,7 +9,7 @@ const signIn = read('src/app/sign-in/page.tsx')
 const adminLayout = read('src/app/admin/layout.tsx')
 
 test('admin privilege remains an MFA-gated server session', () => {
-  assert.match(adminAuth, /COOKIE_NAME = 'otya_admin_session'/)
+  assert.match(adminAuth, /COOKIE_NAME = '__Host-otya_admin_session'/)
   assert.match(adminAuth, /mfa: true/)
   assert.match(adminSession, /\/auth\/admin\/start/)
   assert.match(adminSession, /\/auth\/admin\/verify-otp/)
