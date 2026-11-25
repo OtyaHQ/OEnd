@@ -13,7 +13,7 @@ test('Otya Space exposes the same authenticated OID marketing preference', () =>
   assert.match(page, /checked=\{marketingConsent\}/)
   assert.match(page, /disabled=\{!consentLoaded \|\| busy\}/)
   assert.match(page, /Otya Communications/)
-  assert.match(page, /security, verification, password resets and essential service messages remain separate/i)
+  assert.match(page, /Account verification, password resets, security alerts and essential service messages remain separate/i)
   assert.match(consent, /marketing_consent INTEGER NOT NULL DEFAULT 0/)
   assert.match(consent, /body\.marketing_consent \? 'accepted' : 'withdrawn'/)
 })
@@ -23,7 +23,7 @@ test('live re-engagement remains fail-closed until unsubscribe and suppression e
 
   assert.match(route, /marketingEnabled: false/)
   assert.match(route, /unsubscribe state are not persisted/)
-  assert.match(route, /status: 409/)
+  assert.match(route, /Live re-engagement sending is disabled[\\s\\S]*409/)
   assert.doesNotMatch(route, /sendResendEmail|api\.resend\.com\/emails/)
 })
 
