@@ -372,6 +372,12 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
   }
 
   url.pathname = targetPath
-  return handleSecurePhoneRequest(new Request(url, request), env)
+  const forwarded = new Request(url.toString(), {
+    method: 'POST',
+    headers: request.headers,
+    body: await request.arrayBuffer(),
+    signal: request.signal,
+  })
+  return handleSecurePhoneRequest(forwarded, env)
 }
 
