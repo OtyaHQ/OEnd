@@ -125,7 +125,7 @@ export default function SettingsPage() {
     </form>
 
     <section className="mt-5 rounded-[24px] border p-5 sm:p-6" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
-      <div className="mb-4"><h2 className="text-lg font-black">Otya Communications</h2><p className="mt-1 text-sm otya-muted">Choose whether to receive optional product news, announcements and promotions from Otya.</p></div>
+      <div className="mb-4"><h2 className="text-lg font-black">Otya Communications</h2><p className="mt-1 text-sm otya-muted">Choose whether to receive optional product news, announcements and promotions from Otya Communications.</p></div>
       <label className="flex items-start gap-3">
         <input
           type="checkbox"
@@ -139,7 +139,7 @@ export default function SettingsPage() {
           <span className="text-sm leading-6 otya-muted">Optional and off unless you enable it. Account verification, password resets, security alerts and essential service messages remain separate.</span>
         </span>
       </label>
-      {!consentLoaded && <p className="mt-3 text-xs otya-muted">Loading your saved communication preference…</p>}
+      {!consentLoaded && <p className="mt-3 text-xs otya-muted">{error ? 'Your communication preference is unavailable. Reload this page to try again.' : 'Loading your saved communication preference…'}</p>}
     </section>
   </main>
 }
