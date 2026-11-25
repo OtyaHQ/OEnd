@@ -1,6 +1,8 @@
 name: OBackup | scheduled D1 SQL archive
 
 on:
+  # Intentionally manual until a dedicated, least-privilege D1 export token is provisioned.
+  # Daily production recovery bookmarks are already captured by the private OBackup Workflow.
   push:
     branches: [main]
     paths:
@@ -8,8 +10,6 @@ on:
       - 'scripts/export-core-auth-d1.mjs'
       - 'scripts/export-core-auth-d1.test.mjs'
       - 'docs/D1_BACKUP_AUTOMATION.md'
-  schedule:
-    - cron: '15 4 * * *'
   workflow_dispatch:
 
 permissions:
