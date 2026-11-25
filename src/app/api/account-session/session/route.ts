@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
+import { isAllowedSameOriginBrowserRequest } from '@/lib/browser-origin-policy.mjs'
 
 export const dynamic = 'force-dynamic'
 
-const ACCESS_COOKIE = '__Secure-otya_access'
-const REFRESH_COOKIE = '__Secure-otya_refresh'
-const COOKIE_DOMAIN = '.otya.site'
+const ACCESS_COOKIE = '__Host-otya_access'
+const REFRESH_COOKIE = '__Host-otya_refresh'
+const LEGACY_ACCESS_COOKIE = '__Secure-otya_access'
+const LEGACY_REFRESH_COOKIE = '__Secure-otya_refresh'
+const LEGACY_COOKIE_DOMAIN = '.otya.site'
 const ACCESS_MAX_AGE = 15 * 60
 const REFRESH_MAX_AGE = 30 * 24 * 60 * 60
 
@@ -17,20 +20,35 @@ function cookieOptions(maxAge: number) {
     httpOnly: true,
     secure: true,
     sameSite: 'lax' as const,
-    domain: COOKIE_DOMAIN,
     path: '/',
     maxAge,
   }
 }
 
+function clearLegacySessionCookies(response: NextResponse) {
+  const legacyOptions = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax' as const,
+    domain: LEGACY_COOKIE_DOMAIN,
+    path: '/',
+    maxAge: 0,
+    expires: new Date(0),
+  }
+  response.cookies.set(LEGACY_ACCESS_COOKIE, '', legacyOptions)
+  response.cookies.set(LEGACY_REFRESH_COOKIE, '', legacyOptions)
+}
+
 function clearSessionCookies(response: NextResponse) {
   response.cookies.set(ACCESS_COOKIE, '', { ...cookieOptions(0), expires: new Date(0) })
   response.cookies.set(REFRESH_COOKIE, '', { ...cookieOptions(0), expires: new Date(0) })
+  clearLegacySessionCookies(response)
 }
 
 function setSessionCookies(response: NextResponse, accessToken: string, refreshToken?: string) {
   response.cookies.set(ACCESS_COOKIE, accessToken, cookieOptions(ACCESS_MAX_AGE))
   if (refreshToken) response.cookies.set(REFRESH_COOKIE, refreshToken, cookieOptions(REFRESH_MAX_AGE))
+  clearLegacySessionCookies(response)
 }
 
 async function getAuthBinding() {
@@ -101,6 +119,18 @@ async function verifiedIdentityFallback(auth: AuthBinding, accessToken: string):
 }
 
 export async function GET(request: NextRequest) {
+  if (!isAllowedSameOriginBrowserRequest({
+    method: request.method,
+    origin: request.headers.get('origin'),
+    requestOrigin: new URL(request.url).origin,
+    secFetchSite: request.headers.get('sec-fetch-site'),
+  })) {
+    return NextResponse.json(
+      { ok: false, error: 'This account-session request must come from the same origin.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } },
+    )
+  }
+
   const auth = await getAuthBinding()
   if (!auth) {
     return NextResponse.json(
