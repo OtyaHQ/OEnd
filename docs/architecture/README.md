@@ -64,11 +64,7 @@ Mobile uses one API hostname and a typed client generated from the shared OpenAP
 
 ## 4. Runtime model
 
-The current production baseline is six Workers: O, OBackup, OEnd, OID, Omy and Opoint. The website extraction temporarily adds one OWeb Worker during migration, so seven may exist during coexistence. No per-page or per-endpoint Workers are required.
-
-The steady-state consolidation candidate is **six Workers**, if Omy can be moved into OEnd as a separately maintained product module without losing release safety or performance. Keep Omy's D1/R2 data ownership, migrations, authorization rules and product tests isolated even if its runtime module shares the OEnd Worker. This consolidation is conditional on route parity, app compatibility, traffic/latency comparison, load tests and a tested rollback. If Omy needs its own release cadence, fault isolation or scaling, retain seven.
-
-Do not force the system down to three or four Workers by combining identity, company financial operations, owner-only control and backup credentials. Those are distinct security and recovery boundaries; the safer simplification is one public API, one web entry, shared contracts and fewer duplicated deployment/API layers.
+The existing six product/service Workers remain the current runtime baseline: O, OBackup, OEnd, OID, Omy and Opoint. The target adds one OWeb website Worker after source/repository separation and staging acceptance. No per-page or per-endpoint Workers are required.
 
 | Runtime | Owns | Does not own |
 |---|---|---|
@@ -116,8 +112,8 @@ As last checked on 2026-11-25:
 - Six Workers are deployed; no OWeb Worker is deployed yet.
 - All currently configured website and API custom hostnames still terminate at OEnd. The website hostname transfer is not complete.
 - The GitHub repository named `OWeb` is still the public OHub documentation repository. Its main branch has no website build configuration or application source. The repository rename/create operations require GitHub organization administration not available through the connected GitHub actions.
-- The Cloudflare zone still has a direct route for `api.otya.site/omy-play*` to OMY. Omy mobile currently uses `https://api.otya.site/omy-play` as its base URL. OEnd compatibility code and tests are under review; do not move the live route until the new OEnd code is deployed and end-to-end verified.
-- The current OEnd gateway has separate versioned groups for OID, Opoint and the Omy compatibility path. The pending OEnd change introduces the shorter `/v1/omy/*` group. A complete OpenAPI specification and generated client set were not found in the repositories at this review; the current gateway source is the routing implementation, not a full documented API contract.
+- The Cloudflare zone still has a direct route for `api.otya.site/omy-play*` to OMY. Omy mobile currently uses `https://api.otya.site/omy-play` as its base URL. The OEnd compatibility handler and canonical `/v1/omy/*` mapping are now merged to OEnd `main` and passed its CI/security checks, but are not yet deployed. Do not move the live route until the OEnd runtime is deployed and old/new paths pass end-to-end smoke tests.
+- The OEnd gateway source now has versioned groups for OID, Opoint and canonical Omy, with aliases for installed Omy clients. A complete OpenAPI specification and generated client set were not found in the repositories at this review; the current gateway source is the routing implementation, not a full documented API contract.
 - OEnd also serves legacy unversioned `/api/*` routes while it still hosts the website. These include blog publishing and Omy-related bookmark/equalizer endpoints. They must be inventoried and migrated behind the correct OWeb BFF or owning product API before the OEnd website routes are removed.
 - OEnd still contains website rendering/application code. The backend-only extraction is not complete.
 - The Opoint dashboard source exists, but production dashboard/domain acceptance is not complete.
