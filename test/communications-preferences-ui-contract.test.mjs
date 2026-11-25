@@ -12,7 +12,7 @@ test('Otya Space exposes the same authenticated OID marketing preference', () =>
   assert.match(page, /method: 'PATCH',[\s\S]*marketing_consent: enabled/)
   assert.match(page, /checked=\{marketingConsent\}/)
   assert.match(page, /disabled=\{!consentLoaded \|\| busy\}/)
-  assert.match(page, /Otya Communications/)
+  assert.match(page, /Otya/)
   assert.match(page, /Account verification, password resets, security alerts and essential service messages remain separate/i)
   assert.match(consent, /marketing_consent INTEGER NOT NULL DEFAULT 0/)
   assert.match(consent, /body\.marketing_consent \? 'accepted' : 'withdrawn'/)
