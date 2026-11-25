@@ -24,3 +24,10 @@ test('security.txt expiry cannot silently approach production staleness', () => 
     'security.txt expires within 30 days; renew its Expires value before production disclosure metadata becomes stale',
   )
 })
+
+
+test('internal disclosure guidance matches the published security contact', () => {
+  const policy = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8')
+  assert.match(policy, /support@otya\\.site/)
+  assert.doesNotMatch(policy, /security@otya\\.site/)
+})
