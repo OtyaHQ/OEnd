@@ -788,13 +788,22 @@ jobs:
           check "https://otya.site/api/auth/telegram/status" "^410$"
           check "https://api.otya.site/v1/opoint/products" "^401$"
           check "https://api.otya.site/v1/omy-play/health" "^200$"
-          check "https://api.otya.site/v1/omy-play/latest" "^200$"
+          check "https://api.otya.site/v1/omy/releases/latest" "^200$"
+          check "https://api.otya.site/v1/omy-play/releases/latest" "^200$"
           check "https://api.otya.site/omy-play/health" "^200$"
           check "https://api.otya.site/api/omy-play/health" "^200$"
           check "https://api.otya.site/omy-play/latest" "^200$"
           check "https://otya.site/api/omy-play/latest" "^(200|401)$"
           check "https://api.otya.site/api/opoint/v1/products" "^401$"
           check "https://otya.site/api/security/turnstile/config" "^200$"
+          # Invalid-token probe confirms the public EgoSMS callback reaches OID without sending a message.
+          egosms_webhook_status="$(curl --silent --show-error --request POST --header 'content-type: application/json' --data '{}' --output /tmp/otya-egosms-webhook-probe.json --write-out '%{http_code}' --connect-timeout 10 --max-time 20 --max-redirs 0 'https://api.otya.site/v1/webhooks/egosms?token=invalid' || true)"
+          test "$egosms_webhook_status" = "401" || {
+            echo "::error::EgoSMS webhook route returned ${egosms_webhook_status:-network-error}; expected 401 for an invalid callback token."
+            head -c 1000 /tmp/otya-egosms-webhook-probe.json 2>/dev/null || true
+            exit 1
+          }
+
           # Probe the actual POST callback handler without a synthetic event.
           # Missing Svix headers must be rejected immediately; do not follow redirects.
           webhook_status="$(curl --silent --show-error --request POST --output /tmp/otya-webhook-probe.json --write-out '%{http_code}' --connect-timeout 10 --max-time 20 --max-redirs 0 https://otya.site/webhooks/ || true)"

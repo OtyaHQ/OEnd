@@ -77,6 +77,19 @@ test('canonical Omy APK download paths map to the product worker root handler', 
   }
 })
 
+test('canonical and compatibility Omy release metadata paths map to the current backend handler', async () => {
+  for (const path of ['/v1/omy/releases/latest', '/v1/omy-play/releases/latest']) {
+    let forwarded
+    const response = await dispatchVersionedApiRequest(
+      new Request('https://api.otya.site' + path),
+      { OMY_API: { async fetch(request) { forwarded = request; return new Response(JSON.stringify({ data: { available: false } }), { status: 200 }) } } },
+    )
+    assert.equal(response.status, 200)
+    assert.equal(new URL(forwarded.url).pathname, '/v1/releases/latest')
+    assert.deepEqual(await response.json(), { data: { available: false } })
+  }
+})
+
 test('legacy versioned Omy APK aliases preserve download compatibility', async () => {
   let forwarded
   const response = await dispatchVersionedApiRequest(
