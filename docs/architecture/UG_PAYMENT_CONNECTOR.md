@@ -38,7 +38,7 @@ OEnd Worker
 - Keep EC2 Security Group ingress empty and UFW inbound denied. Administration uses AWS Systems Manager Session Manager.
 - Run PostgreSQL and Redis privately, preferably as managed AWS services with backups, TLS and private security groups.
 - cloudflared connects outbound to Cloudflare. Nginx and Fastify listen only on loopback.
-- Use Workers VPC for private OEnd-to-EC2 connectivity where the account supports it. A narrowly scoped Access service-auth policy is the alternative.
+- Use Cloudflare Workers VPC for private OEnd-to-EC2 connectivity. Workers VPC is currently beta; direct tunnel binding requires the Connectivity Directory Admin role, QUIC transport and outbound UDP 7844. Use cloudflared 2025.7.0 or later and verify current egress requirements. A narrowly scoped Access service-auth policy is the fallback.
 - Provider callbacks remain on the single public API host. OEnd forwards the exact raw body and provider authentication headers to the private connector route. Do not create a separate public payments API hostname.
 - One EC2 host and one EIP are a single failure domain. Keep a replacement-instance and EIP-reassociation runbook. PM2 is process supervision, not high availability.
 

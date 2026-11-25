@@ -190,7 +190,7 @@ Verify the generated systemd unit runs PM2 as the otya service account. Do not r
 
 Create a Cloudflare Tunnel in the Otya account and route connector-internal.otya.site to http://127.0.0.1:8081 using cloudflared/config.yml.example. Store its credential file root-owned with mode 0600 under /etc/cloudflared and enable cloudflared as a systemd service.
 
-Use Workers VPC for private Worker-to-connector access where supported by the Otya account. Otherwise use a narrowly scoped Cloudflare Access service-auth policy restricted to the OEnd workload. Do not expose internal /api routes to browsers or the public internet.
+Use Cloudflare Workers VPC for private Worker-to-connector access. Workers VPC is currently beta; direct tunnel binding requires the Connectivity Directory Admin role. The tunnel should use QUIC and the EC2 outbound Security Group must allow UDP 7844. Use cloudflared 2025.7.0 or later and verify the currently required egress ports before launch. Cloudflare recommends remotely managed tunnel configuration; the checked-in config.yml.example is a locally managed example only. If the Otya account does not enable Workers VPC, use a narrowly scoped Cloudflare Access service-auth policy restricted to the OEnd workload. Do not expose internal /api routes to browsers or the public internet.
 
 Provider callbacks should arrive at the existing public API hostname and be forwarded by OEnd through the private connector path. Protect the public callback path with provider-native authentication, strict body limits, rate limits, replay protection and Cloudflare WAF rules.
 

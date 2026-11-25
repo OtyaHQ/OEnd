@@ -276,7 +276,7 @@ app.post("/webhooks/mtn", async (request, reply) => receiveWebhook("mtn", reques
 app.post("/webhooks/airtel", async (request, reply) => receiveWebhook("airtel", request, reply));
 app.post("/webhooks/interswitch", async (request, reply) => receiveWebhook("interswitch", request, reply));
 
-app.setErrorHandler((error, request, reply) => {
+app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
   request.log.error({ errorCode: "request_failed", statusCode: error.statusCode ?? 500 });
   reply.code(error.statusCode && error.statusCode < 500 ? error.statusCode : 500).send({ error: "request_failed" });
 });
