@@ -49,6 +49,10 @@ Content changes should be publishable without a website code deployment. Use a d
 
 The public site should support English and Luganda content with complete loading, empty, not-found, offline/unavailable and error states. Feature flags must be server-controlled and environment-scoped. Do not make a remote config value capable of enabling privileged operations or financial execution.
 
+## Architecture source of truth
+
+Use [the architecture index](docs/architecture/README.md) as the central navigation point. It assigns ownership to the product-boundary standard, OWeb extraction plan, Cloudflare platform map and OID identity policy. Do not maintain competing architecture copies in product READMEs.
+
 ## Production and compatibility
 
 GitHub is the source of truth for code and review. Cloudflare is the runtime and data platform. Resend is the transactional email provider. Provider-specific financial integrations remain disabled until their contracts, credential custody, callback verification, reconciliation and operational requirements are approved.
