@@ -64,12 +64,16 @@ Mobile uses one API hostname and a typed client generated from the shared OpenAP
 
 ## 4. Runtime model
 
-The existing six product/service Workers remain the current runtime baseline: O, OBackup, OEnd, OID, Omy and Opoint. The target adds one OWeb website Worker after source/repository separation and staging acceptance. No per-page or per-endpoint Workers are required.
+The current production baseline is six Workers: O, OBackup, OEnd, OID, Omy and Opoint. The website extraction temporarily adds one OWeb Worker during migration, so seven may exist during coexistence. No per-page or per-endpoint Workers are required.
+
+The steady-state consolidation candidate is **six Workers**, if Omy can be moved into OEnd as a separately maintained product module without losing release safety or performance. Keep Omy's D1/R2 data ownership, migrations, authorization rules and product tests isolated even if its runtime module shares the OEnd Worker. This consolidation is conditional on route parity, app compatibility, traffic/latency comparison, load tests and a tested rollback. If Omy needs its own release cadence, fault isolation or scaling, retain seven.
+
+Do not force the system down to three or four Workers by combining identity, company financial operations, owner-only control and backup credentials. Those are distinct security and recovery boundaries; the safer simplification is one public API, one web entry, shared contracts and fewer duplicated deployment/API layers.
 
 | Runtime | Owns | Does not own |
 |---|---|---|
 | OWeb | Public website, public content rendering, page routes/assets, SEO and browser-facing BFF | Identity authority, product ledgers, product databases, private owner tools or provider secrets |
-| OEnd | Single public API gateway, shared integration contracts, routing, notifications, webhooks and platform telemetry | Product-specific financial records, OID credentials, Omy local media, Opoint authorization rules or owner memory |
+| OEnd | Single public API gateway, shared integration contracts, routing, notifications, webhooks and platform telemetry; may host Omy's product module after the consolidation gates pass | Product-specific financial records, OID credentials, Omy local media, Opoint authorization rules or owner memory |
 | OID | Person identity, authentication, sessions and account security | Product/company permissions |
 | Omy | Optional connected media APIs, release/device/feedback and Omy product records | User's local media library/Vault or Opoint business data |
 | Opoint | Company/branch membership, workforce, retail, inventory and agency operations | Global identity secrets or Omy data |
