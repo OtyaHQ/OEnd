@@ -1,5 +1,14 @@
 -- Short-lived SMS phone-verification challenges for OID.
 -- Store only an HMAC digest, never the plaintext A1234 code.
+CREATE TABLE IF NOT EXISTS auth_otp_rate_limits (
+  bucket_key TEXT PRIMARY KEY,
+  window_started_at INTEGER NOT NULL,
+  request_count INTEGER NOT NULL CHECK (request_count > 0),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_auth_otp_rate_limits_window
+  ON auth_otp_rate_limits(window_started_at);
+
 CREATE TABLE IF NOT EXISTS phone_verification_challenges (
   user_id TEXT PRIMARY KEY,
   challenge_id TEXT NOT NULL UNIQUE,
@@ -19,3 +28,5 @@ CREATE TABLE IF NOT EXISTS phone_verification_challenges (
 );
 CREATE INDEX IF NOT EXISTS idx_phone_verification_expiry
   ON phone_verification_challenges(status, expires_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone
+  ON users(phone_number) WHERE phone_number IS NOT NULL;
