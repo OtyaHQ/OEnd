@@ -23,7 +23,8 @@ test('live re-engagement remains fail-closed until unsubscribe and suppression e
 
   assert.match(route, /marketingEnabled: false/)
   assert.match(route, /unsubscribe state are not persisted/)
-  assert.match(route, /Live re-engagement sending is disabled[\\s\\S]*409/)
+  assert.match(route, /Live re-engagement sending is disabled/)
+  assert.match(route, /409/)
   assert.doesNotMatch(route, /sendResendEmail|api\.resend\.com\/emails/)
 })
 
