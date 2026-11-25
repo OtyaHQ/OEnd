@@ -7,11 +7,12 @@ export default defineConfig([
   ...nextVitals,
   ...nextTypeScript,
   {
+    plugins: { "react-hooks": reactHooks },
     rules: {
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-empty-object-type": "warn",
-      // Re-enable react-hooks/set-state-in-effect after the official react-hooks
-      // plugin is explicitly installed and pinned in the root dependency lockfile.
+      // Keep the existing hydration patterns visible without blocking the release.
+      "react-hooks/set-state-in-effect": "warn",
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }
