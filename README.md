@@ -1,66 +1,67 @@
 # Otya End
 
-**OEnd** is the shared application edge, API gateway and integration layer for **Otya OS** and its connected products.
+**OEnd** is the shared backend platform and integration layer for **Otya OS** and its connected products. It is not the public website and should not own marketing pages, product landing pages or the general website UI.
 
-It serves the Otya web properties and is the single public API entry point. Product services, identity, data stores and provider credentials remain behind this edge; the browser does not address those internal services directly.
+**OWeb owns the public website and web application experience.** OWeb renders pages and user interfaces. Its server-side application layer talks to OEnd through a private service binding. A browser talks to OWeb through same-origin routes; it does not call private product Workers, databases or providers.
+
+OEnd owns the public API gateway at `api.otya.site`, identity/product integrations, shared server-side capabilities, webhooks, notifications and internal service contracts.
 
 ## Product boundaries
 
 - **Otya OS** — the unified platform and shared experience.
-- **Otya End** — shared application edge, web delivery, backend-for-frontend (BFF), API gateway and integrations.
-- **Opoint** — the public-facing physical shop brand in Mbirizi, Uganda and the retail/business application; customer-facing shop pages and signage use Opoint.
-- **Opoint** — owns its shop operations, retail, inventory and mobile-money agency workflows. Its financial ledgers remain isolated in its own data store.
-- **Omy Play** — local-first music and video. Core playback must remain available without the backend. It uses the same OID person account as other Otya products; media display and creator names are product profiles, not duplicate logins.
-- **OHub** — public developer and partner documentation. Private infrastructure and credentials do not belong there.
-- **O** — the private owner-facing AI coordinator and intelligence workspace. Privileged execution stays server-side and approval-gated.
+- **OWeb** — public Otya website and web application frontend, including page rendering, navigation, product experiences and browser-facing backend-for-frontend routes.
+- **Otya End** — backend-only API gateway, shared business/application services, integrations, notifications and service orchestration.
+- **OID** — shared person identity, account security and sessions.
+- **Opoint** — private retail, workforce, inventory and agency operations for Otya.
+- **Omy Play** — local-first music and video. Core playback remains useful without the backend; account and connected capabilities use the shared Otya identity.
+- **O** — private owner-facing AI coordinator and intelligence workspace. Privileged execution stays server-side and approval-gated.
+- **OBackup** — isolated backup and recovery operations.
+- **OHub** — public developer and partner documentation. OHub is not the Otya website frontend.
 
-Legacy repository slugs, API paths and database identifiers may remain where required for compatibility. Do not rename or delete a deployed resource solely to make its name match the product label.
+Legacy repository slugs, API paths and resource identifiers may remain where required for compatibility. Do not rename or delete a deployed resource solely to make its name match the product label.
 
-## Shared responsibilities
+## Client access contract
 
-- OID identity, session and account-security services. See [Identity, product profiles and official social channels](docs/architecture/IDENTITY_PRODUCTS_AND_SOCIAL_CHANNELS.md) for the single-account and product-persona contract.
-- Server-side authorization and product-scoped service contracts.
-- Transactional email through the existing Resend integration.
-- Omy Play release delivery and supporting APIs.
-- O owner intelligence, support, incidents and approved actions.
-- Secure recovery, audit trails, monitoring and operational readiness.
-- Private service-to-service integration between ecosystem products.
+- Web browsers call only same-origin OWeb routes such as `/api/*`. OWeb's server-side BFF calls OEnd privately through a Cloudflare Service Binding.
+- Native clients call one public API hostname: `https://api.otya.site/v1/*`.
+- OEnd routes requests to private OID and product services through explicit service bindings.
+- Product Workers, databases, object storage, email services and payment providers are never called directly from browser code.
+- The public API uses one versioned contract and product route groups, rather than separate API hosts for every product.
+- Existing paths remain as compatibility aliases until installed clients and request telemetry demonstrate that removal is safe.
 
 ## Engineering and safety principles
 
-- One shared identity, with product-specific authorization and data ownership.
-- One public API entry point; browser applications use same-origin server routes rather than calling internal product services.
-- Native applications use the public gateway only. They never call databases, internal Workers or providers directly.
+- One person identity, with product-specific authorization and data ownership.
 - No browser-supplied roles, provider secrets, or trusted identity claims.
 - No cross-product direct writes to another product's database.
-- Financial operations must be idempotent, atomic, auditable and reconciled.
+- Financial operations must be idempotent, atomic where possible, auditable and reconciled.
 - Unknown provider outcomes remain UNKNOWN until independently confirmed.
 - Email and internal service routes require server-side secrets and bounded permissions.
 - AI can prepare and recommend actions; privileged execution requires explicit authorization.
-- Production migrations, deployments, DNS changes, secret rotation and payment-provider activation require explicit authorization and a reviewed recovery plan.
+- Production migrations, deployments, DNS changes, secret rotation and payment-provider activation require reviewed change control, recovery and post-change verification.
 - Preserve user data, local-first guarantees and existing compatibility contracts.
 
-## Runtime and API boundaries
+## Dynamic website and application content
 
-OEnd is the public application edge and API gateway. Product-specific services remain behind private service-to-service bindings. Public clients should not need to know how many internal services exist or where their data is stored.
+OWeb should render public pages from validated content and configuration supplied by OEnd, not hard-code business content into deployments. The content model should cover navigation, page sections, product cards, public announcements, FAQs, download/release metadata, SEO fields, footer links, supported locales and feature availability.
 
-The current public API hostname is `api.otya.site`. Authentication and product capabilities are grouped under one versioned API contract rather than separate product-specific API hosts. The recommended access model, compatibility rules and migration gates are documented in [Single public entry point and controlled runtime consolidation](docs/architecture/SINGLE_PUBLIC_ENTRY_POINT_AND_RUNTIME_CONSOLIDATION.md).
+Content changes should be publishable without a website code deployment. Use a draft/review/publish workflow, version history, scheduled publishing where needed, an audit record and cache invalidation. Keep media files in private or appropriately public R2 paths with validated delivery URLs; keep editable structured metadata in the existing owning data service. Do not create another database merely for the website.
 
-Internal runtime inventories, private resource identifiers, security-boundary diagrams and recovery procedures belong in private operations documentation, not this public README.
+The public site should support English and Luganda content with complete loading, empty, not-found, offline/unavailable and error states. Feature flags must be server-controlled and environment-scoped. Do not make a remote config value capable of enabling privileged operations or financial execution.
 
 ## Production and compatibility
 
-GitHub is the source of truth for code and review. Cloudflare is the runtime and data platform. Resend is the shared transactional email provider. Provider-specific financial integrations remain disabled until their exact Uganda contracts, credential custody, callback verification, reconciliation and compliance requirements are approved.
+GitHub is the source of truth for code and review. Cloudflare is the runtime and data platform. Resend is the transactional email provider. Provider-specific financial integrations remain disabled until their contracts, credential custody, callback verification, reconciliation and operational requirements are approved.
 
-Merging source code is not a production deployment. The production deployment workflow remains explicitly approval-gated. Never apply a D1 migration to a remote database just because it exists in the repository.
+Merging source code is not a production deployment. Production deployments and data migrations remain approval-gated. Never apply a remote database migration just because it exists in a repository.
 
 ## Public information
 
 - Otya: https://otya.site
-- Developer documentation: https://github.com/OtyaHQ/OHub
-- OHub: https://github.com/OtyaHQ/OHub
+- Developer documentation: https://github.com/OtyaHQ/OWeb (OHub content)
+- Organization profile: https://github.com/OtyaHQ/.github
 
-Keep customer-facing product documentation on the official public surfaces. Do not publish secrets, private endpoints, internal infrastructure inventories, customer records, recovery material, signing keys or administrative procedures here.
+Keep public documentation separate from internal operations. Do not publish secrets, private endpoints, internal infrastructure inventories, customer records, recovery material, signing keys or administrative procedures.
 
 ## Security and licensing
 
@@ -68,4 +69,4 @@ Report vulnerabilities privately through [SECURITY.md](SECURITY.md). This reposi
 
 ---
 
-**OEnd · Otya OS**
+**OEnd · Otya OS backend**
