@@ -6,8 +6,11 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const workflow = read(".github/workflows/backup-core-auth-d1.yml");
 const exporter = read("scripts/export-core-auth-d1.mjs");
 
-test("the daily D1 workflow covers every production data owner", () => {
-  assert.ok(workflow.includes("cron: '15 4 * * *'"));
+test("the manually dispatched D1 SQL export covers every production data owner", () => {
+  assert.ok(workflow.includes("workflow_dispatch:"));
+  assert.equal(/^\s*schedule:/m.test(workflow), false, "SQL export stays manual until its dedicated token exists");
+  assert.ok(workflow.includes("if: github.event_name == 'workflow_dispatch'"));
+  assert.ok(!workflow.includes("github.event_name == 'schedule'"));
   for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "omy-prod-db"]) {
     assert.ok(exporter.includes(name) || workflow.includes(name), "backup target missing: " + name);
   }

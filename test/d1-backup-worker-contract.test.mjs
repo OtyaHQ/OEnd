@@ -106,9 +106,11 @@ test("the backup Worker is private and supports native Time Travel without D1 Wr
   assert.equal(activeConfigLines.some(line => line.trim().startsWith("schedules")), false);
 });
 
-test("the GitHub scheduled backup remains a rollback until backend acceptance passes", () => {
-  assert.ok(legacyWorkflow.includes("cron: '15 4 * * *'"));
+test("the portable SQL archive stays manual until its dedicated token and restore acceptance exist", () => {
+  assert.ok(legacyWorkflow.includes("workflow_dispatch:"));
+  assert.equal(/^\s*schedule:/m.test(legacyWorkflow), false);
   assert.ok(legacyWorkflow.includes("OTYA_D1_BACKUP_API_TOKEN"));
+  assert.ok(legacyWorkflow.includes("secrets.OTYA_D1_BACKUP_API_TOKEN"));
 });
 
 
