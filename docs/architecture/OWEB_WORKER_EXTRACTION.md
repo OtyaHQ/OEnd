@@ -118,7 +118,7 @@ This is one API host and one versioned contract, not one API deployment per Work
 
 The canonical route for new Omy clients is `/v1/omy/*`. Preserve `/v1/omy-play/*` and `/omy-play/*` as temporary compatibility aliases. Both aliases must route through OEnd to the private OMY service. Do not route new browser or mobile clients directly to OMY.
 
-A Cloudflare zone route currently directs `api.otya.site/omy-play*` to the OMY Worker. The OEnd compatibility handler and contract tests are being prepared in the OEnd review change. The Cloudflare route must remain unchanged until that OEnd version is deployed and staging/production smoke tests confirm that old app paths, response bodies, download headers, update checks and device/feedback calls still work through OEnd. Only then move the zone route to OEnd. Retire legacy paths only after telemetry shows supported installed app versions no longer depend on them.
+A Cloudflare zone route currently directs `api.otya.site/omy-play*` to the OMY Worker. The OEnd compatibility handler and contract tests are merged to OEnd `main` in [PR #397](https://github.com/OtyaHQ/OEnd/pull/397). The Cloudflare direct route remains unchanged until that OEnd version is deployed and staging/production smoke tests confirm that old app paths, response bodies, download headers, update checks and device/feedback calls still work through OEnd. Only then move the zone route to OEnd. Retire legacy paths only after telemetry shows supported installed app versions no longer depend on them.
 
 ## Dynamic OWeb content
 
