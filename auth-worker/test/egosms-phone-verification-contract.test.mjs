@@ -101,7 +101,7 @@ test('EgoSMS transport uses the documented live JSON endpoint and Uganda number 
 test('EgoSMS account default sender ID is supported and the local balance method is available', () => {
   assert.match(provider, /senderId \? \{ senderid: senderId \} : \{\}/)
   assert.match(provider, /getEgoSmsLocalBalance/)
-  assert.match(provider, /callEgoSms\\(env, "Balance", \\{ walletType: "Local" \\}\\)/)
+  assert.ok(provider.includes('callEgoSms(env, "Balance", { walletType: "Local" })'))
   assert.match(provider, /walletType: "Local"/)
 })
 
