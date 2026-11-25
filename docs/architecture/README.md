@@ -20,6 +20,7 @@ This index is the authoritative entry point for Otya architecture documentation.
 
 | Decision area | Canonical document | What it owns |
 |---|---|---|
+| Public API versions, authentication, compatibility, errors and client contracts | [Public API contract](PUBLIC_API_CONTRACT.md) | Single public gateway, route ownership, request rules and OpenAPI completion gates |
 | Product and service boundaries; source ownership; Python adoption | [Product boundaries and Python adoption standard](PRODUCT_BOUNDARIES_AND_PYTHON_STANDARD.md) | Product responsibilities, data ownership, runtime boundaries, repository ownership and language migration rules |
 | Website extraction; hostname migration; dynamic website content; OWeb-to-OEnd access | [OWeb website and Worker extraction](OWEB_WORKER_EXTRACTION.md) | Website source/release lifecycle, browser BFF, API entry model, content publishing and migration gates |
 | Cloudflare services, hostname routing and Worker topology | [Cloudflare platform map](CLOUDFLARE_PLATFORM_MAP.md) | Host ownership, internal bindings and platform capability choices |
@@ -32,6 +33,8 @@ This index is the authoritative entry point for Otya architecture documentation.
 A document outside its assigned area may link to a decision but should not define a competing version of that decision. When a document conflicts with this index, update the canonical owner document and then correct the stale reference; do not maintain two competing standards.
 
 ## 3. Client access contract
+
+The public API gateway and route compatibility rules are specified in [Public API contract](PUBLIC_API_CONTRACT.md).
 
 ### Browser applications
 
@@ -66,7 +69,7 @@ The existing six product/service Workers remain the current runtime baseline: O,
 | Runtime | Owns | Does not own |
 |---|---|---|
 | OWeb | Public website, public content rendering, page routes/assets, SEO and browser-facing BFF | Identity authority, product ledgers, product databases, private owner tools or provider secrets |
-| OEnd | Single public API gateway, shared integration contracts, routing, notifications, webhooks and platform telemetry | Product-specific financial records, OID credentials, Omy local media, Opoint authorization rules or owner memory |
+| OEnd | Single public API gateway, shared integration contracts, routing, notifications, webhooks and platform telemetry; may host Omy's product module after the consolidation gates pass | Product-specific financial records, OID credentials, Omy local media, Opoint authorization rules or owner memory |
 | OID | Person identity, authentication, sessions and account security | Product/company permissions |
 | Omy | Optional connected media APIs, release/device/feedback and Omy product records | User's local media library/Vault or Opoint business data |
 | Opoint | Company/branch membership, workforce, retail, inventory and agency operations | Global identity secrets or Omy data |

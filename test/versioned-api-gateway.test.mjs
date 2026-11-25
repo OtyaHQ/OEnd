@@ -40,6 +40,29 @@ test('OEnd production router accepts legacy Omy paths through the shared API gat
   assert.match(productionRouter, /host === API_HOST && \([\s\S]*url\.pathname === '\/omy-play'[\s\S]*url\.pathname\.startsWith\('\/omy-play\/'\)[\s\S]*dispatchVersionedApiRequest\(request, env\)/)
 })
 
+test('canonical Omy APK download paths map to the product worker root handler', async () => {
+  for (const abi of ['arm64', 'arm32']) {
+    let forwarded
+    const response = await dispatchVersionedApiRequest(
+      new Request(`https://api.otya.site/v1/omy/apk/${abi}?tag=v1.0.0%2B1`),
+      { OMY_API: { async fetch(request) { forwarded = request; return new Response('apk') } } },
+    )
+    assert.equal(response.status, 200)
+    assert.equal(new URL(forwarded.url).pathname, `/apk/${abi}`)
+    assert.equal(new URL(forwarded.url).search, '?tag=v1.0.0%2B1')
+  }
+})
+
+test('legacy versioned Omy APK aliases preserve download compatibility', async () => {
+  let forwarded
+  const response = await dispatchVersionedApiRequest(
+    new Request('https://api.otya.site/v1/omy-play/apk/arm64?tag=v1.0.0%2B1'),
+    { OMY_API: { async fetch(request) { forwarded = request; return new Response('apk') } } },
+  )
+  assert.equal(response.status, 200)
+  assert.equal(new URL(forwarded.url).pathname, '/apk/arm64')
+})
+
 test('Omy health probes map to the product workers non-versioned health handler', async () => {
   for (const path of ['/v1/omy/health', '/v1/omy-play/health']) {
     let forwarded

@@ -7,6 +7,12 @@ const ROUTES = Object.freeze([
   { prefix: '/v1/omy/health', ...OMY_SERVICE, upstreamPrefix: '/health', exact: true },
   { prefix: '/v1/omy-play/health', ...OMY_SERVICE, upstreamPrefix: '/health', exact: true, legacy: true },
 
+  // APK assets are served from the Omy Worker root, not /v1/apk/*.
+  { prefix: '/v1/omy/apk/arm64', ...OMY_SERVICE, upstreamPrefix: '/apk/arm64', exact: true },
+  { prefix: '/v1/omy/apk/arm32', ...OMY_SERVICE, upstreamPrefix: '/apk/arm32', exact: true },
+  { prefix: '/v1/omy-play/apk/arm64', ...OMY_SERVICE, upstreamPrefix: '/apk/arm64', exact: true, legacy: true },
+  { prefix: '/v1/omy-play/apk/arm32', ...OMY_SERVICE, upstreamPrefix: '/apk/arm32', exact: true, legacy: true },
+
   // New clients use /v1/omy/*; the Omy Worker owns the /v1/* contract.
   { prefix: '/v1/omy', ...OMY_SERVICE, upstreamPrefix: '/v1' },
 
