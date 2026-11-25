@@ -184,7 +184,14 @@ async function routeOtyaRequest(request, env, ctx) {
 
     // One versioned public API gateway; products are reached only by
     // private Cloudflare service bindings.
-    if (host === API_HOST && (url.pathname === '/v1' || url.pathname.startsWith('/v1/'))) {
+    if (host === API_HOST && (
+      url.pathname === '/v1'
+      || url.pathname.startsWith('/v1/')
+      // Legacy Omy mobile paths are temporarily kept behind OEnd.
+      // The compatibility alias forwards through the same private OMY binding.
+      || url.pathname === '/omy-play'
+      || url.pathname.startsWith('/omy-play/')
+    )) {
       return dispatchVersionedApiRequest(request, env)
     }
 

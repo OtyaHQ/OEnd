@@ -31,7 +31,7 @@ Keep the current product Workers: `oend`, `oid`, `opoint`, `omy`, `o`, `obackup`
 - **OEnd:** public edge/API gateway; route `opoint.otya.site` to a dedicated OPoint browser BFF policy and the private OPoint Worker; do not move company data or ledger rules into OEnd.
 - **OWeb:** public corporate site and public Omy entry. It must not access company databases, user private media or product authorization secrets.
 - **OPoint:** its one Flutter client produces Android and Web builds. The Web bundle is owned by OPoint and is served by the existing private `opoint` Worker as static assets; OEnd fronts the subdomain and its browser BFF.
-- **Omy:** native Flutter app remains primary. Its public identity calls OID through `api.otya.site/v1/auth`; connected Omy APIs remain under `api.otya.site/v1/omy-play` (or the established compatibility alias) through OEnd. The `omy.otya.site` hostname serves public Omy entry content; do not expose the private API Worker there.
+- **Omy:** native Flutter app remains primary. Its public identity calls OID through `api.otya.site/v1/auth`; new clients use `api.otya.site/v1/omy`, with `/v1/omy-play` and `/omy-play` preserved as compatibility aliases through OEnd. The `omy.otya.site` hostname serves public Omy entry content; do not expose the private API Worker there.
 - **OID:** identity only. Public consumers can register; OPoint company authorization remains independent.
 - **OBackup:** private backup/recovery runtime with no public application hostname.
 
@@ -90,19 +90,19 @@ Keep the current product Workers: `oend`, `oid`, `opoint`, `omy`, `o`, `obackup`
 The currently audited zone is on Cloudflare's Free Website plan. This is not proof that every account-level product feature or usage quota is enabled. Before enabling a capability, verify its current plan availability, account permissions, usage/retention limits and expected charges in the Cloudflare dashboard/API. Prefer built-in Workers bindings and existing runtimes first; do not add another service or Worker just because Cloudflare offers it.
 
 
-## Verified live snapshot — 2026-11-24
+## Verified live snapshot — 2026-11-25
 
 The target map above is not the live topology. The sanitized machine-readable read-only snapshot is maintained in [`platform-runtime-registry.json`](platform-runtime-registry.json). It intentionally excludes resource UUIDs, account identifiers, secret values, personal addresses and customer data.
 
-Key verified differences from the target:
+Key verified differences from the target (read-only live check on 2026-11-25):
 
-- Six production Workers are present: `o`, `obackup`, `oend`, `oid`, `omy` and `opoint`. All six have `workers.dev` disabled and preview URLs disabled. Worker logs and traces are enabled; Logpush is off.
-- `oend` currently owns the `otya.site`, `www`, `api`, `space`, `docs` and `status` Custom Domains and serves the corporate site through its own Worker assets. There is no deployed `oweb` Worker yet; the public `OWeb` GitHub repository is currently the OHub documentation repository.
+- Six production Workers are present: `o`, `obackup`, `oend`, `oid`, `omy` and `opoint`. All six have `workers.dev` disabled and preview URLs disabled. Worker logs and traces are enabled; Logpush is off. The target website split adds one `oweb` Worker; it does not merge the existing security boundaries.
+- `oend` currently owns the `otya.site`, `www`, `api`, `space`, `docs` and `status` Custom Domains and serves the corporate site through its own Worker assets. There is no deployed `oweb` Worker yet; the public `OWeb` GitHub repository is currently the OHub documentation repository. Rename that documentation repository to `OHub` and create a separate OWeb website source repository before deployment.
 - Live internal service bindings include OEnd to OID, O, Omy and OPoint; Omy and OPoint to OID; and O to OID/OEnd. Product Workers are not exposed through `workers.dev`.
 - The current zone has no `opoint.otya.site` or `omy.otya.site` DNS/Custom Domain attachment. These are planned ingress surfaces, not live endpoints.
-- An explicit compatibility route `api.otya.site/omy-play*` currently targets `omy` directly, while OEnd also has an `OMY_API` service binding. Preserve it until the route's compatibility and gateway ownership are reconciled and tested.
+- An explicit compatibility route `api.otya.site/omy-play*` currently targets `omy` directly, while OEnd also has an `OMY_API` service binding. OEnd compatibility code is under review in [PR #397](https://github.com/OtyaHQ/OEnd/pull/397); do not change the live route until that code is merged, deployed and end-to-end verified.
 - OPoint's production configuration currently has both payment and provider execution disabled. Keep them disabled until the independent provider, reconciliation and release gates pass.
-- The backup Worker is configured against current and legacy D1 databases and the backup R2 buckets. Its Workflow had 16 complete and zero errored instances at the audit snapshot; this is not evidence of a successful restore. A separate isolated restore drill is required.
+- The backup Worker is configured against current and legacy D1 databases and the backup R2 buckets. Daily bookmark manifests are not portable SQL archives and are not proof of a successful independent restore. A separate isolated SQL restore drill is required.
 - The `otya-release-events` queue has an R2 producer and DLQ but no consumer. This is intentional until the idempotent release-event intake handler is built and tested.
 - Resend reports `otya.site` verified and sending-enabled. Receiving and open/click tracking are disabled. Delivery, delay, bounce, complaint, failure and suppression events are configured on the enabled webhook.
 - The current DMARC policy is `p=none` (monitoring only). Review aggregate reports and all authorized senders before considering quarantine/reject enforcement.
