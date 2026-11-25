@@ -1,9 +1,10 @@
 const ROUTES = Object.freeze([
   { prefix: '/v1/auth', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/auth' },
   { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
-  { prefix: '/v1/omy-play', binding: 'OMY_API', origin: 'https://omy.internal', upstreamPrefix: '/omy-play' },
-  // Backward-compatible mobile route. Remove only after supported app versions
-  // have migrated and the zone-level direct OMY route is removed.
+  { prefix: '/v1/omy', binding: 'OMY_API', origin: 'https://omy.internal', upstreamPrefix: '/omy-play' },
+  // Compatibility aliases for installed clients. Keep until telemetry proves
+  // that supported app versions have migrated to /v1/omy.
+  { prefix: '/v1/omy-play', binding: 'OMY_API', origin: 'https://omy.internal', upstreamPrefix: '/omy-play', legacy: true },
   { prefix: '/omy-play', binding: 'OMY_API', origin: 'https://omy.internal', upstreamPrefix: '/omy-play', legacy: true },
 ])
 const ALLOWED_ORIGINS = new Set(['https://otya.site', 'https://space.otya.site', 'https://omy.otya.site'])
