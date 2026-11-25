@@ -1,4 +1,4 @@
-# Otya Standard
+# Otya Messaging & Notification Standard
 
 **Status:** Canonical ecosystem standard  
 **Owner:** OEnd / OID communications platform  
@@ -12,7 +12,7 @@ Use the exact display name **Otya** for shared transactional email and approved 
 
 - Otya · Omy Play
 - Otya · Opoint
-- Otya · Otya Account
+- Otya · Account
 - Otya · O
 
 The shared email sender is:
