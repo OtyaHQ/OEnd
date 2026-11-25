@@ -5,6 +5,7 @@ import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
 import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
+import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import {
@@ -24,7 +25,7 @@ interface GoogleTokenPayload {
   picture?: string
 }
 
-type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & {
+type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & {
   GOOGLE_CLIENT_ID?: string
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
@@ -613,11 +614,17 @@ async function audited(request: Request, response: Response, env: ProductionEnv)
 export default {
   async scheduled(_controller: ScheduledController, env: ProductionEnv, context: ExecutionContext): Promise<void> {
     if (!env.AUTH_DB) throw new Error('OID auth database binding is unavailable for OTP quota cleanup')
-    context.waitUntil(cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }))
+    context.waitUntil(Promise.all([
+      cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }),
+      cleanupExpiredPhoneVerificationChallenges({ AUTH_DB: env.AUTH_DB }),
+    ]).then(() => undefined))
   },
 
   async fetch(request: Request, env: ProductionEnv): Promise<Response> {
     const url = new URL(request.url)
+
+    const egoSmsWebhookResponse = await handleEgoSmsDeliveryWebhook(request, env)
+    if (egoSmsWebhookResponse) return egoSmsWebhookResponse
 
     const invitationResponse = await handleOpointStaffInvitation(request, env)
     if (invitationResponse) return invitationResponse
@@ -645,6 +652,9 @@ export default {
 
     const secureAccountResponse = await handleSecureAccountRoute(request, env)
     if (secureAccountResponse) return audited(request, secureAccountResponse, env)
+
+    const securePhoneResponse = await handleSecurePhoneRoute(request, env)
+    if (securePhoneResponse) return audited(request, securePhoneResponse, env)
 
     if (
       request.method === 'POST'

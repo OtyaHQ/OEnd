@@ -38,6 +38,23 @@ binding = "RESEND_WEBHOOK_SERVICE_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "RESEND_WEBHOOK_SERVICE_TOKEN"
 
+# Live EgoSMS credentials and callback token are stored in Cloudflare Secrets Store,
+# not in Wrangler vars, GitHub secrets, or source control.
+[[secrets_store_secrets]]
+binding = "EGOSMS_USERNAME"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "EGOSMS_USERNAME"
+
+[[secrets_store_secrets]]
+binding = "EGOSMS_PASSWORD"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "EGOSMS_PASSWORD"
+
+[[secrets_store_secrets]]
+binding = "EGOSMS_WEBHOOK_PATH_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "EGOSMS_WEBHOOK_PATH_TOKEN"
+
 [[d1_databases]]
 binding       = "AUTH_DB"
 database_name = "otya-id-db"
@@ -67,6 +84,8 @@ GOOGLE_WEB_CLIENT_ID = "82776565585-obr8k53b8n6djsggissv8qne81cm3u5u.apps.google
 FIREBASE_PROJECT_ID = "otya-player"
 APP_NAME = "OID"
 ADMIN_EMAILS = "otyahq@gmail.com"
+EGOSMS_ENABLED = "false"
+EGOSMS_SENDER_ID = ""
 RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
 
 
