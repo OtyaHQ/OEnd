@@ -77,6 +77,20 @@ function constantTimeEqual(a: string, b: string): boolean {
   return mismatch === 0
 }
 
+export async function cleanupExpiredPhoneVerificationChallenges(
+  env: Pick<SecurePhoneEnv, 'AUTH_DB'>,
+  now = Date.now(),
+): Promise<void> {
+  // Keep expired challenges for a short reconciliation window, then remove
+  // phone numbers and provider references from the challenge table.
+  const cutoff = new Date(now - 24 * 60 * 60 * 1000).toISOString()
+  await env.AUTH_DB.prepare(`
+    DELETE FROM phone_verification_challenges
+    WHERE datetime(expires_at) < datetime(?)
+       OR datetime(created_at) < datetime(?)
+  `).bind(cutoff, cutoff).run()
+}
+
 export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
   const path = new URL(request.url).pathname
   if (path !== '/auth/phone/request' && path !== '/auth/phone/verify') return null

@@ -63,6 +63,11 @@ test('provider rejection differs from ambiguous acceptance and sends are not aut
   assert.match(phone, /automatic retry is suppressed/i)
 })
 
+test('expired challenges are removed by the existing scheduled OID cleanup', () => {
+  assert.match(phone, /cleanupExpiredPhoneVerificationChallenges/)
+  assert.match(entrypoint, /cleanupExpiredPhoneVerificationChallenges\\(\\{ AUTH_DB: env\\.AUTH_DB \\}\\)/)
+})
+
 test('EgoSMS remains disabled with sandbox as the default', () => {
   assert.match(wrangler, /EGOSMS_ENABLED = "false"/)
   assert.match(wrangler, /EGOSMS_ENV = "sandbox"/)
