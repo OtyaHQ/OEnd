@@ -22,9 +22,9 @@ The shared email sender is:
 
 Keep the sender address and display name consistent across OID, OEnd and product-triggered email. Do not create one sending domain, sender address or independent email provider per product merely to change the label. Before advertising `support@otya.site` as a monitored support address, confirm that its Cloudflare Email Routing destination reaches an actively monitored support inbox. The current routing configuration forwards it to a verified Otya destination, but mailbox monitoring coverage and response-time ownership have not yet been verified.
 
-## 2. Platform ownership and message flow
+## 2. Platform ownership and target message flow
 
-OID/OEnd own the shared communications control plane and provider credentials. Product services own the meaning and authorization of their business events.
+OID/OEnd own the shared communications control plane and provider credentials. Product services own the meaning and authorization of their business events. The diagram below is the target architecture, not a claim that every component has shipped: current Resend sends are primarily synchronous, and the current signed event ingress records minimal idempotent provider metadata rather than maintaining a complete per-message delivery state machine.
 
 ~~~text
 Omy / Opoint / O / OEnd
@@ -71,9 +71,20 @@ Classify every outbound message before enqueueing it:
 1. **Account and security:** verification, sign-in/security alerts, password or authenticator changes, recovery and suspicious-session notices. These are essential account-security messages and are not marketing.
 2. **Transactional product operations:** Opoint staff invitation, membership activation/suspension, assignment, approval and other necessary work notices; Omy requested account/service notices; owner-authorized O alerts.
 3. **Service and release notices:** outages, maintenance, material policy changes and release availability. Distinguish essential service information from promotional copy.
-4. **Product updates and marketing:** optional news, launch campaigns and promotional updates. Consent defaults to off, is separately recorded by product/category/channel, and is rechecked at send time. Every marketing email must provide a working unsubscribe/preference path.
+4. **Product updates and marketing:** optional news, launch campaigns and promotional updates. Explicit opt-in is required. The current implementation stores one ecosystem-wide marketing preference (default off); product/channel-specific preferences and a public unsubscribe/suppression flow remain future work. Every marketing email must provide a working unsubscribe/preference path before any campaign is enabled.
 
-Users must be able to manage optional product-update preferences without disabling essential account-security delivery. Record consent version, time, source and change history. Do not infer marketing consent from registration, an existing account, app use, push permission or a prior transaction.
+Users must be able to manage optional product-update preferences without disabling essential account-security delivery. Record consent time, source and change history. Do not infer marketing consent from registration, an existing account, app use, push permission or a prior transaction.
+
+### Current implementation and remaining gates
+
+- OID already owns `user_consents.marketing_consent`, which defaults to off, and `consent_events`, which records marketing acceptance, decline and withdrawal with source and timestamp. The authenticated `/auth/consent` endpoint is the source of truth.
+- Omy exposes this account-wide preference in its account settings. Otya Space also exposes the same OID preference in **Preferences → Otya Communications**; both controls update the same OID record, not separate local copies.
+- This is currently one account-wide preference for optional Otya news and promotions. It is not yet split by product, email/push/SMS channel or content category. Opoint SMS verification is a separate user-requested transactional flow and does not use this marketing setting.
+- A public one-click unsubscribe token endpoint, centralized campaign suppression list, channel-specific preferences, and per-recipient marketing delivery history are not yet implemented. Live re-engagement/campaign sending therefore remains disabled and must continue to fail closed until those controls exist and are tested.
+- Essential account, security and requested transactional email must remain independent of marketing consent. Never interpret a marketing opt-out as an account-wide email block.
+- Current Resend sends are synchronous through the server-side adapter. The signed webhook validates and deduplicates provider events and stores minimal provider metadata; it does not yet provide a durable communication outbox, bounded retry scheduler, dead-letter review queue or a full accepted-to-delivered/bounced per-message ledger.
+
+The next implementation stage must add these capabilities without storing raw OTPs or unnecessary message bodies in an outbox: durable event identity and recipient reference, category/channel classification, send-time consent/suppression checks, signed unsubscribe tokens, idempotent attempts, bounded retries for safe failures, dead-letter review, and delivery-state reconciliation from verified provider events. Ambiguous provider outcomes must be recorded as unknown rather than blindly resent.
 
 ## 5. Opoint-only SMS security contract
 
