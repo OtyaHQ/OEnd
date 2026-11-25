@@ -10,7 +10,7 @@ OTYA Auth owns identity and security. It does not own the user's local music, vi
 - Local media scanning must not depend on the auth service.
 - Account features can use the stable OTYA `user_id` from the JWT `sub` claim.
 - Backup, sync and connected features may require an account.
-- Phone numbers and recovery details are optional account-security information.
+- Opoint-only phone verification is a product-scoped workflow; it is not part of Omy Play or shared Otya Account sign-in.
 - The auth design stays reusable internally, but the public product is simply OTYA.
 
 ## Setup
@@ -69,8 +69,8 @@ All endpoints return `{ error: string }` on failure.
 | POST | `/auth/verify-email` | Bearer JWT | Verify email |
 | GET | `/auth/account` | Bearer JWT | Account profile and linked identities |
 | PATCH | `/auth/account` | Bearer JWT | Update optional profile fields |
-| POST | `/auth/phone/request` | Bearer JWT | Request optional phone verification SMS via EgoSMS |
-| POST | `/auth/phone/verify` | Bearer JWT | Verify and consume a one-time SMS code |
+| POST | `/auth/phone/request` | Retired public route | Returns 404; phone SMS is Opoint-only |
+| POST | `/auth/phone/verify` | Retired public route | Returns 404; phone SMS is Opoint-only |
 | POST | `/auth/delete-account` | Bearer JWT | Delete account and revoke tokens |
 | GET | `/auth/verify` | Bearer JWT | Validate JWT |
 | GET | `/auth/me` | Bearer JWT | Legacy/basic account response |
@@ -81,7 +81,7 @@ All endpoints return `{ error: string }` on failure.
 
 ## Account information
 
-Signup stays small: email, authentication credential, optional name and legal consent. Users can later add profile photo, verified phone, recovery email, country/region, locale and timezone.
+Signup stays small: email, authentication credential, optional name and legal consent. Users can later add profile photo, recovery email, country/region, locale and timezone. Phone SMS verification is product-scoped to Opoint and is not a shared Otya Account sign-in or recovery method.
 
 Do not collect date of birth, gender, physical address, national ID/passport data or precise location unless OTYA has a clear future need and matching privacy controls.
 
@@ -186,9 +186,9 @@ Do not collect date of birth, gender, physical address, national ID/passport dat
 
 The public identity product is **Otya ID**. The account is a supporting part of Otya, not a separate product. Otya is the public product brand. For provider accounts still contracted in an individual's name, the verified account holder remains the legal account identity until incorporation and formal provider approval.
 
-## Live SMS and optional phone verification (EgoSMS)
+## Opoint-only SMS phone verification (EgoSMS)
 
-OID is the identity authority. It generates the existing `A1234` codes, stores only HMAC digests, enforces expiry and rate limits, and verifies each code once. EgoSMS is the delivery transport only; it does not create accounts, authenticate sessions, issue Otya credentials, or enable phone-number sign-in. Resend remains the transactional email provider. Telegram remains for announcements and event notifications.
+OID remains the verification authority, but phone SMS is available only to Opoint. Opoint first validates the user's Otya ID bearer token and active company membership, then invokes OID through a private service binding. OID generates the `A1234` code, stores only a keyed digest, enforces expiry/rate limits and consumes the code once. EgoSMS is transport only. The public shared OID API does not offer phone SMS; Omy Play and other consumer products remain email-based and do not use SMS.
 
 ### Live API
 
@@ -222,20 +222,23 @@ Replace the placeholder with the exact value stored as `EGOSMS_WEBHOOK_PATH_TOKE
 
 The OID and OEnd Worker observability settings must redact query strings. Do not enable callback delivery until the redaction setting is confirmed on both Workers. The callback token is a separate secret; it is not the EgoSMS API password.
 
-### Otya Account API
+### Private Opoint service-binding API
 
-- `POST /auth/phone/request` requires a valid Otya bearer token and JSON `{ "phone_number": "+2567XXXXXXXX" }`.
-- `POST /auth/phone/verify` requires the same account's bearer token and JSON `{ "otp": "A1234" }`.
+- Opoint clients call `POST /v1/opoint/account/phone/request` with the user's active company context and JSON `{ "phone_number": "+2567XXXXXXXX" }`.
+- Opoint clients call `POST /v1/opoint/account/phone/verify` with JSON `{ "otp": "A1234" }`.
+- OEnd routes these calls to Opoint; Opoint checks active company membership and uses the private OID service routes `/internal/opoint/phone/request` and `/internal/opoint/phone/verify`.
+- The private calls require the dedicated `OPOINT_PHONE_SERVICE_TOKEN` and `x-otya-service: opoint`. This credential is distinct from `OPOINT_INVITE_SERVICE_TOKEN`.
+- Shared public `/auth/phone/*` and `/v1/auth/phone/*` paths are retired. Omy Play must not call them.
 
 A code expires after 10 minutes. Sends are capped per account, phone number and source IP. Verification is capped at five attempts. A verified number cannot be silently replaced from a normal profile edit; account recovery is required. Phone verification does not enable phone login or phone-based password recovery.
 
 ### Live rollout gates
 
-1. Add the username, password and callback token to the Otya Secrets Store using the exact names above.
+1. Add the EgoSMS username, password and callback token to the Otya Secrets Store using the exact names above. Provision the separate `OPOINT_PHONE_SERVICE_TOKEN` for both OID and Opoint; do not reuse the staff-invitation token.
 2. Confirm the sender ID configured in EgoSMS is approved for Otya traffic, or leave Otya's sender-ID override blank to use the account default.
 3. Set the EgoSMS Forward Message URL in the provider portal.
 4. Apply `20261125_phone_verification_challenges.sql` to the existing OID D1 database through the reviewed deployment migration. The migration adds phone challenges, delivery receipts and the required index; it does not replace account tables.
-5. Enable the OID Worker only after the secret names and D1 schema are verified.
+5. Keep `EGOSMS_ENABLED=false` until OID and Opoint both have the dedicated service-secret binding, the OID D1 schema is verified, and the Opoint membership-gated path passes staging acceptance.
 6. Send one controlled live test message to an Otya-controlled number, confirm the provider follow-up code, receive the delivery report, and verify that the receipt is associated with the same challenge.
 7. Monitor the EgoSMS Local wallet balance and message costs. Do not bulk-send tests or send OTPs to users without a user-requested verification flow.
 
