@@ -116,7 +116,20 @@ As last checked on 2026-11-25:
 
 These statements are evidence snapshots, not desired end state. Refresh them after each accepted production migration.
 
-## 8. Required sequence
+## 8. Data ownership and dynamic-content findings
+
+A read-only inspection of the live `otya-end-db` schema on 2026-11-25 found:
+
+- `blog_posts` is used by the OEnd public blog API. It supports published post reads and admin writes, but the current POST route publishes immediately; an immutable revision history and full draft/reviewer/scheduled-publish workflow are not yet evidenced.
+- `announcements` and `faq` tables exist, but their complete editor/API/rendering flows were not established by this audit.
+- Omy-origin tables such as `bookmarks` and `eq_presets` also exist in the OEnd database and OEnd has corresponding browser API routes. The current Omy Flutter main branch appears to keep playlists, history and equalizer local-first and no direct calls to these two OEnd routes were found in the code search. This does not prove that no older installed client or web surface uses them.
+- Other tables such as `play_history`, `history`, `playlists` and `pro_status` require route, migration, client-version and traffic-reference checks before any retirement.
+
+This confirms that website content is partly data-backed, but the complete dynamic website/content-management system is not yet implemented. Before moving OEnd's website code, inventory all uses of these routes and tables. Migrate any still-required Omy account-sync feature into the private OMY service and `omy-prod-db` with an idempotent export/import, row/checksum reconciliation, app compatibility plan and tested rollback. Do not delete old rows or tables based on code-search absence alone.
+
+For dynamic website content, retain OEnd as the content API/data owner during the web extraction, but add a versioned schema and draft/review/publish/revision/audit/cache-invalidation workflow. Reuse the existing OEnd database only after the Omy legacy-data ownership work is complete; do not add a CMS database.
+
+## 9. Required sequence
 
 1. Complete repository separation: rename current OWeb docs repo to OHub and create the separate OWeb website source repo.
 2. Build and stage OWeb with an OEnd staging service binding and dynamic content workflow.
