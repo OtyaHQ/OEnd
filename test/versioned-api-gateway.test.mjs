@@ -6,6 +6,8 @@ test('the versioned public API has one route group per internal product service'
   assert.equal(resolveVersionedApiRoute('/v1/auth/me')?.binding, 'AUTH')
   assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
   assert.equal(resolveVersionedApiRoute('/v1/omy-play/health')?.binding, 'OMY_API')
+  assert.equal(resolveVersionedApiRoute('/omy-play/health')?.binding, 'OMY_API')
+  assert.equal(resolveVersionedApiRoute('/omy-player/health'), null)
   assert.equal(resolveVersionedApiRoute('/v1/authentication/me'), null)
   assert.equal(resolveVersionedApiRoute('/v1/opointing/products'), null)
 })
@@ -44,6 +46,26 @@ test('Omy Play paths use the same gateway and preserve JSON bodies', async () =>
   assert.equal(response.headers.get('x-otya-api-version'), '1')
   assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+})
+
+test('legacy Omy mobile paths are forwarded through OEnd to the private OMY binding', async () => {
+  let forwarded
+  const request = new Request('https://api.otya.site/omy-play/api/device?source=installed-app', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Authorization: 'Bearer test-token' },
+    body: JSON.stringify({ deviceId: 'device-12345678' }),
+  })
+  const response = await dispatchVersionedApiRequest(request, {
+    OMY_API: { async fetch(upstream) { forwarded = upstream; return new Response('accepted', { status: 202 }) } },
+  })
+  assert.equal(response.status, 202)
+  assert.equal(new URL(forwarded.url).origin, 'https://omy.internal')
+  assert.equal(new URL(forwarded.url).pathname, '/omy-play/api/device')
+  assert.equal(new URL(forwarded.url).search, '?source=installed-app')
+  assert.equal(forwarded.headers.get('authorization'), 'Bearer test-token')
+  assert.deepEqual(await forwarded.json(), { deviceId: 'device-12345678' })
+  assert.equal(response.headers.get('x-otya-api-version'), '1')
+  assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
 })
 
 test('OID public API is one /v1/auth route group', async () => {
