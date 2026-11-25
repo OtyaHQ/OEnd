@@ -1,0 +1,135 @@
+# Otya Communications Standard
+
+**Status:** Canonical ecosystem standard  
+**Owner:** OEnd / OID communications platform  
+**Applies to:** Otya, Omy Play, Opoint, O, OHub and future approved products
+
+## 1. Shared communications identity
+
+**Otya Communications** is the common, user-visible communications identity for official Otya ecosystem messages. It is a communications brand and operating capability, not a new company, product login, identity provider or independent customer account.
+
+Use the exact display name **Otya Communications** for shared transactional email and approved cross-product service messages. Product names remain visible in the subject, heading and message context, for example:
+
+- Otya Communications · Omy Play
+- Otya Communications · Opoint
+- Otya Communications · Otya Account
+- Otya Communications · O
+
+The shared email sender is:
+
+- **From:** `Otya Communications <noreply@otya.site>`
+- **Reply-To:** `support@otya.site`
+
+Keep the sender address and display name consistent across OID, OEnd and product-triggered email. Do not create one sending domain, sender address or independent email provider per product merely to change the label. Before advertising `support@otya.site` as a monitored support address, confirm that its Cloudflare Email Routing destination reaches an actively monitored support inbox.
+
+## 2. Platform ownership and message flow
+
+OID/OEnd own the shared communications control plane and provider credentials. Product services own the meaning and authorization of their business events.
+
+~~~text
+Omy / Opoint / O / OEnd
+        |
+        | signed or service-bound, product-scoped event
+        v
+Otya Communications (OID / OEnd)
+        |
+        +--> preference, consent and policy checks
+        +--> approved templates and locale selection
+        +--> durable outbox / queue / idempotency
+        +--> provider adapter
+        |
+        +--> Resend: email
+        +--> EgoSMS: Opoint phone-verification SMS only
+        +--> Firebase Cloud Messaging: Omy app push
+        +--> Telegram: public announcements and events only
+        |
+        v
+provider callback / delivery event
+        |
+        v
+receipt, suppression, retry, dead-letter and audit state
+~~~
+
+Products must not embed provider credentials or send email/SMS by calling providers directly from browsers, APKs or public clients. Product services submit a constrained event or call a private OID/OEnd service binding. OID resolves account email from the verified account record; callers must not supply an arbitrary recipient address for transactional notices.
+
+## 3. Channel policy
+
+| Channel | Allowed purpose | Product boundary |
+|---|---|---|
+| Email / Resend | Account verification, password recovery, security alerts, staff lifecycle notices, service notices and consented product updates | Shared Otya Communications sender; product-scoped templates and event permissions |
+| SMS / EgoSMS | Opoint phone-number verification requested by an authenticated Opoint member | Opoint only; no Omy Play SMS and no generic shared-account SMS endpoint |
+| App push / FCM | Time-sensitive Omy app notifications and release/service hints | Omy app and its dedicated Firebase project; payload is a hint, authoritative state comes from Omy API |
+| Telegram | Public announcements, posts, product/release updates and event notices | Public broadcast only; never sign-in, account linking, OTP, MFA, recovery or private staff notification |
+| In-app notices | Product workflow status, approvals, service messages and relevant operational alerts | Rendered by the owning product; message source remains attributable to Otya Communications |
+
+A channel being available does not authorize a product to use it. Each message category must have an explicit owner, audience, trigger, data classification and delivery policy.
+
+## 4. Message categories, consent and preferences
+
+Classify every outbound message before enqueueing it:
+
+1. **Account and security:** verification, sign-in/security alerts, password or authenticator changes, recovery and suspicious-session notices. These are essential account-security messages and are not marketing.
+2. **Transactional product operations:** Opoint staff invitation, membership activation/suspension, assignment, approval and other necessary work notices; Omy requested account/service notices; owner-authorized O alerts.
+3. **Service and release notices:** outages, maintenance, material policy changes and release availability. Distinguish essential service information from promotional copy.
+4. **Product updates and marketing:** optional news, launch campaigns and promotional updates. Consent defaults to off, is separately recorded by product/category/channel, and is rechecked at send time. Every marketing email must provide a working unsubscribe/preference path.
+
+Users must be able to manage optional product-update preferences without disabling essential account-security delivery. Record consent version, time, source and change history. Do not infer marketing consent from registration, an existing account, app use, push permission or a prior transaction.
+
+## 5. Opoint-only SMS security contract
+
+Phone SMS verification is an Opoint business-workspace capability. It is not an Omy Play feature, a public Otya ID sign-in method, a password-reset method or a Telegram replacement.
+
+- Public clients use Opoint's product route: `/v1/opoint/account/phone/request` and `/v1/opoint/account/phone/verify`.
+- OEnd routes the request to the private Opoint Worker. Opoint validates the Otya ID bearer token and an active company membership before forwarding the request.
+- Opoint calls the private OID service-binding routes `/internal/opoint/phone/request` and `/internal/opoint/phone/verify` using the dedicated `OPOINT_PHONE_SERVICE_TOKEN`. This token is distinct from the staff-invitation token.
+- OID remains the verification authority: it creates the `A1234` code, stores only a keyed digest, enforces expiry, rate limits and one-time consumption, and records delivery receipts. EgoSMS transports the message only.
+- Uganda numbers use the approved `+256` format. A code expires after 10 minutes; sending is limited per account, phone and IP; verification attempts are bounded.
+- Phone verification does not create an account, enable phone login or authorize phone-based password recovery. It is only an Opoint phone-verification step.
+- SMS content identifies Opoint and Otya Communications. Use a sender ID only when the exact value is approved by the provider; never assume a sender ID is approved.
+- No marketing SMS or bulk SMS is part of this feature. Send only after a user-initiated Opoint verification request.
+- Provider acceptance is not handset delivery. Use the authenticated delivery callback for receipt status and never treat an SMS notification as proof of business/payment completion.
+
+The generic public OID routes `/v1/auth/phone/request` and `/v1/auth/phone/verify` are retired and must remain unavailable. Omy Play must not add phone/SMS controls, provider dependencies or SMS permissions.
+
+## 6. Templates, content and visual identity
+
+Use the Otya master artwork and approved product artwork without redrawing or substituting logos. Shared templates must use the same sender display name, consistent footer and verified links. Product context belongs in the message body and subject, not in a new sender account.
+
+Every template needs:
+- a stable name and alias, a category and an owning product/service;
+- a clear subject, preheader, plain-text alternative and accessible HTML;
+- a concise purpose, expiry/action where relevant and a verified destination URL;
+- product attribution (Omy Play, Opoint, Otya Account or O);
+- correct locale and timezone handling;
+- no secrets, OTPs in analytics, internal service URLs or unnecessary personal data;
+- a working preference/unsubscribe link for marketing categories only.
+
+Do not duplicate templates just to create alternate sender labels. Fix the shared template and reuse it through a versioned alias. Keep the published template ID stable when compatibility requires it.
+
+## 7. Reliability, security and observability
+
+- Write the communication intent to a durable outbox in the same transaction as the product event where possible.
+- Use idempotency keys scoped to product, event and recipient/category. A retry must not create duplicate messages.
+- Use bounded retries, processing leases, dead-letter state and operational review. Never blindly retry an ambiguous SMS transport outcome.
+- Verify Resend/EgoSMS webhook authenticity, timestamp/replay protections, event IDs and payload limits before updating receipts.
+- Treat provider events as delivery evidence, not proof of the underlying account or financial action.
+- Track accepted, delivered, bounced, complained, suppressed, failed, unknown and dead-letter outcomes.
+- Respect provider suppression lists and user preferences. Do not retry a hard bounce, complaint or unsubscribed marketing recipient.
+- Keep recipient resolution, provider secrets and routing on the server. Store secrets only in Cloudflare Secrets Store or the approved server secret manager.
+- Redact OTP values, message bodies, phone numbers, email addresses and callback tokens from logs and traces. Query-string callback tokens must be redacted.
+- Do not expose delivery logs or private recipient data in public status pages, OHub, GitHub issues or Telegram broadcasts.
+
+## 8. Required release and acceptance gates
+
+Before enabling a channel or message category in production, verify:
+
+1. The product owner, event contract, audience and allowed data are documented.
+2. The sender domain, reply-to route, SPF/DKIM/DMARC and provider webhook are verified.
+3. Templates render correctly on mobile and desktop mail clients and include plain text.
+4. Transactional versus marketing classification and consent checks are tested.
+5. Queue/outbox idempotency, retry, suppression, dead-letter and webhook replay tests pass.
+6. Opoint SMS is tested only after active membership, dedicated service secret, database migration, provider sender approval and callback verification are complete.
+7. An isolated, controlled test confirms the provider receipt and end-to-end state; no customer bulk sends are used as tests.
+8. A rollback and incident runbook exists, and monitoring alerts on delivery failures, complaints, queue age and unusual volume.
+
+A source change or passing unit test is not a production activation. Migrations, secret provisioning, provider enablement and live sends remain separate reviewed release steps.
