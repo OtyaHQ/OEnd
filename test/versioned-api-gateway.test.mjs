@@ -44,19 +44,19 @@ test('canonical Omy APK download paths map to the product worker root handler', 
   for (const abi of ['arm64', 'arm32']) {
     let forwarded
     const response = await dispatchVersionedApiRequest(
-      new Request(`https://api.otya.site/v1/omy/apk/${abi}?tag=v1.0.0+1`),
+      new Request(`https://api.otya.site/v1/omy/apk/${abi}?tag=v1.0.0%2B1`),
       { OMY_API: { async fetch(request) { forwarded = request; return new Response('apk') } } },
     )
     assert.equal(response.status, 200)
     assert.equal(new URL(forwarded.url).pathname, `/apk/${abi}`)
-    assert.equal(new URL(forwarded.url).search, '?tag=v1.0.0+1')
+    assert.equal(new URL(forwarded.url).search, '?tag=v1.0.0%2B1')
   }
 })
 
 test('legacy versioned Omy APK aliases preserve download compatibility', async () => {
   let forwarded
   const response = await dispatchVersionedApiRequest(
-    new Request('https://api.otya.site/v1/omy-play/apk/arm64?tag=v1.0.0+1'),
+    new Request('https://api.otya.site/v1/omy-play/apk/arm64?tag=v1.0.0%2B1'),
     { OMY_API: { async fetch(request) { forwarded = request; return new Response('apk') } } },
   )
   assert.equal(response.status, 200)
