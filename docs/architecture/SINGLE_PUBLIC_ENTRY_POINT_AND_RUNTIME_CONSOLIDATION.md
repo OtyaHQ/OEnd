@@ -1,178 +1,198 @@
-# Single public entry point and controlled runtime consolidation
+# OWeb frontend and OEnd backend separation
 
-**Status:** Architecture proposal for review  
-**Last checked:** 2026-11-25  
-**Scope:** Frontend access, public API surface, internal service boundaries, data ownership and operational simplification  
-**Production changes:** None. This document does not deploy, delete, rename or rebind production resources.
+**Status:** Target architecture and migration plan  
+**Date:** 2026-11-25  
+**Production changes:** None in this document. Production routing must be changed only after OWeb is deployed and accepted.
 
-## 1. Decision
+## 1. Architecture decision
 
-Otya should expose one public API hostname and one application edge: **OEnd**.
+OWeb owns the public website and browser-facing application experience. OEnd is a backend platform only. OEnd must not be the long-term host for marketing pages, product landing pages, static website assets or general web UI.
 
-A web browser should not call identity services, product services, provider APIs or database services directly. The browser should call same-origin routes on the website it is using. Those routes are the server-side backend-for-frontend (BFF). The BFF checks the session, validates the request and calls private services through Cloudflare Service Bindings.
+The system has two public client entry patterns but only one public API gateway:
 
-Native mobile applications cannot use a browser-hosted BFF in the same way. They should call only the Otya public API gateway at `https://api.otya.site/v1/*`. That gateway routes to the same private services. Mobile clients must never contain provider credentials or internal service URLs.
+- Web browser: browser -> same-origin OWeb route -> OWeb server-side BFF -> private OEnd service binding -> private domain service.
+- Native mobile: mobile app -> `https://api.otya.site/v1/*` -> OEnd API gateway -> private domain service.
 
-This gives Otya one public API entry point without turning every business capability into one large, tightly coupled backend.
+A same-origin OWeb BFF route is not a second backend API deployment. It is the server boundary for the website, preventing browser code from knowing internal service topology or holding privileged credentials.
 
-## 2. Client access model
+## 2. Target request flow
 
-### Web
+### Browser
 
 ```text
 Browser
   |
-  | Same-origin request: https://<product-host>/api/*
+  | Same-origin HTTPS: https://otya.site/api/*
   v
-OEnd application layer / BFF
-  |-- session, CSRF/origin, request-size and rate-limit checks
-  |-- authorization context and request ID
+OWeb frontend Worker
+  |-- SSR / pages / assets / route handling
+  |-- server-side BFF: session, origin/CSRF, validation, rate limits
   |
-  | Cloudflare Service Bindings (private)
-  +--> identity service
-  +--> product-domain services
-  +--> owner control plane (owner-only, approval-gated)
+  | Private Cloudflare Service Binding
+  v
+OEnd backend Worker
+  |-- shared API contracts and authorization context
+  |-- OID identity/session calls
+  |-- product service routing and integrations
   |
-  +--> data stores through the service that owns them
+  +--> OID
+  +--> OMY
+  +--> OPOINT
+  +--> O (restricted owner operations)
+  |
+  +--> owning service's D1 / R2 data only
 ```
 
-The browser does not receive internal service names, database identifiers, provider tokens or privileged credentials. It uses relative same-origin URLs such as `/api/session`, `/api/profile` or product-specific BFF routes. The browser is not granted direct database or storage access.
+Browser JavaScript uses relative same-origin URLs. It must not call `api.otya.site` for ordinary website operations, must not know internal Worker hostnames, and must never connect directly to D1, R2, Resend, Telegram or payment providers.
 
-A product dashboard may use its own branded hostname while still being served by OEnd. A branded hostname does not require a new API or a new Worker. Attach a hostname only after the user interface, session handling, permissions and end-to-end tests are production-ready.
+OWeb server-side calls OEnd through a Cloudflare Service Binding. This call is private and does not require exposing another API hostname to the browser. OEnd then calls product services through its own narrow service bindings.
 
 ### Native mobile
 
 ```text
-Native application
+Omy / other native Otya applications
   |
-  | HTTPS, one base URL
+  | One HTTPS base URL
   v
-https://api.otya.site/v1/*
+api.otya.site/v1/*
   |
   v
-OEnd API gateway
-  |-- request validation, authentication and rate limits
-  +--> private identity and product services
+OEnd public API gateway
+  |
+  +--> OID
+  +--> OMY / OPOINT product service as authorized
 ```
 
-The mobile application has one base URL. Authentication, profile, update, device, feedback and product data operations are grouped under the same versioned API contract. The app must not call private services or a provider directly.
+Mobile applications use one API base URL and one versioned API contract. No app contains provider credentials or internal Worker URLs.
 
 ### Provider callbacks
 
-External providers call narrowly scoped callback routes on the OEnd API edge. OEnd verifies provider signatures, timestamp tolerance, replay/idempotency rules and payload limits before passing events to the owning internal service. Outbound provider calls use server-side credentials only.
+Providers call narrowly scoped webhook paths on OEnd. OEnd validates signature, timestamp tolerance, event ID, replay/idempotency rules and payload size before forwarding the event to the owning service. Provider secrets stay server-side.
 
-## 3. Public API design
+## 3. Ownership and responsibility
 
-Keep one hostname: `api.otya.site`. Keep one versioned public contract: `/v1`. Do not create a separate API hostname for each product or vendor.
+| Component | Owns | Must not own |
+|---|---|---|
+| OWeb | Website UI, SSR, page routes, browser-facing BFF, navigation, public content rendering, downloadable public pages, SEO and accessibility | Product databases, identity authority, payment credentials, provider callbacks or domain business invariants |
+| OEnd | Public API gateway, versioned contracts, server-side service orchestration, notifications, integrations, webhook ingress and shared platform APIs | Public website pages, marketing UI, product UI ownership or direct cross-product database writes |
+| OID | Person identity, authentication, session and account security | Product/company roles as a universal grant |
+| OMY | Omy media product rules, local-first connected features and Omy data | Shared identity or Opoint business ledgers |
+| OPOINT | Retail, workforce, branch, inventory and agency business rules/data | Website content or identity authority |
+| O | Owner-only AI/control-plane actions and approvals | Unapproved production or money movement |
+| OBackup | Backup and recovery workflows, isolated backup access | Normal application API traffic |
 
-Suggested resource groups:
+Opoint dashboard and other product web surfaces may be delivered through OWeb. The domain service remains OPOINT and enforces its own company, branch and role permissions.
 
-| Route group | Purpose |
+## 4. Public hostnames and migration
+
+Target hostname ownership:
+
+- `otya.site` and `www.otya.site`: OWeb public website.
+- `docs.otya.site`: OHub documentation surface, rendered by OWeb only if it is a shared website deployment; otherwise a dedicated docs host may remain separate.
+- `status.otya.site`: public status UI delivered by OWeb; live service health comes from an OEnd status resource.
+- `space.otya.site`: account/owner/portal UI delivered by OWeb, with session and authorization checked server-side.
+- `api.otya.site`: OEnd API only.
+
+Do not transfer a hostname until the new OWeb deployment serves the expected route, passes TLS/security and SEO checks, has production assets, and can complete real end-to-end API requests. Keep the current site working during transition. Use a tested cutover and rollback plan; do not leave two Workers competing for the same hostname.
+
+OEnd should end up with only the API hostname as its public custom domain. Internal service Workers should have no public hostname or `workers.dev` access for production workloads.
+
+## 5. One API, not many APIs
+
+Use one public API host and one versioned OpenAPI contract:
+
+| Route group | Capability |
 |---|---|
-| `/v1/auth/*` | Sign-in, OTP, refresh, logout and account recovery |
-| `/v1/me` | Current person profile and safe account summary |
-| `/v1/omy/*` | Media-app configuration, device, feedback, release/update and product APIs |
-| `/v1/opoint/*` | Company, branch, workforce, retail, inventory and agency operations |
-| `/v1/notifications/*` | User notification preferences and delivery status |
-| `/v1/webhooks/*` | Signed provider callbacks only |
-| `/v1/owner/*` | Owner control-plane actions, restricted to authorized owner sessions and explicit approvals |
+| `/v1/auth/*` | Authentication and account security through OID |
+| `/v1/me` | Current person's safe profile and account summary |
+| `/v1/omy/*` | Omy connected product operations |
+| `/v1/opoint/*` | Opoint business operations |
+| `/v1/notifications/*` | Notification preferences and delivery status |
+| `/v1/webhooks/*` | Signed provider callbacks |
+| `/v1/owner/*` | Owner-only operations, explicit approval and audit |
 
-These are route groups within one API, not separate API deployments. Keep ordinary CRUD resource-oriented. Use explicit action routes only for business transactions that need a named command, such as approving a payout, closing a shift or issuing a refund. Do not create a new endpoint for each screen component or button.
+Do not introduce another gateway, API hostname, GraphQL service or service for every UI feature. Keep endpoint groups resource-oriented. Use explicit command endpoints only for high-value domain transactions that require strong idempotency and audit.
 
-Maintain one OpenAPI contract as the public source of truth. Generate typed clients and shared request/response models from it. Give every response a stable error shape, pagination convention and request ID. Deprecate old paths only after client-version telemetry shows they are no longer used.
+The existing Omy mobile path `/omy-play/*` is a compatibility path and currently has a separate Cloudflare route directly to OMY. OEnd already implements the versioned private Omy gateway at `/v1/omy-play/*`. The migration must:
 
-The existing Omy path `/omy-play` should remain as a compatibility alias during migration. Move new releases to the canonical `/v1/omy/*` group, verify adoption, then retire the alias under a documented deprecation policy. Do not break installed app versions.
+1. Add a tested OEnd compatibility rewrite from `/omy-play/*` to the internal Omy gateway.
+2. Keep the old path behavior and response headers stable.
+3. Verify the OEnd service binding and test the old path through OEnd in staging.
+4. Change the Cloudflare route so the legacy path terminates at OEnd, not directly at OMY.
+5. Migrate new mobile releases to the canonical `/v1/omy/*` contract only after compatibility and telemetry are proven.
+6. Remove the direct OMY route and old alias only after old supported app versions no longer depend on them.
 
-Do not add GraphQL, a second gateway or another API-management layer merely for appearance. Add one only when there is a demonstrated requirement that the current REST contract cannot meet.
+Do not delete or re-route the current OMY direct route before the compatibility handler is deployed and tested. It is currently serving traffic and protects old app versions.
 
-## 4. Private service communication
+## 6. Dynamic website content
 
-Product services should not expose public `workers.dev` or preview access for production traffic. Public access should terminate at OEnd. Internal calls use explicit Service Bindings with a small allow-list of caller-to-service relationships.
+The website should be content-driven, not deployment-driven for routine changes. OWeb should render the site from a validated dynamic content model. OEnd owns the API and permission boundaries for the content resources.
 
-Use typed Service Binding RPC for internal domain operations where it simplifies the contract. Keep HTTP forwarding where it is needed for streaming, compatibility or callback pass-through. Do not convert every internal call just for the sake of conversion.
+The content model should include:
 
-A domain service must still enforce its own authorization and invariants. The gateway is not a substitute for a business service checking company/branch membership or for the identity service applying account-security rules.
+- Site-wide settings, announcement bars and navigation.
+- Reusable pages composed from approved content blocks.
+- Product cards, feature summaries and download/release metadata.
+- FAQs, help content, public service notices and event announcements.
+- SEO title/description, canonical URL, social preview and sitemap visibility.
+- English and Luganda variants with explicit fallback behavior.
+- Footer links, legal-policy versions and contact information.
+- Feature flags and controlled experiments.
 
-## 5. Reduce complexity without weakening security
+Publishing workflow:
 
-The goal is one public entry point, one shared contract and a small number of clearly owned internal services. The number of Workers should be reduced only when two services genuinely have the same security boundary, release lifecycle and operational ownership.
+1. Editor creates or changes a draft.
+2. Server validates the block schema, URLs, media references, locale and publication window.
+3. Authorized reviewer approves the release.
+4. Publish creates a versioned content snapshot and audit event.
+5. OWeb revalidates affected page/cache keys.
+6. Rollback selects a prior published version without rolling back website code.
 
-Good candidates for consolidation are duplicated routers, repeated validation logic, duplicated notification clients, repeated API schemas, unused compatibility layers and redundant legacy resources.
+Keep structured content metadata in an existing appropriate data store through OEnd, and media in R2. Use the Worker cache for public page data with explicit invalidation. Never cache authenticated personal/company data as public content. Do not add another database or CMS vendor without a concrete need.
 
-Do not merge these boundaries merely to reduce a count:
+Feature flags must be server-controlled, typed, environment-scoped and auditable. A content editor or public config must never be able to switch on financial execution, access control bypass or privileged owner operations.
 
-- Person identity and account security.
-- Retail and financial business operations.
-- Owner-only privileged operations.
-- Backup and recovery credentials and workflows.
+## 7. Speed and security
 
-A low-risk product module may be moved into the OEnd codebase if doing so materially reduces deployment and maintenance overhead. Keep its product data ownership and migrations clearly separated. Treat this as a code/runtime consolidation, not as permission for one product to write another product's data.
+- Use SSR or pre-rendering for SEO-critical public pages; cache safe public content and static assets at the edge.
+- Hydrate only interactive components; avoid large client bundles and repeated client-side API requests.
+- Batch/aggregate page data server-side and parallelize independent OEnd calls.
+- Use same-origin browser routes, host-only Secure HttpOnly SameSite cookies, CSRF/origin validation and session rotation.
+- Do not put access tokens in localStorage or browser-visible configuration.
+- Validate every request server-side; enforce tenant and branch scope in the owning product service.
+- Apply rate limits, body limits, request timeouts and stable error formats.
+- Attach one request/correlation ID from OWeb through OEnd to downstream services.
+- Keep account, workforce, owner and transaction responses private/no-store.
+- Log structured operational events without access tokens, OTP values, secret values or unnecessary personal data.
+- Provide usable loading, empty, offline/unavailable, error, forbidden and success states.
+- Accessibility: semantic HTML, keyboard navigation, clear focus states, reduced-motion support and contrast checks.
+- Security headers: Content Security Policy, HSTS, frame protection, no-sniff and referrer policy appropriate to the app.
+- Use Turnstile for abuse-prone public forms only with server-side validation.
 
-Retain independent service deployment when it provides real fault isolation, least-privilege access or different release cadence. A smaller Worker count is not automatically faster or safer. Cloudflare Service Bindings are designed for private Worker-to-Worker calls without public URLs or a separate service charge.
+## 8. Source and deployment boundaries
 
-## 6. Data ownership and cleanup
+- OWeb has its own website source, build, preview, tests and deployment path.
+- OEnd has backend-only source and deployment; no Next/OpenNext website assets should be required by its final runtime.
+- A shared API contract and versioned client types prevent duplicate endpoint definitions.
+- Build common packages for validation, errors, request IDs, API schema and authorization primitives instead of copying code.
+- OWeb preview uses staging service bindings and staging data only.
+- OEnd staging uses isolated D1/R2/Queues and test credentials.
+- Production promotion requires green CI, reviewed PR, protected main, explicit environment approval, migration preflight, health checks and rollback plan.
+- Keep OHub as public developer/partner documentation. It is distinct from the OWeb website application.
+- Application source and internal operational documentation should be private when the repository structure and public documentation are separated.
 
-Do not merge identity, retail/financial, media-product or owner-operations data just to lower the database count. Keep each product's records with the service that owns them.
+## 9. Migration gates
 
-For each suspected legacy database or storage resource, prove that no production service binding, scheduled job, workflow, queue consumer, migration or supported app version still uses it. Take a portable export, test a restore into an isolated resource, retain the agreed archive period, and only then schedule deletion.
+1. **OWeb source readiness:** confirm the dedicated website app repository, framework, production build and Cloudflare Worker configuration. Do not reuse the OHub documentation-only repository as a website source without an explicit repo restructuring decision.
+2. **OWeb staging:** deploy the site to a non-production hostname with OEnd staging service binding; exercise navigation, page data, forms, content publishing, authentication and error states.
+3. **OEnd backend-only mode:** separate backend entrypoints from website rendering. Replace website-specific dependencies with the OWeb private service boundary; retain backend routes, queue consumers, workflows and callbacks.
+4. **Single API gateway:** add and test Omy legacy rewrite, then route `/omy-play/*` through OEnd. Only after smoke checks remove the direct OMY Worker route.
+5. **Domain move:** move website hostnames to OWeb after content parity, SEO, security, analytics and rollback tests. Retain only `api.otya.site` on OEnd.
+6. **Acceptance:** run full browser and mobile tests, auth/revocation, tenant isolation, notifications, signed webhooks, dynamic content publish/rollback, CDN cache invalidation, performance and accessibility.
+7. **Cleanup:** remove redundant OEnd frontend assets and UI code after no traffic remains; do not merge product data stores or delete compatibility APIs until client evidence allows.
 
-A provider bookmark or point-in-time recovery marker is useful metadata but is not a substitute for a portable backup and a tested restore.
+## 10. Current-state caveat
 
-## 7. Authentication and authorization
+The architecture document is a target, not proof that the split is deployed. The current OEnd deployment still serves website surfaces and UI code. The currently visible OWeb GitHub repository contains OHub documentation rather than a website app build. No production website hostname should be reassigned until the actual OWeb application source and Worker are available, built and accepted.
 
-- OID is the single person identity provider. Product profiles are not separate logins.
-- Authentication answers who the person is. The owning product service answers what that person may do within a company, branch and product.
-- Never trust a browser-supplied user ID, role, company ID, branch ID or approval claim. Derive identity from the verified session and membership/permissions from the owning service.
-- Centralize role and permission definitions as a shared contract, but enforce them again in the owning service before a write.
-- Keep OTP at the existing `A1234` format. Telegram remains outbound announcements and notifications only; it is not an authentication, OTP or recovery channel.
-- For browser sessions use Secure, HttpOnly, SameSite cookies, strict same-origin/CSRF checks and host-only `__Host-` cookie names with `Path=/` and no `Domain` attribute. Do not share session cookies across every product subdomain.
-- Rate-limit sign-in, OTP sends/attempts, password recovery, state-changing operations and expensive AI routes separately.
-
-## 8. Notifications and background work
-
-Use one server-side notification capability in OEnd. Product services emit domain events; OEnd owns delivery orchestration, templates, preferences and delivery records. Resend remains the transactional email provider. Telegram is a separate outbound broadcast/announcement adapter.
-
-Use a queue for retryable, bursty delivery work such as emails, release notices and announcement fan-out. Use Workflows for genuinely multi-step operations that need durable waits, retries or operator approval. Add an outbox record in the owning database transaction so business changes and notification intent cannot silently drift apart.
-
-Every event needs a stable event ID, idempotent consumer behavior, bounded retries, a dead-letter/review path and delivery status. Do not block a purchase, account update or other critical user request while waiting for email or Telegram delivery.
-
-## 9. Performance and reliability standards
-
-- The BFF may aggregate the small set of data needed to render a page, reducing browser round trips. Parallelize independent internal reads; avoid N+1 calls.
-- Cache static assets, public release metadata and non-personal configuration. Use private/no-store for account, company, workforce, payment and other personalized responses.
-- Put database queries behind domain services; add indexes based on real query plans and usage, not guesswork.
-- Set explicit timeouts, bounded request bodies, response size limits and safe retry rules. Never retry a non-idempotent financial write blindly.
-- Require idempotency keys for financial and other high-impact writes.
-- Attach one request/correlation ID across OEnd and every internal service call. Emit structured, redacted logs; never log OTPs, access tokens, refresh tokens, secret values or unnecessary personal data.
-- Monitor error rate, p95/p99 latency, queue age, provider delivery failure, database errors, authentication abuse, backup age and restore-test status.
-- Use synthetic end-to-end tests for sign-in, account recovery, app update checks, company/branch access and business write workflows.
-
-## 10. Repository, deployment and operations simplification
-
-- Keep one canonical API contract and shared packages for validation, errors, permissions, logging and request IDs.
-- Keep app-specific UI and product domain rules with their owning product. Do not create a separate repo or Worker for every endpoint.
-- Use shared GitHub workflow templates, but retain product-specific test and deployment gates.
-- Protect `main` with pull requests, owner review, required checks, stale-approval dismissal and blocked force-push/deletion.
-- Make implementation repositories private when source code and public documentation have been separated and verified. Keep OHub and the organization profile public.
-- Use a single production promotion path with environment approvals, migration preflight, backup verification, health checks and rollback instructions.
-- Maintain separate staging and production data. A staging test must not write to production databases, object storage, email audiences or live payment credentials.
-- Keep provider execution disabled until the provider contract, credentials, webhook signature, reconciliation and recovery runbook are reviewed.
-
-## 11. Migration sequence and acceptance gates
-
-1. **Inventory only:** enumerate frontend network calls, API paths, service bindings, queue consumers, workflow triggers, webhooks, storage bindings and supported app versions. Tag every route as browser BFF, mobile public API, internal service call or provider callback.
-2. **Contract first:** publish the OpenAPI v1 contract, common error/request-ID shape and typed client generation. Do not remove legacy routes.
-3. **Web BFF:** move each browser feature to same-origin OEnd server routes. Validate session, origin, body limits, authorization and audit logging on the server. Confirm the browser no longer calls internal service hosts.
-4. **Mobile gateway:** migrate Omy to canonical `/v1/omy/*` endpoints while maintaining `/omy-play` compatibility for deployed app versions.
-5. **Private service review:** verify only OEnd has public application/API entry points; disable public/preview access on internal services; review every binding's least-privilege scope.
-6. **Runtime consolidation decision:** move a product module into OEnd only after contract tests, data-binding review, traffic comparison, load testing and an independently deployable rollback are ready.
-7. **Legacy resource cleanup:** retire old data stores only after no-reference proof, portable backup and restore rehearsal.
-8. **Production acceptance:** test auth/session expiry/revocation, company and branch isolation, rate limits, idempotency, callback replay protection, notifications, observability and restore procedures. Only then consider DNS or runtime cleanup.
-
-## 12. What is deliberately not being done
-
-- No database is being merged or deleted in this proposal.
-- No production Worker is being deleted or renamed.
-- No payment provider is being enabled.
-- No new public API host or gateway is being added.
-- No legacy route is being removed before installed-client and request-telemetry checks.
+No production routing, API path, hostname, Worker, binding, database, secret or provider setting is changed by this plan.
