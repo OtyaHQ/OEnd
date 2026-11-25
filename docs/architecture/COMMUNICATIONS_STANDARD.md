@@ -20,7 +20,7 @@ The shared email sender is:
 - **From:** `Otya Communications <noreply@otya.site>`
 - **Reply-To:** `support@otya.site`
 
-Keep the sender address and display name consistent across OID, OEnd and product-triggered email. Do not create one sending domain, sender address or independent email provider per product merely to change the label. Before advertising `support@otya.site` as a monitored support address, confirm that its Cloudflare Email Routing destination reaches an actively monitored support inbox.
+Keep the sender address and display name consistent across OID, OEnd and product-triggered email. Do not create one sending domain, sender address or independent email provider per product merely to change the label. Before advertising `support@otya.site` as a monitored support address, confirm that its Cloudflare Email Routing destination reaches an actively monitored support inbox. The current routing configuration forwards it to a verified Otya destination, but mailbox monitoring coverage and response-time ownership have not yet been verified.
 
 ## 2. Platform ownership and message flow
 
