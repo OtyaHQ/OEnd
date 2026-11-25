@@ -20,6 +20,7 @@ This index is the authoritative entry point for Otya architecture documentation.
 
 | Decision area | Canonical document | What it owns |
 |---|---|---|
+| Public API versions, authentication, compatibility, errors and client contracts | [Public API contract](PUBLIC_API_CONTRACT.md) | Single public gateway, route ownership, request rules and OpenAPI completion gates |
 | Product and service boundaries; source ownership; Python adoption | [Product boundaries and Python adoption standard](PRODUCT_BOUNDARIES_AND_PYTHON_STANDARD.md) | Product responsibilities, data ownership, runtime boundaries, repository ownership and language migration rules |
 | Website extraction; hostname migration; dynamic website content; OWeb-to-OEnd access | [OWeb website and Worker extraction](OWEB_WORKER_EXTRACTION.md) | Website source/release lifecycle, browser BFF, API entry model, content publishing and migration gates |
 | Cloudflare services, hostname routing and Worker topology | [Cloudflare platform map](CLOUDFLARE_PLATFORM_MAP.md) | Host ownership, internal bindings and platform capability choices |
@@ -32,6 +33,8 @@ This index is the authoritative entry point for Otya architecture documentation.
 A document outside its assigned area may link to a decision but should not define a competing version of that decision. When a document conflicts with this index, update the canonical owner document and then correct the stale reference; do not maintain two competing standards.
 
 ## 3. Client access contract
+
+The public API gateway and route compatibility rules are specified in [Public API contract](PUBLIC_API_CONTRACT.md).
 
 ### Browser applications
 
