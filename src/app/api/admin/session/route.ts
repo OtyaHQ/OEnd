@@ -11,11 +11,28 @@ import {
 } from '@/lib/admin_auth'
 import { getDB } from '@/lib/d1'
 import { recordSecurityEvent } from '@/lib/operations'
+import { isAllowedSameOriginBrowserRequest } from '@/lib/browser-origin-policy.mjs'
 
-const ACCESS_COOKIE = '__Secure-otya_access'
+const ACCESS_COOKIE = '__Host-otya_access'
 const AUTH_STEP_TIMEOUT_MS = 8000
 
 type AuthBinding = { fetch(request: Request): Promise<Response> }
+
+function sameOriginFailure(request: NextRequest) {
+  return !isAllowedSameOriginBrowserRequest({
+    method: request.method,
+    origin: request.headers.get('origin'),
+    requestOrigin: new URL(request.url).origin,
+    secFetchSite: request.headers.get('sec-fetch-site'),
+  })
+}
+
+function deniedOriginResponse() {
+  return NextResponse.json(
+    { error: 'This admin session request must come from the same origin.' },
+    { status: 403, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } },
+  )
+}
 
 async function authStep(
   request: NextRequest,
@@ -60,6 +77,7 @@ async function auditAdminSession(
 }
 
 export async function GET(request: NextRequest) {
+  if (sameOriginFailure(request)) return deniedOriginResponse()
   const { env } = await getCloudflareContext({ async: true })
   const recordEnv = env as Record<string, unknown>
   const configured = adminConfigured(recordEnv)
@@ -77,6 +95,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (sameOriginFailure(request)) return deniedOriginResponse()
   const { env } = await getCloudflareContext({ async: true })
   const recordEnv = env as Record<string, unknown>
   if (!adminConfigured(recordEnv)) {
@@ -138,6 +157,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  if (sameOriginFailure(request)) return deniedOriginResponse()
   const { env } = await getCloudflareContext({ async: true })
   await auditAdminSession(request, env as Record<string, unknown>, 'admin_session_ended')
   return NextResponse.json({ ok: true }, {
