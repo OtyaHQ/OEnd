@@ -183,6 +183,125 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
   }
 }
 
+const OPOINT_ACCOUNT_EVENT_PATH = '/internal/notifications/opoint/account-event'
+const OPOINT_ACCOUNT_EVENT_TYPES = new Set([
+  'INVITATION_ACCEPTED',
+  'MEMBERSHIP_ACTIVATED',
+  'MEMBERSHIP_SUSPENDED',
+  'MEMBERSHIP_RESUMED',
+  'MEMBERSHIP_REVOKED',
+])
+const OPOINT_ACCOUNT_ROLES = new Set(['OWNER', 'ADMIN', 'MANAGER', 'CASHIER', 'AGENT', 'ACCOUNTANT', 'AUDITOR'])
+
+function opointAccountEventCopy(eventType: string, role: string, status: string, companyName: string): string {
+  const scope = companyName || 'your Opoint workspace'
+  if (eventType === 'INVITATION_ACCEPTED') {
+    return 'Your invitation to ' + scope + ' has been accepted. Your membership remains pending activation by a company owner or administrator.'
+  }
+  if (eventType === 'MEMBERSHIP_ACTIVATED') {
+    return 'Your membership in ' + scope + ' is now active. You can sign in with your Otya Account to access the operations assigned to you.'
+  }
+  if (eventType === 'MEMBERSHIP_SUSPENDED') {
+    return 'Your membership in ' + scope + ' has been suspended. Access to company operations is paused. Contact the company owner or administrator if you need clarification.'
+  }
+  if (eventType === 'MEMBERSHIP_RESUMED') {
+    return 'Your membership in ' + scope + ' has been reactivated. Previously suspended work assignments are not automatically restored; check with your administrator for current assignments.'
+  }
+  return 'Your membership in ' + scope + ' has been revoked. Access to company operations is no longer available. Current status: ' + status + '. Assigned role: ' + role + '.'
+}
+
+async function handleOpointStaffAccountEvent(request: Request, env: ProductionEnv): Promise<Response | null> {
+  const url = new URL(request.url)
+  if (url.pathname !== OPOINT_ACCOUNT_EVENT_PATH) return null
+  if (request.method !== 'POST') return authError('Method not allowed', 405)
+
+  const expectedServiceSecret = await resolveSecretStoreValue(env.OPOINT_INVITE_SERVICE_TOKEN)
+  if (request.headers.get('x-otya-service') !== 'opoint'
+    || !(await matchesInternalServiceSecret(
+      request.headers.get('x-otya-service-token') || '',
+      expectedServiceSecret,
+    ))) return authError('Service not allowed', 403)
+
+  if (!env.AUTH_DB || !env.RESEND_API_KEY) return authError('Email service is unavailable', 503)
+  const rawBody = await request.text()
+  if (new TextEncoder().encode(rawBody).byteLength > 4096) return authError('Payload too large', 413)
+
+  let body: Record<string, unknown>
+  try {
+    const value = JSON.parse(rawBody)
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return authError('Invalid account event', 400)
+    body = value as Record<string, unknown>
+  } catch {
+    return authError('Invalid JSON body', 400)
+  }
+
+  const clean = (value: unknown, max: number) => typeof value === 'string'
+    ? value.replace(/[\\u0000-\\u001f\\u007f<>]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max)
+    : ''
+  const identitySubject = clean(body.identitySubject, 128)
+  const eventKey = clean(body.eventKey, 160)
+  const eventType = clean(body.eventType, 40)
+  const role = clean(body.role, 24).toUpperCase()
+  const status = clean(body.status, 24).toUpperCase()
+  const companyName = clean(body.companyName, 120)
+
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(identitySubject)
+    || !/^[A-Za-z0-9._:/-]{1,160}$/.test(eventKey)
+    || !OPOINT_ACCOUNT_EVENT_TYPES.has(eventType)
+    || !OPOINT_ACCOUNT_ROLES.has(role)) {
+    return authError('Invalid account event fields', 400)
+  }
+  const allowedStatuses: Record<string, string> = {
+    INVITATION_ACCEPTED: 'PENDING',
+    MEMBERSHIP_ACTIVATED: 'ACTIVE',
+    MEMBERSHIP_SUSPENDED: 'SUSPENDED',
+    MEMBERSHIP_RESUMED: 'ACTIVE',
+    MEMBERSHIP_REVOKED: 'REVOKED',
+  }
+  if (allowedStatuses[eventType] !== status) return authError('Account event status does not match event type', 400)
+
+  try {
+    const recipient = await env.AUTH_DB.prepare(
+      'SELECT email,name,is_verified FROM users WHERE id = ? LIMIT 1',
+    ).bind(identitySubject).first<{ email?: string | null; name?: string | null; is_verified?: number }>()
+    const email = typeof recipient?.email === 'string' ? recipient.email.trim().toLowerCase() : ''
+    if (Number(recipient?.is_verified ?? 0) !== 1 || !/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(email)) {
+      return new Response(JSON.stringify({ accepted: false, skipped: true, reason: 'verified_account_email_unavailable' }), {
+        status: 202,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+      })
+    }
+
+    const name = clean(recipient?.name, 100).split(' ')[0] || 'there'
+    const emailId = await sendResendEmail(env.RESEND_API_KEY, {
+      from: 'Otya <noreply@otya.site>',
+      to: [email],
+      replyTo: 'support@otya.site',
+      subject: 'Opoint service notice: membership update',
+      text: [
+        'Hi ' + name + ',',
+        '',
+        opointAccountEventCopy(eventType, role, status, companyName),
+        '',
+        'Account role: ' + role + '.',
+        'Membership status: ' + status + '.',
+        '',
+        'For help, contact your company administrator or Otya Support.',
+        '— The Otya Team',
+      ].join('\\n'),
+      idempotencyKey: 'opoint/account-event/' + eventKey,
+      tags: [{ name: 'product', value: 'opoint' }, { name: 'kind', value: 'account-event' }],
+    })
+    return new Response(JSON.stringify({ accepted: true, emailId }), {
+      status: 202,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+    })
+  } catch (error) {
+    console.error('[auth/opoint-account-event] delivery failed:', error instanceof Error ? error.name : 'UnknownError')
+    return authError('Account notice could not be delivered', 502)
+  }
+}
+
 async function handleOtyaNextOpsEmail(request: Request, env: ProductionEnv): Promise<Response | null> {
   const url = new URL(request.url)
   if (url.pathname !== '/internal/notifications/o/ops-report') return null
