@@ -57,3 +57,16 @@ test('permanent Omy bounces and complaints atomically suppress the matched accou
   assert.match(source, /INSERT INTO consent_events/)
   assert.match(source, /marketing_suppressions\.reason = 'ADMIN_SUPPRESSION'/)
 })
+
+
+test('Omy provider events are not claimed before their returned delivery ID is persisted', () => {
+  const source = read('src/production-entrypoint.ts')
+  assert.match(source, /const rawTags = data\.tags/)
+  assert.match(source, /value === 'omy-play'/)
+  assert.match(source, /if \(suppressionReason && emailId && hasOmyProductTag\)/)
+  assert.match(source, /WHERE d\.email_id = \? AND c\.product_code = 'OMY_PLAY'/)
+  assert.match(source, /if \(!mappedDelivery\) throw new Error\('Omy provider event is waiting for its delivery mapping'\)/)
+  const preflight = source.indexOf('Omy provider event is waiting for its delivery mapping')
+  const claim = source.indexOf('INSERT OR IGNORE INTO resend_webhook_events')
+  assert.ok(preflight > 0 && claim > preflight)
+})
