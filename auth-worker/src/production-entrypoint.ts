@@ -9,6 +9,8 @@ import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook,
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
+import { handleMarketingUnsubscribe } from './marketing-unsubscribe'
+import { dispatchProductUpdateCampaigns, handleOmyReleaseUpdate } from './omy-product-updates'
 import {
   isAllowedOpointStaffInvitationRole,
   isOpointStaffInvitationPath,
@@ -31,6 +33,9 @@ type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & Secu
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
   OPOINT_INVITE_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  PRODUCT_UPDATE_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  PRODUCT_UPDATE_EMAIL_ENABLED?: string
+  AUTH_JWT_SECRET?: string
   OTYA_O_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
   RESEND_WEBHOOK_SERVICE_TOKEN?: string | { get(): Promise<string> }
   RESEND_WEBHOOK_ID?: string
@@ -613,7 +618,13 @@ async function audited(request: Request, response: Response, env: ProductionEnv)
 }
 
 export default {
-  async scheduled(_controller: ScheduledController, env: ProductionEnv, context: ExecutionContext): Promise<void> {
+  async scheduled(controller: ScheduledController, env: ProductionEnv, context: ExecutionContext): Promise<void> {
+    if (controller.cron === '*/5 * * * *') {
+      if (env.PRODUCT_UPDATE_EMAIL_ENABLED === 'true') {
+        context.waitUntil(dispatchProductUpdateCampaigns(env))
+      }
+      return
+    }
     if (!env.AUTH_DB) throw new Error('OID auth database binding is unavailable for OTP quota cleanup')
     context.waitUntil(Promise.all([
       cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }),
@@ -626,6 +637,11 @@ export default {
 
     const egoSmsWebhookResponse = await handleEgoSmsDeliveryWebhook(request, env)
     if (egoSmsWebhookResponse) return egoSmsWebhookResponse
+
+    const marketingUnsubscribeResponse = await handleMarketingUnsubscribe(request, env)
+    if (marketingUnsubscribeResponse) return marketingUnsubscribeResponse
+    const omyReleaseUpdateResponse = await handleOmyReleaseUpdate(request, env)
+    if (omyReleaseUpdateResponse) return omyReleaseUpdateResponse
 
     const accountEventResponse = await handleOpointStaffAccountEvent(request, env)
     if (accountEventResponse) return accountEventResponse
