@@ -453,6 +453,7 @@ jobs:
           assert_service OPOINT_API opoint
           assert_service OMY_API omy
           printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "RESEND_WEBHOOK_SERVICE_TOKEN" and .type == "secrets_store_secret" and .secret_name == "RESEND_WEBHOOK_SERVICE_TOKEN")' >/dev/null
+          printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "PRODUCT_UPDATE_SERVICE_TOKEN" and .type == "secrets_store_secret" and .secret_name == "PRODUCT_UPDATE_SERVICE_TOKEN")' >/dev/null
           # A Worker workflow binding does not replace the account-level Workflow resource.
           # Create it idempotently after the deployed entrypoint class is available.
           workflow_url="$base/workflows/oend-release"
