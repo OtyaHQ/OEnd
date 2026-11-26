@@ -92,3 +92,24 @@ The rehearsal passed. No production database, production bookmark, user record, 
 To restore a database while the bookmark remains inside native retention, review its manifest and use the documented `wrangler d1 time-travel restore <database> --bookmark=<bookmark>` procedure. Restore is destructive and overwrites the target database. Never test against production. Rehearse against an isolated disposable database, validate migration ledger and critical application invariants, and record recovery time.
 
 Keep all eight databases in backup coverage until the two legacy D1 databases have completed reconciliation and a successful isolated restore rehearsal is recorded. Do not remove legacy database resources or their rollback archives solely because the old Workers and queues have been retired. The old `otya-d1-backup` runtime is retired; the eight D1 databases and three private R2 backup destinations remain in OBackup coverage.
+
+## Live scheduled verification — 26 November 2026
+
+The scheduled dispatcher was checked directly in the Cloudflare Workflow API on 26 November 2026. All eight expected instances created at approximately 04:00 UTC reached `complete`. Each instance's only capture step completed successfully with one successful attempt and no reported error.
+
+| Workflow instance | Database | Capture result |
+|---|---|---|
+| `o-backup-2026-11-26-oend` | `otya-end-db` | Complete |
+| `o-backup-2026-11-26-oid` | `otya-id-db` | Complete |
+| `o-backup-2026-11-26-o` | `o-prod-db` | Complete |
+| `o-backup-2026-11-26-opoint` | `opoint-prod-db` | Complete |
+| `o-backup-2026-11-26-omy` | `omy-prod-db` | Complete |
+| `o-backup-2026-11-26-legacy-omy` | `omy-play-prod-db` | Complete |
+| `o-backup-2026-11-26-legacy-core` | `otya-store-db` | Complete |
+| `o-backup-2026-11-26-legacy-auth` | `otya-auth-db` | Complete |
+
+Each capture-step output returned the expected private R2 manifest key under `time-travel/<database>/2026-11-26/`, a manifest byte count, ETag and SHA-256 digest, the D1 bookmark and its recovery-expiry timestamp. The capture implementation verifies R2 HEAD size/ETag and reads the manifest back to compare its exact content and SHA-256. The Workflow summary at inspection reported 32 total completed instances and zero queued, running or errored instances.
+
+This is evidence of successful scheduled bookmark capture for all eight configured databases on 26 November. It does **not** turn the manifests into SQL exports or certify a production restore: each run output explicitly returns `restoreCertified: false`. The 24 November disposable-D1 rehearsal validates the restore procedure only against that disposable database. Continue daily monitoring and complete separately approved isolated restore rehearsals and application-level integrity checks for each production database. Keep legacy databases and their recovery coverage until the data-retention and reconciliation gates are closed.
+
+The separate SQL-export path remains unprovisioned because the required account-wide D1 export permission has not been approved and installed. Do not weaken this boundary or store a broad D1 Write token in GitHub Actions as a shortcut.
