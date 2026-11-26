@@ -14,7 +14,7 @@ export interface D1Statement {
 
 export interface D1Database {
   prepare(query: string): D1Statement
-  batch?(statements: D1Statement[]): Promise<Array<{ meta: { changes: number; last_row_id?: number } }>>
+  batch?(statements: D1Statement[]): Promise<Array<{ meta?: { changes?: number; last_row_id?: number } }>>
   exec(query: string): Promise<{ count: number; duration: number }>
 }
 
