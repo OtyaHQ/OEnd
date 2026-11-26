@@ -8,6 +8,7 @@ import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-accoun
 import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
+import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
 import {
   isAllowedOpointStaffInvitationRole,
   isOpointStaffInvitationPath,
@@ -626,6 +627,8 @@ export default {
     const egoSmsWebhookResponse = await handleEgoSmsDeliveryWebhook(request, env)
     if (egoSmsWebhookResponse) return egoSmsWebhookResponse
 
+    const accountEventResponse = await handleOpointStaffAccountEvent(request, env)
+    if (accountEventResponse) return accountEventResponse
     const invitationResponse = await handleOpointStaffInvitation(request, env)
     if (invitationResponse) return invitationResponse
     const opsEmailResponse = await handleOtyaNextOpsEmail(request, env)
