@@ -1,6 +1,6 @@
 # Otya ecosystem readiness
 
-Base register dated 2026-09-11; current deployment evidence appended 2026-11-23. This is a coverage register, not certification or a claim of complete testing. Source checks, builds, live configuration, and device behavior are different evidence levels. Every area below remains open until its acceptance checks have evidence.
+Base register dated 2026-09-11; production evidence is supplemented through 2026-11-26. This remains a coverage register, not certification. This is a coverage register, not certification or a claim of complete testing. Source checks, builds, live configuration, and device behavior are different evidence levels. Every area below remains open until its acceptance checks have evidence.
 
 | Area | Evidence / known gap | Acceptance needed |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Base register dated 2026-09-11; current deployment evidence appended 2026-11-23.
 | Tools, downloads and private media | Existing app areas inventoried | Completion/error alerts, storage denial, low storage, interrupted operations, private-file access |
 | Account and admin | OID verified-email/passwordless email, Google sign-in and authenticator/recovery MFA deployed; Telegram account-auth routes retired and smoke-checked as HTTP 410 | Physical-device MFA, session refresh/revoke, logout, deletion, cross-subdomain cookies and authenticated audit-write verification |
 | Preferences and activity | Loading/error states corrected; preferences disabled before load | Slow network, failed load, save, re-open, simultaneous sessions |
-| Recovery | OBackup captures eight D1 Time Travel bookmarks to private R2; manifests are read-back/SHA-256 verified but are not SQL archives and are not restore-certified | Verify first scheduled daily dispatch; retain seven-day Time Travel coverage; complete isolated restore rehearsal and durable SQL archive decision |
+| Recovery | Daily OBackup dispatch is live. On 2026-11-26 all eight current/legacy D1 Workflow instances completed; each capture step succeeded and wrote a private R2 Time Travel manifest with size/ETag/SHA-256 read-back verification. Manifests remain `restoreCertified: false`; this is not a portable SQL archive. | Monitor the eight-database daily cycle; complete per-production-database isolated restore rehearsals and application integrity checks; decide/approve a portable archive method and document RPO/RTO |
 | Notifications | Release/current-session notices exist; durable notification-event + per-user read-receipt schema/API now exists in source; FCM delivery evidence added to queue consumer | Apply Core migration, verify real account/global inbox behavior, signed email webhook delivery, push foreground/background/terminated, taps and media controls |
 | Next and support | OEnd owns Telegram bot/webhook secrets for outbound announcements, posts, product/release updates and event notices; no Telegram identity or OTP flows | Verify public channel publishing and notification delivery; ensure account, identity, sign-in and OTP paths remain disabled |
 | Cloudflare | Explicit deploy authority and service bindings exist; Core migration integrity gate and read-only operations-readiness workflow added | Deploy current validated source, verify migration ledger/Time Travel, inspect live errors and scheduled readiness result |
@@ -91,6 +91,49 @@ This section supersedes the 18 November deployment snapshot where the two differ
 - No signed production APK or store publication is asserted by this update. Debug APK CI is not release signing or install/upgrade evidence.
 - Resend real signed webhook delivery, Telegram public-channel end-to-end publication, FCM delivery across foreground/background/terminated states, and Opoint provider sandbox/production readiness remain separate acceptance items.
 - Do not delete legacy D1 databases or their backups until row-level reconciliation, retention review and an isolated restore rehearsal are recorded. Do not merge or delete large feature branches solely to reduce branch count; preserve unique implementation work and reconcile it into `main` through reviewed PRs.
+
+
+
+## Verified operational update — 2026-11-26
+
+This addendum records current evidence checked against the live Cloudflare account and the current GitHub repositories. It supersedes only the recovery-cycle and repository-surface statements above where newer evidence is available; it does not certify the entire ecosystem.
+
+### OBackup — current-day live evidence
+
+At 04:00 UTC on 2026-11-26, the private `obackup` Workflow completed all eight expected instances:
+
+| Instance | D1 database | Result |
+| --- | --- | --- |
+| `o-backup-2026-11-26-oend` | `otya-end-db` | Complete; capture step succeeded |
+| `o-backup-2026-11-26-oid` | `otya-id-db` | Complete; capture step succeeded |
+| `o-backup-2026-11-26-o` | `o-prod-db` | Complete; capture step succeeded |
+| `o-backup-2026-11-26-opoint` | `opoint-prod-db` | Complete; capture step succeeded |
+| `o-backup-2026-11-26-omy` | `omy-prod-db` | Complete; capture step succeeded |
+| `o-backup-2026-11-26-legacy-omy` | `omy-play-prod-db` | Complete; capture step succeeded |
+| `o-backup-2026-11-26-legacy-core` | `otya-store-db` | Complete; capture step succeeded |
+| `o-backup-2026-11-26-legacy-auth` | `otya-auth-db` | Complete; capture step succeeded |
+
+The Cloudflare Workflow summary reported 32 completed instances and zero queued, running or errored instances at the time of inspection. All eight run details returned a successful capture step with no error, a manifest object key, and manifest byte count, ETag and SHA-256 values. The capture implementation also reads each R2 manifest back and compares its content and SHA-256 with the uploaded content.
+
+These objects are D1 Time Travel bookmark manifests, not independent SQL exports. The live outputs explicitly retain `restoreCertified: false`. The account's documented seven-day native Time Travel window therefore remains an important recovery limit. A disposable-D1 restore rehearsal was documented on 2026-11-24; it did not restore any of the eight production databases. Keep legacy D1 databases and their backup coverage until data reconciliation, retention review and per-database isolated recovery exercises are approved and complete. The SQL-export workflow remains gated because the dedicated broad D1 export permission has not been provisioned; do not create or move an account-wide D1 Write credential without a separate risk decision.
+
+### Website and public repository ownership
+
+- `OHub` is the public developer/partner documentation repository. The special `.github` repository remains the organization profile/community surface.
+- The new `OWeb` repository exists but is empty: it has no commit or `main` branch content, and no `oweb` Worker was found in the documented architecture inventory. The corporate website hostname therefore remains on the existing OEnd deployment until OWeb is implemented, staged and accepted.
+- Do not attach or move `otya.site`, `www.otya.site`, `docs.otya.site` or `status.otya.site` to a not-yet-built Worker. Keep OEnd as the owner of `api.otya.site` and `space.otya.site` as designed. Repository existence is not website readiness.
+
+### Current application and integration gates
+
+- OEnd PR [#407 — host-only browser sessions](https://github.com/OtyaHQ/OEnd/pull/407) adds exact-host cookies and same-origin checks. Its code checks passed, but the PR explicitly requires staging login/refresh/logout, admin MFA, Opoint mutation, Set-Cookie inspection and sibling-subdomain rejection tests before merge and production deployment. Treat this as staging-ready work, not a production cutover.
+- Opoint's current Flutter CI builds a debug Android APK and a web bundle; it is not a signed Play Store release pipeline. The browser session is still a placeholder pending the host-only BFF and staging acceptance. Keep phone verification, payment/provider execution and AI execution disabled until their own gates pass.
+- OEnd PR [#393 — product email routing](https://github.com/OtyaHQ/OEnd/pull/393) and Opoint PR [#178 — staff lifecycle email outbox](https://github.com/OtyaHQ/OPoint/pull/178) remain an ordered integration dependency. Apply the OID migration and deploy/test its private event route before enabling the Opoint outbox. Do not send a product-update campaign until consent is verified at send time and the complete delivery path is tested.
+- Shared Resend delivery is still not a complete durable end-to-end messaging platform. The communications standard records that most sends are synchronous and the signed webhook currently stores limited provider metadata rather than a full per-message delivery state machine. Support address forwarding is configured, but active mailbox monitoring and response ownership still need confirmation.
+- Omy source version and public release version are not interchangeable: current source is `1.1.0+8`; the latest known published GitHub release remains `v1.1.0+6`. A new signed release and real-device install/upgrade acceptance have not been demonstrated by the source build checks.
+
+### Company and real-world operations
+
+Software readiness does not establish legal incorporation, tax registration, bank/treasury readiness, insurance, employment compliance, supplier contracts or privacy-regulator filings. Keep those as evidence-based external workstreams and do not represent Otya as a fully operational incorporated company until the relevant official documents and qualified review confirm it.
 
 ## Ecosystem execution snapshot — 2026-11-18
 
