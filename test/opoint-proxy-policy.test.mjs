@@ -34,6 +34,27 @@ test('requires an exact Origin match for every mutation', () => {
   }), false)
 })
 
+test('rejects sibling subdomains even when the browser reports same-site', () => {
+  assert.equal(isAllowedOpointProxyRequest({
+    method: 'POST',
+    origin: 'https://evil.otya.site',
+    requestOrigin: origin,
+    secFetchSite: 'same-site',
+  }), false)
+  assert.equal(isAllowedOpointProxyRequest({
+    method: 'POST',
+    origin,
+    requestOrigin: origin,
+    secFetchSite: 'same-site',
+  }), false)
+  assert.equal(isAllowedOpointProxyRequest({
+    method: 'GET',
+    origin: null,
+    requestOrigin: origin,
+    secFetchSite: 'same-site',
+  }), false)
+})
+
 test('rejects cross-site requests and unsupported mutation methods', () => {
   assert.equal(isAllowedOpointProxyRequest({
     method: 'DELETE',

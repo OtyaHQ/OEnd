@@ -4,9 +4,11 @@ import { isAllowedOpointProxyRequest, opointUpstreamPath } from '@/lib/opoint-pr
 
 export const dynamic = 'force-dynamic'
 
-const ACCESS_COOKIE = '__Secure-otya_access'
-const REFRESH_COOKIE = '__Secure-otya_refresh'
-const COOKIE_DOMAIN = '.otya.site'
+const ACCESS_COOKIE = '__Host-otya_access'
+const REFRESH_COOKIE = '__Host-otya_refresh'
+const LEGACY_ACCESS_COOKIE = '__Secure-otya_access'
+const LEGACY_REFRESH_COOKIE = '__Secure-otya_refresh'
+const LEGACY_COOKIE_DOMAIN = '.otya.site'
 const ACCESS_MAX_AGE = 15 * 60
 const REFRESH_MAX_AGE = 30 * 24 * 60 * 60
 const MAX_BODY_BYTES = 64 * 1024
@@ -21,14 +23,27 @@ function cookieOptions(maxAge: number) {
     httpOnly: true,
     secure: true,
     sameSite: 'lax' as const,
-    domain: COOKIE_DOMAIN,
     path: '/',
     maxAge,
   }
 }
 
+function clearLegacySessionCookies(response: NextResponse) {
+  const legacyOptions = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax' as const,
+    domain: LEGACY_COOKIE_DOMAIN,
+    path: '/',
+    maxAge: 0,
+    expires: new Date(0),
+  }
+  response.cookies.set(LEGACY_ACCESS_COOKIE, '', legacyOptions)
+  response.cookies.set(LEGACY_REFRESH_COOKIE, '', legacyOptions)
+}
+
 function json(data: unknown, status: number, extraHeaders: Record<string, string> = {}) {
-  return NextResponse.json(data, {
+  const response = NextResponse.json(data, {
     status,
     headers: {
       'Cache-Control': 'private, no-store',
@@ -36,6 +51,8 @@ function json(data: unknown, status: number, extraHeaders: Record<string, string
       ...extraHeaders,
     },
   })
+  clearLegacySessionCookies(response)
+  return response
 }
 
 async function bindings() {
@@ -71,11 +88,13 @@ async function refreshSession(auth: ServiceBinding, request: NextRequest): Promi
 function updateCookies(response: NextResponse, tokens: RefreshResult) {
   response.cookies.set(ACCESS_COOKIE, tokens.accessToken, cookieOptions(ACCESS_MAX_AGE))
   if (tokens.refreshToken) response.cookies.set(REFRESH_COOKIE, tokens.refreshToken, cookieOptions(REFRESH_MAX_AGE))
+  clearLegacySessionCookies(response)
 }
 
 function clearCookies(response: NextResponse) {
   response.cookies.set(ACCESS_COOKIE, '', { ...cookieOptions(0), expires: new Date(0) })
   response.cookies.set(REFRESH_COOKIE, '', { ...cookieOptions(0), expires: new Date(0) })
+  clearLegacySessionCookies(response)
 }
 
 async function forward(
@@ -94,7 +113,10 @@ async function forward(
       requestOrigin: url.origin,
       secFetchSite: request.headers.get('sec-fetch-site'),
     })) {
-      return json({ error: 'This Opoint request must come from the same origin.' }, 403)
+      return NextResponse.json(
+        { error: 'This Opoint request must come from the same origin.' },
+        { status: 403, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } },
+      )
     }
 
     if (request.method !== 'GET'
@@ -181,6 +203,7 @@ async function forward(
     headers.set('X-Content-Type-Options', 'nosniff')
     const response = new NextResponse(upstream.body, { status: upstream.status, headers })
     if (refreshed) updateCookies(response, refreshed)
+    else clearLegacySessionCookies(response)
     if (upstream.status === 401) clearCookies(response)
     return response
   } catch (error) {

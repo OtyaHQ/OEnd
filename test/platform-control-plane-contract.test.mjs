@@ -33,8 +33,8 @@ test('canonical browser policy supports Google Identity Services without weakeni
   assert.match(router, /script-src[^\n]*https:\/\/accounts\.google\.com/)
   assert.match(router, /connect-src[^\n]*https:\/\/accounts\.google\.com/)
   assert.match(router, /frame-src[^\n]*https:\/\/accounts\.google\.com/)
-  assert.match(entrypoint, /const ACCESS_COOKIE = '__Secure-otya_access'/)
-  assert.match(entrypoint, /const ADMIN_COOKIE = 'otya_admin_session'/)
+  assert.match(entrypoint, /const ACCESS_COOKIE = '__Host-otya_access'/)
+  assert.match(entrypoint, /const ADMIN_COOKIE = '__Host-otya_admin_session'/)
   assert.match(entrypoint, /hasElevatedAdminSession/)
 })
 
