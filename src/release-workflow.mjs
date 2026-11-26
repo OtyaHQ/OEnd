@@ -3,6 +3,7 @@ import { announceRelease } from './lib/release-announcement.mjs'
 import { queueReleaseOnce, sendReleaseReport as sendAdminReport } from './lib/release-delivery.mjs'
 import { mirrorApkToFirebaseAppDistribution } from './lib/firebase_app_distribution'
 import { decodeWorkflowPayload } from './lib/workflow_payload.mjs'
+import { queueOmyReleaseEmail } from './lib/product-update-email.mjs'
 
 const TAG_RE = /^v\d+\.\d+\.\d+\+[1-9]\d*$/
 const VERSION_RE = /^\d+\.\d+\.\d+$/
@@ -252,6 +253,15 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
         announceRelease(this.env, release),
       )
 
+      const productUpdateEmail = await step.do('queue optional Omy product-update email', async () => {
+        try {
+          return await queueOmyReleaseEmail(this.env, release)
+        } catch (error) {
+          console.error('[release] Omy product-update email queue failed:', error instanceof Error ? error.name : 'UnknownError')
+          return { status: 'failed' }
+        }
+      })
+
       const analytics = await step.do('record release analytics', async () => {
         try {
           if (!this.env.OTYA_ANALYTICS?.writeDataPoint) return { written: false, reason: 'binding-unavailable' }
@@ -279,6 +289,7 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
               `arm32: ${release.arm32Key}`,
               `Firebase test mirror: ${firebaseDistribution.mirrored ? 'yes' : 'no'}`,
               `Push queue submission: ${notification.status || (notification.queued ? "queued" : "failed")}`,
+              `Optional Omy email campaign: ${productUpdateEmail.status}`,
               `Telegram announcement: ${telegram.status}`,
               'Status: completed',
             ].join('\n'),
@@ -298,6 +309,7 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
         database,
         firebaseDistribution,
         notification,
+        productUpdateEmail,
         telegram,
         analytics,
         report,
