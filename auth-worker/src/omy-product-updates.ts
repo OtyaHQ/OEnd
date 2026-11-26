@@ -17,7 +17,6 @@ interface Campaign {
   cta_url: string
   cta_label: string
   cursor_user_id: string | null
-  created_at: string
 }
 interface Delivery {
   campaign_id: string
@@ -132,13 +131,10 @@ export async function handleOmyReleaseUpdate(
   }
 }
 
-function campaignExpiry(campaign: Campaign): number {
-  const raw = campaign.created_at.includes('T')
-    ? campaign.created_at
-    : campaign.created_at.replace(' ', 'T') + 'Z'
-  const created = Date.parse(raw)
-  if (!Number.isFinite(created)) throw new Error('Campaign creation timestamp is invalid')
-  return Math.floor(created / 1000) + 365 * 24 * 60 * 60
+function unsubscribeExpiry(): number {
+  // Expiry starts when this particular recipient is sent the message, not
+  // when the release campaign was first queued.
+  return Math.floor(Date.now() / 1000) + 365 * 24 * 60 * 60
 }
 
 async function markSkipped(db: D1Database, campaignId: string, userId: string): Promise<void> {
@@ -186,7 +182,7 @@ async function processDelivery(
   }
 
   try {
-    const expires = campaignExpiry(campaign)
+    const expires = unsubscribeExpiry()
     const unsubscribeUrl = await buildMarketingUnsubscribeUrl(
       env.AUTH_JWT_SECRET!,
       item.user_id,
@@ -256,7 +252,7 @@ export async function dispatchProductUpdateCampaigns(env: ProductUpdateEnv): Pro
 
   try {
     const campaign = await env.AUTH_DB.prepare(`
-      SELECT id,title,message,cta_url,cta_label,cursor_user_id,created_at
+      SELECT id,title,message,cta_url,cta_label,cursor_user_id
       FROM product_update_campaigns
       WHERE status='QUEUED'
       ORDER BY created_at ASC
