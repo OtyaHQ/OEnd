@@ -24,6 +24,13 @@ const ALLOWED_EVENTS = new Set([
   'MEMBERSHIP_REVOKED',
 ])
 const ALLOWED_STATUSES = new Set(['PENDING', 'ACTIVE', 'SUSPENDED', 'REVOKED'])
+const EVENT_STATUS: Record<string, string> = {
+  INVITATION_ACCEPTED: 'PENDING',
+  MEMBERSHIP_ACTIVATED: 'ACTIVE',
+  MEMBERSHIP_SUSPENDED: 'SUSPENDED',
+  MEMBERSHIP_RESUMED: 'ACTIVE',
+  MEMBERSHIP_REVOKED: 'REVOKED',
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -130,7 +137,8 @@ export async function handleOpointStaffAccountEvent(
     || !/^[A-Za-z0-9._:/-]{1,160}$/.test(eventKey)
     || !ALLOWED_EVENTS.has(eventType)
     || !ALLOWED_ROLES.has(role)
-    || !ALLOWED_STATUSES.has(status)) {
+    || !ALLOWED_STATUSES.has(status)
+    || EVENT_STATUS[eventType] !== status) {
     return json({ error: 'Invalid account event fields' }, 400)
   }
 
