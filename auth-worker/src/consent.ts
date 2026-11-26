@@ -49,6 +49,25 @@ async function ensureConsentSchema(db: D1Database): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_consent_events_user_date
       ON consent_events (user_id, occurred_at DESC);
+
+    CREATE TABLE IF NOT EXISTS marketing_suppressions (
+      user_id TEXT PRIMARY KEY,
+      reason TEXT NOT NULL CHECK (reason IN (
+        'PREFERENCE_DISABLED',
+        'USER_UNSUBSCRIBED',
+        'PROVIDER_BOUNCE',
+        'PROVIDER_COMPLAINT',
+        'ADMIN_SUPPRESSION'
+      )),
+      source TEXT NOT NULL CHECK (source IN ('ACCOUNT_PREFERENCE','ONE_CLICK','PROVIDER','ADMIN')),
+      campaign_id TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_marketing_suppressions_reason_updated
+      ON marketing_suppressions(reason, updated_at DESC);
   `)
 }
 
@@ -85,6 +104,36 @@ async function recordConsentEvent(
   `).bind(crypto.randomUUID(), userId, policyType, policyVersion, action, source).run()
 }
 
+async function syncMarketingSuppression(db: D1Database, userId: string, consentEnabled: boolean): Promise<void> {
+  if (consentEnabled) {
+    // A new explicit opt-in clears preference/unsubscribe suppression only.
+    // Provider bounce, complaint and administrator suppressions stay in force.
+    await db.prepare(`
+      DELETE FROM marketing_suppressions
+      WHERE user_id = ? AND reason IN ('PREFERENCE_DISABLED','USER_UNSUBSCRIBED')
+    `).bind(userId).run()
+    return
+  }
+
+  await db.prepare(`
+    INSERT INTO marketing_suppressions (
+      user_id, reason, source, created_at, updated_at
+    ) VALUES (?, 'PREFERENCE_DISABLED', 'ACCOUNT_PREFERENCE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ON CONFLICT(user_id) DO UPDATE SET
+      reason = CASE
+        WHEN marketing_suppressions.reason IN ('PROVIDER_BOUNCE','PROVIDER_COMPLAINT','ADMIN_SUPPRESSION')
+          THEN marketing_suppressions.reason
+        ELSE 'PREFERENCE_DISABLED'
+      END,
+      source = CASE
+        WHEN marketing_suppressions.reason IN ('PROVIDER_BOUNCE','PROVIDER_COMPLAINT','ADMIN_SUPPRESSION')
+          THEN marketing_suppressions.source
+        ELSE 'ACCOUNT_PREFERENCE'
+      END,
+      updated_at = CURRENT_TIMESTAMP
+  `).bind(userId).run()
+}
+
 async function readConsentHistory(db: D1Database, userId: string): Promise<Record<string, unknown>[]> {
   const result = await db.prepare(`
     SELECT policy_type, policy_version, action, source, occurred_at
@@ -118,6 +167,8 @@ export async function recordRegistrationConsent(
       marketing_updated_at = datetime('now'),
       updated_at = datetime('now')
   `).bind(userId, TERMS_VERSION, PRIVACY_VERSION, marketingConsent ? 1 : 0).run()
+
+  await syncMarketingSuppression(env.AUTH_DB, userId, marketingConsent)
 
   await Promise.all([
     recordConsentEvent(env.AUTH_DB, userId, 'terms', TERMS_VERSION, 'accepted', 'registration'),
@@ -225,6 +276,7 @@ export async function handleConsentRoute(request: Request, env: Env): Promise<Re
           updated_at = datetime('now')
         WHERE user_id = ?
       `).bind(body.marketing_consent ? 1 : 0, userId).run()
+      await syncMarketingSuppression(env.AUTH_DB, userId, body.marketing_consent)
     }
 
     const events: Promise<void>[] = []
