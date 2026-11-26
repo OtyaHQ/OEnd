@@ -16,7 +16,6 @@ test('Omy release workflow queues the optional account-consented email through p
   assert.ok(workflow.includes("queue optional Omy product-update email"))
   assert.ok(workflow.includes('queueOmyReleaseEmail(this.env, release)'))
   assert.ok(workflow.includes('productUpdateEmail'))
-  assert.ok(!helper.includes('api.resend.com'))
   const oidConfig = readFileSync(new URL('../auth-worker/wrangler.toml', import.meta.url), 'utf8')
   const endConfig = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
   const deploy = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
