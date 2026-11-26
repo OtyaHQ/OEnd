@@ -24,7 +24,8 @@ test('auth consent endpoint stores versioned policy events and returns the signe
 
 test('marketing preference remains optional and distinct from mandatory service-policy acceptance', () => {
   const consent = read('src/consent.ts')
-  assert.match(consent, /marketing_consent INTEGER NOT NULL DEFAULT 0/)
+  assert.match(consent, /marketing_consent INTEGER NOT NULL DEFAULT 0 CHECK \(marketing_consent IN \(0, 1\)\)/)
+  assert.match(consent, /FOREIGN KEY \(user_id\) REFERENCES users\(id\) ON DELETE CASCADE/g)
   assert.match(consent, /if \(hasMarketing && typeof body\.marketing_consent !== 'boolean'\)/)
   assert.match(consent, /marketing_consent: 0/)
 })
