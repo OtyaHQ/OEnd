@@ -83,7 +83,7 @@ test('OID schedules expiry cleanup for privacy-minimal OTP quota buckets', () =>
   const entry = readFileSync(new URL('../src/production-entrypoint.ts', import.meta.url), 'utf8')
   assert.match(config, /crons = \["0 \* \* \* \*", "\*\/5 \* \* \* \*"\]/)
   assert.match(entry, /async scheduled\(/)
-  assert.match(entry, /controller\.cron === '\*\/5 \* \* \*'/)
+  assert.match(entry, /controller\.cron === '\*\/5 \* \* \* \*'/)
   assert.match(entry, /PRODUCT_UPDATE_EMAIL_ENABLED === 'true'/)
   assert.match(entry, /cleanupOtpRateLimits/)
 })
