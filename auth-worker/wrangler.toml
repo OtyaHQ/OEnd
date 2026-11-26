@@ -92,8 +92,9 @@ ADMIN_EMAILS = "otyahq@gmail.com"
 EGOSMS_ENABLED = "false"
 EGOSMS_SENDER_ID = ""
 RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
+PRODUCT_UPDATE_EMAIL_ENABLED = "false"
 
 
 [triggers]
 # Remove expired HMAC-only OTP quota windows once per hour.
-crons = ["0 * * * *"]
+crons = ["0 * * * *", "*/5 * * * *"]
