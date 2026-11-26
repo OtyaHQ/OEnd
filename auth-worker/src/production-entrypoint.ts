@@ -236,7 +236,7 @@ async function handleOpointStaffAccountEvent(request: Request, env: ProductionEn
   }
 
   const clean = (value: unknown, max: number) => typeof value === 'string'
-    ? value.replace(/[\\u0000-\\u001f\\u007f<>]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max)
+    ? value.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
     : ''
   const identitySubject = clean(body.identitySubject, 128)
   const eventKey = clean(body.eventKey, 160)
@@ -265,7 +265,7 @@ async function handleOpointStaffAccountEvent(request: Request, env: ProductionEn
       'SELECT email,name,is_verified FROM users WHERE id = ? LIMIT 1',
     ).bind(identitySubject).first<{ email?: string | null; name?: string | null; is_verified?: number }>()
     const email = typeof recipient?.email === 'string' ? recipient.email.trim().toLowerCase() : ''
-    if (Number(recipient?.is_verified ?? 0) !== 1 || !/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(email)) {
+    if (Number(recipient?.is_verified ?? 0) !== 1 || !/^[^\s@<>]+@[^\s@<>]+\\.[^\s@<>]+$/.test(email)) {
       return new Response(JSON.stringify({ accepted: false, skipped: true, reason: 'verified_account_email_unavailable' }), {
         status: 202,
         headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
@@ -288,7 +288,7 @@ async function handleOpointStaffAccountEvent(request: Request, env: ProductionEn
         '',
         'For help, contact your company administrator or Otya Support.',
         '— The Otya Team',
-      ].join('\\n'),
+      ].join('\n'),
       idempotencyKey: 'opoint/account-event/' + eventKey,
       tags: [{ name: 'product', value: 'opoint' }, { name: 'kind', value: 'account-event' }],
     })
@@ -747,6 +747,8 @@ export default {
 
     const invitationResponse = await handleOpointStaffInvitation(request, env)
     if (invitationResponse) return invitationResponse
+    const opointAccountEventResponse = await handleOpointStaffAccountEvent(request, env)
+    if (opointAccountEventResponse) return opointAccountEventResponse
     const opsEmailResponse = await handleOtyaNextOpsEmail(request, env)
     if (opsEmailResponse) return opsEmailResponse
     const supportEmailResponse = await handleOtyaSupportReply(request, env)
