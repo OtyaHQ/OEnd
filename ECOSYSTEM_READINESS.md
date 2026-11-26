@@ -1,6 +1,6 @@
 # Otya ecosystem readiness
 
-Base register dated 2026-09-11; production evidence is supplemented through 2026-11-26. This remains a coverage register, not certification. This is a coverage register, not certification or a claim of complete testing. Source checks, builds, live configuration, and device behavior are different evidence levels. Every area below remains open until its acceptance checks have evidence.
+Base register dated 2026-09-11; production evidence is supplemented through 2026-11-26. This is a coverage register, not certification or a claim of complete testing. Source checks, builds, live configuration, and device behavior are different evidence levels. Every area below remains open until its acceptance checks have evidence.
 
 | Area | Evidence / known gap | Acceptance needed |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ These objects are D1 Time Travel bookmark manifests, not independent SQL exports
 ### Website and public repository ownership
 
 - `OHub` is the public developer/partner documentation repository. The special `.github` repository remains the organization profile/community surface.
-- The new `OWeb` repository exists but is empty: it has no commit or `main` branch content, and no `oweb` Worker was found in the documented architecture inventory. The corporate website hostname therefore remains on the existing OEnd deployment until OWeb is implemented, staged and accepted.
+- The new `OWeb` repository exists but is empty: it has no commit or `main` branch content. The live Cloudflare Worker inventory contains the six canonical Workers (`o`, `obackup`, `oend`, `oid`, `omy`, `opoint`) and no `oweb` Worker; the separate Opoint staging Worker set is also absent from that inventory. The corporate website hostname therefore remains on the existing OEnd deployment until OWeb is implemented, staged and accepted.
 - Do not attach or move `otya.site`, `www.otya.site`, `docs.otya.site` or `status.otya.site` to a not-yet-built Worker. Keep OEnd as the owner of `api.otya.site` and `space.otya.site` as designed. Repository existence is not website readiness.
 
 ### Current application and integration gates
