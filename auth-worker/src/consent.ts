@@ -276,7 +276,7 @@ export async function handleConsentRoute(request: Request, env: Env): Promise<Re
           updated_at = datetime('now')
         WHERE user_id = ?
       `).bind(body.marketing_consent ? 1 : 0, userId).run()
-      await syncMarketingSuppression(env.AUTH_DB, userId, body.marketing_consent)
+      await syncMarketingSuppression(env.AUTH_DB, userId, body.marketing_consent === true)
     }
 
     const events: Promise<void>[] = []
