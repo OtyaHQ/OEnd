@@ -265,7 +265,7 @@ async function handleOpointStaffAccountEvent(request: Request, env: ProductionEn
       'SELECT email,name,is_verified FROM users WHERE id = ? LIMIT 1',
     ).bind(identitySubject).first<{ email?: string | null; name?: string | null; is_verified?: number }>()
     const email = typeof recipient?.email === 'string' ? recipient.email.trim().toLowerCase() : ''
-    if (Number(recipient?.is_verified ?? 0) !== 1 || !/^[^\s@<>]+@[^\s@<>]+\\.[^\s@<>]+$/.test(email)) {
+    if (Number(recipient?.is_verified ?? 0) !== 1 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) {
       return new Response(JSON.stringify({ accepted: false, skipped: true, reason: 'verified_account_email_unavailable' }), {
         status: 202,
         headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
