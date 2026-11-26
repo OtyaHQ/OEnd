@@ -409,11 +409,34 @@ async function claimResendWebhookEvent(env: ProductionEnv, svixId: string, event
   const messageId = typeof data.message_id === 'string' ? data.message_id.slice(0, 512) : null
   const eventCreatedAt = typeof event.created_at === 'string' ? event.created_at.slice(0, 64) : null
   const bounce = data.bounce && typeof data.bounce === 'object' ? data.bounce as Record<string, unknown> : null
+  const rawTags = data.tags
+  const hasOmyProductTag = Array.isArray(rawTags)
+    ? rawTags.some(tag => tag && typeof tag === 'object'
+      && (tag as Record<string, unknown>).name === 'product'
+      && (tag as Record<string, unknown>).value === 'omy-play')
+    : Boolean(rawTags && typeof rawTags === 'object'
+      && (rawTags as Record<string, unknown>).product === 'omy-play')
   const suppressionReason = eventType === 'email.complained'
     ? 'PROVIDER_COMPLAINT'
     : eventType === 'email.bounced' && bounce?.type === 'Permanent'
       ? 'PROVIDER_BOUNCE'
       : null
+
+  // Resend may deliver a webhook immediately after accepting the send, before
+  // the dispatcher has saved its returned email ID. Do not claim a tagged Omy
+  // event until that durable delivery mapping exists; return 503 so Resend can
+  // retry instead of permanently losing the suppression transition.
+  if (suppressionReason && emailId && hasOmyProductTag) {
+    const mappedDelivery = await env.AUTH_DB.prepare(`
+      SELECT d.user_id
+      FROM product_update_deliveries d
+      JOIN product_update_campaigns c ON c.id = d.campaign_id
+      WHERE d.email_id = ? AND c.product_code = 'OMY_PLAY'
+      LIMIT 1
+    `).bind(emailId).first<{ user_id: string }>()
+    if (!mappedDelivery) throw new Error('Omy provider event is waiting for its delivery mapping')
+  }
+
   const claim = env.AUTH_DB.prepare(`
     INSERT OR IGNORE INTO resend_webhook_events
       (svix_id, event_type, email_id, message_id, event_created_at)
