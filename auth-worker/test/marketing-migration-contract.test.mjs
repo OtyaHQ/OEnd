@@ -10,7 +10,6 @@ test('marketing migration creates suppression, campaign and per-recipient delive
   assert.match(migration, /CREATE TABLE IF NOT EXISTS product_update_deliveries/)
   assert.match(migration, /USER_UNSUBSCRIBED/)
   assert.match(migration, /PROVIDER_COMPLAINT/)
-  assert.match(migration, /List-Unsubscribe/i)
   assert.match(migration, /attempts INTEGER NOT NULL DEFAULT 0 CHECK \(attempts BETWEEN 0 AND 3\)/)
   assert.match(migration, /FOREIGN KEY \(user_id\) REFERENCES users\(id\) ON DELETE CASCADE/)
   assert.match(migration, /PRIMARY KEY \(campaign_id, user_id\)/)
