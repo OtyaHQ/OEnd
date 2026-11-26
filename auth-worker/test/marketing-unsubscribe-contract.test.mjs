@@ -7,6 +7,9 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 test('one-click unsubscribe is signed, expiring, POST-only and scoped to an Omy campaign', () => {
   const source = read('src/marketing-unsubscribe.ts')
   assert.ok(source.includes('/auth/marketing/unsubscribe'))
+  assert.ok(source.includes("request.method === 'GET'"))
+  assert.ok(source.includes('form method="post"'))
+  assert.ok(source.includes("request.method !== 'POST'"))
   assert.ok(source.includes('crypto.subtle.importKey'))
   assert.ok(source.includes('otya-marketing-unsubscribe:v1'))
   assert.ok(source.includes('safeEqual(suppliedSignature, expected)'))
