@@ -125,3 +125,17 @@ test("D1 export polling keeps waiting for non-terminal responses", () => {
   assert.ok(worker.includes('if (payload.status === "complete") return { status: "complete" }'));
   assert.ok(worker.includes("Treat any"));
 });
+
+test("recovery documentation separates destructive native Time Travel from portable SQL certification", () => {
+  const automation = read("docs/D1_BACKUP_AUTOMATION.md");
+  const runbook = read("docs/OPERATIONS_RECOVERY_RUNBOOK.md");
+  assert.match(automation, /same source D1 database/i);
+  assert.match(automation, /cannot be used to create a disposable clone/i);
+  assert.match(automation, /Portable SQL archive/i);
+  assert.match(automation, /account-wide D1 Write permission/i);
+  assert.match(automation, /wrangler d1 execute <disposable-database> --remote --file=<verified-archive\.sql>/);
+  assert.match(automation, /restoreCertified: false/);
+  assert.match(runbook, /Native Time Travel\*\* restores the selected source D1 database in place/i);
+  assert.match(runbook, /Portable SQL recovery\*\* requires a verified SQL export/i);
+  assert.match(runbook, /portable SQL archive and isolated production-data restore proof not yet certified/i);
+});
