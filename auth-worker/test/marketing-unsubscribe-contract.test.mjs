@@ -46,5 +46,5 @@ test('Omy release email intake is private, idempotent and campaign-scoped', () =
   assert.ok(source.includes('omy-play-release:'))
   assert.ok(source.includes('INSERT OR IGNORE INTO product_update_campaigns'))
   assert.ok(source.includes("'OMY_PLAY'"))
-  assert.ok(source.includes('https://otya.site/download/omy-play'))
+  assert.match(source, /const OMY_DOWNLOAD_URL = 'https:\\/\\/otya\\.site\\/download\\/omy-play'/)
 })
