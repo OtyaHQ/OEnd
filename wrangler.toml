@@ -114,6 +114,11 @@ binding = "RESEND_WEBHOOK_SERVICE_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "RESEND_WEBHOOK_SERVICE_TOKEN"
 
+[[secrets_store_secrets]]
+binding = "PRODUCT_UPDATE_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "PRODUCT_UPDATE_SERVICE_TOKEN"
+
 [[services]]
 binding = "AUTH"
 service = "oid"
