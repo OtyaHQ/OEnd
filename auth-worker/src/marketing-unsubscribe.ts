@@ -55,7 +55,7 @@ export async function buildMarketingUnsubscribeUrl(
   if (secret.length < 32 || !Number.isSafeInteger(expires)) throw new Error('Marketing unsubscribe signing is unavailable')
   const sig = await signature(secret, userId, campaignId, expires)
   const query = new URLSearchParams({ u: userId, c: campaignId, e: String(expires), s: sig })
-  return 'https://api.otya.site/v1/auth/marketing/unsubscribe?' + query.toString()
+  return 'https://api.otya.site/auth/marketing/unsubscribe?' + query.toString()
 }
 
 export async function handleMarketingUnsubscribe(
