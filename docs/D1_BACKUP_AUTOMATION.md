@@ -85,13 +85,44 @@ A controlled restore rehearsal was completed against a temporary disposable D1 d
 
 The rehearsal passed. No production database, production bookmark, user record, R2 backup object, Worker binding or production schedule was changed.
 
-**Scope:** this validates the D1 bookmark/restore procedure against a disposable database. It does not restore any of the eight production databases and does not certify any of their daily manifests. All eight production manifests must remain `restoreCertified: false` until each database has its own approved isolated restore rehearsal and application-level integrity checks.
+**Scope:** this validates the native D1 Time Travel restore command against the disposable database created for that rehearsal. It does not restore any of the eight production databases, and it does not certify any of their daily manifests.
+
+### Interpret the evidence correctly
+
+There are two distinct recovery products, and they must not share one certification claim:
+
+1. **Native D1 Time Travel bookmark.** This is a point-in-time recovery reference for the *same source D1 database*. Restoring it is destructive and rewinds that database in place. It is suitable for a genuine data/schema incident when the affected source database and restore point are known. It is not a portable backup, cannot be used to create a disposable clone of that production database, and must never be tested against production.
+2. **Portable SQL archive.** This is a separately exported SQL data file stored in private R2. It can be imported into a separately created disposable D1 database for an isolated recovery rehearsal. Only this path can prove that the archived data can be transferred and restored into a different database.
+
+The 24-November rehearsal proves that a bookmark can rewind its own disposable source database. It does not prove that any production bookmark can be replayed on another database. Keep all eight production bookmark manifests at `restoreCertified: false`. Their R2 size/ETag/SHA-256 read-back proves the integrity of the small manifest object, not the integrity or portability of the underlying database contents.
+
+### Portable SQL archive gate
+
+The existing SQL export implementation is present but deliberately inactive. Cloudflare requires account-wide D1 Write permission for the export endpoint; that permission is not scoped to one database. The separate workflow is manual-only and the dedicated `D1_BACKUP_API_TOKEN` has not been provisioned.
+
+Do not create that credential as part of routine prototype work. Before enabling portable SQL archives, require a separate owner risk decision that accepts the account-wide permission and export-time database unavailability. If approved later:
+
+- provision a dedicated, expiring credential directly into the private OBackup Worker's Secrets Store binding; never place it in GitHub Actions, source, logs or Wrangler plaintext;
+- export one database at a time, preferably outside the busiest period, because the D1 export operation can make that database unavailable while the export runs;
+- write the SQL file only to that database's private R2 backup destination; record source database ID, export bookmark/time, format, byte count and SHA-256;
+- read the object back and verify its exact size and SHA-256 before treating the archive as captured;
+- import the SQL file into a newly created disposable D1 with `wrangler d1 execute <disposable-database> --remote --file=<verified-archive.sql>`;
+- verify the migration ledger, expected tables/indexes/triggers, row counts and application-specific invariants without copying production PII into logs or test reports;
+- record the source archive digest, disposable target ID, import/build version, elapsed restore time and validation outcome. Certify only that exact archive and source database; do not set a global flag for all eight databases from one successful rehearsal.
+
+The manual SQL export remains paused until the credential risk is approved, export-to-R2 is verified, and a disposable import rehearsal succeeds. No production export or D1 Write credential is authorized by this runbook.
 
 ## Restore and retirement safety
 
-To restore a database while the bookmark remains inside native retention, review its manifest and use the documented `wrangler d1 time-travel restore <database> --bookmark=<bookmark>` procedure. Restore is destructive and overwrites the target database. Never test against production. Rehearse against an isolated disposable database, validate migration ledger and critical application invariants, and record recovery time.
+For an actual incident, a native Time Travel restore is an in-place, destructive operation. Review the exact database, affected time window, bookmark expiry, expected data loss, schema compatibility and post-restore validation plan. The command is never a test command:
 
-Keep all eight databases in backup coverage until the two legacy D1 databases have completed reconciliation and a successful isolated restore rehearsal is recorded. Do not remove legacy database resources or their rollback archives solely because the old Workers and queues have been retired. The old `otya-d1-backup` runtime is retired; the eight D1 databases and three private R2 backup destinations remain in OBackup coverage.
+```bash
+npx wrangler d1 time-travel restore <source-database> --bookmark=<reviewed-bookmark>
+```
+
+Never run that command against a production database as part of certification. For a portable restore rehearsal, export to a verified private SQL archive first, then import that file into a newly created disposable D1 as described above.
+
+Keep all eight databases in backup coverage until the two legacy D1 databases have completed reconciliation and their required recovery evidence is recorded. Do not remove legacy database resources or rollback archives solely because old Workers and queues have been retired. The old `otya-d1-backup` runtime is retired; the eight D1 databases and three private R2 backup destinations remain in OBackup coverage.
 
 ## Live scheduled verification — 26 November 2026
 
