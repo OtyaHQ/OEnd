@@ -42,3 +42,18 @@ test('OID event persistence is idempotent and privacy-minimal', () => {
   const table = schema.slice(schema.indexOf('CREATE TABLE IF NOT EXISTS resend_webhook_events'))
   assert.equal(/recipient|subject|body|payload|attachment/i.test(table), false)
 })
+
+
+test('permanent Omy bounces and complaints atomically suppress the matched account', () => {
+  const source = read('src/production-entrypoint.ts')
+  assert.match(source, /eventType === 'email\.complained'/)
+  assert.match(source, /eventType === 'email\.bounced' && bounce\?\.type === 'Permanent'/)
+  assert.match(source, /env\.AUTH_DB\.batch\(\[claim, suppression, withdrawConsent, recordWithdrawal\]\)/)
+  assert.match(source, /changes\(\) > 0/)
+  assert.match(source, /JOIN product_update_campaigns c ON c\.id = d\.campaign_id/)
+  assert.match(source, /c\.product_code = 'OMY_PLAY'/)
+  assert.match(source, /UPDATE user_consents/)
+  assert.match(source, /marketing_consent = 0/)
+  assert.match(source, /INSERT INTO consent_events/)
+  assert.match(source, /marketing_suppressions\.reason = 'ADMIN_SUPPRESSION'/)
+})
