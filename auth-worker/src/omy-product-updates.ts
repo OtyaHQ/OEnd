@@ -210,7 +210,7 @@ async function processDelivery(
         '',
         'You receive these optional Otya product updates because you enabled them in your account preferences.',
         'Manage preferences: https://space.otya.site/account/settings',
-        'Unsubscribe from Otya product update emails: ' + unsubscribeUrl,
+        'Manage or stop Otya product update emails: https://space.otya.site/account/settings',
         '',
         '— The Otya Team',
       ].join('\n'),
