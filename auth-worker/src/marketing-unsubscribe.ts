@@ -104,8 +104,7 @@ export async function handleMarketingUnsubscribe(
     const user = await env.AUTH_DB.prepare(
       'SELECT id,is_verified,email FROM users WHERE id = ? LIMIT 1',
     ).bind(userId).first<{ id: string; is_verified?: number; email?: string | null }>()
-    if (!campaign || !user || Number(user.is_verified ?? 0) !== 1
-      || typeof user.email !== 'string' || !user.email.trim()) {
+    if (!campaign || !user) {
       return json({ error: 'Unsubscribe target not found' }, 404)
     }
 
