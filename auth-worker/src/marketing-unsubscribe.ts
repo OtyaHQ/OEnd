@@ -64,6 +64,19 @@ export async function handleMarketingUnsubscribe(
 ): Promise<Response | null> {
   const url = new URL(request.url)
   if (url.pathname !== UNSUBSCRIBE_PATH) return null
+  if (request.method === 'GET') {
+    const action = (url.pathname + url.search).replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+    return new Response(
+      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Otya email preferences</title><body><main><h1>Unsubscribe from Otya updates</h1><p>Confirm below to stop optional Omy Play product-update emails. Essential account and security messages are not affected.</p><form method="post" action="' + action + '"><input type="hidden" name="List-Unsubscribe" value="One-Click"><button type="submit">Unsubscribe</button></form></main></body></html>',
+      { status: 200, headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      } },
+    )
+  }
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   if (!env.AUTH_DB || !env.AUTH_JWT_SECRET || env.AUTH_JWT_SECRET.length < 32) {
     return json({ error: 'Unsubscribe service unavailable' }, 503)
