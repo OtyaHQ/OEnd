@@ -28,4 +28,7 @@ test('marketing preference remains optional and distinct from mandatory service-
   assert.match(consent, /FOREIGN KEY \(user_id\) REFERENCES users\(id\) ON DELETE CASCADE/g)
   assert.match(consent, /if \(hasMarketing && typeof body\.marketing_consent !== 'boolean'\)/)
   assert.match(consent, /marketing_consent: 0/)
+  assert.match(consent, /syncMarketingSuppression/)
+  assert.match(consent, /marketing_suppressions/)
+  assert.match(consent, /reason IN \('PREFERENCE_DISABLED','USER_UNSUBSCRIBED'\)/)
 })
