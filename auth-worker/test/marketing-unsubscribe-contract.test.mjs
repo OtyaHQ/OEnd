@@ -15,7 +15,7 @@ test('one-click unsubscribe is signed, expiring, POST-only and scoped to an Omy 
   assert.ok(source.includes("reason = CASE"))
   assert.ok(source.includes("'USER_UNSUBSCRIBED'"))
   assert.ok(source.includes('marketing_consent = 0'))
-  assert.ok(source.includes("action='withdrawn'"))
+  assert.ok(source.includes("VALUES (?,?,'marketing',NULL,'withdrawn','account',CURRENT_TIMESTAMP)"))
 })
 
 test('Omy marketing sends include one-click headers and re-check consent and suppression at send time', () => {
