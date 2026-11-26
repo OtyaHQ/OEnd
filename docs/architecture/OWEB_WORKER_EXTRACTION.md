@@ -1,26 +1,24 @@
 # OWeb website and Worker extraction
 
-**Status:** reviewed migration plan; production routes are unchanged.
+**Status:** architecture approved; website extraction is not yet implemented and production routes are unchanged. Live repository/Worker inventory was rechecked on 2026-11-26.
 
 ## Decision
 
 Give the public website its own repository, OtyaHQ/OWeb, and its own Cloudflare Worker, oweb. The website has a separate content/design release cycle and should not need a shared-backend deployment every time its public pages change. Do not create Workers for individual pages: one website Worker is enough.
 
-## Important repository conflict
+## Current repository separation — verified 26 November 2026
 
-The repository currently called OWeb is not website source. Its main README is titled OHub and the repository contains public developer documentation, product guidance, release news and safe API examples. The organization profile also links to it as OHub.
+The repository separation is already in place:
+- **OHub** is the existing public developer and partner documentation repository. Keep its documentation, public examples and release news there.
+- **.github** is the special public organization-profile and community-health repository.
+- **OWeb** is a separate repository created for the public website application, but it is currently empty: it has no source files or commits on a usable `main` branch.
+- **OEnd** remains the shared backend/API, identity integration, webhooks, notification services and background-work repository.
 
-The correct repository map is:
-- OWeb: public website source and website deployment pipeline.
-- OHub: public developer and partner documentation; keep public.
-- .github: organization profile and public community-health files; keep public.
-- OEnd: shared APIs, identity integration, webhooks, notification services and background work.
-
-The existing documentation repository must be renamed from OWeb to OHub before a fresh OWeb website repository can be created. The connected GitHub actions available here cannot rename or create repositories. Do not overwrite the current OWeb/OHub documentation repository or create a duplicate under a confusing name. Update links in the .github profile, OEnd and public repository maps after the rename.
+Do not rename OHub, repurpose it as the website, or overwrite its public documentation. Populate the existing empty OWeb repository only with the audited public website source and its deployment pipeline. Keep private admin pages, product data, identity/session implementation, internal operations documents and all credentials in their owning services/repositories.
 
 ## Cloudflare ownership target
 
-The live inventory currently has these six custom domains on OEnd: otya.site, www.otya.site, docs.otya.site, status.otya.site, space.otya.site and api.otya.site. No oweb Worker exists yet.
+The previously verified routing inventory places otya.site, www.otya.site, docs.otya.site, status.otya.site, space.otya.site and api.otya.site on OEnd. The 2026-11-26 live Worker inventory still contains only o, obackup, oend, oid, omy and opoint; there is no oweb Worker. Keep the current OEnd routes unchanged until OWeb has its own tested source, staging release and rollback.
 
 Target ownership after staging acceptance:
 - oweb: otya.site, www.otya.site, docs.otya.site and status.otya.site.
@@ -68,8 +66,8 @@ OWeb and OEnd never read product databases. OWeb owns public presentation and an
 
 ## Migration sequence
 
-1. Rename the current docs repository to OHub and create a clean OWeb source repository.
-2. Extract only public presentation routes, components and required assets from OEnd. Do not copy admin pages, secrets, identity code or internal operations documents.
+1. Preserve the existing OHub documentation repository and the special .github profile repository. The separate OWeb repository already exists but is empty; use it as the new website source repository.
+2. Audit and extract only public presentation routes, components and required assets from OEnd into OWeb. Do not copy admin pages, secrets, identity/session implementation, product data or internal operations documents.
 3. Add only the public OWeb-to-OEnd service-binding calls that the pages need, with allowlists, timeouts and safe cache headers.
 4. Deploy OWeb to a staging hostname. Test canonical URLs, redirects, SEO metadata, sitemap, robots, responsive layouts, accessibility, CSP, error states and all required public API calls.
 5. Move the four public website hostnames only after staging acceptance. Keep api.otya.site and space.otya.site on OEnd.
@@ -172,7 +170,7 @@ Site settings and feature flags are server-controlled, typed and environment-sco
 
 ## Revised migration gates
 
-1. Rename the current documentation repository `OWeb` to `OHub`; create a clean `OWeb` website-source repository. The currently connected GitHub actions cannot perform repository rename/create operations.
+1. Keep OHub as the public documentation repository and .github as the organization profile. Populate the already-created, currently empty OWeb repository with the reviewed public website source; do not rename or overwrite OHub.
 2. Build the OWeb website Worker from source with its own CI, staging environment and production deployment gate. Do not put website code into the OHub documentation repository.
 3. Configure OWeb's staging Service Binding to OEnd staging and test every required same-origin BFF route against staging services and data.
 4. Confirm dynamic content draft/review/publish, localization, preview, cache invalidation, revision rollback, SEO, accessibility, responsive layouts and error states.
