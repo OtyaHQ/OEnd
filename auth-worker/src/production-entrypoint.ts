@@ -408,12 +408,68 @@ async function claimResendWebhookEvent(env: ProductionEnv, svixId: string, event
   const emailId = typeof data.email_id === 'string' ? data.email_id.slice(0, 128) : null
   const messageId = typeof data.message_id === 'string' ? data.message_id.slice(0, 512) : null
   const eventCreatedAt = typeof event.created_at === 'string' ? event.created_at.slice(0, 64) : null
-  const result = await env.AUTH_DB.prepare(`
+  const bounce = data.bounce && typeof data.bounce === 'object' ? data.bounce as Record<string, unknown> : null
+  const suppressionReason = eventType === 'email.complained'
+    ? 'PROVIDER_COMPLAINT'
+    : eventType === 'email.bounced' && bounce?.type === 'Permanent'
+      ? 'PROVIDER_BOUNCE'
+      : null
+  const claim = env.AUTH_DB.prepare(`
     INSERT OR IGNORE INTO resend_webhook_events
       (svix_id, event_type, email_id, message_id, event_created_at)
     VALUES (?, ?, ?, ?, ?)
-  `).bind(svixId.slice(0, 256), eventType, emailId, messageId, eventCreatedAt).run()
-  return Number(result.meta?.changes ?? 0) > 0
+  `).bind(svixId.slice(0, 256), eventType, emailId, messageId, eventCreatedAt)
+
+  if (!suppressionReason || !emailId) {
+    const result = await claim.run()
+    return Number(result.meta?.changes ?? 0) > 0
+  }
+
+  // Claim + suppression + consent withdrawal are one D1 transaction. A failed
+  // suppression write rolls back the event claim so Resend can safely retry.
+  if (!env.AUTH_DB.batch) throw new Error('Atomic D1 batch is unavailable for provider suppression')
+  const suppression = env.AUTH_DB.prepare(`
+    INSERT INTO marketing_suppressions
+      (user_id, reason, source, campaign_id, created_at, updated_at)
+    SELECT DISTINCT d.user_id, ?, 'PROVIDER', d.campaign_id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+    FROM product_update_deliveries d
+    JOIN product_update_campaigns c ON c.id = d.campaign_id
+    WHERE d.email_id = ? AND c.product_code = 'OMY_PLAY' AND changes() > 0
+    ON CONFLICT(user_id) DO UPDATE SET
+      reason = CASE
+        WHEN marketing_suppressions.reason = 'ADMIN_SUPPRESSION' THEN 'ADMIN_SUPPRESSION'
+        WHEN marketing_suppressions.reason = 'PROVIDER_COMPLAINT' THEN 'PROVIDER_COMPLAINT'
+        WHEN excluded.reason = 'PROVIDER_COMPLAINT' THEN 'PROVIDER_COMPLAINT'
+        ELSE 'PROVIDER_BOUNCE'
+      END,
+      source = CASE
+        WHEN marketing_suppressions.reason = 'ADMIN_SUPPRESSION' THEN 'ADMIN'
+        ELSE 'PROVIDER'
+      END,
+      campaign_id = COALESCE(marketing_suppressions.campaign_id, excluded.campaign_id),
+      updated_at = CURRENT_TIMESTAMP
+  `).bind(suppressionReason, emailId)
+  const withdrawConsent = env.AUTH_DB.prepare(`
+    UPDATE user_consents
+    SET marketing_consent = 0, updated_at = datetime('now')
+    WHERE user_id IN (
+      SELECT d.user_id
+      FROM product_update_deliveries d
+      JOIN product_update_campaigns c ON c.id = d.campaign_id
+      WHERE d.email_id = ? AND c.product_code = 'OMY_PLAY'
+    ) AND changes() > 0
+  `).bind(emailId)
+  const recordWithdrawal = env.AUTH_DB.prepare(`
+    INSERT INTO consent_events
+      (id, user_id, policy_type, policy_version, action, source, occurred_at)
+    SELECT lower(hex(randomblob(16))), d.user_id, 'marketing', NULL, 'withdrawn', 'provider', CURRENT_TIMESTAMP
+    FROM product_update_deliveries d
+    JOIN product_update_campaigns c ON c.id = d.campaign_id
+    WHERE d.email_id = ? AND c.product_code = 'OMY_PLAY' AND changes() > 0
+  `).bind(emailId)
+
+  const results = await env.AUTH_DB.batch([claim, suppression, withdrawConsent, recordWithdrawal])
+  return Number(results[0]?.meta?.changes ?? 0) > 0
 }
 
 async function handleOtyaResendWebhook(request: Request, env: ProductionEnv): Promise<Response | null> {
