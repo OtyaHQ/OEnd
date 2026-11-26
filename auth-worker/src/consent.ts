@@ -30,9 +30,10 @@ async function ensureConsentSchema(db: D1Database): Promise<void> {
       privacy_accepted INTEGER NOT NULL DEFAULT 0,
       privacy_version TEXT,
       privacy_accepted_at TEXT,
-      marketing_consent INTEGER NOT NULL DEFAULT 0,
+      marketing_consent INTEGER NOT NULL DEFAULT 0 CHECK (marketing_consent IN (0, 1)),
       marketing_updated_at TEXT,
-      updated_at TEXT DEFAULT (datetime('now'))
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS consent_events (
@@ -42,7 +43,8 @@ async function ensureConsentSchema(db: D1Database): Promise<void> {
       policy_version TEXT,
       action TEXT NOT NULL CHECK (action IN ('accepted', 'declined', 'withdrawn')),
       source TEXT NOT NULL CHECK (source IN ('registration', 'account')),
-      occurred_at TEXT NOT NULL DEFAULT (datetime('now'))
+      occurred_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE INDEX IF NOT EXISTS idx_consent_events_user_date
