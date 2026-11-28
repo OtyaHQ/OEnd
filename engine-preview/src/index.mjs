@@ -33,9 +33,60 @@ function constantTimeEqual(left, right) {
 }
 
 async function readBoundedText(response, maxLength = 256) {
-  if (!(response instanceof Response) || !response.ok) return null;
-  const value = await response.text();
-  if (value.length === 0 || value.length > maxLength) return null;
+  if (!(response instanceof Response) || !response.ok || !response.body) return null;
+
+  // Reject an obviously oversized response before reading it. Content-Length
+  // is only a hint; the streaming byte counter below remains authoritative.
+  const declaredLength = response.headers.get("content-length");
+  if (declaredLength !== null) {
+    if (!/^\d+$/.test(declaredLength)) return null;
+    const parsedLength = Number(declaredLength);
+    if (!Number.isSafeInteger(parsedLength) || parsedLength > maxLength) return null;
+  }
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maxLength) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    try {
+      await reader.cancel();
+    } catch {
+      // Preserve the original bounded-read failure.
+    }
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (totalBytes === 0) return null;
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  let value;
+  try {
+    value = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+
   if ([...value].some((character) => {
     const code = character.charCodeAt(0);
     return code < 0x20 && character !== "\n" && character !== "\r" && character !== "\t";
