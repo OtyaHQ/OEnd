@@ -1,0 +1,14 @@
+# Isolated integration canary only. No production hostname, database or queue.
+name = "oend-engine-preview"
+main = "engine-preview/src/index.mjs"
+compatibility_date = "2026-11-28"
+workers_dev = true
+keep_vars = false
+
+[vars]
+ENVIRONMENT = "engine-preview"
+PRODUCT_CODE = "OEND_ENGINE_CANARY"
+
+[[services]]
+binding = "OTYA_ENGINE"
+service = "otya-engine-edge-preview"
