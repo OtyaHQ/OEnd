@@ -7,11 +7,12 @@ This is the first controlled integration pilot between an existing Otya ecosyste
 - A separate Worker named `oend-engine-preview`.
 - A private Cloudflare Service Binding named `OTYA_ENGINE` targets `otya-engine-edge-preview`.
 - The only route is `GET /_internal/engine/status`.
-- The endpoint requires a high-entropy bearer token and returns only the engine runtime and version.
+- The endpoint requires a high-entropy bearer token and returns only runtime, version and the versioned application capability contract.
+- The adapter verifies `GET /health`, `GET /version` and `GET /capabilities` through the private Service Binding. It rejects unknown Engine API versions and missing required capabilities.
 - No OEnd production Worker, product route, database, queue, secret, DNS record or custom domain is changed.
 - No OPoint ledger, Omy media data, OID identity data or O owner data is read or written.
 
-This proves that OEnd can call the headless engine over a Cloudflare Service Binding. It does **not** yet move business logic into Otya Engine.
+This proves that OEnd can call the headless engine over a Cloudflare Service Binding and verify its application contract. It does **not** yet move business logic into Otya Engine.
 
 ## Prerequisites
 
