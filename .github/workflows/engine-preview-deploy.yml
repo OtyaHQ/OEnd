@@ -1,0 +1,82 @@
+name: Deploy OEnd Otya Engine preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type DEPLOY-OTYA-ENGINE-PREVIEW to deploy only the isolated preview Worker"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oend-engine-preview-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY-OTYA-ENGINE-PREVIEW'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
+      ENGINE_PREVIEW_TOKEN: ${{ secrets.OTYA_ENGINE_PREVIEW_TOKEN }}
+      WORKER_URL: "https://oend-engine-preview.otyahq.workers.dev"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+
+      - name: Require staging-only credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test "${#ENGINE_PREVIEW_TOKEN}" -ge 32
+
+      - name: Require the Otya Engine preview Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/otya-engine-edge-preview/settings")"
+          printf '%s' "$response" | jq -e '.success == true and (.result.bindings | type == "array")' >/dev/null
+
+      - name: Test and dry-run the isolated OEnd adapter
+        run: |
+          set -euo pipefail
+          node --check engine-preview/src/index.mjs
+          node --test engine-preview/test/*.test.mjs
+          npx --yes wrangler@4.165.0 deploy --dry-run --config wrangler.engine-preview.toml
+
+      - name: Deploy only the OEnd preview Worker
+        run: npx --yes wrangler@4.165.0 deploy --config wrangler.engine-preview.toml
+
+      - name: Store preview-only bearer token
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$ENGINE_PREVIEW_TOKEN" | npx --yes wrangler@4.165.0 secret put ENGINE_PREVIEW_TOKEN --config wrangler.engine-preview.toml
+
+      - name: Verify the engine integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --retry 3 --retry-delay 2 --retry-all-errors --max-time 20 \
+            --fail --silent --show-error \
+            -H "Authorization: Bearer $ENGINE_PREVIEW_TOKEN" \
+            "$WORKER_URL/_internal/engine/status")"
+          printf '%s' "$response" | jq -e '
+            .status == "ready" and
+            .integration == "oend-engine-preview" and
+            .engine.status == "ok" and
+            .engine.runtime == "cloudflare-workers-wasm"
+          ' >/dev/null
+          echo "OEnd preview is connected to the Otya Engine Worker."
