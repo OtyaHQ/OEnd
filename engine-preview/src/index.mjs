@@ -1,5 +1,12 @@
 const STATUS_PATH = "/_internal/engine/status";
 const MAX_TOKEN_LENGTH = 512;
+const REQUIRED_CAPABILITIES = [
+  "application.registry",
+  "http.capabilities",
+  "http.health",
+  "http.version",
+  "static.assets",
+];
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -38,6 +45,28 @@ async function readBoundedText(response, maxLength = 256) {
   return value;
 }
 
+async function readBoundedJson(response, maxLength = 2048) {
+  const value = await readBoundedText(response, maxLength);
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function isCompatibleEngine(version, manifest) {
+  return (
+    manifest?.engine === "otya-engine" &&
+    manifest.version === version &&
+    manifest.application_api_version === 1 &&
+    manifest.host === "cloudflare-workers-wasm" &&
+    Array.isArray(manifest.capabilities) &&
+    REQUIRED_CAPABILITIES.every((capability) => manifest.capabilities.includes(capability))
+  );
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -69,13 +98,15 @@ export default {
     }
 
     try {
-      const [healthResponse, versionResponse] = await Promise.all([
+      const [healthResponse, versionResponse, capabilitiesResponse] = await Promise.all([
         env.OTYA_ENGINE.fetch("https://otya-engine.internal/health"),
         env.OTYA_ENGINE.fetch("https://otya-engine.internal/version"),
+        env.OTYA_ENGINE.fetch("https://otya-engine.internal/capabilities"),
       ]);
-      const [health, version] = await Promise.all([
+      const [health, version, manifest] = await Promise.all([
         readBoundedText(healthResponse),
         readBoundedText(versionResponse, 64),
+        readBoundedJson(capabilitiesResponse),
       ]);
 
       if (
@@ -83,9 +114,10 @@ export default {
         !health.startsWith("ok") ||
         !health.includes("runtime=cloudflare-workers-wasm") ||
         !version ||
-        !/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/.test(version.trim())
+        !/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/.test(version.trim()) ||
+        !isCompatibleEngine(version.trim(), manifest)
       ) {
-        return jsonResponse({ error: "engine_unhealthy" }, 502);
+        return jsonResponse({ error: "engine_contract_mismatch" }, 502);
       }
 
       return jsonResponse({
@@ -93,8 +125,10 @@ export default {
         integration: "oend-engine-preview",
         engine: {
           status: "ok",
-          runtime: "cloudflare-workers-wasm",
+          runtime: manifest.host,
           version: version.trim(),
+          applicationApiVersion: manifest.application_api_version,
+          capabilities: REQUIRED_CAPABILITIES,
         },
       });
     } catch {
