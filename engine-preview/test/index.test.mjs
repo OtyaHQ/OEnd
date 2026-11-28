@@ -41,7 +41,9 @@ function engineBinding({
       if (target.pathname === "/health") return new Response(health);
       if (target.pathname === "/version") return new Response(version);
       if (target.pathname === "/capabilities") {
-        return new Response(JSON.stringify(manifest), {
+        if (manifest instanceof Response) return manifest;
+        const body = typeof manifest === "string" ? manifest : JSON.stringify(manifest);
+        return new Response(body, {
           headers: { "content-type": "application/json" },
         });
       }
@@ -138,6 +140,29 @@ test("rejects oversized and malformed engine version responses", async () => {
     OTYA_ENGINE: engineBinding({ version: "not-a-version" }),
   });
   assert.equal(malformed.status, 502);
+});
+
+test("cancels an oversized streamed capability response at the byte limit", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(4096));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const oversized = await worker.fetch(request(), {
+    ENGINE_PREVIEW_TOKEN: token,
+    OTYA_ENGINE: engineBinding({
+      manifest: new Response(body, {
+        headers: { "content-type": "application/json" },
+      }),
+    }),
+  });
+
+  assert.equal(oversized.status, 502);
+  assert.equal(cancelled, true);
 });
 
 test("rejects unrelated paths and non-GET methods", async () => {
