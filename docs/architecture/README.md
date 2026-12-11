@@ -1,6 +1,6 @@
 # Otya architecture and operations source of truth
 
-**Reviewed:** 2026-11-25  
+**Reviewed:** 2026-12-11  
 **Purpose:** One navigation point for product ownership, client access, runtime architecture, identity, website delivery and operational controls.
 
 This index is the authoritative entry point for Otya architecture documentation. It reduces conflicting plans by assigning one document to each decision area. It is not a production-readiness certificate. Live inventory evidence must be refreshed and dated separately.
@@ -21,7 +21,7 @@ This index is the authoritative entry point for Otya architecture documentation.
 | Decision area | Canonical document | What it owns |
 |---|---|---|
 | Public API versions, authentication, compatibility, errors and client contracts | [Public API contract](PUBLIC_API_CONTRACT.md) | Single public gateway, route ownership, request rules and OpenAPI completion gates |
-| Uganda payment and messaging provider egress | [Uganda payment connector](UG_PAYMENT_CONNECTOR.md) | EC2 egress boundary, static IP, Cloudflare Tunnel, provider adapters and financial safety gates |
+| Cloudflare-only hosting and self-hosted portability | [Cloudflare-only and self-hosted portability](CLOUDFLARE_ONLY_AND_SELF_HOSTED_PORTABILITY.md) | Sole managed cloud provider, Cloudflare resource roles, VPC/Gateway egress evaluation, portable contracts, backups and migration gates |\n| Uganda payment and messaging provider integration | [Uganda payment connector](UG_PAYMENT_CONNECTOR.md) | Current fail-closed connector scaffold, provider acceptance and financial safety gates; legacy EC2 proposal is not approved |
 | Product and service boundaries; source ownership; Python adoption | [Product boundaries and Python adoption standard](PRODUCT_BOUNDARIES_AND_PYTHON_STANDARD.md) | Product responsibilities, data ownership, runtime boundaries, repository ownership and language migration rules |
 | Website extraction; hostname migration; dynamic website content; OWeb-to-OEnd access | [OWeb website and Worker extraction](OWEB_WORKER_EXTRACTION.md) | Website source/release lifecycle, browser BFF, API entry model, content publishing and migration gates |
 | Cloudflare services, hostname routing and Worker topology | [Cloudflare platform map](CLOUDFLARE_PLATFORM_MAP.md) | Host ownership, internal bindings and platform capability choices |
@@ -62,7 +62,7 @@ Native app
 
 ## 4. Runtime model
 
-The existing six product/service Workers remain the current runtime baseline: O, OBackup, OEnd, OID, Omy and Opoint. The target adds one OWeb website Worker after source/repository separation. The EC2 provider connector is a separate server process, not a seventh Cloudflare Worker or a new public API.
+The existing six product/service Workers remain the current runtime baseline: O, OBackup, OEnd, OID, Omy and Opoint. The target adds one OWeb website Worker after source/repository separation. The Uganda payment connector package is currently a fail-closed source scaffold, not a deployed runtime. The preferred hosted target is an OEnd-owned Worker adapter; a future self-hosted adapter may run on Otya-owned Linux infrastructure. Do not provision the legacy EC2/AWS proposal.
 
 A separate source repository is not automatically another Worker. A Worker is justified by a distinct security, scaling or release boundary.
 
@@ -70,7 +70,7 @@ A separate source repository is not automatically another Worker. A Worker is ju
 
 Centralize API schemas, generated clients, error envelopes, request IDs, authentication patterns, dynamic content, notification orchestration, logging, metrics, runbooks and reusable GitHub workflows.
 
-Keep identity credentials in OID; company/financial ledgers in Opoint; Omy connected product records in Omy; privileged owner memory in O; backups and recovery controls in OBackup; and provider execution state in the private EC2 connector database. Central governance does not mean unrestricted cross-service database access.
+Keep identity credentials in OID; company/financial ledgers in Opoint; Omy connected product records in Omy; privileged owner memory in O; backups and recovery controls in OBackup; and provider execution state in its approved, isolated persistence boundary. Central governance does not mean unrestricted cross-service database access.
 
 ## 6. Current state and open gates
 
@@ -81,7 +81,7 @@ As last checked on 2026-11-25:
 - OEnd's canonical Omy gateway code is merged but not deployed; the direct Cloudflare Omy route still requires a controlled migration.
 - OEnd continues to host website application code and legacy unversioned routes.
 - The Opoint dashboard's production deployment and hostname acceptance are incomplete.
-- The Uganda payment connector foundation exists under services/ug-payment-connector/. No AWS resources, Elastic IP, provider adapter, provider credentials or live money movement have been provisioned or enabled by this source change.
+- The Uganda payment connector source scaffold exists under services/ug-payment-connector/ and remains fail-closed. No provider adapter, provider credentials or live money movement have been enabled. The earlier EC2/AWS egress plan is superseded by the Cloudflare-only portability decision; do not provision it.
 
 These are evidence snapshots, not desired end state. Refresh them after each accepted production migration.
 
@@ -89,8 +89,8 @@ These are evidence snapshots, not desired end state. Refresh them after each acc
 
 1. Complete OHub/OWeb repository separation and stage the website.
 2. Validate the single API contract and Omy compatibility through OEnd.
-3. Complete the EC2 connector's provider acceptance, OEnd signing and private Cloudflare path independently; keep live provider flags off until reconciliation passes.
+3. Prove Cloudflare Workers VPC/Gateway public egress in isolated staging, verify provider source-IP requirements, and redesign the fail-closed connector as an OEnd-owned adapter; keep live provider flags off until reconciliation passes.
 4. Move website hostnames only after staging acceptance and rollback rehearsal.
 5. Retire legacy routes or databases only after no-reference evidence, portable backups and restore rehearsal.
 
-No production DNS, route, Worker, database, secret, provider, EC2, Elastic IP or payment setting is modified by this document.
+No production DNS, route, Worker, database, secret, provider, Gateway policy, egress IP or payment setting is modified by this document.
