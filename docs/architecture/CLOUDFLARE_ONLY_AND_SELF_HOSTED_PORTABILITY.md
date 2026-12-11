@@ -62,6 +62,21 @@ This is an inventory snapshot, not a production-readiness certificate. Refresh i
 
 The `otya-release-events` queue currently has an R2 producer and no consumer. The existing OEnd configuration explicitly says not to attach a consumer until an idempotent release-intake handler is implemented and tested. Preserve that gate.
 
+### 3.2 Zero Trust and egress readiness
+
+A read-only account check on 2026-12-11 found:
+
+- An Access organization exists at `dawn-moon-a169.cloudflareaccess.com`.
+- The configured Access identity provider is One-time PIN only. SCIM provisioning and user deprovisioning are disabled in that provider configuration.
+- The Gateway API returns a configuration record, but there are no configured Gateway locations and no dedicated Gateway egress CIDR pairs.
+- The Gateway certificate binding is reported as `pending_deployment`.
+- Gateway logging currently reports `redact_pii: false`.
+- The inspected Gateway configuration did not establish whether HTTP and Network proxying is enabled.
+
+These findings do not prove that Workers VPC public egress is ready. Before an egress test, the account owner must review Zero Trust organization setup, Gateway proxy settings, location/network configuration, logging redaction, and the provider's source-IP requirements. Do not enable TLS decryption for this use case; outbound provider egress does not require inspecting customer TLS payloads. Do not change the existing private-traffic policy or Access identity configuration as part of the egress test.
+
+The Access identity provider above is for Cloudflare Access. It does not replace OID or the Otya direct staff-onboarding model. OID remains the company identity authority; Opoint remains responsible for its own membership and business permissions.
+
 ## 4. Provider egress without AWS
 
 The earlier EC2 / AWS Elastic IP proposal is not the selected Otya cloud architecture. Do not provision AWS resources for the connector under that proposal.
