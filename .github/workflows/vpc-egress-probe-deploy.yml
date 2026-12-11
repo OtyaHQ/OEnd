@@ -7,6 +7,10 @@ on:
         description: "Type DEPLOY-OTYA-VPC-EGRESS-PROBE to deploy only the isolated staging probe"
         required: true
         type: string
+      gateway_ready:
+        description: "Only after you verified Gateway HTTP and Network proxy, a test location and Gateway logs. Type GATEWAY-HTTP-NETWORK-PROXY-READY."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -17,7 +21,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY-OTYA-VPC-EGRESS-PROBE'
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY-OTYA-VPC-EGRESS-PROBE' && inputs.gateway_ready == 'GATEWAY-HTTP-NETWORK-PROXY-READY'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
