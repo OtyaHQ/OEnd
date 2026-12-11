@@ -22,7 +22,7 @@ A read-only Cloudflare inventory and usage query on 2026-12-11 found:
 - 6 R2 buckets and 6 Queues.
 - 1 Durable Object namespace.
 
-This is prototype-scale recorded activity, not a forecast of launch traffic. It indicates that database load is currently very small. The 8 D1 databases are already close to the Workers Free plan's 10-database account allowance.
+This is prototype-scale recorded activity, not a forecast of launch traffic. It indicates that database load is currently very small. The 8 D1 databases are already close to the Workers Free plan's 10-database account allowance. For the longer usage window, current database totals and runtime reliability signals, see the [2026-12-11 hosting capacity and runtime reliability snapshot](../operations/2026-12-11-hosting-capacity-and-runtime-reliability.md).
 
 **Billing limitation:** the connected Cloudflare credential did not include Billing Read permission. The subscription and account billing endpoints returned HTTP 403. The account's actual Workers Free/Paid plan, invoice and total usage-based charges therefore remain unverified. Do not infer the plan from the existence of Workers or from the `standard` usage-model field.
 
