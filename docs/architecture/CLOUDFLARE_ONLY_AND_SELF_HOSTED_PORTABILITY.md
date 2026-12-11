@@ -7,7 +7,7 @@
 
 ## 1. Decision
 
-Cloudflare is the only planned third-party cloud infrastructure provider for Otya's hosted environment. Do not introduce AWS, Azure, Google Cloud, Firebase Hosting, Supabase, Vercel, or another cloud infrastructure provider as a default dependency.
+Cloudflare is Otya's preferred first managed hosting platform, not a permanent single-vendor requirement. Keep Cloudflare as the default while it meets measured runtime, storage, database, security, regional, provider-egress and recovery requirements. Evaluate Supabase, AWS or another provider only for a specific capability Cloudflare cannot meet economically or technically; add the smallest possible adapter and preserve Otya ownership of business logic and data. Do not build multi-cloud complexity without a demonstrated requirement.
 
 This does **not** mean Otya can operate without external service providers. WhatsApp Business, MTN, Airtel, Interswitch, banks, telecom networks, Google APIs, Apple App Store and Google Play are external service networks or distribution platforms. Otya connects to them through Otya-owned adapters; they do not own Otya's runtime, data architecture or deployment model.
 
@@ -77,9 +77,11 @@ These findings do not prove that Workers VPC public egress is ready. Before an e
 
 The Access identity provider above is for Cloudflare Access. It does not replace OID or the Otya direct staff-onboarding model. OID remains the company identity authority; Opoint remains responsible for its own membership and business permissions.
 
-## 4. Provider egress without AWS
+## 4. Provider egress decision
 
-The earlier EC2 / AWS Elastic IP proposal is not the selected Otya cloud architecture. Do not provision AWS resources for the connector under that proposal.
+The earlier EC2 / AWS Elastic IP proposal remains historical and is not approved for provisioning. This is the status of that proposal, not a permanent prohibition on AWS. Use the provider decision matrix in [Hosting capacity and provider fallback policy](HOSTING_PROVIDER_CAPACITY_AND_FALLBACKS.md) before selecting a fallback.
+
+Evaluate the Cloudflare Workers VPC + Gateway path first. If the current Cloudflare plan/account cannot provide a provider-accepted fixed source IP, do not use shared Cloudflare egress as a substitute. Keep the affected provider disabled while comparing (a) a future Otya-owned Linux host with an ISP/datacentre static IP and (b) a narrowly scoped AWS runtime with a static egress design such as a NAT Gateway and Elastic IP. Compare recurring compute, NAT hourly and per-GB charges, public IPv4 charges, region, operational burden and recovery before provisioning. No AWS resource is approved or created by this document.
 
 Preferred test path:
 
@@ -182,3 +184,8 @@ Every release must carry source commit, build artifact digest, schema migration 
 This document does not create VPC/Gateway bindings, Gateway policies, dedicated egress IPs, Workers, databases, queues, secrets, domains or provider accounts. It does not deploy or alter the EC2 connector, change DNS, migrate any production database, alter payment flows, or activate provider credentials.
 
 It also does not make the Otya Engine complete. The separate `OtyaHQ/Otya` repository remains an experimental architecture/language foundation until the compiler, runtime, installer, tests and self-hosted deployment are implemented and verified. Keep confidential implementation out of that repository while it remains public.
+
+
+## 11. Hosting plan and provider selection
+
+The account's current plan and billing tier must be confirmed using an account credential with Billing Read permission. The inventory connection used for the 2026-12-11 review did not have that permission, so the account is not labelled Free or Paid in this decision. The measured usage snapshot and current vendor limits are documented in [Hosting capacity and provider fallback policy](HOSTING_CAPACITY_AND_PROVIDER_FALLBACKS.md).
