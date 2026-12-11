@@ -1,0 +1,32 @@
+# Staging-only diagnostic Worker. It has no Otya product route or data binding.
+name = "otya-provider-egress-probe"
+main = "src/index.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = true
+keep_vars = false
+
+[vars]
+ENVIRONMENT = "staging"
+PROBE_SCOPE = "cloudflare-vpc-egress-only"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
+persist = true
+
+# Only calls made through EGRESS.fetch() traverse Cloudflare Gateway.
+[[vpc_networks]]
+binding = "EGRESS"
+network_id = "cf1:network"
+remote = true
