@@ -56,11 +56,8 @@
     "source-map-js": "1.2.2",
     "undici": "7.30.2",
     "glob": "14.0.8",
-    "minimatch@^10.2.2": "11.0.12",
-    "minimatch@^10.2.4": "11.0.12",
-    "minimatch@^10.2.6": "11.0.12",
-    "minimatch@^9.0.1": "11.0.12",
     "terser": "5.51.4",
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "minimatch": "11.0.12"
   }
 }
