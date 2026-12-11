@@ -159,7 +159,7 @@ export default {
             () => ensureTelegramWebhook(env, { force: true }),
             { force: true },
           )
-          return json({ ok: true, webhook_registered: Boolean(result?.info?.url === TELEGRAM_WEBHOOK_URL) })
+          return json({ ok: true, webhook_registered: Boolean(result?.result?.info?.url === TELEGRAM_WEBHOOK_URL) })
         }
         return await handleTelegramAdmin(request, env, action)
       } catch (error) {
