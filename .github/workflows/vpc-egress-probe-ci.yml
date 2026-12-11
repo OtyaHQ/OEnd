@@ -1,0 +1,39 @@
+name: Otya Cloudflare VPC egress probe CI
+
+on:
+  pull_request:
+    branches: [main, feat/cloudflare-only-portability-baseline]
+    paths:
+      - "services/ug-payment-connector/cloudflare-worker/**"
+      - ".github/workflows/vpc-egress-probe-ci.yml"
+      - ".github/workflows/vpc-egress-probe-deploy.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/ug-payment-connector/cloudflare-worker/**"
+      - ".github/workflows/vpc-egress-probe-ci.yml"
+      - ".github/workflows/vpc-egress-probe-deploy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: otya-vpc-egress-probe-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+      - name: Syntax check
+        run: node --check services/ug-payment-connector/cloudflare-worker/src/index.mjs
+      - name: Test probe authorization and bounded egress behavior
+        run: node --test services/ug-payment-connector/cloudflare-worker/test/*.test.mjs
+      - name: Validate Cloudflare Worker bundle and VPC binding
+        run: npx --yes wrangler@4.165.0 deploy --dry-run --config services/ug-payment-connector/cloudflare-worker/wrangler.toml
