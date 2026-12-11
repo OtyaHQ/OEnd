@@ -49,9 +49,9 @@ The deployment is deliberately manual. It requires these GitHub Actions secrets:
 - `CLOUDFLARE_API_TOKEN_STAGING` — a staging-scoped token with only the Worker deployment permissions required.
 - `OTYA_PROVIDER_EGRESS_PROBE_TOKEN` — a randomly generated high-entropy bearer token of at least 32 characters.
 
-From GitHub Actions, run **Deploy Otya Cloudflare VPC egress probe** on `main` and enter the exact confirmation `DEPLOY-OTYA-VPC-EGRESS-PROBE`.
+From GitHub Actions, run **Deploy Otya Cloudflare VPC egress probe** on `main`. Enter `DEPLOY-OTYA-VPC-EGRESS-PROBE` and separately attest `GATEWAY-HTTP-NETWORK-PROXY-READY` only after the HTTP and Network proxy, a test location and Gateway logging have been verified. The workflow skips deployment if either value is wrong.
 
-The workflow deploys only `otya-provider-egress-probe`, installs `PROBE_TOKEN` as a Worker secret, and performs a smoke request. If required secrets are missing, the workflow stops before deployment.
+The workflow deploys only `otya-provider-egress-probe` to `https://otya-provider-egress-probe.otyahq.workers.dev`, installs `PROBE_TOKEN` as a Worker secret, and performs a smoke request. If required secrets are missing, the workflow stops before deployment.
 
 ## Interpreting the result
 
