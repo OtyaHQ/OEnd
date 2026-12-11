@@ -1,9 +1,17 @@
 # Uganda payment and messaging connector
 
+> **Architecture notice — 2026-12-11:** The canonical decision is now [Cloudflare-only infrastructure and self-hosted portability](CLOUDFLARE_ONLY_AND_SELF_HOSTED_PORTABILITY.md). The EC2, AWS Elastic IP, RDS, Redis, IAM and AWS Secrets Manager design below is historical proposal material only. It is **not approved for provisioning or deployment**. Do not create AWS resources or deploy this connector on that plan.
+>
+> The current Node.js package under `services/ug-payment-connector/` is a fail-closed prototype scaffold, not a live payment runtime. The preferred hosted target is an OEnd-owned Cloudflare Worker/provider adapter, with outbound connectivity evaluated through Workers VPC `cf1:network` and Cloudflare Gateway in isolated staging. Workers VPC is beta; confirm Zero Trust/Gateway configuration, observed egress IP, provider allow-list requirements and account entitlement before relying on it. Dedicated Gateway egress IPs are a Zero Trust Enterprise add-on. If a provider requires a fixed source IP and no acceptable Cloudflare route is available, keep that provider disabled until an Otya-owned server option is available.
+>
+> The remaining EC2-specific sections are retained as historical technical reference for the existing prototype and must not be treated as the selected architecture. No provider adapter, provider credentials or live money movement are enabled.
+
 **Owner:** OEnd  
-**Runtime:** separately deployed EC2 provider-egress package in the OEnd monorepo  
-**Status:** fail-closed foundation; no provider adapter or production account activated  
-**Reviewed:** 2026-11-25
+**Current code:** fail-closed Node.js scaffold in the OEnd monorepo  
+**Target hosted runtime:** OEnd-owned Cloudflare Worker adapter  
+**Future self-hosted runtime:** Otya-owned Linux service using the same provider-neutral contracts  
+**Status:** no provider adapter or production account activated  
+**Reviewed:** 2026-12-11
 
 ## Decision
 
