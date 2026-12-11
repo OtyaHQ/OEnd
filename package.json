@@ -33,7 +33,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "1.20.17",
+    "@opennextjs/cloudflare": "1.20.20",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -46,7 +46,7 @@
     "tailwind-merge": "^3.7.1",
     "tailwindcss": "^3.4.4",
     "typescript": "5.9.3",
-    "wrangler": "4.165.0",
+    "wrangler": "4.173.1",
     "minimatch": "11.0.9",
     "eslint-plugin-react-hooks": "7.1.1"
   },
@@ -59,6 +59,7 @@
     "minimatch@^10.2.2": "11.0.1",
     "minimatch@^10.2.4": "11.0.1",
     "minimatch@^10.2.6": "11.0.1",
-    "minimatch@^9.0.1": "11.0.1"
+    "minimatch@^9.0.1": "11.0.1",
+    "terser": "5.51.4"
   }
 }
