@@ -1,4 +1,4 @@
-const SENSITIVE_FILE_SUFFIX = /\.(?:sql|sqlite3?|db|dump|bak|backup|old|orig|zip|tar\.gz|tgz|7z|rar)$/i
+const SENSITIVE_FILE_SUFFIX = /\.(?:(?:sql|sqlite3?|db|dump|bak|backup|old|orig)(?:\.(?:gz|bz2|xz))?|zip|tar\.gz|tgz|7z|rar)$/i
 const DOTENV_PATH = /(?:^|\/)\.env(?:\.[^/]+)?(?:\/|$)/i
 const SOURCE_CONTROL_PATH = /(?:^|\/)(?:\.git|\.svn|\.hg)(?:\/|$)/i
 const COMMON_ADMIN_PROBE_PATH = /(?:^|\/)(?:wp-admin|wp-login\.php|xmlrpc\.php|phpmyadmin)(?:\/|$)/i
