@@ -5,6 +5,7 @@ on:
     branches: [main, feat/cloudflare-only-portability-baseline]
     paths:
       - "services/ug-payment-connector/cloudflare-worker/**"
+      - "services/ug-payment-connector/README.md"
       - ".github/workflows/vpc-egress-probe-ci.yml"
       - ".github/workflows/vpc-egress-probe-deploy.yml"
   push:
