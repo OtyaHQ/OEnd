@@ -1,4 +1,4 @@
-# Cloudflare-only infrastructure and self-hosted portability
+# Cloudflare-first infrastructure and self-hosted portability
 
 **Status:** architecture decision baseline for review; no production infrastructure has been changed.
 **Reviewed:** 2026-12-11
