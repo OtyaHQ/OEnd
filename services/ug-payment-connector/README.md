@@ -2,6 +2,8 @@
 
 **Status: fail-closed foundation. Not certified for live collections, payouts or SMS.**
 
+> **Architecture update — 2026-12-11:** The EC2/AWS deployment design below is historical reference only and is not approved for provisioning under the earlier proposal. Do not create AWS resources from that old runbook. AWS may be reconsidered only under the current hosting fallback policy, with a specific provider requirement, cost comparison and explicit approval. The selected hosted direction is an OEnd-owned Cloudflare Worker adapter; a future self-hosted adapter may run on Otya-owned Linux infrastructure. The current executable Cloudflare component is the isolated, staging-only [VPC egress probe](cloudflare-worker/README.md). It does not execute payments, send SMS or connect to provider accounts. Keep all provider routes disabled until Gateway egress, country-specific provider contracts, idempotency, authenticated status inquiry, reconciliation and production approval pass.
+
 This is a separately deployable Node.js 22 package inside the OEnd monorepo. It is not a second public Otya API. OEnd remains the only public API at api.otya.site.
 
 ## Architecture
