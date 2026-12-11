@@ -8,7 +8,7 @@ on:
       - ".github/workflows/vpc-egress-probe-ci.yml"
       - ".github/workflows/vpc-egress-probe-deploy.yml"
   push:
-    branches: [main]
+    branches: [main, feat/cloudflare-vpc-egress-probe]
     paths:
       - "services/ug-payment-connector/cloudflare-worker/**"
       - ".github/workflows/vpc-egress-probe-ci.yml"
