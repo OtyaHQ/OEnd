@@ -95,6 +95,14 @@ Cloudflare's current VPC Network documentation says `cf1:network` can send Worke
 
 Workers VPC is beta. Do not make critical payments depend on it until the exact account feature, current limits, provider connectivity, Gateway proxy and policy behavior, dedicated source IP (when required), observability and rollback are proven in staging. If a provider requires a fixed allow-list IP and Otya has no Enterprise dedicated Gateway egress IP, keep that provider disabled; the shared Gateway source IP is not a substitute.
 
+### 4.1 Isolated egress probe implementation
+
+A staging-only Worker has been added at `services/ug-payment-connector/cloudflare-worker/`. It binds `EGRESS` to `cf1:network`, accepts only an authenticated `GET /internal/egress-check`, and calls only the fixed Cloudflare trace endpoint. It has no product data bindings, provider credentials, payment routes, custom domain or production service binding.
+
+The probe has unit tests for authorization, method/path restrictions, fixed destination, bounded response parsing, upstream failures and IPv4/IPv6 parsing. Its deployment is a separate manual GitHub Actions workflow with an exact confirmation string and staging-only secrets. No Worker has been deployed by the source change.
+
+The current account workers.dev subdomain is `otyahq`; the manual workflow smoke-tests `otya-provider-egress-probe.otyahq.workers.dev`. Deploy only after the Zero Trust/Gateway proxy prerequisites above have been reviewed. A successful external trace response must still be matched to the corresponding Gateway log before claiming that policy enforcement is active.
+
 ## 5. Payment, messaging and webhook rules
 
 OEnd remains the only public API entry point. The connector is not another public API host.
