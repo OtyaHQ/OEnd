@@ -1,1 +1,0 @@
-This marker enables the one-time REFRESH-BUILD-TOOLCHAIN validation job. It is removed after the refreshed lockfiles are committed.
