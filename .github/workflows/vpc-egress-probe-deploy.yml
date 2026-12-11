@@ -56,21 +56,9 @@ jobs:
           set -euo pipefail
           printf '%s' "$PROBE_TOKEN" | npx --yes wrangler@4.165.0 secret put PROBE_TOKEN --config services/ug-payment-connector/cloudflare-worker/wrangler.toml
 
-      - name: Resolve the account workers.dev subdomain
-        id: worker-url
-        shell: bash
-        run: |
-          set -euo pipefail
-          response="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")"
-          subdomain="$(printf '%s' "$response" | jq -er '.result.subdomain')"
-          test -n "$subdomain"
-          echo "url=https://otya-provider-egress-probe.$subdomain.workers.dev" >> "$GITHUB_OUTPUT"
-
       - name: Smoke-test the protected VPC egress endpoint
         env:
-          WORKER_URL: ${{ steps.worker-url.outputs.url }}
+          WORKER_URL: "https://otya-provider-egress-probe.otyahq.workers.dev"
         shell: bash
         run: |
           set -euo pipefail
