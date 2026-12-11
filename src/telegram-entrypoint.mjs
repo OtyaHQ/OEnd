@@ -1,4 +1,5 @@
 import worker from './entrypoint.mjs'
+import { runWithTelegramWebhookAuthCircuitBreaker } from './lib/telegram-webhook-self-heal.mjs'
 import {
   getTelegramWebhookInfo,
   handleTelegramAdmin,
@@ -153,7 +154,11 @@ export default {
       const action = url.pathname.endsWith('/test') ? 'test' : 'webhook'
       try {
         if (action === 'webhook' && request.method === 'POST') {
-          const result = await ensureTelegramWebhook(env, { force: true })
+          const result = await runWithTelegramWebhookAuthCircuitBreaker(
+            env,
+            () => ensureTelegramWebhook(env, { force: true }),
+            { force: true },
+          )
           return json({ ok: true, webhook_registered: Boolean(result?.info?.url === TELEGRAM_WEBHOOK_URL) })
         }
         return await handleTelegramAdmin(request, env, action)
@@ -166,7 +171,10 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === TELEGRAM_HEALTH_CRON) {
-      const healing = ensureTelegramWebhook(env).catch(error => {
+      const healing = runWithTelegramWebhookAuthCircuitBreaker(
+        env,
+        () => ensureTelegramWebhook(env),
+      ).catch(error => {
         console.error('[telegram] webhook self-heal failed:', error instanceof Error ? error.message : 'unknown error')
       })
       if (ctx?.waitUntil) ctx.waitUntil(healing)
