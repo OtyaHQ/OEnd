@@ -1,15 +1,15 @@
 # Otya architecture and operations source of truth
 
-**Reviewed:** 2026-11-25  
+**Reviewed:** 2026-12-14 (repository and source-status review; live resource inventory remains separately dated)  
 **Purpose:** One navigation point for product ownership, client access, runtime architecture, identity, website delivery and operational controls.
 
 This index is the authoritative entry point for Otya architecture documentation. It reduces conflicting plans by assigning one document to each decision area. It is not a production-readiness certificate. Live inventory evidence must be refreshed and dated separately.
 
 ## 1. Core decisions
 
-1. **OWeb owns the website.** The public Otya website and browser-facing web application belong to one OWeb website deployment. The current repository slug OWeb still contains OHub documentation, not the website application. Rename the documentation repository to OHub and create a separate OWeb website source repository before production website extraction.
+1. **OWeb owns the website and browser frontend.** The separate public source repository `OtyaHQ/OWeb` now exists and contains an initial static portal/workspace shell. OHub is a separate public developer/partner documentation repository at `OtyaHQ/OHub`. OWeb's authenticated browser BFF, live Opoint sessions and complete workspace are not yet implemented or production-deployed.
 2. **OEnd owns the backend gateway.** OEnd is backend-only after website extraction. It owns the single public API hostname api.otya.site, versioned API contracts, private service routing, approved provider/webhook ingress, notifications and shared integration services.
-3. **Web and mobile access differ.** Browser code calls same-origin OWeb server routes. OWeb calls OEnd privately through a Cloudflare Service Binding. Native apps use one public OEnd API base URL. No browser or mobile client calls product Workers, databases or providers directly.
+3. **Web and mobile access differ.** The target browser flow is Browser → same-origin OWeb server route/BFF → private OWeb-to-OEnd Cloudflare Service Binding. This authenticated BFF is an acceptance requirement, not a completed capability in the current static OWeb shell. Native apps use the public OEnd API gateway. No browser or mobile client calls product Workers, databases or providers directly.
 4. **One public API, route groups by product.** Keep one OpenAPI contract under /v1; avoid a public hostname or independently deployed API for each screen, function, product or provider. The canonical Omy route is /v1/omy/*; legacy aliases stay until app-version evidence supports removal.
 5. **One person identity, product-owned permissions.** OID is the person identity authority. Opoint and Omy grant their own permissions and own their own data. A valid login does not automatically authorize a product operation.
 6. **Keep independent security boundaries.** OID, O, Opoint, Omy and OBackup remain separate product/service runtimes. Do not merge them just to achieve a numerical Worker target. OWeb is the one additional runtime justified by the independent website source/release lifecycle.
@@ -62,7 +62,7 @@ Native app
 
 ## 4. Runtime model
 
-The existing six product/service Workers remain the current runtime baseline: O, OBackup, OEnd, OID, Omy and Opoint. The target adds one OWeb website Worker after source/repository separation. The EC2 provider connector is a separate server process, not a seventh Cloudflare Worker or a new public API.
+The last dated runtime inventory recorded six deployed product/service Workers: O, OBackup, OEnd, OID, Omy and Opoint. OWeb is a separate source repository but its dedicated Worker has not been confirmed as deployed. Refresh live Cloudflare evidence before treating this count as current. The EC2 provider connector is a separate server process, not another Cloudflare Worker or public API.
 
 A separate source repository is not automatically another Worker. A Worker is justified by a distinct security, scaling or release boundary.
 
@@ -76,8 +76,8 @@ Keep identity credentials in OID; company/financial ledgers in Opoint; Omy conne
 
 As last checked on 2026-11-25:
 
-- Six Workers are deployed; no OWeb Worker is deployed yet.
-- The OWeb repository slug still points to OHub documentation, not the website app.
+- The 2026-11-25 live inventory recorded six deployed Workers and no OWeb Worker. This inventory must be refreshed before a release decision.
+- OHub documentation and OWeb website source now reside in separate repositories. OWeb remains a static shell; its authenticated BFF, Opoint browser sessions and complete business workspace are not implemented.
 - OEnd's canonical Omy gateway code is merged but not deployed; the direct Cloudflare Omy route still requires a controlled migration.
 - OEnd continues to host website application code and legacy unversioned routes.
 - The Opoint dashboard's production deployment and hostname acceptance are incomplete.
@@ -87,7 +87,7 @@ These are evidence snapshots, not desired end state. Refresh them after each acc
 
 ## 7. Required sequence
 
-1. Complete OHub/OWeb repository separation and stage the website.
+1. Complete OWeb's authenticated same-origin BFF/session integration and browser workspace acceptance; keep OHub as the independent public documentation repository.
 2. Validate the single API contract and Omy compatibility through OEnd.
 3. Complete the EC2 connector's provider acceptance, OEnd signing and private Cloudflare path independently; keep live provider flags off until reconciliation passes.
 4. Move website hostnames only after staging acceptance and rollback rehearsal.
