@@ -14,16 +14,16 @@ test('public server version remains Otya 1.0.0 during first-release evolution', 
 
 test('critical deployment stack is pinned instead of floating across deploys', () => {
   assert.equal(pkg.engines.node, '>=22 <23')
-  assert.equal(pkg.dependencies.next, '16.4.6')
+  assert.equal(pkg.dependencies.next, '16.5.1')
   assert.equal(pkg.dependencies.react, '19.3.1')
   assert.equal(pkg.dependencies['react-dom'], '19.3.1')
   assert.equal(pkg.devDependencies['@opennextjs/cloudflare'], '1.20.20')
-  assert.equal(pkg.devDependencies['eslint-config-next'], '16.4.6')
-  assert.equal(pkg.devDependencies.eslint, '10.15.0')
+  assert.equal(pkg.devDependencies['eslint-config-next'], '16.5.1')
+  assert.equal(pkg.devDependencies.eslint, '10.16.0')
   assert.equal(pkg.devDependencies.wrangler, '4.173.1')
   assert.equal(pkg.devDependencies.typescript, '5.9.3')
-  assert.equal(pkg.devDependencies.postcss, '8.5.33')
-  assert.equal(pkg.overrides.postcss, '8.5.33')
+  assert.equal(pkg.devDependencies.postcss, '8.5.34')
+  assert.equal(pkg.overrides.postcss, '8.5.34')
   assert.equal(pkg.overrides.sharp, '0.35.5')
   assert.match(pkg.dependencies.next, /^16\./)
 
