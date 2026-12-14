@@ -18,6 +18,9 @@ test('production HTML responses carry the canonical browser security policy', ()
   assert.match(router, /headers\.set\('Cross-Origin-Opener-Policy', 'same-origin-allow-popups'\)/)
   assert.match(router, /headers\.set\('Referrer-Policy', 'strict-origin-when-cross-origin'\)/)
   assert.match(router, /headers\.set\('Permissions-Policy', 'camera=\(\), microphone=\(\), geolocation=\(\)'\)/)
+  assert.match(router, /headers\.set\('Strict-Transport-Security', 'max-age=31536000'\)/)
+  assert.match(router, /headers\.set\('X-Frame-Options', 'DENY'\)/)
+  assert.match(router, /headers\.set\('X-Content-Type-Options', 'nosniff'\)/)
 })
 
 test('core backend routes bypass OpenNext and use the proper private handlers', () => {
