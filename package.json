@@ -44,7 +44,7 @@
     "postcss": "8.5.34",
     "prettier": "3.10.2",
     "tailwind-merge": "^3.7.3",
-    "tailwindcss": "^3.4.4",
+    "tailwindcss": "^4.3.5",
     "typescript": "5.9.3",
     "wrangler": "4.173.1",
     "minimatch": "11.0.12",
