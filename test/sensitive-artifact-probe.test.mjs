@@ -13,6 +13,15 @@ test('rejects database exports, backup archives and stale configuration files', 
     '/december-2025.zip',
     '/archive.tar.gz',
     '/dump.sql.gz',
+    '/terraform.tfstate',
+    '/terraform.tfstate.backup',
+    '/private/id_rsa',
+    '/private/credentials.json',
+    '/service-account-key.json',
+    '/.npmrc',
+    '/.pypirc',
+    '/release-signing.jks',
+    '/private-key.pem',
     '/.env',
     '/.env.production',
     '/.git/config',
@@ -29,6 +38,9 @@ test('rejects database exports, backup archives and stale configuration files', 
 test('rejects encoded sensitive suffixes and malformed path encoding', () => {
   assert.equal(isSensitiveArtifactProbePath('/export%2Esql'), true)
   assert.equal(isSensitiveArtifactProbePath('/backup%2Ezip'), true)
+  assert.equal(isSensitiveArtifactProbePath('/export%252Esql'), true)
+  assert.equal(isSensitiveArtifactProbePath('/%252eenv'), true)
+  assert.equal(isSensitiveArtifactProbePath('/secrets%252fcredentials.json'), true)
   assert.equal(isSensitiveArtifactProbePath('/bad%2'), true)
   assert.equal(isSensitiveArtifactProbePath('/bad%00path'), true)
 })
@@ -52,4 +64,5 @@ test('allows normal application paths, static assets and mobile installers', () 
 test('treats invalid path input as unsafe', () => {
   assert.equal(isSensitiveArtifactProbePath(undefined), true)
   assert.equal(isSensitiveArtifactProbePath('export.sql'), true)
+  assert.equal(isSensitiveArtifactProbePath('/'.padEnd(4098, 'a')), true)
 })
