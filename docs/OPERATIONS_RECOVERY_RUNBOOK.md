@@ -92,6 +92,24 @@ npx wrangler d1 time-travel restore otya-auth-db --config auth-worker/wrangler.t
 
 Never put either command in an unattended scheduled workflow.
 
+## Recovery evidence: native Time Travel versus portable SQL
+
+These are separate procedures and must not be described as interchangeable.
+
+**Native Time Travel** restores the selected source D1 database in place. It overwrites that database to the reviewed point in time. It is the fast, short-retention incident recovery path; it is not a way to clone a production database into a disposable database. Never run the destructive restore command as a routine test or certification exercise.
+
+**Portable SQL recovery** requires a verified SQL export stored in private R2. A portable archive can be imported into a newly created disposable D1 for an independent restore rehearsal. The current OBackup SQL-export implementation requires Cloudflare's account-wide D1 Write permission, which is not database-scoped. The dedicated OBackup token is deliberately unprovisioned and the export workflow is manual-only. Do not create or store that credential unless the account owner separately accepts the broad permission and export-time database unavailability.
+
+Before a portable SQL workflow can be called certified, it must complete all of the following for each source database:
+1. Export one database at a time and record the source database ID, export bookmark/time and format.
+2. Write the SQL file to the correct private R2 backup destination and verify byte count plus SHA-256 on read-back.
+3. Import the verified archive into a separate disposable D1 using `wrangler d1 execute <disposable-database> --remote --file=<verified-archive.sql>`.
+4. Verify schema/migration objects, representative row counts and critical application invariants without logging production personal data.
+5. Record archive digest, disposable database ID, restore duration, application version and validation results.
+
+A successful native bookmark capture or a successful restore rehearsal on a newly created fixture database does not certify the eight production datasets. Do not change their manifests from `restoreCertified: false` on that basis. Until a portable archive has been imported and validated, describe the production recovery posture accurately as: daily native bookmark capture verified; portable SQL archive and isolated production-data restore proof not yet certified.
+
+
 ## Post-restore checks
 
 After a restore, validate only the affected recovery domain first, then the ecosystem:

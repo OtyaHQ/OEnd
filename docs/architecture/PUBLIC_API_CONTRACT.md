@@ -5,7 +5,9 @@
 **Owner:** OEnd  
 **Base URL:** `https://api.otya.site`
 
-This document defines the shared public API entry point and compatibility rules. It does not certify every product route as implemented. Use the status labels below and check the owning service source and tests before publishing a route as available.
+This document defines the Otya ecosystem public API entry point and compatibility rules. It does not certify every product route as implemented. Use the status labels below and check the owning service source and tests before publishing a route as available.
+
+> **OWeb profile update — 2026-12-01:** OWeb is the customer-installed Opoint browser workspace, not the public corporate Otya website. There are two deployment profiles: (1) current Otya ecosystem installs may use OWeb same-origin routes with OEnd/OID behind a private Service Binding; (2) standalone customer installs use OWeb's same-origin BFF with that customer's Opoint API and local identity/session by default, without a mandatory OEnd or Otya ID dependency. The corporate `otya.site` website remains separate and on its current OEnd asset path. See [OWeb customer-installed workspace](OWEB_CUSTOMER_INSTALLED_WORKSPACE.md).
 
 ## 1. One public API
 
@@ -17,12 +19,12 @@ Do not create a separate public API hostname or gateway for OID, Omy, Opoint, Re
 
 | Client | Permitted entry | Rule |
 |---|---|---|
-| Public website/browser | Same-origin OWeb server routes, e.g. `/api/*` | Browser JavaScript calls OWeb only. OWeb validates the browser session and forwards allowed calls to OEnd through a private Service Binding. |
+| Opoint browser workspace | Same-origin OWeb routes, e.g. `/api/*` | Browser JavaScript calls OWeb only. In the ecosystem profile, OWeb validates the OID-backed host session and calls OEnd privately; in standalone installs, it validates the customer's local session and calls that customer's Opoint API. |
 | Native Otya apps | `https://api.otya.site/v1/*` | One API base URL per environment. Native apps never contain private Worker URLs or provider credentials. |
 | Provider callbacks | Narrow, signed routes on OEnd | Verify provider signature, timestamp, replay protection, event ID and payload limits before sending an event to the owning product service. |
 | Internal services | Cloudflare Service Bindings | Internal Worker calls are not public API endpoints and are not exposed to browsers. |
 
-The OWeb BFF and the OEnd API gateway are not duplicate gateways. OWeb is a same-origin browser security boundary; OEnd is the single public API ingress and internal integration router.
+The OWeb BFF and OEnd gateway are different boundaries. OWeb is the same-origin browser/session boundary. OEnd is the public API ingress for Otya ecosystem apps. Standalone Opoint installations expose their own customer-controlled API ingress and do not require OEnd. OWeb never connects directly to a database or provider.
 
 ## 2. Route group registry
 
@@ -38,7 +40,7 @@ The public route groups below define ownership. “Verified in source” means t
 | `/v1/webhooks/*` | OEnd ingress, product-owned processing | Target; provider contracts are individually gated | Signed provider callbacks |
 | `/v1/owner/*` | O via restricted OEnd route | Target; not a general public API | Owner-only operations with separate authorization, step-up and approvals |
 
-The exact endpoints, request/response schemas, permissions, rate limits and environment availability must be recorded in the OpenAPI specification and tests before a route group is declared complete. Do not infer that a route works simply because its prefix appears here.
+For the Otya ecosystem profile, these route groups are exposed through OEnd. A standalone Opoint installation implements the same versioned Opoint product contract at the customer's configured API origin, with local identity/session and product-specific authorization. The exact endpoints, request/response schemas, permissions, rate limits and environment availability must be recorded in the OpenAPI specification and tests before a route group is declared complete. Do not infer that a route works simply because its prefix appears here.
 
 ## 3. Omy canonical and compatibility paths
 

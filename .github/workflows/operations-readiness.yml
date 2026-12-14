@@ -88,7 +88,35 @@ jobs:
           done
           echo 'Canonical OEnd, OID and O D1 recovery points are available.'
 
-      - name: Verify Opoint and Omy Play product D1 Time Travel recovery points
+      - name: Require read-only access to private product repositories
+        env:
+          OTYA_CROSS_REPO_READ_TOKEN: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$OTYA_CROSS_REPO_READ_TOKEN" || {
+            echo "::error::Missing OTYA_CROSS_REPO_READ_TOKEN with Contents: Read access to OtyaHQ/OPoint and OtyaHQ/Omy."
+            exit 1
+          }
+
+      - name: Check out private Opoint source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OtyaHQ/OPoint
+          ref: main
+          path: private/OPoint
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Check out private Omy source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OtyaHQ/Omy
+          ref: main
+          path: private/Omy
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          persist-credentials: false
+
+      - name: Verify Opoint and Omy product D1 Time Travel recovery points
         id: product_time_travel
         continue-on-error: true
         env:
@@ -96,10 +124,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch main https://github.com/OtyaHQ/OPoint.git "$RUNNER_TEMP/OPoint"
-          git clone --depth 1 --branch main https://github.com/OtyaHQ/Omy_Play.git "$RUNNER_TEMP/Omy_Play"
-          npx --yes wrangler@4.159.0 d1 time-travel info opoint-prod-db --config "$RUNNER_TEMP/OPoint/wrangler.toml" --json > /tmp/opoint-time-travel.json
-          npx --yes wrangler@4.159.0 d1 time-travel info omy-prod-db --config "$RUNNER_TEMP/Omy_Play/wrangler.omy-play-production.toml" --json > /tmp/omy-time-travel.json
+          npx --yes wrangler@4.173.1 d1 time-travel info opoint-prod-db --config private/OPoint/wrangler.toml --json > /tmp/opoint-time-travel.json
+          npx --yes wrangler@4.173.1 d1 time-travel info omy-prod-db --config private/Omy/wrangler.omy-play-production.toml --json > /tmp/omy-time-travel.json
           test -s /tmp/opoint-time-travel.json
           test -s /tmp/omy-time-travel.json
           echo 'Opoint and Omy production D1 recovery points are available.'

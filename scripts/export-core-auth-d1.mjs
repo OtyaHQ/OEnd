@@ -12,6 +12,9 @@ export const DATABASE_TARGETS = Object.freeze([
   { key: "end", name: "otya-end-db", config: "wrangler.toml", bucket: "otya-core-backups" },
   { key: "oid", name: "otya-id-db", config: "auth-worker/wrangler.toml", bucket: "otya-auth-backups" },
   { key: "ai", name: "o-prod-db", config: "ai-worker/wrangler.toml", bucket: "otya-core-backups" },
+  { key: "legacy_core", name: "otya-store-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
+  { key: "legacy_auth", name: "otya-auth-db", config: "wrangler.obackup.toml", bucket: "otya-auth-backups" },
+  { key: "legacy_omy", name: "omy-play-prod-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
 ]);
 
 function requireText(value, name) {
@@ -37,7 +40,7 @@ async function hashFile(filePath) {
 
 async function invokeWrangler({ database, outputPath, accountId, apiToken, runWrangler }) {
   const args = [
-    "--yes", "wrangler@4.159.0",
+    "--yes", "wrangler@4.173.1",
     "d1", "export", database.name,
     "--remote",
     "--output", outputPath,

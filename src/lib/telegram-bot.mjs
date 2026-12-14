@@ -46,7 +46,11 @@ async function telegramApi(method, body, env) {
     const data = await response.json().catch(() => ({}))
     if (!response.ok || data?.ok !== true) {
       const errorCode = Number.isSafeInteger(data?.error_code) ? data.error_code : 'unknown'
-      throw new Error(`Telegram ${method} failed (HTTP ${response.status}, API error ${errorCode})`)
+      const error = new Error(`Telegram ${method} failed (HTTP ${response.status}, API error ${errorCode})`)
+      error.name = 'TelegramApiError'
+      error.httpStatus = response.status
+      error.apiErrorCode = errorCode
+      throw error
     }
     return data.result
   } finally {

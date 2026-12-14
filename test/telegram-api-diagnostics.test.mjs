@@ -30,6 +30,9 @@ test('Telegram webhook diagnostics retain status and API code without logging cr
     }
     assert.ok(failure instanceof Error)
     assert.match(failure.message, /HTTP 401, API error 401/)
+    assert.equal(failure.name, 'TelegramApiError')
+    assert.equal(failure.httpStatus, 401)
+    assert.equal(failure.apiErrorCode, 401)
     assert.doesNotMatch(failure.message, /test-only-telegram-token-never-log|Unauthorized/)
   } finally {
     globalThis.fetch = originalFetch

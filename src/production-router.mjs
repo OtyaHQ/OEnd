@@ -2,6 +2,7 @@ import openNextWorker from '../.open-next/worker.js'
 import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
+import { isSensitiveArtifactProbePath } from './lib/sensitive-artifact-probe.mjs'
 export { OtyaReleaseWorkflow } from './telegram-entrypoint.mjs'
 
 const APP_HOST = 'otya.site'
@@ -169,6 +170,10 @@ async function dispatchSurface(request, url, env, ctx, pathname = url.pathname) 
 async function routeOtyaRequest(request, env, ctx) {
     const url = new URL(request.url)
     const host = url.hostname.toLowerCase()
+
+    // Reject likely exposed backups and common secret/config discovery paths before OpenNext.
+    // This keeps unsolicited artifact probes out of the expensive framework router.
+    if (isSensitiveArtifactProbePath(url.pathname)) return json({ error: 'Not found' }, 404)
 
     // Canonical website origin: www, Docs and Status remain compatibility
     // hostnames but redirect permanently to paths on the apex.
