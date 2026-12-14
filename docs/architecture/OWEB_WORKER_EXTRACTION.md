@@ -1,4 +1,14 @@
-# OWeb website and Worker extraction
+# Historical proposal: public website and Worker extraction
+
+<aside>
+
+**SUPERSEDED (2026-12-01):** This document's earlier assignment of OWeb to the public `otya.site` corporate website is no longer the accepted product direction. OWeb is now the customer-installed, authenticated Opoint browser workspace. The authoritative decision is [OWEB_CUSTOMER_INSTALLED_WORKSPACE.md](OWEB_CUSTOMER_INSTALLED_WORKSPACE.md).
+
+Do not use the old hostname/Worker ownership tables or migration sequence below to move `otya.site`, `www.otya.site`, `docs.otya.site` or `status.otya.site` into OWeb. Keep those current routes and the existing Otya Opoint production profile unchanged. The corporate website needs a separate source/runtime decision. This historical file is retained for context only.
+
+</aside>
+
+
 
 **Status:** architecture approved; website extraction is not yet implemented and production routes are unchanged. Live repository/Worker inventory was rechecked on 2026-11-26.
 

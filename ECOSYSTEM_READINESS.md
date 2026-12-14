@@ -173,3 +173,39 @@ This is a dated engineering snapshot, not a release certificate. "Merged" means 
 The Cloudflare account showed the Otya Core, Otya Auth, Otya Next and OtyaPoint Workers with production versions last deployed on 2026-11-10. The 2026-11-18 repository merges and passing main-branch checks did not establish a newer production Worker deployment. Omy Play and OtyaPoint had staging resources; Omy Play did not yet have its own dedicated production Worker/database. No production OtyaPoint branch/agency schema migration, live provider payment action, signing-key publication or store submission was performed in this pass.
 
 This snapshot should be refreshed only when new evidence exists. Keep code checks, staged deployment, live production checks and real-device acceptance as separate evidence states.
+
+
+## OWeb and customer-owned Opoint architecture update — 2026-12-01
+
+This addendum supersedes the earlier website-ownership and repository-empty statements above where they conflict. It records the product decision and GitHub source state; it is not a production deployment or readiness certificate.
+
+### Accepted product boundary
+
+- **Otya Engine** is an application platform/runtime foundation, not an operating system. It runs on an OS or supported host runtime and provides reusable application capabilities, host adapters, packaging and lifecycle tools.
+- **Opoint** is a separately installable business-application distribution built on the Engine.
+- **OWeb** is the authenticated browser workspace for Opoint users working from computers and other browser-enabled devices. It is not the public Otya corporate website and not a native desktop executable.
+- Each standalone customer company owns its own Opoint/OWeb installation, host, domain, database, secrets and provider accounts. No shared cross-customer Otya runtime/database is the default.
+- The existing Otya-operated Opoint deployment using Cloudflare D1 and OEnd/OID remains a separate compatibility profile and is not changed by this work.
+- The corporate Otya website stays on its existing OEnd asset routes. Do not move otya.site, www, docs or status hostnames into OWeb. Any corporate-site source/hostname extraction requires a separate approved decision.
+- OWeb must call the matching Opoint API through a secure same-origin session/BFF. It must not connect directly to the primary business database. For a standalone installation, the local Opoint identity/session is the default; OEnd/OID is optional, not mandatory.
+- Opoint Android, OWeb browser workspace and a future native Windows/macOS/Linux desktop app are separate client deliverables. The existing Flutter Web target is a migration reference; there should ultimately be one canonical browser workspace.
+
+### Verified repository state
+
+- OtyaHQ/OWeb was initially empty and now has a dependency-free responsive browser-workspace shell on main: public config validation, safe URL rules, static build script, five tests and CI. It deliberately makes no live API calls and has no authentication/session implementation yet.
+- OWeb draft PR [#1](https://github.com/OtyaHQ/OWeb/pull/1) adds static preview archive packaging/upload to CI. Run [46663127280](https://github.com/OtyaHQ/OWeb/actions/runs/46663127280) passed syntax, tests, build, artifact validation and upload. The preview archive is unsigned and short-lived, not a production release.
+- Otya Engine draft PR [#14](https://github.com/OtyaHQ/Otya/pull/14) adds the initial otya.distribution/v1 descriptor parser and otya distribution check CLI, separate from Cloudflare deployment manifests. Engine CI run [46664829296](https://github.com/OtyaHQ/Otya/actions/runs/46664829296) passed formatting, Clippy, workspace tests, explicit Opoint/OWeb descriptor CLI validation, release build and Rust 1.85 minimum-version checks. The PR remains draft/unmerged; signed packages and the installer do not exist yet.
+- Opoint draft PR [#185](https://github.com/OtyaHQ/OPoint/pull/185) documents the separate customer-owned profile without changing current D1/OEnd/OID production resources.
+- Opoint issue [#186](https://github.com/OtyaHQ/OPoint/issues/186) tracks a future native desktop client; [#187](https://github.com/OtyaHQ/OPoint/issues/187) resolves the canonical OWeb browser workspace and Flutter Web migration; [#188](https://github.com/OtyaHQ/OPoint/issues/188) tracks the customer-selected relational database adapters. The Engine's SQLite KV storage is not an Opoint business database adapter.
+- OEnd draft PR [#423](https://github.com/OtyaHQ/OEnd/pull/423) marks the old OWeb corporate-site extraction plan as superseded and defines the OWeb customer-installed Opoint workspace boundary.
+
+### Current gaps and safety gates
+
+- No OWeb live Opoint API integration, browser login/session BFF, workspace feature screens, signed customer package or production customer installation exists yet.
+- The existing Opoint API/schema is D1/SQLite-specific. The staged Python Worker currently mirrors only health and capability routes; it is not a full business API or database abstraction. Customer-managed PostgreSQL needs a distinct Opoint repository/transaction adapter and independent migration/conformance tests. D1 remains the current Otya ecosystem profile.
+- Otya Engine's initial distribution descriptor is not a package manager or installer. Signature/provenance verification, dependency resolution, install preview, customer approval, backup/restore and staged rollback are still unimplemented.
+- The .ot language compiler/toolchain is a separate future layer targeting a language-neutral Engine runtime ABI; it is not part of the currently implemented Engine prototype.
+- The native Opoint desktop app is not yet built or packaged. Do not label OWeb as a native desktop app.
+- No production Worker, database, secret, DNS/custom-domain route, identity binding, customer resource or payment-provider configuration was changed by these documentation/code tasks.
+
+Keep source merges, CI validation, customer-owned staging installs, existing Otya production traffic and real-device acceptance as separate evidence states.

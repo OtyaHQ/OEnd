@@ -1,5 +1,7 @@
 # Cloudflare platform map for the Otya ecosystem
 
+> **Product ownership correction — 2026-12-01:** OWeb is the independently installable authenticated Opoint browser workspace for computer users. It is not the public corporate website and this decision does not create a shared OWeb Worker. Keep the corporate website and its current OEnd asset routes unchanged until a separate corporate-site project is reviewed. Standalone Opoint/OWeb deployments run in customer-owned environments; the current Otya Opoint profile can continue using OEnd/OID. See [OWeb customer-installed workspace](OWEB_CUSTOMER_INSTALLED_WORKSPACE.md).
+
 **Status:** target architecture and implementation checklist. This document does not change live DNS, custom domains, Worker configuration, databases, secrets or plan settings.
 
 ## Design rules
@@ -14,12 +16,12 @@
 
 | Hostname | Edge Worker | Internal destination | Audience |
 |---|---|---|---|
-| `otya.site`, `www.otya.site` | OWeb (`oweb`) | Public website and public assets | Everyone |
+| `otya.site`, `www.otya.site` | OEnd (`oend`) — current asset route | Existing corporate website; keep unchanged pending a separate site project | Everyone |
 | `opoint.otya.site` | OEnd (`oend`) | Host-specific browser BFF and private `OPOINT_API` service binding | Public sign-in page; company membership required for business data |
-| `omy.otya.site` | OWeb (`oweb`) | Public Omy entry/download/help page; optional Omy-owned web companion later | Public consumers |
+| `omy.otya.site` | Separate Omy-owned entry/host decision | Not part of the OWeb Opoint browser workspace; verify live owner before any routing change | Public consumers |
 | `space.otya.site` | OEnd (`oend`) | Account/session and owner/admin surfaces | Signed-in account users; internal controls separately restricted |
 | `api.otya.site` | OEnd (`oend`) | Versioned `/v1/auth`, `/v1/opoint`, `/v1/omy-play` gateway groups | Native clients and approved integrations |
-| `docs.otya.site`, `status.otya.site` | OWeb (`oweb`) after staging acceptance | OHub docs/status presentation | Public |
+| `docs.otya.site`, `status.otya.site` | OEnd (`oend`) — current asset routes | Existing docs/status presentation; keep unchanged until separate ownership is approved | Public |
 | `o.otya.site` | Reserve; no new Worker by default | Could route to the existing owner surface after the user experience is designed | Owner only; Cloudflare Access plus O app authorization |
 
 The public Otya marketing website remains one site. Product subdomains are application origins, not separate corporate websites. Keep the legacy public `otya.site/opoint` redirect to `/shop`.
