@@ -11,7 +11,7 @@ Create one repository or organization Actions secret named:
 Use a GitHub fine-grained personal access token or an approved GitHub App installation token that can read only these private repositories:
 
 - `OtyaHQ/OPoint`
-- `OtyaHQ/Omy_Play`
+- `OtyaHQ/Omy`
 
 Required repository permissions:
 
