@@ -14,13 +14,19 @@ test("the manually dispatched D1 SQL export covers every production data owner",
   assert.equal(/^\s*schedule:/m.test(workflow), false, "SQL export stays manual until its dedicated token exists");
   assert.ok(workflow.includes("if: github.event_name == 'workflow_dispatch'"));
   assert.ok(!workflow.includes("github.event_name == 'schedule'"));
-  for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "omy-prod-db"]) {
+  for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "opoint-prod-db", "omy-prod-db", "omy-play-prod-db", "otya-store-db", "otya-auth-db"]) {
     assert.ok(exporter.includes(name) || workflow.includes(name), "backup target missing: " + name);
   }
   assert.ok(workflow.includes('name: "opoint-prod-db"'));
   assert.ok(workflow.includes('id: "06ded416-1ae9-4f28-b50a-d408317ad60c"'));
   assert.ok(workflow.includes("repository: OtyaHQ/OPoint"));
   assert.ok(workflow.includes("repository: OtyaHQ/Omy"));
+  assert.ok(workflow.includes("private/OPoint"));
+  assert.equal(workflow.includes("${{ runner.temp }}/OtyaPoint"), false);
+  for (const output of ["legacy_core_file", "legacy_auth_file", "legacy_omy_file"]) {
+    assert.ok(workflow.includes("steps.export.outputs." + output));
+  }
+  assert.ok(workflow.includes("wrangler.obackup.toml"));
   assert.ok(workflow.includes("secrets.OTYA_CROSS_REPO_READ_TOKEN"));
   assert.ok(workflow.includes("persist-credentials: false"));
   assert.equal(workflow.includes("Omy_Play.git"), false);

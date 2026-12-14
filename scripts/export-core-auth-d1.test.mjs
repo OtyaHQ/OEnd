@@ -14,7 +14,7 @@ async function withTempDir(fn) {
   try { await fn(dir); } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
-test("exports the three Otya-owned production databases using remote Wrangler D1", async () => {
+test("exports current and retained legacy Otya databases using remote Wrangler D1", async () => {
   await withTempDir(async backupDir => {
     const calls = [];
     const result = await exportDatabases({
@@ -25,13 +25,13 @@ test("exports the three Otya-owned production databases using remote Wrangler D1
         await writeFile(output, sql, { flag: "wx" });
       },
     });
-    assert.equal(result.length, 3);
-    assert.deepEqual(result.map(x => x.key), ["end", "oid", "ai"]);
-    assert.deepEqual(result.map(x => x.database), ["otya-end-db", "otya-id-db", "o-prod-db"]);
-    assert.deepEqual(result.map(x => x.bucket), ["otya-core-backups", "otya-auth-backups", "otya-core-backups"]);
+    assert.equal(result.length, 6);
+    assert.deepEqual(result.map(x => x.key), ["end", "oid", "ai", "legacy_core", "legacy_auth", "legacy_omy"]);
+    assert.deepEqual(result.map(x => x.database), ["otya-end-db", "otya-id-db", "o-prod-db", "otya-store-db", "otya-auth-db", "omy-play-prod-db"]);
+    assert.deepEqual(result.map(x => x.bucket), ["otya-core-backups", "otya-auth-backups", "otya-core-backups", "otya-core-backups", "otya-auth-backups", "otya-core-backups"]);
     assert.equal(result[0].bytes, Buffer.byteLength(sql));
     assert.equal(await readFile(result[1].filePath, "utf8"), sql);
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 6);
     assert.equal(calls[0].command, "npx");
     assert.ok(calls[0].args.includes("d1"));
     assert.ok(calls[0].args.includes("export"));
@@ -44,6 +44,12 @@ test("exports the three Otya-owned production databases using remote Wrangler D1
     assert.equal(calls[1].args[calls[1].args.indexOf("--config") + 1], "auth-worker/wrangler.toml");
     assert.equal(calls[2].args[4], "o-prod-db");
     assert.equal(calls[2].args[calls[2].args.indexOf("--config") + 1], "ai-worker/wrangler.toml");
+    assert.equal(calls[3].args[4], "otya-store-db");
+    assert.equal(calls[4].args[4], "otya-auth-db");
+    assert.equal(calls[5].args[4], "omy-play-prod-db");
+    for (const call of calls.slice(3)) {
+      assert.equal(call.args[call.args.indexOf("--config") + 1], "wrangler.obackup.toml");
+    }
   });
 });
 

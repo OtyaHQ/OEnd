@@ -57,6 +57,17 @@ This mode does not alter D1 rows, does not create a SQL dump and does not bypass
 
 When a dedicated `D1_BACKUP_API_TOKEN` Secrets Store binding is approved and provisioned, the Worker can switch to its existing SQL export path. Cloudflare requires D1 Write for the export endpoint; that permission is account-wide, not database-specific, and the connected account-token API reports D1 Write as non-selectable. No D1 Write token has been created or stored.
 
+### Manual SQL archive runner coverage
+
+The repository's manually dispatched `.github/workflows/backup-core-auth-d1.yml` is now wired for all eight databases in the OBackup inventory:
+- OEnd, OID and O are exported by the OEnd exporter.
+- Opoint and Omy are exported from their private source repositories.
+- Legacy Omy Play, legacy Otya Core and legacy Otya Auth are exported through the OBackup configuration.
+
+Each SQL file is capped at 512 MiB, uploaded to its designated private R2 bucket and read back for exact byte-count and SHA-256 comparison. The private source checkouts require a separate read-only `OTYA_CROSS_REPO_READ_TOKEN`; the D1 export and R2 operation require the separately approved `OTYA_D1_BACKUP_API_TOKEN`.
+
+This is an implemented but **not yet executed** manual path. No SQL archive has been produced by this workflow, no restore has been certified and all eight production Time Travel manifests remain `restoreCertified: false`. Do not treat CI or a successful R2 read-back as a restore test. The owner must provision the approved credentials, dispatch the workflow deliberately, inspect the archived files and complete isolated import/restore plus application-level integrity checks for each database before changing any restore certification.
+
 Do not place D1 tokens in GitHub Actions, Wrangler plaintext variables, or public Workers. If the account owner provisions a dedicated expiring D1 Write token via an approved Cloudflare account-owner workflow, store it directly in the existing Workers-scoped Secrets Store and bind it only to this private Worker.
 
 ## Direct D1 SQL export endpoint check — 23 November 2026

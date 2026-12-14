@@ -78,7 +78,7 @@ jobs:
             exit 1
           }
 
-      - name: Export OEnd, OID and O production D1 databases
+      - name: Export current and retained legacy OEnd, OID and O D1 databases
         id: export
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -157,6 +157,74 @@ jobs:
           test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
           echo "Verified O database backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
 
+      - name: Upload legacy Otya Core SQL archive to private R2 and verify read-back
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
+          BACKUP_FILE: ${{ steps.export.outputs.legacy_core_file }}
+          BACKUP_KEY: ${{ steps.export.outputs.legacy_core_key }}
+          EXPECTED_SHA256: ${{ steps.export.outputs.legacy_core_sha256 }}
+          EXPECTED_BYTES: ${{ steps.export.outputs.legacy_core_bytes }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
+          test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          OBJECT="otya-core-backups/$BACKUP_KEY"
+          VERIFY="$RUNNER_TEMP/legacy-core-verify-$GITHUB_RUN_ID.sql"
+          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.obackup.toml
+          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.obackup.toml
+          ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
+          ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
+          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
+          test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
+          echo "Verified legacy Otya Core SQL archive: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
+
+      - name: Upload legacy Otya Auth SQL archive to private R2 and verify read-back
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
+          BACKUP_FILE: ${{ steps.export.outputs.legacy_auth_file }}
+          BACKUP_KEY: ${{ steps.export.outputs.legacy_auth_key }}
+          EXPECTED_SHA256: ${{ steps.export.outputs.legacy_auth_sha256 }}
+          EXPECTED_BYTES: ${{ steps.export.outputs.legacy_auth_bytes }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
+          test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          OBJECT="otya-auth-backups/$BACKUP_KEY"
+          VERIFY="$RUNNER_TEMP/legacy-auth-verify-$GITHUB_RUN_ID.sql"
+          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.obackup.toml
+          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.obackup.toml
+          ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
+          ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
+          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
+          test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
+          echo "Verified legacy Otya Auth SQL archive: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
+
+      - name: Upload legacy Omy Play SQL archive to private R2 and verify read-back
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
+          BACKUP_FILE: ${{ steps.export.outputs.legacy_omy_file }}
+          BACKUP_KEY: ${{ steps.export.outputs.legacy_omy_key }}
+          EXPECTED_SHA256: ${{ steps.export.outputs.legacy_omy_sha256 }}
+          EXPECTED_BYTES: ${{ steps.export.outputs.legacy_omy_bytes }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
+          test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          OBJECT="otya-core-backups/$BACKUP_KEY"
+          VERIFY="$RUNNER_TEMP/legacy-omy-verify-$GITHUB_RUN_ID.sql"
+          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.obackup.toml
+          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.obackup.toml
+          ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
+          ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
+          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
+          test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
+          echo "Verified legacy Omy Play SQL archive: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
       - name: Check out private Opoint source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -181,7 +249,7 @@ jobs:
 
       - name: Export complete OtyaPoint production D1
         id: otyapoint_export
-        working-directory: ${{ runner.temp }}/OtyaPoint
+        working-directory: private/OPoint
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
@@ -189,7 +257,7 @@ jobs:
 
       - name: Upload OtyaPoint export to private R2 and verify read-back
         shell: bash
-        working-directory: ${{ runner.temp }}/OtyaPoint
+        working-directory: private/OPoint
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
@@ -273,6 +341,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name 'backup-*.sql' -o -name 'otyapoint-d1-*.sql' -o -name 'otya-core-verify-*.sql' -o -name 'otya-oid-verify-*.sql' -o -name 'otya-ai-verify-*.sql' -o -name 'otyapoint-verify-*.sql' -o -name 'omy-verify-*.sql' \) -delete
+          find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name 'backup-*.sql' -o -name 'otyapoint-d1-*.sql' -o -name 'otya-core-verify-*.sql' -o -name 'otya-oid-verify-*.sql' -o -name 'otya-ai-verify-*.sql' -o -name 'legacy-core-verify-*.sql' -o -name 'legacy-auth-verify-*.sql' -o -name 'legacy-omy-verify-*.sql' -o -name 'otyapoint-verify-*.sql' -o -name 'omy-verify-*.sql' \) -delete
           rm -rf "$GITHUB_WORKSPACE/private/OPoint" "$GITHUB_WORKSPACE/private/Omy"
 
