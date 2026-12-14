@@ -92,5 +92,8 @@ test("database targets remain explicit and point to canonical Cloudflare configs
     ["otya-end-db", "wrangler.toml"],
     ["otya-id-db", "auth-worker/wrangler.toml"],
     ["o-prod-db", "ai-worker/wrangler.toml"],
+    ["otya-store-db", "wrangler.obackup.toml"],
+    ["otya-auth-db", "wrangler.obackup.toml"],
+    ["omy-play-prod-db", "wrangler.obackup.toml"],
   ]);
 });
