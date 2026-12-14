@@ -41,6 +41,7 @@ jobs:
     outputs:
       opoint_sha: ${{ steps.opoint_source.outputs.sha }}
       omy_play_sha: ${{ steps.omy_play_source.outputs.sha }}
+      cross_repo_ready: ${{ steps.cross_repo_access.outputs.ready }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -58,18 +59,22 @@ jobs:
           npm ci --ignore-scripts
           npm test
           npx tsc --noEmit
-      - name: Require read-only access to private ecosystem repositories
+      - name: Check read-only access to private ecosystem repositories
+        id: cross_repo_access
         shell: bash
         env:
           CROSS_REPO_READ_TOKEN: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "${CROSS_REPO_READ_TOKEN:-}" ]; then
-            echo "::error::Configure OTYA_CROSS_REPO_READ_TOKEN with Contents: read access to OtyaHQ/OPoint and OtyaHQ/Omy."
-            exit 1
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Private Opoint and Omy validation is skipped. Configure OTYA_CROSS_REPO_READ_TOKEN with Contents: read access to OtyaHQ/OPoint and OtyaHQ/Omy. Production deployment remains blocked until this validation is available."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Checkout private Opoint source for release validation
+        if: steps.cross_repo_access.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OtyaHQ/OPoint
@@ -79,6 +84,7 @@ jobs:
           persist-credentials: false
 
       - name: Record exact Opoint main commit for release validation
+        if: steps.cross_repo_access.outputs.ready == 'true'
         id: opoint_source
         shell: bash
         run: |
@@ -87,6 +93,7 @@ jobs:
           echo "sha=$OPOINT_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Validate Opoint backend, security boundaries and dashboard build
+        if: steps.cross_repo_access.outputs.ready == 'true'
         working-directory: validation/OPoint
         run: |
           set -euo pipefail
@@ -107,6 +114,7 @@ jobs:
           npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
 
       - name: Checkout private Omy Play source for release validation
+        if: steps.cross_repo_access.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OtyaHQ/Omy
@@ -116,6 +124,7 @@ jobs:
           persist-credentials: false
 
       - name: Record exact Omy Play main commit for release validation
+        if: steps.cross_repo_access.outputs.ready == 'true'
         id: omy_play_source
         shell: bash
         run: |
@@ -123,6 +132,7 @@ jobs:
           echo "sha=$(git -C "$GITHUB_WORKSPACE/validation/Omy" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Verify Omy Play backend source and schema contract
+        if: steps.cross_repo_access.outputs.ready == 'true'
         working-directory: validation/Omy
         run: |
           set -euo pipefail
@@ -139,7 +149,7 @@ jobs:
 
   authorize-deploy:
     name: Authorize explicit production deploy
-    if: (github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OEND]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
+    if: needs.validate.outputs.cross_repo_ready == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.component != 'validate-only') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[DEPLOY-ALL]') || contains(github.event.head_commit.message, '[DEPLOY-OEND]') || contains(github.event.head_commit.message, '[DEPLOY-OMY]') || contains(github.event.head_commit.message, '[DEPLOY-O]')))
     needs: validate
     runs-on: ubuntu-latest
     steps:
