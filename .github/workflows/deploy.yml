@@ -111,7 +111,7 @@ jobs:
           node --test scripts/export-d1-backup.test.mjs
           npm run lint
           npm run build
-          npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
+          npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.toml
 
       - name: Checkout private Omy Play source for release validation
         if: steps.cross_repo_access.outputs.ready == 'true'
@@ -608,7 +608,7 @@ jobs:
           node --test scripts/export-d1-backup.test.mjs
           npm run lint
           npm run build
-          npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
+          npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.toml
 
       - name: Require existing production Cloudflare deployment credentials
         shell: bash
@@ -626,7 +626,7 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4.159.0 deploy --config wrangler.toml
+        run: npx --yes wrangler@4.173.1 deploy --config wrangler.toml
 
       - name: Verify Opoint is deployed privately at 100 percent
         shell: bash
@@ -682,8 +682,8 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
-          npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.omy-play-production.toml
-          npx --yes wrangler@4.159.0 deploy --config wrangler.omy-play-production.toml
+          npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.omy-play-production.toml
+          npx --yes wrangler@4.173.1 deploy --config wrangler.omy-play-production.toml
 
       - name: Verify Omy Play private production Worker and OID binding
         env:

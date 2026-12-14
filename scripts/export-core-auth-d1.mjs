@@ -37,7 +37,7 @@ async function hashFile(filePath) {
 
 async function invokeWrangler({ database, outputPath, accountId, apiToken, runWrangler }) {
   const args = [
-    "--yes", "wrangler@4.159.0",
+    "--yes", "wrangler@4.173.1",
     "d1", "export", database.name,
     "--remote",
     "--output", outputPath,

@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const workflow = read(".github/workflows/backup-core-auth-d1.yml");
 const exporter = read("scripts/export-core-auth-d1.mjs");
+const deploy = read(".github/workflows/deploy.yml");
+const readiness = read(".github/workflows/operations-readiness.yml");
+const packageJson = JSON.parse(read("package.json"));
 
 test("the manually dispatched D1 SQL export covers every production data owner", () => {
   assert.ok(workflow.includes("workflow_dispatch:"));
@@ -16,9 +19,11 @@ test("the manually dispatched D1 SQL export covers every production data owner",
   }
   assert.ok(workflow.includes('name: "opoint-prod-db"'));
   assert.ok(workflow.includes('id: "06ded416-1ae9-4f28-b50a-d408317ad60c"'));
-  assert.ok(workflow.includes("https://github.com/OtyaHQ/OPoint.git"));
-  assert.ok(workflow.includes("https://github.com/OtyaHQ/Omy_Play.git"));
-  assert.match(workflow,/if: github\.event_name == 'schedule' \\|\\| github\.event_name == 'workflow_dispatch'/);
+  assert.ok(workflow.includes("repository: OtyaHQ/OPoint"));
+  assert.ok(workflow.includes("repository: OtyaHQ/Omy"));
+  assert.ok(workflow.includes("secrets.OTYA_CROSS_REPO_READ_TOKEN"));
+  assert.ok(workflow.includes("persist-credentials: false"));
+  assert.equal(workflow.includes("Omy_Play.git"), false);
   assert.ok(workflow.includes("wrangler.omy-play-production.toml"));
 });
 
@@ -32,12 +37,34 @@ test("all database snapshots are uploaded privately and verified by read-back", 
   for (const bucket of ["otya-core-backups", "otya-auth-backups", "otyapoint-backups"]) {
     assert.ok(workflow.includes(bucket), "private bucket missing: " + bucket);
   }
-  assert.ok(workflow.includes("wrangler@4.159.0 r2 object put"));
-  assert.ok(workflow.includes("wrangler@4.159.0 r2 object get"));
+  assert.ok(workflow.includes("wrangler@4.173.1 r2 object put"));
+  assert.ok(workflow.includes("wrangler@4.173.1 r2 object get"));
   assert.ok(workflow.includes('ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d'));
   assert.ok(workflow.includes('ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d'));
   assert.ok(workflow.includes('test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"'));
   assert.ok(workflow.includes('test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"'));
   assert.ok(exporter.includes("512 * 1024 * 1024"));
   assert.ok(workflow.includes("536870912"));
+});
+
+
+test("all OEnd Cloudflare workflows and D1 exports use the audited Wrangler baseline", () => {
+  assert.equal(packageJson.devDependencies.wrangler, "4.173.1");
+  for (const source of [workflow, exporter, deploy, readiness]) {
+    assert.equal(source.includes("wrangler@4.159.0"), false);
+  }
+  assert.ok(workflow.includes("wrangler@4.173.1"));
+  assert.ok(exporter.includes("wrangler@4.173.1"));
+  assert.ok(deploy.includes("wrangler@4.173.1"));
+  assert.ok(readiness.includes("wrangler@4.173.1"));
+});
+
+test("operations readiness uses token-scoped private repository checkouts and fails closed", () => {
+  assert.ok(readiness.includes("OTYA_CROSS_REPO_READ_TOKEN"));
+  assert.ok(readiness.includes("repository: OtyaHQ/OPoint"));
+  assert.ok(readiness.includes("repository: OtyaHQ/Omy"));
+  assert.ok(readiness.includes("persist-credentials: false"));
+  assert.equal(readiness.includes("Omy_Play.git"), false);
+  assert.ok(readiness.includes("PRODUCT_TIME_TRAVEL"));
+  assert.ok(readiness.includes("if: always()"));
 });

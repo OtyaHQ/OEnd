@@ -62,8 +62,13 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
+          OTYA_CROSS_REPO_READ_TOKEN: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
         run: |
           set -euo pipefail
+          test -n "$OTYA_CROSS_REPO_READ_TOKEN" || {
+            echo "::error::Missing OTYA_CROSS_REPO_READ_TOKEN with Contents: Read access to OtyaHQ/OPoint and OtyaHQ/Omy."
+            exit 1
+          }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || {
             echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository secret."
             exit 1
@@ -81,7 +86,7 @@ jobs:
         run: node scripts/export-core-auth-d1.mjs
 
       - name: Install pinned Wrangler CLI
-        run: npx --yes wrangler@4.159.0 --version
+        run: npx --yes wrangler@4.173.1 --version
 
       - name: Upload Core backup to private R2 and verify read-back
         shell: bash
@@ -98,8 +103,8 @@ jobs:
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otya-core-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.159.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
-          npx --yes wrangler@4.159.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -121,8 +126,8 @@ jobs:
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-auth-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otya-oid-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.159.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
-          npx --yes wrangler@4.159.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -144,22 +149,25 @@ jobs:
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otya-ai-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.159.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
-          npx --yes wrangler@4.159.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
           test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
           echo "Verified O database backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
 
-      - name: Fetch OtyaPoint main
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --depth 1 --branch main https://github.com/OtyaHQ/OPoint.git "$RUNNER_TEMP/OPoint"
+      - name: Check out private Opoint source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OtyaHQ/OPoint
+          ref: main
+          path: private/OPoint
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          persist-credentials: false
 
       - name: Verify OtyaPoint production export targets canonical D1
-        working-directory: ${{ runner.temp }}/OPoint
+        working-directory: private/OPoint
         shell: bash
         run: |
           set -euo pipefail
@@ -168,7 +176,7 @@ jobs:
           grep -Fq 'database_name = "opoint-prod-db"' wrangler.toml
 
       - name: Verify OtyaPoint backup safeguards
-        working-directory: ${{ runner.temp }}/OPoint
+        working-directory: private/OPoint
         run: node --test scripts/export-d1-backup.test.mjs
 
       - name: Export complete OtyaPoint production D1
@@ -196,23 +204,26 @@ jobs:
           test -n "$EXPECTED_SHA256" && test -n "$EXPECTED_BYTES"
           OBJECT="otyapoint-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otyapoint-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
-          npx --yes wrangler@4.159.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
-          npx --yes wrangler@4.159.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
           test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
           echo "Verified full OtyaPoint D1 backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
 
-      - name: Fetch Omy Play main
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --depth 1 --branch main https://github.com/OtyaHQ/Omy_Play.git "$RUNNER_TEMP/Omy_Play"
+      - name: Check out private Omy source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OtyaHQ/Omy
+          ref: main
+          path: private/Omy
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          persist-credentials: false
 
       - name: Export Omy Play production D1
         id: omy_play_export
-        working-directory: ${{ runner.temp }}/Omy_Play
+        working-directory: private/Omy
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
@@ -221,7 +232,7 @@ jobs:
           set -euo pipefail
           DATE_UTC="$(date -u +%F)"
           BACKUP_FILE="$RUNNER_TEMP/backup-omy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
-          npx --yes wrangler@4.159.0 d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config wrangler.omy-play-production.toml
+          npx --yes wrangler@4.173.1 d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config wrangler.omy-play-production.toml
           test -s "$BACKUP_FILE"
           BACKUP_BYTES="$(wc -c < "$BACKUP_FILE" | tr -d ' ')"
           test "$BACKUP_BYTES" -le 536870912
@@ -249,8 +260,8 @@ jobs:
           test -s "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/omy-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
-          npx --yes wrangler@4.159.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
-          npx --yes wrangler@4.159.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
+          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config wrangler.toml
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -263,5 +274,5 @@ jobs:
         run: |
           set -euo pipefail
           find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name 'backup-*.sql' -o -name 'otyapoint-d1-*.sql' -o -name 'otya-core-verify-*.sql' -o -name 'otya-oid-verify-*.sql' -o -name 'otya-ai-verify-*.sql' -o -name 'otyapoint-verify-*.sql' -o -name 'omy-verify-*.sql' \) -delete
-          rm -rf "$RUNNER_TEMP/OPoint" "$RUNNER_TEMP/Omy_Play"
+          rm -rf "$GITHUB_WORKSPACE/private/OPoint" "$GITHUB_WORKSPACE/private/Omy"
 
