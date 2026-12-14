@@ -58,17 +58,36 @@ jobs:
           npm ci --ignore-scripts
           npm test
           npx tsc --noEmit
-      - name: Fetch exact Opoint main commit for release validation
+      - name: Require read-only access to private ecosystem repositories
+        shell: bash
+        env:
+          CROSS_REPO_READ_TOKEN: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CROSS_REPO_READ_TOKEN:-}" ]; then
+            echo "::error::Configure OTYA_CROSS_REPO_READ_TOKEN with Contents: read access to OtyaHQ/OPoint and OtyaHQ/Omy."
+            exit 1
+          fi
+
+      - name: Checkout private Opoint source for release validation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OtyaHQ/OPoint
+          ref: main
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          path: validation/OPoint
+          persist-credentials: false
+
+      - name: Record exact Opoint main commit for release validation
         id: opoint_source
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch main https://github.com/OtyaHQ/OPoint.git "$RUNNER_TEMP/OPoint"
-          OPOINT_SHA="$(git -C "$RUNNER_TEMP/OPoint" rev-parse HEAD)"
+          OPOINT_SHA="$(git -C "$GITHUB_WORKSPACE/validation/OPoint" rev-parse HEAD)"
           echo "sha=$OPOINT_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Validate Opoint backend, security boundaries and dashboard build
-        working-directory: ${{ runner.temp }}/OPoint
+        working-directory: validation/OPoint
         run: |
           set -euo pipefail
           npm install --no-audit --no-fund --ignore-scripts
@@ -87,15 +106,24 @@ jobs:
           npm run build
           npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
 
-      - name: Fetch exact Omy Play main commit for release validation
+      - name: Checkout private Omy Play source for release validation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OtyaHQ/Omy
+          ref: main
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          path: validation/Omy
+          persist-credentials: false
+
+      - name: Record exact Omy Play main commit for release validation
         id: omy_play_source
+        shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch main https://github.com/OtyaHQ/Omy_Play.git "$RUNNER_TEMP/Omy_Play"
-          echo "sha=$(git -C "$RUNNER_TEMP/Omy_Play" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git -C "$GITHUB_WORKSPACE/validation/Omy" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Verify Omy Play backend source and schema contract
-        working-directory: ${{ runner.temp }}/Omy_Play
+        working-directory: validation/Omy
         run: |
           set -euo pipefail
           npm install --prefix backend --no-audit --no-fund --ignore-scripts
@@ -614,16 +642,16 @@ jobs:
       - name: Check out Omy Play
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: OtyaHQ/Omy_Play
+          repository: OtyaHQ/Omy
           ref: ${{ needs.validate.outputs.omy_play_sha }}
-          path: Omy_Play
+          path: Omy
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: '22.23.4', package-manager-cache: false }
 
       - name: Deploy Omy production API
-        working-directory: Omy_Play
+        working-directory: Omy
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
