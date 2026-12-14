@@ -33,4 +33,4 @@ The deployment validation job uses `actions/checkout` with the read-only token a
 3. Run the OEnd deployment validation workflow with `component=validate-only`.
 4. Rotate the token under the normal credential policy and update the secret before expiry.
 
-A missing or insufficient token deliberately fails the validation job with an explicit message. Production deployment remains separately gated by the existing `DEPLOY` confirmation.
+When the token is not configured, OEnd and its own workers continue their internal CI checks. Only OPoint/Omy cross-repository validation is skipped, with a visible notice. The workflow reports `cross_repo_ready=false` and blocks the production authorization job, so no deployment can proceed until both private repositories have been validated with the read-only token. The existing `DEPLOY` confirmation remains required as a separate gate.
