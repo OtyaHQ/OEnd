@@ -156,8 +156,8 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   dependency-review:
-    name: Dependency review (GHAS)
-    if: github.event_name == 'pull_request'
+    name: Optional GitHub Dependency Review
+    if: github.event_name == 'pull_request' && vars.OTYA_DEPENDENCY_REVIEW_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions: { contents: read }
     steps:
@@ -186,4 +186,18 @@ jobs:
       - working-directory: ai-worker
         run: npm ci --ignore-scripts
       - run: npm run build
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+      - name: Analyze source without requiring Code Scanning entitlement
+        id: codeql
+        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        with:
+          output: codeql-results
+          upload: ${{ vars.OTYA_CODEQL_UPLOAD == 'true' && 'always' || 'never' }}
+      - name: Retain CodeQL SARIF report for review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: codeql-sarif-${{ github.sha }}
+          path: codeql-results/**/*.sarif
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 6
