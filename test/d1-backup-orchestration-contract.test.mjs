@@ -74,3 +74,20 @@ test("operations readiness uses token-scoped private repository checkouts and fa
   assert.ok(readiness.includes("PRODUCT_TIME_TRAVEL"));
   assert.ok(readiness.includes("if: always()"));
 });
+
+
+test("all manual SQL archive uploads and read-backs use the private OBackup R2 bindings", () => {
+  const commands = workflow.split("\n").filter(line =>
+    line.includes("wrangler@4.173.1 r2 object put") ||
+    line.includes("wrangler@4.173.1 r2 object get")
+  );
+  assert.ok(commands.length >= 16, "all active and legacy R2 upload/read-back operations must be covered");
+  for (const command of commands) {
+    assert.ok(command.includes('--config "$GITHUB_WORKSPACE/wrangler.obackup.toml"'), command);
+  }
+  const backupConfig = read("wrangler.obackup.toml");
+  for (const bucket of ["otya-core-backups", "otya-auth-backups", "otyapoint-backups"]) {
+    assert.ok(backupConfig.includes('bucket_name = "' + bucket + '"'));
+  }
+  assert.equal(workflow.includes("--config wrangler.toml"), false);
+});
