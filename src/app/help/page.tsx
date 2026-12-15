@@ -6,8 +6,8 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 import { SITE_CONFIG } from '@/lib/constants'
 
 export const metadata: Metadata = {
-  title: 'Help | Omy Play',
-  description: 'Get help with Omy Play, your Otya account and Space, Next and Opoint shop services.',
+  title: 'Help | Otya',
+  description: 'Get help with Omy products, Otya Account and Space, optional Next guidance, Opoint shop services and verification.',
   alternates: { canonical: 'https://otya.site/help' },
 }
 
