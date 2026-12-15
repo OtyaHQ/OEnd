@@ -127,7 +127,7 @@ test('unapplied OTP migration does not block existing password, registration or 
 test('Resend transport uses bounded retry-safe idempotent sends', () => {
   const resend = read('src/resend.ts')
   assert.match(resend, /MAX_RESEND_ATTEMPTS = 3/)
-  assert.match(resend, /response\.status === 429 \|\| error\.status >= 500/)
+  assert.match(resend, /error\.status === 429 \|\| error\.status >= 500/)
   assert.match(resend, /Idempotency-Key/)
   assert.match(resend, /crypto\.randomUUID\(\)/)
   assert.match(resend, /<html lang=\"en\">/)
