@@ -143,6 +143,7 @@ test("tools/list returns only the public read-only tool catalogue", async () => 
     assert.equal(tool.inputSchema.additionalProperties, false);
   }
   assert.doesNotMatch(JSON.stringify(body.result.tools), /execute_command|database_query|admin|send_email|make_payment/i);
+  assert.doesNotMatch(JSON.stringify(body.result.tools), /firebase|google_cloud|gcp_operations|cloudflare_manage/i);
 });
 
 test("MCP-Method and Mcp-Name must match the JSON-RPC body", async () => {
