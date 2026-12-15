@@ -69,3 +69,9 @@ test('the metadata proxy also uses the private OEnd service binding identity', (
   assert.match(apiGateway, /\/v1\/auth\/mcp\/consent\/context/)
   assert.match(apiGateway, /\/v1\/auth\/mcp\/consent\/respond/)
 })
+
+
+test('public status tool never enumerates or probes the private owner AI service', () => {
+  assert.doesNotMatch(handler, /owner_ai|https:\/\/o\/health/)
+  assert.match(handler, /O and O Admin are\s+private owner capabilities/)
+})

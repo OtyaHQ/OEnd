@@ -23,7 +23,7 @@ const MCP_TOOLS = Object.freeze([
   {
     name: 'otya_public_service_status',
     title: 'Otya public service status',
-    description: 'Read the public operational status of Otya identity and the O service. Returns operational or degraded states only; it does not expose account data, private infrastructure details, or administrative controls.',
+    description: 'Read the public operational status of Otya identity. Returns an operational or degraded state only; it does not query private owner services or expose account data, internal infrastructure details, or administrative controls.',
     requiredScopes: ['status:read'],
     inputSchema: {
       type: 'object',
@@ -387,16 +387,14 @@ async function probeService(binding, url, healthyStatuses, requireOkBody = false
 }
 
 async function readPublicServiceStatus(env) {
-  const [identityOk, ownerAiOk] = await Promise.all([
-    probeService(env.AUTH, 'https://oid/auth/me', new Set([401])),
-    probeService(env.AI_SUPPORT, 'https://o/health', new Set([200]), true),
-  ])
+  // The public status tool may check shared identity only. O and O Admin are
+  // private owner capabilities and are deliberately not probed or enumerated.
+  const identityOk = await probeService(env.AUTH, 'https://oid/auth/me', new Set([401]))
   const components = {
     identity: identityOk ? 'operational' : 'degraded',
-    owner_ai: ownerAiOk ? 'operational' : 'degraded',
   }
   return {
-    status: Object.values(components).every(value => value === 'operational') ? 'operational' : 'degraded',
+    status: components.identity,
     components,
     checkedAt: new Date().toISOString(),
   }

@@ -308,8 +308,8 @@ test('tools/call executes the read-only public status tool and writes a redacted
   assert.equal(body.result.structuredContent.status, 'operational')
   assert.deepEqual(body.result.structuredContent.components, {
     identity: 'operational',
-    owner_ai: 'operational',
   })
+  assert.equal(body.result.structuredContent.status, 'operational')
   assert.equal(auditRows.length, 1)
   assert.equal(auditRows[0].values[4], 'tools/call')
   assert.equal(auditRows[0].values[5], 'otya_public_service_status')
@@ -317,6 +317,23 @@ test('tools/call executes the read-only public status tool and writes a redacted
   assert.equal(JSON.stringify(auditRows).includes('arguments'), false)
 })
 
+
+test('public status tool never probes private O or O Admin services', async () => {
+  const { env } = createEnv()
+  let privateOwnerProbeCalled = false
+  env.AI_SUPPORT.fetch = async () => {
+    privateOwnerProbeCalled = true
+    return Response.json({ ok: true })
+  }
+  const response = await handleOtyaMcpRequest(makeRequest('tools/call', {
+    name: 'otya_public_service_status',
+    arguments: {},
+  }), env)
+  assert.equal(response.status, 200)
+  const data = (await response.json()).result.structuredContent
+  assert.deepEqual(Object.keys(data.components), ['identity'])
+  assert.equal(privateOwnerProbeCalled, false)
+})
 test('tools/call requires the MCP name header to match the JSON-RPC tool name', async () => {
   const { env, auditRows } = createEnv()
   const response = await handleOtyaMcpRequest(makeRequest('tools/call', {

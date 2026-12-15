@@ -56,3 +56,8 @@ OID must validate the token issuer, signature, expiry, resource/audience, client
 6. Keep production disabled until all acceptance criteria in MCP_IMPLEMENTATION_READINESS.md are met.
 
 Merging this branch or passing CI does not deploy the endpoint. Applying the migration to production, enabling production OAuth, changing DNS, or deploying the Worker requires a separate reviewed release decision.
+
+
+## Public tool data boundary
+
+The initial `otya_public_service_status` tool checks the shared OID identity surface only. It does not probe O, O Admin or another private owner service. Private owner-service availability and administrative telemetry remain outside the public developer tool catalogue.
