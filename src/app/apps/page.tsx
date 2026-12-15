@@ -90,6 +90,17 @@ export default function ProductsPage() {
         </div>
       </section>
 
+      <section className="otya-shell pb-12 sm:pb-16" aria-labelledby="owner-workspace-heading">
+        <div className="rounded-[24px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.08] sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-8">
+          <div className="max-w-[720px]">
+            <div className="otya-kicker">Restricted access</div>
+            <h2 id="owner-workspace-heading" className="mt-2 text-xl font-black tracking-[-.035em]">Private owner workspace</h2>
+            <p className="mt-3 text-sm leading-7 otya-muted">O is a private owner workspace for company operations and approved actions. Access is limited to the authenticated, authorized owner and may require elevated verification. It is not a public assistant or customer support channel.</p>
+          </div>
+          <Link href="https://space.otya.site/admin/ai" className="mt-5 inline-flex min-h-10 shrink-0 items-center text-sm font-black sm:mt-0">Open owner workspace <span className="ml-1" aria-hidden="true">→</span></Link>
+        </div>
+      </section>
+
       <section className="otya-shell py-12 sm:py-16">
         <div className="flex flex-col gap-4 rounded-[26px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.08] sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div>
