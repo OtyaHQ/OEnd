@@ -46,6 +46,11 @@ RESEND_WEBHOOK_VIA_OID = "false"
 # The MCP handler is present in source but remains unavailable until OID's
 # dedicated MCP resource-token verifier and development OAuth flow are ready.
 OTYA_MCP_ENABLED = "false"
+# Private O -> OEnd infrastructure inventory is separate from the public OAuth connector.
+MCP_INTERNAL_ENABLED = "false"
+GCP_PROJECT_ID = "otya-hq"
+GCP_PROJECT_NUMBER = "433947905280"
+CLOUDFLARE_ACCOUNT_ID = "6c76d2a9e5f95d5f9b393e97374d9afb"
 
 [assets]
 directory = ".open-next/assets"
