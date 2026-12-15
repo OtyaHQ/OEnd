@@ -145,6 +145,17 @@ test("catalog tool returns the canonical public product overview", async () => {
   assert.doesNotMatch(JSON.stringify(body.result), /private owner assistant|credential|admin secret/i);
 });
 
+test("known tools report invalid arguments as tool-level errors", async () => {
+  const response = await handlePublicMcpRequest(modernRequest("tools/call", {
+    name: "otya_public_catalog",
+    arguments: { unexpected: true },
+  }), makeEnv());
+  const body = await responseJson(response);
+  assert.equal(response.status, 200);
+  assert.equal(body.result.isError, true);
+  assert.match(body.result.content[0].text, /does not accept parameters/);
+});
+
 test("unknown tools and unexpected arguments fail without executing anything", async () => {
   const unknown = await handlePublicMcpRequest(modernRequest("tools/call", {
     name: "run_gcloud_command",
