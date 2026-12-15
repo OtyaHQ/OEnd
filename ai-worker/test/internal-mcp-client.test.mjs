@@ -52,6 +52,49 @@ test("private MCP client rejects any tool outside its fixed allowlist", async ()
   assert.equal(calls, 0);
 });
 
+test("private MCP client passes only allowlisted GitHub repository arguments", async () => {
+  let captured;
+  const env = {
+    OTYA_AI_CORE_SERVICE_TOKEN: "private-service-token-longer-than-32-characters",
+    CORE: {
+      fetch: async request => {
+        captured = request;
+        return new Response(JSON.stringify({
+          jsonrpc: "2.0",
+          id: "test",
+          result: {
+            resultType: "complete",
+            structuredContent: { provider: "github", repository: "OtyaHQ/OEnd", status: "connected" },
+          },
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      },
+    },
+  };
+  const result = await callOtyaInternalMcpTool(env, "otya_github_repository_summary", { repository: "OtyaHQ/OEnd" });
+  assert.equal(result.repository, "OtyaHQ/OEnd");
+  const body = await captured.clone().json();
+  assert.equal(body.params.name, "otya_github_repository_summary");
+  assert.deepEqual(body.params.arguments, { repository: "OtyaHQ/OEnd" });
+  assert.equal(captured.headers.get("Mcp-Name"), "otya_github_repository_summary");
+});
+
+test("private MCP client rejects caller-controlled repositories and extra tool arguments", async () => {
+  let calls = 0;
+  const env = {
+    OTYA_AI_CORE_SERVICE_TOKEN: "private-service-token-longer-than-32-characters",
+    CORE: { fetch: async () => { calls++; throw new Error("unexpected"); } },
+  };
+  await assert.rejects(
+    callOtyaInternalMcpTool(env, "otya_github_repository_summary", { repository: "attacker/repo" }),
+    /internal_mcp_arguments_not_allowed/,
+  );
+  await assert.rejects(
+    callOtyaInternalMcpTool(env, "otya_cloudflare_workers_summary", { account_id: "caller-controlled" }),
+    /internal_mcp_arguments_not_allowed/,
+  );
+  assert.equal(calls, 0);
+});
+
 test("private MCP client fails closed without its internal service identity", async () => {
   await assert.rejects(
     callOtyaInternalMcpTool({ CORE: { fetch: async () => new Response("{}") } }, "otya_firebase_remote_config_summary"),
