@@ -22,7 +22,7 @@ The current OEnd developer-platform specification defines OTYA MCP as an optiona
 
 The current OEnd runtime is `oend`, configured in `wrangler.toml`, with the API host routed to the OEnd Worker. It has service bindings to `oid`, `o`, `opoint` and `omy-play`. OID is the shared identity service.
 
-The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Streamable HTTP handler at the exact `https://api.otya.site/mcp` path, a read-only public service-status tool, protocol and handler tests, a D1 audit-table migration, and a phase-A foundation note. The handler remains disabled by `OTYA_MCP_ENABLED=false` and has not been deployed. OID's dedicated `POST /auth/mcp/verify` resource-token verifier and development OAuth flow do not yet exist in the inspected OID source, so the handler cannot authenticate a client yet. Migration `0014_mcp_request_audit.sql` has not been applied. This is an implementation foundation, not a ready or live MCP service.
+The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Streamable HTTP handler at the exact `https://api.otya.site/mcp` path, a read-only public service-status tool, protocol and handler tests, a D1 audit-table migration, and a phase-A foundation note. The handler remains disabled by `OTYA_MCP_ENABLED=false` and has not been deployed. OEnd now serves Protected Resource Metadata and has a fail-closed proxy for OID Authorization Server Metadata; OID's dedicated `POST /auth/mcp/verify` resource-token verifier, metadata and development OAuth flow do not yet exist in the inspected OID source, so external client authorization is not yet possible. Migration `0014_mcp_request_audit.sql` has not been applied. This is an implementation foundation, not a ready or live MCP service.
 
 ## Existing security boundaries to preserve
 
@@ -38,7 +38,7 @@ The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Strea
 ## Readiness gaps before a public MCP endpoint
 
 1. **Developer App registry:** no verified implementation was found for app registration, environment separation, redirect URI allow-listing, credential rotation/revocation or app ownership.
-2. **OAuth authorization server:** the existing OID user login/JWT contract is not, by itself, evidence of the MCP OAuth authorization-code + PKCE flow, resource indicators/audience binding, protected-resource metadata, consent, scope grants or refresh-token lifecycle for third-party clients.
+2. **OAuth authorization server:** the existing OID user login/JWT contract is not, by itself, evidence of the MCP OAuth authorization-code + PKCE flow, resource indicators/audience binding, issuer metadata/validation, consent, scope grants or refresh-token lifecycle for third-party clients. OEnd now exposes the Protected Resource Metadata endpoint and proxies Authorization Server Metadata, but OID's metadata and OAuth endpoints are still missing.
 3. **Public API contract:** the developer-platform document specifies API gateway requirements, but the inspected files do not establish that the initial versioned, scope-enforced public API surface is implemented.
 4. **Audit and quota enforcement:** MCP must reuse the same authoritative app/user authorization, audit and rate-limit policy as its equivalent API operations. These controls need concrete verified implementations.
 5. **Tool catalogue:** there is no verified published-tool registry with per-tool scope, audience, risk class, schema validation and versioning.

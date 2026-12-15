@@ -19,7 +19,7 @@ The handler supports server/discover, tools/list, tools/call and ping. It uses t
 
 ## Protected Resource Metadata and OID verification contract required before activation
 
-OEnd serves the resource metadata document at `GET https://api.otya.site/.well-known/oauth-protected-resource/mcp` when the MCP feature is enabled. It declares the canonical resource `https://api.otya.site/mcp`, the OID authorization-server issuer `https://api.otya.site`, the minimum `status:read` scope, and bearer-header transport. OID must implement the corresponding Authorization Server Metadata and OAuth endpoints before clients can complete authorization.
+OEnd serves the resource metadata document at `GET https://api.otya.site/.well-known/oauth-protected-resource/mcp` when the MCP feature is enabled. It declares the canonical resource `https://api.otya.site/mcp`, the OID authorization-server issuer `https://api.otya.site`, the minimum `status:read` scope, and bearer-header transport. OEnd also proxies `GET https://api.otya.site/.well-known/oauth-authorization-server` to OID through the private service binding and validates the returned issuer and public OAuth endpoint URLs. OID must implement the corresponding Authorization Server Metadata and OAuth endpoints before clients can complete authorization. Public OAuth endpoints are exposed under `https://api.otya.site/v1/auth/mcp/*`; the token verifier remains service-binding-only.
 
 The implementation follows the MCP 2026-07-28 request metadata rules: `protocolVersion` and `clientCapabilities` are required on every request, while `clientInfo` is optional and must never be treated as an authentication signal.
 
@@ -48,7 +48,7 @@ OID must validate the token issuer, signature, expiry, resource/audience, client
 
 ## Required work before a development connection
 
-1. Implement the dedicated MCP resource-token verification endpoint and development OAuth flow in OID.
+1. Implement the OID authorization-server metadata, dedicated MCP resource-token verifier and development OAuth flow. Public OAuth endpoints must use the existing `/v1/auth/*` mapping; keep the verifier service-binding-only.
 2. Implement and verify Developer App registration, scope grants, token expiry/revocation and exact resource binding.
 3. Apply migration 0014_mcp_request_audit.sql to the development D1 database through the approved migration process.
 4. Configure a development MCP client and verify Origin behavior, protocol conformance, scope filtering, rate limits, audit rows and status-tool results.

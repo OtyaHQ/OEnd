@@ -20,7 +20,7 @@ The document identifies the exact resource URI and the OID authorization server.
 
 The current MCP authorization specification requires clients to bind each authorization attempt to the issuer in validated metadata and validate any authorization-response `iss` exactly before sending a code to a token endpoint (RFC 9207). OID must return its exact issuer string in successful and error authorization responses.
 
-The MCP endpoint's 401 response must include a `WWW-Authenticate` challenge containing the protected-resource metadata URL. Validate the metadata and endpoint URLs against the canonical Otya origins.
+The MCP endpoint's 401 response must include a `WWW-Authenticate` challenge containing the protected-resource metadata URL. Validate the metadata and endpoint URLs against the canonical Otya origins. The authorization-server metadata proxy fails closed unless the issuer, authorization endpoint, token endpoint, revocation endpoint and S256 PKCE support exactly match the Otya contract.
 
 ## 3. OAuth flow
 
@@ -41,11 +41,12 @@ For public clients, rotate refresh tokens on every successful refresh and detect
 
 ## 4. Proposed routes
 
-These are target contracts, not existing routes:
-- `GET /auth/mcp/authorize` — validates authorization parameters, active OID user session and consent; redirects only to a registered URI.
-- `POST /auth/mcp/token` — exchanges a valid authorization code or rotates a refresh token.
-- `POST /auth/mcp/revoke` — revokes an access/refresh token or entire grant.
-- `POST /auth/mcp/verify` — private OEnd-to-OID resource-server verification through the existing Worker service binding. It returns only the minimum assertion needed by OEnd: `ok`, `token_type`, `resource`, `client_id`, `environment`, `scopes`, and `expires_at`.
+These are target contracts, not existing routes. OEnd's public API gateway maps `/v1/auth/*` to OID's private `/auth/*` routes:
+- Public `GET https://api.otya.site/v1/auth/mcp/authorize` → OID `GET /auth/mcp/authorize`: validates authorization parameters, active OID user session and consent; redirects only to a registered URI.
+- Public `POST https://api.otya.site/v1/auth/mcp/token` → OID `POST /auth/mcp/token`: exchanges a valid authorization code or rotates a refresh token.
+- Public `POST https://api.otya.site/v1/auth/mcp/revoke` → OID `POST /auth/mcp/revoke`: revokes an access/refresh token or entire grant.
+- Private `POST /auth/mcp/verify` → OID service-binding route only: verifies the MCP access token and returns only the minimum assertion needed by OEnd: `ok`, `token_type`, `resource`, `client_id`, `environment`, `scopes`, and `expires_at`. Never publish this verifier through `/v1/auth`.
+- Public `GET https://api.otya.site/.well-known/oauth-authorization-server` → OEnd proxies to OID's private `GET /.well-known/oauth-authorization-server`; the issuer identifier is exactly `https://api.otya.site`.
 
 Protect the private verifier with the OID service-binding boundary and an independent OEnd service identity check. Do not expose token introspection details to anonymous internet callers. Apply request limits to authorize, token, revoke and verify separately.
 

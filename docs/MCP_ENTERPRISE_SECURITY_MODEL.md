@@ -12,7 +12,7 @@ Otya Cloud Connector is a capability broker, not an administrator console or a g
 
 The baseline is zero-trust at the tool boundary: authenticate every request, authorize every operation, validate every argument, enforce the owning service's authorization again, and record a minimized audit event. A successful MCP connection is not blanket permission to every tool.
 
-OID remains the single identity authority. OEnd owns the MCP transport and tool registry. O, Opoint, Omy Play and other product services remain the owners of their respective data and business rules. Public developer access and private O Admin access are separate security domains.
+OID remains the single identity authority. OEnd owns the MCP transport and tool registry. The authorization-server issuer is `https://api.otya.site`; public OAuth routes use the existing `/v1/auth/*` gateway mapping, while token verification remains private over the OID service binding. O, Opoint, Omy Play and other product services remain the owners of their respective data and business rules. Public developer access and private O Admin access are separate security domains.
 
 ## 2. OAuth and token requirements
 
@@ -29,7 +29,7 @@ The implementation must provide:
 - Revocation by user, app owner, or security operator. Revoking a client or grant must invalidate refresh use immediately and access tokens no later than their short expiry.
 - OID resource-token verification through the private Worker service binding. OEnd must never validate an ordinary OID account JWT as a substitute.
 
-MCP discovery must implement OAuth Protected Resource Metadata (RFC 9728) at the resource-specific well-known path and advertise an OID authorization server with PKCE S256 support. Authorization Server Metadata must be consistent with the endpoints actually implemented. Do not advertise optional capabilities before they work.
+MCP discovery must implement OAuth Protected Resource Metadata (RFC 9728) at the resource-specific well-known path and advertise an OID authorization server with PKCE S256 support. OEnd proxies `/.well-known/oauth-authorization-server` through its private OID service binding and validates the issuer and canonical public OAuth endpoint URLs before returning metadata. Authorization Server Metadata must be consistent with the endpoints actually implemented. Do not advertise optional capabilities before they work.
 
 ## 3. App lifecycle and environments
 
