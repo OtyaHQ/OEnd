@@ -75,9 +75,9 @@ Google recommends avoiding user-managed service-account keys when possible. For 
 
 ## Enablement checklist — not performed
 
-1. Review the Firebase FCM service account's existing IAM grants. Confirm that Remote Config access is limited to the required read permission; do not add Remote Config Admin or broad Editor/Owner grants.
+1. Create or identify a dedicated Firebase Remote Config reader identity for `otya-player`. Grant `roles/cloudconfig.viewer` at the Firebase project level, or a reviewed custom role containing only `cloudconfig.configs.get`. Keep this identity separate from the FCM sender service account; do not grant Remote Config Admin, Editor or Owner.
 2. For Google Cloud, create or identify a dedicated operations identity scoped only to project `otya-hq`. Grant only `resourcemanager.projects.get` at project scope. Prefer Workload Identity Federation/short-lived impersonation rather than generating a user-managed key.
-3. If a JSON credential is still required for an approved test, store it only as GitHub Actions secret `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON`. Never commit it, paste it in chat, put it in `[vars]`, or place it in O's configuration.
+3. If JSON credentials are still required for an approved test, store the Firebase reader credential only as GitHub Actions secret `FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON` and the GCP credential only as `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON`. Never commit either value, paste it in chat, put it in `[vars]`, or place it in O's configuration.
 4. Run OEnd and O worker CI/security checks, then perform an isolated development test with `MCP_INTERNAL_ENABLED = "true"` only in the development environment.
 5. Verify O can call the two named tools, verify wrong service tokens fail, and verify no Firebase values or credentials appear in responses/logs.
 6. Keep both production MCP flags off until the separate deployment and security review is approved.
