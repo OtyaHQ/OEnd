@@ -269,7 +269,7 @@ test("legacy 2025-11-25 clients can initialize and list stateless tools", async 
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Accept": "application/json",
+      "Accept": "application/json, text/event-stream",
       "CF-Connecting-IP": "203.0.113.10",
     },
     body: JSON.stringify({
@@ -299,7 +299,7 @@ test("legacy 2025-11-25 clients can initialize and list stateless tools", async 
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Accept": "application/json",
+      "Accept": "application/json, text/event-stream",
       "MCP-Protocol-Version": LEGACY,
       "Mcp-Method": "tools/list",
       "CF-Connecting-IP": "203.0.113.10",
