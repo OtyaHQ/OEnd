@@ -3,6 +3,7 @@ import { coreRequest } from './core-client.mjs'
 import { routeTechnicalTask } from './technical-team.mjs'
 import { gmailStatus, listGmailMessages } from './gmail-connector.mjs'
 import { controlPlaneStatus } from './control-plane.mjs'
+import { callOtyaInternalMcpTool } from './internal-mcp-client.mjs'
 import {
   appendMessage,
   listConversations,
@@ -340,9 +341,14 @@ async function routeTool(env, message) {
     'support_inbox',
     'support_audit',
     'knowledge_search',
+    'firebase_remote_config',
+    'google_cloud_project',
     'full_report',
   ]
-  const prompt = `Choose at most one read-only OTYA admin tool that materially helps answer the user. Tools: ${tools.join(', ')}. Use knowledge_search when the owner asks how OTYA is designed, how a product feature should behave, what internal docs say, or needs indexed product/support/release knowledge. Use config_status for Firebase Remote Config, feature-config ownership or sync questions. Use full_report for requests like system report, daily/weekly report, what needs attention, overall health, summarize everything. Use support_inbox for requests about unread/recent support email. Use none for ordinary conversation, writing or planning. Return JSON only: {"tool":"name","reason":"brief"}.\nUser: ${clean(message, 1800)}`
+  const prompt = 'Choose at most one read-only OTYA admin tool that materially helps answer the user. Tools: '
+    + tools.join(', ')
+    + '. Use knowledge_search for Otya design and documentation questions. Use config_status for Firebase control-plane ownership and sync. Use firebase_remote_config for live read-only Firebase Remote Config template metadata. Use google_cloud_project for read-only Google Cloud project metadata. Never select a write, deployment, IAM, credential, secret-management, or arbitrary API action. Use full_report for overall operational reports and support_inbox for unread/recent support email. Use none for ordinary conversation, writing or planning. Return JSON only: {"tool":"name","reason":"brief"}.\nUser: '
+    + clean(message, 1800)
   const routed = parse(await runAi(env, [
     { role: 'system', content: 'You are a conservative private admin tool router. Never choose a write action.' },
     { role: 'user', content: prompt },
@@ -355,7 +361,20 @@ async function routeTool(env, message) {
 async function toolData(env, tool, message = '') {
   if (tool === 'plugins') return { plugins: await pluginRegistry(env) }
   if (tool === 'system_status') return { status: await systemSnapshot(env) }
-  if (tool === 'config_status') return { control_plane: await controlPlaneStatus(env) }
+  if (tool === 'config_status') {
+    let firebase
+    try { firebase = await callOtyaInternalMcpTool(env, 'otya_firebase_remote_config_summary') }
+    catch (error) { firebase = { status: 'unavailable', error: clean(error?.message, 180) } }
+    return { control_plane: await controlPlaneStatus(env), firebase_remote_config: firebase }
+  }
+  if (tool === 'firebase_remote_config') {
+    try { return { firebase_remote_config: await callOtyaInternalMcpTool(env, 'otya_firebase_remote_config_summary') } }
+    catch (error) { return { firebase_remote_config: { status: 'unavailable', error: clean(error?.message, 180) } } }
+  }
+  if (tool === 'google_cloud_project') {
+    try { return { google_cloud_project: await callOtyaInternalMcpTool(env, 'otya_google_cloud_project_summary') } }
+    catch (error) { return { google_cloud_project: { status: 'unavailable', error: clean(error?.message, 180) } } }
+  }
   if (tool === 'feedback_summary') return { feedback: await recentFeedback(env) }
   if (tool === 'crash_summary') return { crashes: await recentCrashes(env) }
   if (tool === 'release_summary') return { releases: await recentReleases(env) }
@@ -391,7 +410,7 @@ async function chat(env, body) {
   const specialist = routeTechnicalTask(message)
   const route = await routeTool(env, message)
   const data = route.tool === 'none' ? null : await toolData(env, route.tool, message)
-  const system = `${CONVERSATION_TONE} You are the private Otya owner assistant. Your current advisory specialist is ${specialist.title}. Specialist focus: ${specialist.instruction} This role selection is advisory only and grants no permissions or additional tools. Use only the existing authenticated and allowlisted capabilities. You are the private administrator assistant for Otya and its connected products. Work like an operator in a conversational interface: answer normal questions, inspect connected OTYA data and private OTYA knowledge when useful, and present reports directly in the conversation with priorities, counts, risks and recommended next actions. OTYA has one backend control plane. Firebase is a mobile-service provider behind Cloudflare: FCM handles push transport, Remote Config owns client experiment values with Cloudflare fallback, and Firebase identity is linked behind OTYA Auth. Cloudflare remains the safety-config, API, database, file and OTYA-session authority. Never ask for or expose Firebase service-account JSON, API credentials, Worker secrets, passwords, refresh tokens or OTPs. Do not force the admin to open a dashboard when supplied tool data can answer the question. Never pretend a plugin is connected when it is not. Read operations may happen automatically. Any external write action such as sending email, push notifications, publishing Remote Config, deployments, deletion, account changes or infrastructure mutation must require an explicit approval step before execution. If the admin asks for a write action, prepare the exact proposed action and clearly state that approval is required rather than claiming it happened. Use supplied tool data faithfully and mention when data is unavailable.`
+  const system = `${CONVERSATION_TONE} You are the private Otya owner assistant. Your current advisory specialist is ${specialist.title}. Specialist focus: ${specialist.instruction} This role selection is advisory only and grants no permissions or additional tools. Use only the existing authenticated and allowlisted capabilities. You are the private administrator assistant for Otya and its connected products. Work like an operator in a conversational interface: answer normal questions, inspect connected OTYA data and private OTYA knowledge when useful, and present reports directly in the conversation with priorities, counts, risks and recommended next actions. OTYA has one backend control plane. Firebase is a mobile-service provider behind Cloudflare: FCM handles push transport, Remote Config owns client experiment values with Cloudflare fallback, and Firebase identity is linked behind OTYA Auth. Google Cloud is a separate internal infrastructure provider. Use only the dedicated read-only internal MCP tools for Firebase Remote Config metadata and the configured Google Cloud project summary. These tools never return Firebase parameter values, private keys, service-account JSON, or Google Cloud resource listings. Cloudflare remains the safety-config, API, database, file and OTYA-session authority. Never ask for or expose Firebase service-account JSON, Google credentials, API credentials, Worker secrets, passwords, refresh tokens or OTPs. Do not force the admin to open a dashboard when supplied tool data can answer the question. Never pretend a plugin is connected when it is not. Read operations may happen automatically. Any external write action such as sending email, push notifications, publishing Remote Config, deployments, deletion, account changes or infrastructure mutation must require an explicit approval step before execution. If the admin asks for a write action, prepare the exact proposed action and clearly state that approval is required rather than claiming it happened. Use supplied tool data faithfully and mention when data is unavailable.`
   const context = data
     ? `\nRead-only tool used: ${route.tool}\nTool data:\n${JSON.stringify(data).slice(0, 22000)}`
     : ''
