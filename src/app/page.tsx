@@ -92,7 +92,7 @@ export default function HomePage() {
                 <OtyaBrandMark size={56} />
               </div>
               <div className="grid gap-2.5 pt-4">
-                {offerings.map((item, index) => <Link key={item.name} href={item.href} className="group flex items-center gap-4 rounded-2xl border border-black/[.055] bg-black/[.018] p-3.5 transition-colors hover:border-black/[.14] hover:bg-black/[.035] dark:border-white/[.07] dark:bg-white/[.025] dark:hover:border-white/[.16] dark:hover:bg-white/[.045]">
+                {offerings.map((item) => <Link key={item.name} href={item.href} className="group flex items-center gap-4 rounded-2xl border border-black/[.055] bg-black/[.018] p-3.5 transition-colors hover:border-black/[.14] hover:bg-black/[.035] dark:border-white/[.07] dark:bg-white/[.025] dark:hover:border-white/[.16] dark:hover:bg-white/[.045]">
                   <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white shadow-sm dark:bg-white/[.08]">
                     <OtyaBrandMark product={item.product} size={36} />
                   </div>
