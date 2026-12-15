@@ -1,6 +1,6 @@
 # OID implementation plan — OAuth for Otya Cloud Connector
 
-**Status:** design target; none of these MCP OAuth routes or tables are asserted to exist today  
+**Status:** development-only source implementation on the Otya Cloud Connector feature branch; not deployed or enabled  
 **Owner:** OID  
 **Resource server:** OEnd at `https://api.otya.site/mcp`
 
@@ -8,7 +8,7 @@
 
 OID is the OAuth authorization server and sole account identity authority. OEnd is the MCP protected resource and transport. Product APIs remain responsible for final record-level and tenant-level authorization.
 
-The existing OID account JWT and refresh-token/session lifecycle must remain unchanged. Never reinterpret an account JWT as an MCP token. The MCP OAuth subsystem is additive, isolated by schema and route, and disabled in development until its test suite is complete.
+The existing OID account JWT and refresh-token/session lifecycle remains unchanged. Never reinterpret an account JWT as an MCP token. The MCP OAuth subsystem is additive and isolated by schema and route; `OTYA_MCP_OAUTH_ENABLED=false` remains set until isolated-development tests pass.
 
 ## 2. Discovery contracts
 
@@ -41,7 +41,7 @@ For public clients, rotate refresh tokens on every successful refresh and detect
 
 ## 4. Proposed routes
 
-These are target contracts, not existing routes. OEnd's public API gateway maps `/v1/auth/*` to OID's private `/auth/*` routes:
+These routes now have source handlers, but are not live until the OID feature flag is enabled after isolated-development testing. OEnd's public API gateway maps `/v1/auth/*` to OID's private `/auth/*` routes:
 - Public `GET https://api.otya.site/v1/auth/mcp/authorize` → OID `GET /auth/mcp/authorize`: validates authorization parameters, active OID user session and consent; redirects only to a registered URI.
 - Public `POST https://api.otya.site/v1/auth/mcp/token` → OID `POST /auth/mcp/token`: exchanges a valid authorization code or rotates a refresh token.
 - Public `POST https://api.otya.site/v1/auth/mcp/revoke` → OID `POST /auth/mcp/revoke`: revokes an access/refresh token or entire grant.
@@ -132,3 +132,8 @@ The Space-hosted `/developer-connections` page uses the existing account-session
 ## Atomic token state transitions
 
 OID uses Cloudflare D1 `batch()` transactions when storing an access/refresh token pair and rotating a refresh token. Refresh rotation consumes the old token and inserts both replacement tokens in one transaction. Each replacement insert selects from the old token row only when the guarded update changed its revocation/replacement fields, so a concurrent replay cannot create a replacement pair after losing the race. The whole batch rolls back on SQL failure.
+
+
+## Product-side integration gates
+
+No Opoint, Omy Play, OHub or Google Cloud/BigQuery tools are admitted by the current implementation. Their required service-side contracts, ownership checks and security evidence are documented in [the product integration roadmap](../../docs/MCP_PRODUCT_INTEGRATION_ROADMAP.md).

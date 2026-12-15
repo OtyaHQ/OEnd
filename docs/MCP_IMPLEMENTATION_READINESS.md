@@ -22,7 +22,7 @@ The current OEnd developer-platform specification defines OTYA MCP as an optiona
 
 The current OEnd runtime is `oend`, configured in `wrangler.toml`, with the API host routed to the OEnd Worker. It has service bindings to `oid`, `o`, `opoint` and `omy-play`. OID is the shared identity service.
 
-The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Streamable HTTP handler at the exact `https://api.otya.site/mcp` path, a read-only public service-status tool, protocol and handler tests, a D1 audit-table migration, and the Phase A foundation. OEnd serves Protected Resource Metadata and proxies OID Authorization Server Metadata through a private service binding. OID now has a development-only OAuth foundation: owner-scoped app registration, pinned CIMD metadata, PKCE authorization codes, consent transactions, hashed resource-bound tokens, refresh rotation/replay revocation, user grant revocation and a private verifier. Otya Space now includes the consent page, same-origin consent BFF and developer-connection management page. Both feature flags remain false, migrations remain source-only and no service has been deployed. External-client connection is not ready until typecheck, test suites and isolated development verification pass.
+The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Streamable HTTP handler at the exact `https://api.otya.site/mcp` path, a read-only public OID identity-status tool, protocol and handler tests, a D1 audit-table migration, and the Phase A foundation. OEnd serves Protected Resource Metadata and proxies OID Authorization Server Metadata through a private service binding. OID now has a development-only OAuth foundation: owner-scoped app registration, pinned CIMD metadata, PKCE authorization codes, consent transactions, hashed resource-bound tokens, refresh rotation/replay revocation, user grant revocation and a private verifier. Otya Space now includes the consent page, same-origin consent BFF and developer-connection management page. Both feature flags remain false, migrations remain source-only and no service has been deployed. External-client connection is not ready until typecheck, test suites and isolated development verification pass.
 
 ## Existing security boundaries to preserve
 
@@ -42,7 +42,7 @@ The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Strea
 3. **Public API contract:** the developer-platform document specifies API gateway requirements, but the inspected files do not establish that the initial versioned, scope-enforced public API surface is implemented.
 4. **Audit and quota enforcement:** MCP must reuse the same authoritative app/user authorization, audit and rate-limit policy as its equivalent API operations. These controls need concrete verified implementations.
 5. **Tool catalogue:** there is no verified published-tool registry with per-tool scope, audience, risk class, schema validation and versioning.
-6. **Protocol and handler:** a first stateless Streamable HTTP handler and focused tests now exist on the feature branch. Protected Resource Metadata, optional `clientInfo` handling and 401/403 authorization challenges are now implemented in source and covered by tests. OID integration, authorization-server discovery, full protocol conformance and live endpoint behavior remain unverified.
+6. **Protocol and handler:** a stateless Streamable HTTP handler and focused tests now exist on the feature branch. Protected Resource Metadata, validated OID Authorization Server Metadata proxying, optional `clientInfo` handling and 401/403 authorization challenges are covered by tests. Full protocol interoperability and live endpoint behavior remain unverified.
 
 ## Proposed implementation sequence
 
@@ -85,7 +85,7 @@ These are candidates, not approved or implemented tools:
 - Otya public product and documentation discovery.
 - Authenticated user's own basic profile, only with an explicit profile scope.
 - User-authorized notification status/metadata, only after the notification API and consent model are verified.
-- Read-only public service status (first development candidate; `status:read`, not available until OID issues a matching grant).
+- Read-only public OID identity status (first development candidate; `status:read`, source-only until the OID migration is applied to isolated development and a matching grant is issued).
 - Opoint read-only company reports only after tenant and branch isolation is proven and separately consented.
 
 Do not publish a generic `execute`, `admin`, `database_query`, `cloudflare_manage`, `github_write`, `send_email` or `make_payment` tool.
@@ -118,7 +118,7 @@ The following controlled documents are part of the acceptance baseline:
 - [Operations and release runbook](MCP_OPERATIONS_RUNBOOK.md) — rollout states, monitoring, incident response and rollback.
 - [OID OAuth implementation plan](../auth-worker/docs/MCP_OAUTH_IMPLEMENTATION_PLAN.md) — target authorization-server contracts and verification matrix.
 
-These documents define required controls; they do not claim that the missing OID OAuth implementation or production operational controls already exist. The OID plan is design-only until implemented, tested and reviewed.
+These documents define required controls; source implementation is not evidence of a live OAuth service or production operational readiness. The OID OAuth source and Space interfaces remain disabled and require isolated-development verification.
 
 
 ## OID OAuth source implementation added on the feature branch
@@ -135,3 +135,10 @@ The Space-only `/mcp/consent` page loads the authorization request through `/api
 The Space-only `/developer-connections` page manages the authenticated user's development clients and OAuth grants using the existing `/api/account-session` BFF. Users can create a development client with exact redirect URIs, list and revoke their own applications, list grants and revoke individual grants. The first available scope is `status:read`.
 
 These interfaces are source implementation only. OID and OEnd feature flags remain false. Production migrations and deployments remain prohibited until all acceptance gates pass.
+
+
+## Product integration gates
+
+See [MCP product integration roadmap](MCP_PRODUCT_INTEGRATION_ROADMAP.md) for the verified boundaries and acceptance gates for Opoint, Omy Play, OHub, Google Cloud/BigQuery and private owner services. No downstream product tools are approved by this phase.
+
+The public status tool checks OID identity only. It does not probe O, O Admin or another private owner service.

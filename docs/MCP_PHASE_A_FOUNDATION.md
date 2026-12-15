@@ -13,7 +13,7 @@ This change adds the Otya Cloud Connector, implemented as an OEnd-hosted, statel
 
 The MCP server advertises the display name **Otya Cloud Connector** and the programmatic identity `otya-cloud-connector`. The initial tool catalogue contains one read-only tool:
 
-- otya_public_service_status — returns operational/degraded status for the OID identity service and O owner-AI service. It requires status:read.
+- otya_public_service_status — returns operational/degraded status for the shared OID identity service only. It requires `status:read` and does not probe O or other private owner services.
 
 The handler supports server/discover, tools/list, tools/call and ping. It uses the current MCP stateless request metadata and required HTTP headers. It does not implement legacy initialize/session semantics, SSE streams, resources, prompts, subscriptions, or write tools in this slice.
 
@@ -61,3 +61,8 @@ Merging this branch or passing CI does not deploy the endpoint. Applying the mig
 ## Public tool data boundary
 
 The initial `otya_public_service_status` tool checks the shared OID identity surface only. It does not probe O, O Admin or another private owner service. Private owner-service availability and administrative telemetry remain outside the public developer tool catalogue.
+
+
+## Product admission policy
+
+The public tool catalogue remains status-only. Opoint business reporting, Omy product metadata, OHub discovery and Google Cloud/BigQuery are not connected by this phase. Each requires an owner-approved API contract, least-privilege scope mapping, service-side authorization and security tests. See [MCP product integration roadmap](MCP_PRODUCT_INTEGRATION_ROADMAP.md).
