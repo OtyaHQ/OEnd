@@ -24,7 +24,7 @@ Keep the sender address and display name consistent across OID, OEnd and product
 
 ## 2. Platform ownership and target message flow
 
-OID/OEnd own the shared communications control plane and provider credentials. Product services own the meaning and authorization of their business events. The diagram below is the target architecture, not a claim that every component has shipped: current Resend sends are primarily synchronous, and the current signed event ingress records minimal idempotent provider metadata rather than maintaining a complete per-message delivery state machine.
+OID/OEnd own the shared communications control plane and provider credentials. Product services own the meaning and authorization of their business events. The diagram below is the target architecture, not a claim that every component has shipped: transactional Resend sends currently run synchronously through the server-side adapter, which retries transient network/time-out failures and HTTP 408, 425, 429 and 5xx responses up to three times with the same idempotency key. The signed event ingress validates and deduplicates provider events and records minimal provider metadata; it does not yet maintain a complete per-message delivery state machine or a durable outbox.
 
 ~~~text
 Omy / Opoint / O / OEnd
