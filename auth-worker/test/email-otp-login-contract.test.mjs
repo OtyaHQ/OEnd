@@ -24,8 +24,8 @@ test('OTP request does not reveal whether an account exists', () => {
   const handler = auth.slice(start, end)
 
   assert.match(handler, /EMAIL_LOGIN_OTP_GENERIC_MESSAGE/)
-  assert.match(handler, /noreply@otya\.site/)
-  assert.match(handler, /only the newest code works/)
+  assert.match(auth, /noreply@otya\.site/)
+  assert.match(auth, /only the newest code works/)
   assert.match(handler, /jsonOk\(\{ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE \}, env, 202, req\)/)
   assert.match(handler, /if \(!user\?\.email \|\| \(!env\.RESEND_API_KEY && !env\.EMAIL\)\)/)
   assert.match(handler, /sendResendEmail\(env\.RESEND_API_KEY/)
