@@ -129,6 +129,7 @@ Do not duplicate templates just to create alternate sender labels. Fix the share
 - Treat provider events as delivery evidence, not proof of the underlying account or financial action.
 - Track accepted, delivered, bounced, complained, suppressed, failed, unknown and dead-letter outcomes.
 - Respect provider suppression lists and user preferences. Do not retry a hard bounce, complaint or unsubscribed marketing recipient.
+- **DNS posture checked 2026-12-15:** Resend reports the `otya.site` sending domain verified with sending enabled, and its DKIM/SPF records verified. Cloudflare DNS also publishes `_dmarc.otya.site` with `p=none` and an aggregate-report destination. This is monitoring-only, not enforcement. Review aggregate reports before considering `p=quarantine` or `p=reject`; do not tighten policy without confirming all legitimate senders are aligned.
 - Keep recipient resolution, provider secrets and routing on the server. Store secrets only in Cloudflare Secrets Store or the approved server secret manager.
 - Redact OTP values, message bodies, phone numbers, email addresses and callback tokens from logs and traces. Query-string callback tokens must be redacted.
 - Do not expose delivery logs or private recipient data in public status pages, OHub, GitHub issues or Telegram broadcasts.
