@@ -4,41 +4,41 @@
 
 This is a private OEnd capability for approved Otya owner operations. It is separate from the public MCP endpoint and its published tool catalogue.
 
-- Public MCP: \`https://api.otya.site/mcp\`, fixed public catalogue and aggregate public status only.
-- Internal MCP: \`/internal/ai/mcp\`, handled inside OEnd's existing \`/internal/ai/*\` backend route. It is reached by O through the existing Cloudflare service binding (\`CORE\`) and the existing \`OTYA_AI_CORE_SERVICE_TOKEN\` service identity.
+- Public MCP: `https://api.otya.site/mcp`, fixed public catalogue and aggregate public status only.
+- Internal MCP: `/internal/ai/mcp`, handled inside OEnd's existing `/internal/ai/*` backend route. It is reached by O through the existing Cloudflare service binding (`CORE`) and the existing `OTYA_AI_CORE_SERVICE_TOKEN` service identity.
 - Owner surface: the existing private O console remains the user-facing owner surface. Its existing administrator/elevated-session boundary is not replaced by the MCP service token. The service token authenticates O as a backend service; it does not authenticate an end user.
 - No new Worker, public host, external developer credential, OID login token, or second identity system is created.
 
-The internal MCP is feature-gated by \`MCP_INTERNAL_ENABLED\`, currently \`false\`. Public MCP remains separately gated by \`MCP_PUBLIC_ENABLED = "false"\`. The implementation is not deployed or enabled by this PR.
+The internal MCP is feature-gated by `MCP_INTERNAL_ENABLED`, currently `false`. Public MCP remains separately gated by `MCP_PUBLIC_ENABLED = "false"`. The implementation is not deployed or enabled by this PR.
 
 ## Internal tools in this slice
 
 | Tool | Provider operation | Returned data | Not returned / permitted |
 | --- | --- | --- | --- |
-| \`otya_firebase_remote_config_summary\` | Firebase Remote Config \`GET .../remoteConfig\` for \`otya-player\` | Project ID, template version/update time, parameter names/count, condition/group counts, ETag presence | Parameter values, raw template, Firebase credentials, FCM tokens, users, writes/publish |
-| \`otya_google_cloud_project_summary\` | Google Cloud Resource Manager v3 \`projects.get\` for \`otya-hq\` | Project number, display name, state and create time | Project/resource enumeration, IAM policies, service accounts, keys, logs, databases, buckets, API enablement, deployments, writes |
+| `otya_firebase_remote_config_summary` | Firebase Remote Config `GET .../remoteConfig` for `otya-player` | Project ID, template version/update time, parameter names/count, condition/group counts, ETag presence | Parameter values, raw template, Firebase credentials, FCM tokens, users, writes/publish |
+| `otya_google_cloud_project_summary` | Google Cloud Resource Manager v3 `projects.get` for `otya-hq` | Project number, display name, state and create time | Project/resource enumeration, IAM policies, service accounts, keys, logs, databases, buckets, API enablement, deployments, writes |
 
-Both tools accept no arguments. Project identity is fixed by server configuration and checked against the service-account JSON's \`project_id\` before any Google API call. The Google Cloud result also checks the configured project number.
+Both tools accept no arguments. Project identity is fixed by server configuration and checked against the service-account JSON's `project_id` before any Google API call. The Google Cloud result also checks the configured project number.
 
 ## Firebase configuration
 
 Firebase Remote Config uses its own optional OEnd Worker secret:
 
-\`\`\`text
+```text
 FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON
-\`\`\`
+```
 
-It is deliberately separate from \`FCM_SERVICE_ACCOUNT_JSON\`, which remains the identity used for approved FCM messaging. The Remote Config reader must be a dedicated service account for the Firebase project \`otya-player\`; the adapter rejects credentials whose \`project_id\` does not match that configured project.
+It is deliberately separate from `FCM_SERVICE_ACCOUNT_JSON`, which remains the identity used for approved FCM messaging. The Remote Config reader must be a dedicated service account for the Firebase project `otya-player`; the adapter rejects credentials whose `project_id` does not match that configured project.
 
 The adapter requests only the OAuth scope:
 
-\`\`\`text
+```text
 https://www.googleapis.com/auth/firebase.remoteconfig
-\`\`\`
+```
 
 It uses a GET request and deliberately projects the response to metadata. It never serializes Firebase Remote Config parameter values into MCP results or logs.
 
-For Remote Config read access, Google's predefined \`roles/cloudconfig.viewer\` includes \`cloudconfig.configs.get\` and does not include \`cloudconfig.configs.update\`; the Admin role includes update permission and is not needed. The Viewer role also includes project/client metadata reads, so a custom role can be considered if an even narrower permission set is required. See the official [Firebase Remote Config roles and permissions](https://cloud.google.com/iam/docs/roles-permissions/cloudconfig) and [Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions).
+For Remote Config read access, Google's predefined `roles/cloudconfig.viewer` includes `cloudconfig.configs.get` and does not include `cloudconfig.configs.update`; the Admin role includes update permission and is not needed. The Viewer role also includes project/client metadata reads, so a custom role can be considered if an even narrower permission set is required. See the official [Firebase Remote Config roles and permissions](https://cloud.google.com/iam/docs/roles-permissions/cloudconfig) and [Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions).
 
 Do not grant Remote Config Admin, Editor or Owner to this reader identity. Do not reuse or broaden the FCM sender identity for this integration.
 
@@ -46,18 +46,18 @@ Do not grant Remote Config Admin, Editor or Owner to this reader identity. Do no
 
 Google Cloud uses a separate, optional OEnd Worker secret:
 
-\`\`\`text
+```text
 GCP_OPERATIONS_SERVICE_ACCOUNT_JSON
-\`\`\`
+```
 
 The target project is configured as:
 
-- Project ID: \`otya-hq\`
-- Project number: \`433947905280\`
+- Project ID: `otya-hq`
+- Project number: `433947905280`
 
-The tool requests the OAuth scope \`https://www.googleapis.com/auth/cloud-platform.read-only\` and calls only Resource Manager v3 \`projects.get\`. That method requires \`resourcemanager.projects.get\`; no project listing or IAM API is called. Prefer a project-scoped custom role containing only \`resourcemanager.projects.get\`, rather than Project Editor, Owner, or a broad predefined role. See Google's [projects.get API reference](https://cloud.google.com/resource-manager/reference/rest/v3/projects/get).
+The tool requests the OAuth scope `https://www.googleapis.com/auth/cloud-platform.read-only` and calls only Resource Manager v3 `projects.get`. That method requires `resourcemanager.projects.get`; no project listing or IAM API is called. Prefer a project-scoped custom role containing only `resourcemanager.projects.get`, rather than Project Editor, Owner, or a broad predefined role. See Google's [projects.get API reference](https://cloud.google.com/resource-manager/reference/rest/v3/projects/get).
 
-The GitHub deployment workflow can copy \`GCP_OPERATIONS_SERVICE_ACCOUNT_JSON\` into a Wrangler secret only when that GitHub Actions secret is explicitly configured. It is not set by this PR, and no service account, key, IAM binding or Google Cloud project setting has been created or changed.
+The GitHub deployment workflow can copy `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON` into a Wrangler secret only when that GitHub Actions secret is explicitly configured. It is not set by this PR, and no service account, key, IAM binding or Google Cloud project setting has been created or changed.
 
 Google recommends avoiding user-managed service-account keys when possible. For a production cross-cloud workload, prefer Workload Identity Federation or another supported short-lived credential flow over a long-lived JSON private key. The current adapter accepts a service-account JSON secret as a compatibility starting point; treat that as a setup dependency requiring an owner/security review, not the preferred long-term credential model. See Google's [service-account best practices](https://cloud.google.com/iam/docs/best-practices-service-accounts), [service-account key best practices](https://cloud.google.com/iam/docs/best-practices-for-managing-service-account-keys), and [Workload Identity Federation guidance](https://cloud.google.com/iam/docs/best-practices-for-using-workload-identity-federation).
 
@@ -67,7 +67,7 @@ Google recommends avoiding user-managed service-account keys when possible. For 
 - The OEnd internal MCP flag is checked server-side and defaults to disabled.
 - The handler fails closed if the existing OEnd rate limiter is missing, unavailable or denies a request.
 - Requests are capped at 32 KiB using bounded streaming reads.
-- The handler checks JSON-RPC shape, MCP version/capability metadata, and \`Mcp-Method\` / \`Mcp-Name\` header equality.
+- The handler checks JSON-RPC shape, MCP version/capability metadata, and `Mcp-Method` / `Mcp-Name` header equality.
 - Tool names and schemas are a fixed allowlist; no caller-provided project ID, path, URL, SQL, IAM role or arbitrary API request is accepted.
 - Provider responses are size-bounded and reduced to explicit metadata fields. Credentials and access tokens are never placed in tool results or normal logs.
 - Unknown tools and unexpected arguments fail closed.
@@ -76,9 +76,9 @@ Google recommends avoiding user-managed service-account keys when possible. For 
 ## Enablement checklist — not performed
 
 1. Review the Firebase FCM service account's existing IAM grants. Confirm that Remote Config access is limited to the required read permission; do not add Remote Config Admin or broad Editor/Owner grants.
-2. For Google Cloud, create or identify a dedicated operations identity scoped only to project \`otya-hq\`. Grant only \`resourcemanager.projects.get\` at project scope. Prefer Workload Identity Federation/short-lived impersonation rather than generating a user-managed key.
-3. If a JSON credential is still required for an approved test, store it only as GitHub Actions secret \`GCP_OPERATIONS_SERVICE_ACCOUNT_JSON\`. Never commit it, paste it in chat, put it in \`[vars]\`, or place it in O's configuration.
-4. Run OEnd and O worker CI/security checks, then perform an isolated development test with \`MCP_INTERNAL_ENABLED = "true"\` only in the development environment.
+2. For Google Cloud, create or identify a dedicated operations identity scoped only to project `otya-hq`. Grant only `resourcemanager.projects.get` at project scope. Prefer Workload Identity Federation/short-lived impersonation rather than generating a user-managed key.
+3. If a JSON credential is still required for an approved test, store it only as GitHub Actions secret `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON`. Never commit it, paste it in chat, put it in `[vars]`, or place it in O's configuration.
+4. Run OEnd and O worker CI/security checks, then perform an isolated development test with `MCP_INTERNAL_ENABLED = "true"` only in the development environment.
 5. Verify O can call the two named tools, verify wrong service tokens fail, and verify no Firebase values or credentials appear in responses/logs.
 6. Keep both production MCP flags off until the separate deployment and security review is approved.
 
