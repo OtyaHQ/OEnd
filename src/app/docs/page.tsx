@@ -54,8 +54,8 @@ export default function DocumentationPage() {
         </div>
 
         <div className="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-[24px] border border-black/[.06] dark:border-white/[.08] p-5 sm:p-6">
-          <div><div className="font-black">Still need help?</div><p className="mt-1 text-sm otya-muted">Use human support or ask Next from your Otya environment.</p></div>
-          <div className="flex flex-wrap gap-3"><Link href="/help" className="inline-flex min-h-10 items-center rounded-full border border-black/[.08] dark:border-white/[.10] px-4 text-sm font-black">Support</Link><Link href="https://space.otya.site/ask" className="cosmos-button inline-flex min-h-10 items-center rounded-full px-4 text-sm font-black">Open Next</Link></div>
+          <div><div className="font-black">Still need help?</div><p className="mt-1 text-sm otya-muted">Read the product guide or contact Otya by email when you need assistance.</p></div>
+          <div className="flex flex-wrap gap-3"><Link href="/help" className="inline-flex min-h-10 items-center rounded-full border border-black/[.08] dark:border-white/[.10] px-4 text-sm font-black">Support</Link><Link href="/omy-play" className="cosmos-button inline-flex min-h-10 items-center rounded-full px-4 text-sm font-black">Omy Play guide</Link></div>
         </div>
       </section>
     </main>
