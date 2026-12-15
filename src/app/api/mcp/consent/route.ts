@@ -13,7 +13,7 @@ const ACCESS_MAX_AGE = 15 * 60
 const REFRESH_MAX_AGE = 30 * 24 * 60 * 60
 
 type AuthBinding = { fetch(request: Request): Promise<Response> }
-type SessionTokens = { accessToken: string; refreshToken?: string }
+type SessionTokens = { accessToken: string; refreshToken: string }
 
 function json(data: unknown, status = 200): NextResponse {
   return NextResponse.json(data, {
