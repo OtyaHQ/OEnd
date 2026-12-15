@@ -13,7 +13,7 @@ test('public Status uses canonical Otya naming and exposes safe service meaning'
 })
 test('public Help teaches the current one-account and verification flow', () => {
   const help=read('src/app/help/page.tsx')
-  assert.match(help,/title: 'Help \| Omy Play'/)
+  assert.match(help,/title: 'Help \| Otya'/)
   assert.match(help,/Use your OTYA email and password, a passwordless email code, or Google/)
   assert.match(help,/Registration sends one verification code automatically/)
   assert.match(help,/noreply@otya\.site/)
