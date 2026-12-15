@@ -25,7 +25,10 @@ test('OTP request does not reveal whether an account exists', () => {
 
   assert.match(handler, /EMAIL_LOGIN_OTP_GENERIC_MESSAGE/)
   assert.match(handler, /jsonOk\(\{ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE \}, env, 202, req\)/)
-  assert.match(handler, /if \(!user\?\.email \|\| !env\.EMAIL\)/)
+  assert.match(handler, /if \(!user\?\.email \|\| \(!env\.RESEND_API_KEY && !env\.EMAIL\)\)/)
+  assert.match(handler, /sendResendEmail\(env\.RESEND_API_KEY/)
+  assert.match(handler, /idempotencyKey: `otya:sign-in-otp:\$\{challengeId\}`/)
+  assert.match(handler, /purpose', value: 'sign-in-otp'/)
   assert.match(handler, /EMAIL_LOGIN_OTP_MAX_SENDS/)
   assert.match(handler, /EMAIL_LOGIN_OTP_MAX_SENDS_PER_IP/)
   assert.match(handler, /sha256Hex\(email\)/)
@@ -45,7 +48,8 @@ test('email sign-in challenge stores only a keyed digest and expires in ten minu
   assert.match(handler, /code_digest/)
   assert.match(handler, /ON CONFLICT\(user_id\) DO UPDATE/)
   assert.match(handler, /EMAIL_LOGIN_OTP_GENERIC_MESSAGE/)
-  assert.match(handler, /env\.EMAIL\.send/)
+  assert.match(handler, /sendResendEmail\(env\.RESEND_API_KEY/)
+  assert.doesNotMatch(handler, /env\.EMAIL\.send/)
   assert.doesNotMatch(handler, /AUTH_KV\.put\([^\n]*code/)
 })
 
@@ -118,4 +122,13 @@ test('unapplied OTP migration does not block existing password, registration or 
   assert.match(otpRouteGate, /ensureIdentitySchema/)
   assert.match(otpRouteGate, /ensureEmailLoginOtpSchema/)
   assert.match(production, /EMAIL_OTP_SCHEMA_UNAVAILABLE/)
+})
+
+test('Resend transport uses bounded retry-safe idempotent sends', () => {
+  const resend = read('src/resend.ts')
+  assert.match(resend, /MAX_RESEND_ATTEMPTS = 3/)
+  assert.match(resend, /response\.status === 429 \|\| error\.status >= 500/)
+  assert.match(resend, /Idempotency-Key/)
+  assert.match(resend, /crypto\.randomUUID\(\)/)
+  assert.match(resend, /<html lang=\"en\">/)
 })
