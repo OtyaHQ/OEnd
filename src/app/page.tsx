@@ -68,7 +68,7 @@ export default function HomePage() {
               <span className="otya-muted">Connected to everyday life.</span>
             </h1>
             <p className="mt-6 max-w-[650px] text-base leading-8 otya-muted sm:text-xl">
-              Otya brings together practical digital products, account services and real-world business services. Explore the products, find the support you need, or visit our shop in Mbirizi.
+              Meet Otya, a connected product and services ecosystem built in Uganda. Explore practical digital products, secure account services and real-world business services, or visit our shop in Mbirizi.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/apps" className="cosmos-button inline-flex min-h-12 items-center justify-center rounded-full px-6 text-sm font-black">Explore Otya</Link>
