@@ -14,24 +14,16 @@ const digitalExperiences = [
   {
     name: 'Omy Play',
     eyebrow: 'Android media',
-    description: 'Play music and video stored on your device, with nearby sharing, Private media and practical tools.',
+    description: 'Play music and video stored on your device, use nearby sharing and Private media, and access the optional Next assistant for Otya guidance when online.',
     href: '/omy-play',
     action: 'Explore Omy Play',
     icon: 'omy-play',
   },
   {
-    name: 'Next',
-    eyebrow: 'Otya assistant',
-    description: 'Get Otya guidance and help with product information and supported questions.',
-    href: 'https://space.otya.site/ask',
-    action: 'Open Next',
-    icon: 'next',
-  },
-  {
     name: 'OTYA Space',
     eyebrow: 'Account and security',
     description: 'Manage your Otya account, sign-in methods, security, devices and supported account settings.',
-    href: 'https://space.otya.site',
+    href: 'https://space.otya.site/account/',
     action: 'Open Space',
     icon: 'space',
   },
@@ -54,7 +46,7 @@ export default function ProductsPage() {
           <div className="otya-kicker">Digital experiences</div>
           <h2 id="digital-products-heading" className="mt-2 text-2xl font-black tracking-[-.04em] sm:text-3xl">Choose what you need</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           {digitalExperiences.map(item => <article key={item.name} className="flex h-full flex-col rounded-[26px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.08] sm:p-7">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-black/[.035] dark:bg-white/[.055]">
@@ -87,17 +79,6 @@ export default function ProductsPage() {
             <p className="mt-3 text-xs otya-muted">Opoint is an in-person shop, not an online checkout.</p>
           </div>
           <Link href="/shop" className="cosmos-button inline-flex min-h-12 items-center justify-center rounded-full px-6 text-sm font-black">Shop location and services</Link>
-        </div>
-      </section>
-
-      <section className="otya-shell pb-12 sm:pb-16" aria-labelledby="owner-workspace-heading">
-        <div className="rounded-[24px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.08] sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-8">
-          <div className="max-w-[720px]">
-            <div className="otya-kicker">Restricted access</div>
-            <h2 id="owner-workspace-heading" className="mt-2 text-xl font-black tracking-[-.035em]">Private owner workspace</h2>
-            <p className="mt-3 text-sm leading-7 otya-muted">O is a private owner workspace for company operations and approved actions. Access is limited to the authenticated, authorized owner and may require elevated verification. It is not a public assistant or customer support channel.</p>
-          </div>
-          <Link href="https://space.otya.site/admin/ai" className="mt-5 inline-flex min-h-10 shrink-0 items-center text-sm font-black sm:mt-0">Open owner workspace <span className="ml-1" aria-hidden="true">→</span></Link>
         </div>
       </section>
 
