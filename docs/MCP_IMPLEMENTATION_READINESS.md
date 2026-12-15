@@ -1,6 +1,6 @@
 # Otya MCP implementation readiness
 
-**Status:** engineering audit complete; implementation not yet enabled  
+**Status:** public-safe stateless MCP transport implemented on feature branch; production remains disabled; dedicated OAuth/resource-server foundation is still outstanding  
 **Canonical service owner:** OEnd  
 **Identity authority:** OID  
 **Platform owner:** Otya OS  
@@ -105,3 +105,19 @@ The MCP service is not complete until:
 ## Operational rule
 
 A merged PR, green CI run, or configured Worker is not proof of a production MCP deployment. Report implementation, CI validation, development deployment and production verification as separate states.
+
+
+## Implementation checkpoint — 2026-12-15
+
+A first, deliberately restricted implementation has been added on branch \`feat/mcp-stateless-public-mcp-v1\`:
+
+- \`src/lib/mcp-public.mjs\` implements a stateless JSON-RPC HTTP endpoint for MCP \`2026-07-28\`, plus legacy \`2025-11-25\` initialize/list/call compatibility.
+- \`src/production-router.mjs\` routes \`https://api.otya.site/mcp\` through the existing OEnd Worker; no separate Worker or backend is created.
+- \`wrangler.toml\` explicitly sets \`MCP_PUBLIC_ENABLED = "false"\`. Production remains closed until a separately reviewed enablement.
+- The allowlisted tools are limited to public product catalogue information and sanitized aggregate status. Both are read-only and accept no arguments.
+- The handler validates request size, JSON-RPC shape, supported protocol version, 2026 request metadata, HTTP method/name headers, Origin, content type, and the existing per-IP rate limiter. It fails closed when rate limiting is unavailable.
+- \`test/mcp-public.test.mjs\` covers protocol discovery, tool listing/calls, metadata/header mismatch, Origin restrictions, rate limiting, body size, legacy compatibility and disabled-by-default behavior.
+
+This checkpoint is not the completion of the overall MCP project. It does not implement Developer App registration, OAuth Authorization Code + PKCE, resource-bound token issuance/validation, scopes, user consent, refresh-token lifecycle, per-tool user authorization or durable privileged audit events. No account-specific or administrative tools have been exposed, and no production deployment or enablement has been performed.
+
+Next engineering phases remain: validate this branch in CI, implement the dedicated OID/OEnd OAuth resource-server boundary, then add individually approved read-only product integrations with tenant isolation and audit coverage. Production write tools remain out of scope until those controls are independently verified.
