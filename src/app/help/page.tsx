@@ -14,14 +14,14 @@ export const metadata: Metadata = {
 const quickHelp = [
   ['I cannot sign in', 'Use your OTYA email and password, a passwordless email code, or Google if it is linked to your account. Telegram is used only for public announcements, release posts and event notifications; it cannot sign you in or send account verification codes.'],
   ['I need to manage my Otya account', 'Open Otya Space to review your account, sign-in methods, devices and security settings. Use the account recovery flow if you cannot sign in.'],
-  ['I did not receive a verification code', 'Registration sends one verification code automatically. Check spam or promotions first, then request a new code only if you still need one. When a newer code is issued, use that newest code.'],
-  ['I did not receive a password-reset email', 'Request one fresh reset code and check spam or promotions. Avoid repeatedly requesting codes because only the newest valid reset request should be used.'],
+  ['I did not receive a verification code', 'Registration sends one verification code automatically. Otya codes come from noreply@otya.site and expire after 10 minutes; only the newest code works. Check Inbox, Spam or Junk, and Promotions. Then request one replacement if needed. Never share the code—Otya support will never ask you for it.'],
+  ['I did not receive a password-reset email', 'Password-reset codes come from noreply@otya.site and expire after 10 minutes. Check Inbox, Spam or Junk, and Promotions before requesting one replacement. Use only the newest code and never share it with anyone.'],
   ['Music or videos are missing in Omy Play', 'Allow the media permissions requested by Android, then refresh or rescan the local library. Local media scanning does not require an Otya account.'],
   ['Playback stops in the background', 'Omy Play uses Android media-session controls for playback. If playback is interrupted, review Android battery or background restrictions for Omy Play. Notification permission is separate from starting local playback.'],
   ['Send is not connecting', 'Keep both devices on the same Wi-Fi or hotspot and start Send from Me. Nearby Send is local-network only and does not require mobile data or a cloud relay.'],
   ['How does Private work?', 'Private keeps supported local media inside Omy Play app-private storage until you restore it. Keep a separate backup of important files before moving or changing device storage.'],
   ['Where can I find Opoint shop details?', 'The Opoint page explains the shop location area and service categories in Mbirizi. Availability can change, so contact support before travelling when you need to confirm a particular item or service.'],
-  ['How do I use Next?', 'Open Next from Otya Space to ask supported questions and get Otya guidance. Next is separate from the private owner workspace and does not provide access to owner-only tools.'],
+  ['How do I use Next?', 'Next is an optional assistant within Omy Play that can provide Otya guidance when you are online. It is not a separate Otya Space web destination, and local music and video playback do not depend on it.'],
   ['Security and safe downloads', 'Install Omy Play only from the official Otya download page. Never share passwords, one-time codes, recovery codes, API keys, secret tokens or signing credentials.'],
 ] as const
 
@@ -43,7 +43,7 @@ export default function HelpPage() {
           </Link>
           <Link href="https://space.otya.site/sign-in" className="flex min-h-28 flex-col justify-between rounded-[24px] border border-black/[.06] bg-white/75 p-5 dark:border-white/[.08] dark:bg-white/[.025]">
             <OtyaBrandMark product="oid" size={40}/>
-            <span><strong className="block text-base">OID</strong><span className="block text-xs font-bold">Otya Account & Space</span><span className="text-xs otya-muted">Sign in, recover access and manage security</span></span>
+            <span><strong className="block text-base">Otya Account & Space</strong><span className="text-xs otya-muted">Sign in, recover access and manage security</span></span>
           </Link>
           <Link href="https://space.otya.site/ask" className="flex min-h-28 flex-col justify-between rounded-[24px] border border-black/[.06] bg-white/75 p-5 dark:border-white/[.08] dark:bg-white/[.025]">
             <OtyaBrandMark size={40} label="Next by OTYA"/>
@@ -74,25 +74,21 @@ export default function HelpPage() {
           <div className="mb-3">
             <div className="text-[11px] font-black uppercase tracking-[.15em] otya-muted">Official links</div>
             <h2 id="official-telegram-title" className="mt-1 text-xl font-black">Official Otya on Telegram</h2>
-            <p className="mt-2 text-sm leading-6 otya-muted">Use these official links for Otya announcements and supported bot services. Telegram is not an account sign-in, verification or recovery method.</p>
+            <p className="mt-2 text-sm leading-6 otya-muted">The official Otya Telegram channel is for public announcements, product releases and event notices only. It is not an account, verification or recovery channel.</p>
           </div>
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid gap-3">
             <a href={SITE_CONFIG.telegramChannel} target="_blank" rel="noopener noreferrer" className="flex min-h-24 items-center gap-3 rounded-[20px] border border-black/[.06] bg-white/70 p-4 dark:border-white/[.08] dark:bg-white/[.025]">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-[#229ED9]/10 font-black text-[#229ED9]">➤</span>
-              <span><strong className="block text-sm">Official Otya Channel</strong><span className="mt-1 block text-xs otya-muted">@otyaplayer · News, releases and updates</span></span>
-            </a>
-            <a href={SITE_CONFIG.telegram} target="_blank" rel="noopener noreferrer" className="flex min-h-24 items-center gap-3 rounded-[20px] border border-black/[.06] bg-white/70 p-4 dark:border-white/[.08] dark:bg-white/[.025]">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-[#229ED9]/10 font-black text-[#229ED9]">✦</span>
-              <span><strong className="block text-sm">Official Otya Bot</strong><span className="mt-1 block text-xs otya-muted">@OtyaPlayerBot · Announcements and supported bot services</span></span>
+              <span><strong className="block text-sm">Official Otya Channel</strong><span className="mt-1 block text-xs otya-muted">@otyaplayer · Public announcements, releases and updates</span></span>
             </a>
           </div>
         </section>
 
         <section id="contact" className="mt-9" aria-labelledby="contact-title">
-          <div className="mb-3 flex items-end justify-between gap-4"><h2 id="contact-title" className="text-xl font-black">Contact Otya</h2><span className="text-xs otya-muted">Human support</span></div>
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="mb-3 flex items-end justify-between gap-4"><h2 id="contact-title" className="text-xl font-black">Contact Otya</h2><span className="text-xs otya-muted">Email contact</span></div>
+          <div className="grid gap-3">
             <a href="mailto:support@otya.site?subject=Otya%20Support" className="flex min-h-20 items-center gap-3 rounded-[20px] border border-black/[.06] bg-white/70 p-4 dark:border-white/[.08] dark:bg-white/[.025]"><span className="grid h-9 w-9 place-items-center rounded-full bg-black/[.045] font-black dark:bg-white/[.06]">✉</span><span><strong className="block text-sm">Email support</strong><span className="mt-1 block text-xs otya-muted">support@otya.site</span></span></a>
-            <a href={SITE_CONFIG.telegram} target="_blank" rel="noopener noreferrer" className="flex min-h-20 items-center gap-3 rounded-[20px] border border-black/[.06] bg-white/70 p-4 dark:border-white/[.08] dark:bg-white/[.025]"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#229ED9]/10 font-black text-[#229ED9]">➤</span><span><strong className="block text-sm">Telegram bot</strong><span className="mt-1 block text-xs otya-muted">@OtyaPlayerBot</span></span></a>
+            <p className="text-xs leading-5 otya-muted">For a delivery issue, include the product and approximate request time. Do not include passwords, one-time codes or recovery codes.</p>
           </div>
         </section>
 
