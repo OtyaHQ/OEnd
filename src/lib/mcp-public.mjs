@@ -394,7 +394,7 @@ export async function handlePublicMcpRequest(request, env) {
 
   if (protocolVersion === CURRENT_PROTOCOL_VERSION) {
     const metadataError = validateCurrentMeta(body, request);
-    if (metadataError) return rpcError(body.id, -32600, metadataError, 400, cors.headers);
+    if (metadataError) return headerMismatch(body.id, metadataError, cors.headers);
   } else if (body.method !== "initialize" && !headerVersion) {
     return rpcError(body.id, -32600, "MCP-Protocol-Version header is required", 400, cors.headers);
   }
