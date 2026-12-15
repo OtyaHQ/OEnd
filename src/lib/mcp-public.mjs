@@ -269,6 +269,9 @@ function validateMethodHeaders(request, body, protocolVersion) {
 }
 
 async function executeTool(name, argumentsValue, env, requestId) {
+  if (name !== "otya_public_catalog" && name !== "otya_public_status") {
+    return { error: { code: -32602, message: "Unknown tool" } };
+  }
   if (!isRecord(argumentsValue)) {
     return {
       result: {
@@ -291,8 +294,6 @@ async function executeTool(name, argumentsValue, env, requestId) {
     data = publicCatalog();
   } else if (name === "otya_public_status") {
     data = await publicStatus(env);
-  } else {
-    return { error: { code: -32602, message: "Unknown tool" } };
   }
 
   // Operational telemetry only: no request body, credentials, user data, or
