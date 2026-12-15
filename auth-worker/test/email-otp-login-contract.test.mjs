@@ -49,7 +49,10 @@ test('email sign-in challenge stores only a keyed digest and expires in ten minu
   assert.match(handler, /ON CONFLICT\(user_id\) DO UPDATE/)
   assert.match(handler, /EMAIL_LOGIN_OTP_GENERIC_MESSAGE/)
   assert.match(handler, /sendResendEmail\(env\.RESEND_API_KEY/)
-  assert.doesNotMatch(handler, /env\.EMAIL\.send/)
+  assert.match(handler, /else if \(env\.EMAIL\)/)
+  assert.match(handler, /env\.EMAIL\.send/)
+  assert.match(production, /const compatibilityEnv = \{ \.\.\.env, EMAIL: undefined \}/)
+  assert.match(production, /RESEND_API_KEY\?: string/)
   assert.doesNotMatch(handler, /AUTH_KV\.put\([^\n]*code/)
 })
 
