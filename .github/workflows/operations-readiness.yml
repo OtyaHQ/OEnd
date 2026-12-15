@@ -88,7 +88,9 @@ jobs:
           done
           echo 'Canonical OEnd, OID and O D1 recovery points are available.'
 
-      - name: Require read-only access to private product repositories
+      - name: Check read-only access to private product repositories
+        id: cross_repo_access
+        continue-on-error: true
         env:
           OTYA_CROSS_REPO_READ_TOKEN: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
         run: |
@@ -99,6 +101,7 @@ jobs:
           }
 
       - name: Check out private Opoint source
+        if: steps.cross_repo_access.outcome == 'success'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OtyaHQ/OPoint
@@ -108,6 +111,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out private Omy source
+        if: steps.cross_repo_access.outcome == 'success'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OtyaHQ/Omy
@@ -118,6 +122,7 @@ jobs:
 
       - name: Verify Opoint and Omy product D1 Time Travel recovery points
         id: product_time_travel
+        if: steps.cross_repo_access.outcome == 'success'
         continue-on-error: true
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -137,6 +142,7 @@ jobs:
           CORE_MIGRATIONS: ${{ steps.core_migrations.outcome }}
           AUTH_MIGRATIONS: ${{ steps.auth_migrations.outcome }}
           TIME_TRAVEL: ${{ steps.time_travel.outcome }}
+          CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outcome }}
           PRODUCT_TIME_TRAVEL: ${{ steps.product_time_travel.outcome }}
         run: |
           {
@@ -146,8 +152,12 @@ jobs:
             echo "- Core production migration drift check: ${CORE_MIGRATIONS}."
             echo "- Auth migration visibility check: ${AUTH_MIGRATIONS}."
             echo "- Canonical OEnd/OID/O D1 Time Travel availability: ${TIME_TRAVEL}."
-            echo "- Opoint/Omy D1 Time Travel availability: ${PRODUCT_TIME_TRAVEL}."
+            echo "- Private Opoint/Omy repository read access: ${CROSS_REPO_ACCESS}."
+            echo "- Opoint/Omy production D1 Time Travel availability: ${PRODUCT_TIME_TRAVEL}."
             echo '- This workflow is diagnostic only: it never applies migrations or restores a database.'
+            if [ "${CROSS_REPO_ACCESS}" != 'success' ]; then
+              echo '- Action required: configure OTYA_CROSS_REPO_READ_TOKEN in the production environment with Contents: Read on OtyaHQ/OPoint and OtyaHQ/Omy.'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce readiness gate
@@ -157,12 +167,13 @@ jobs:
           CORE_MIGRATIONS: ${{ steps.core_migrations.outcome }}
           AUTH_MIGRATIONS: ${{ steps.auth_migrations.outcome }}
           TIME_TRAVEL: ${{ steps.time_travel.outcome }}
+          CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outcome }}
           PRODUCT_TIME_TRAVEL: ${{ steps.product_time_travel.outcome }}
         run: |
           set -euo pipefail
-          for result in "$MIGRATION_LAYOUT" "$CORE_MIGRATIONS" "$AUTH_MIGRATIONS" "$TIME_TRAVEL" "$PRODUCT_TIME_TRAVEL"; do
+          for result in "$MIGRATION_LAYOUT" "$CORE_MIGRATIONS" "$AUTH_MIGRATIONS" "$TIME_TRAVEL" "$CROSS_REPO_ACCESS" "$PRODUCT_TIME_TRAVEL"; do
             if [ "$result" != 'success' ]; then
-              echo 'ERROR: Otya production operations readiness is not green. Review the failed diagnostic above.'
+              echo "ERROR: Otya production operations readiness is blocked (migration_layout=$MIGRATION_LAYOUT, core_migrations=$CORE_MIGRATIONS, auth_migrations=$AUTH_MIGRATIONS, time_travel=$TIME_TRAVEL, cross_repo_access=$CROSS_REPO_ACCESS, product_time_travel=$PRODUCT_TIME_TRAVEL)."
               exit 1
             fi
           done
