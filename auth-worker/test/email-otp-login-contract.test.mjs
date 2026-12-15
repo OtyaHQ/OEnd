@@ -37,6 +37,7 @@ test('OTP request does not reveal whether an account exists', () => {
 
 test('email sign-in challenge stores only a keyed digest and expires in ten minutes', () => {
   const auth = read('src/index.ts')
+  const production = read('src/production-entrypoint.ts')
   const start = auth.indexOf('async function handleRequestEmailLoginOtp')
   const end = auth.indexOf('async function handleVerifyEmailLoginOtp', start)
   const handler = auth.slice(start, end)
