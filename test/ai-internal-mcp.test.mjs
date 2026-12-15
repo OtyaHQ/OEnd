@@ -244,7 +244,7 @@ test("Google Cloud tool reads only the configured project summary with a read-on
         headers: { "Content-Type": "application/json" },
       });
     }
-    assert.equal(address, "https://cloudresourcemanager.googleapis.com/v3/projects/otya-hq");
+    assert.equal(address, "https://cloudresourcemanager.googleapis.com/v3/projects/433947905280");
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer gcp-test-access-token");
     return new Response(JSON.stringify({
       name: "projects/433947905280",
