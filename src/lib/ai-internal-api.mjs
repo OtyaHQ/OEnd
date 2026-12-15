@@ -125,6 +125,16 @@ const GOOGLE_TIMEOUT_MS = 8000;
 const FIREBASE_REMOTE_CONFIG_SCOPE = "https://www.googleapis.com/auth/firebase.remoteconfig";
 const GCP_READONLY_SCOPE = "https://www.googleapis.com/auth/cloud-platform.read-only";
 
+const INTERNAL_GITHUB_REPOSITORIES = Object.freeze([
+  "OtyaHQ/OEnd",
+  "OtyaHQ/O",
+  "OtyaHQ/Omy",
+  "OtyaHQ/OPoint",
+  "OtyaHQ/OHub",
+  "OtyaHQ/OWeb",
+  "OtyaHQ/Otya",
+]);
+
 const INTERNAL_MCP_TOOLS = [
   {
     name: "otya_firebase_remote_config_summary",
@@ -138,6 +148,25 @@ const INTERNAL_MCP_TOOLS = [
     title: "Google Cloud project summary",
     description: "Read-only metadata for the single configured Otya Google Cloud project. Requires a dedicated read-only service account. It cannot list resources, inspect IAM policies, create credentials, enable APIs, or modify infrastructure.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "otya_cloudflare_workers_summary",
+    title: "Cloudflare Workers inventory",
+    description: "Read-only inventory of Worker names and basic deployment/observability metadata for the single configured Otya Cloudflare account. Requires a dedicated metadata-read token. It cannot read Worker source, secrets, settings, logs, routes, or change deployments.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "otya_github_repository_summary",
+    title: "GitHub repository and CI summary",
+    description: "Read-only summary for one approved Otya repository, including repository metadata and the five latest workflow-run statuses. Repository selection is restricted to a fixed allowlist; tokens, workflow logs, artifacts, source files, and write operations are not exposed.",
+    inputSchema: {
+      type: "object",
+      properties: { repository: { type: "string", enum: INTERNAL_GITHUB_REPOSITORIES } },
+      required: ["repository"],
+      additionalProperties: false,
+    },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ];
@@ -414,6 +443,169 @@ async function googleCloudProjectSummary(env) {
 }
 
 
+const CLOUDFLARE_API_ROOT = "https://api.cloudflare.com/client/v4";
+const GITHUB_API_ROOT = "https://api.github.com";
+const PROVIDER_TIMEOUT_MS = 8000;
+
+async function cloudflareWorkersSummary(env) {
+  const accountId = typeof env.CLOUDFLARE_ACCOUNT_ID === "string" ? env.CLOUDFLARE_ACCOUNT_ID.trim() : "";
+  const token = await resolveSecretStoreValue(env.CLOUDFLARE_READONLY_API_TOKEN);
+  if (!/^[a-f0-9]{32}$/i.test(accountId) || token.length < 20) {
+    return {
+      provider: "cloudflare-workers",
+      configured: false,
+      status: "setup_required",
+      detail: "A Cloudflare account ID and a dedicated CLOUDFLARE_READONLY_API_TOKEN with Workers Metadata Read-Only permission are required.",
+    };
+  }
+
+  try {
+    const url = new URL(CLOUDFLARE_API_ROOT + "/accounts/" + encodeURIComponent(accountId) + "/workers/workers");
+    url.searchParams.set("page", "1");
+    url.searchParams.set("per_page", "50");
+    url.searchParams.set("order_by", "name");
+    url.searchParams.set("order", "asc");
+    const upstream = await fetch(url.toString(), {
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    });
+    if (!upstream.ok) {
+      try { await upstream.body?.cancel(); } catch {}
+      return {
+        provider: "cloudflare-workers",
+        configured: true,
+        status: upstream.status === 401 || upstream.status === 403 ? "permission_denied" : "unavailable",
+        httpStatus: upstream.status,
+      };
+    }
+    const payload = await readBoundedJson(upstream, 256 * 1024);
+    if (payload?.success !== true || !Array.isArray(payload.result)) {
+      return { provider: "cloudflare-workers", configured: true, status: "unavailable" };
+    }
+    const workers = payload.result.slice(0, 50).map(worker => ({
+      name: redactAiText(worker?.name, 80),
+      createdOn: typeof worker?.created_on === "string" ? worker.created_on.slice(0, 40) : null,
+      deployedOn: typeof worker?.deployed_on === "string" ? worker.deployed_on.slice(0, 40) : null,
+      updatedOn: typeof worker?.updated_on === "string" ? worker.updated_on.slice(0, 40) : null,
+      observabilityEnabled: worker?.observability?.enabled === true,
+      logpushEnabled: worker?.logpush === true,
+    })).filter(worker => /^[a-z0-9_][a-z0-9-_]{0,79}$/i.test(worker.name));
+    const info = payload.result_info && typeof payload.result_info === "object" ? payload.result_info : {};
+    return {
+      provider: "cloudflare-workers",
+      configured: true,
+      status: "connected",
+      accountId,
+      page: Number.isInteger(info.page) ? info.page : 1,
+      pageSize: workers.length,
+      totalCount: Number.isFinite(info.total_count) ? info.total_count : workers.length,
+      totalPages: Number.isFinite(info.total_pages) ? info.total_pages : 1,
+      truncated: Number.isFinite(info.total_pages) ? info.total_pages > 1 : false,
+      workers,
+      source: "account-worker-inventory",
+    };
+  } catch (error) {
+    return {
+      provider: "cloudflare-workers",
+      configured: true,
+      status: "unavailable",
+      errorCode: redactAiText(error?.message || "cloudflare_unavailable", 100),
+    };
+  }
+}
+
+async function githubRepositorySummary(env, args) {
+  const repository = typeof args?.repository === "string" ? args.repository : "";
+  if (!INTERNAL_GITHUB_REPOSITORIES.includes(repository)) {
+    return { provider: "github", configured: false, status: "invalid_repository" };
+  }
+  const token = await resolveSecretStoreValue(env.GITHUB_READONLY_TOKEN);
+  if (token.length < 20) {
+    return {
+      provider: "github",
+      configured: false,
+      status: "setup_required",
+      repository,
+      detail: "A separate GITHUB_READONLY_TOKEN restricted to the approved repositories with Metadata Read and Actions Read permissions is required.",
+    };
+  }
+
+  const headers = {
+    Authorization: "Bearer " + token,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "Otya-Internal-Operations-MCP",
+  };
+  const encoded = repository.split("/").map(encodeURIComponent).join("/");
+  try {
+    const [repositoryResponse, runsResponse] = await Promise.all([
+      fetch(GITHUB_API_ROOT + "/repos/" + encoded, {
+        headers, redirect: "manual", signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      }),
+      fetch(GITHUB_API_ROOT + "/repos/" + encoded + "/actions/runs?per_page=5", {
+        headers, redirect: "manual", signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      }),
+    ]);
+    if (!repositoryResponse.ok) {
+      try { await repositoryResponse.body?.cancel(); } catch {}
+      try { await runsResponse.body?.cancel(); } catch {}
+      return {
+        provider: "github",
+        configured: true,
+        status: repositoryResponse.status === 401 || repositoryResponse.status === 403 ? "permission_denied" : "repository_unavailable",
+        repository,
+        httpStatus: repositoryResponse.status,
+      };
+    }
+    const repo = await readBoundedJson(repositoryResponse, 64 * 1024);
+    if (typeof repo?.full_name !== "string" || repo.full_name.toLowerCase() !== repository.toLowerCase()) {
+      try { await runsResponse.body?.cancel(); } catch {}
+      return { provider: "github", configured: true, status: "repository_identity_mismatch", repository };
+    }
+    const base = {
+      provider: "github",
+      configured: true,
+      status: "connected",
+      repository,
+      visibility: typeof repo.visibility === "string" ? repo.visibility : (repo.private === true ? "private" : "public"),
+      defaultBranch: typeof repo.default_branch === "string" ? redactAiText(repo.default_branch, 80) : null,
+      archived: repo.archived === true,
+      updatedAt: typeof repo.updated_at === "string" ? repo.updated_at.slice(0, 40) : null,
+      pushedAt: typeof repo.pushed_at === "string" ? repo.pushed_at.slice(0, 40) : null,
+    };
+    if (!runsResponse.ok) {
+      try { await runsResponse.body?.cancel(); } catch {}
+      return { ...base, workflowStatus: "unavailable", workflowRuns: [] };
+    }
+    const runs = await readBoundedJson(runsResponse, 128 * 1024);
+    const recent = Array.isArray(runs?.workflow_runs) ? runs.workflow_runs.slice(0, 5) : [];
+    return {
+      ...base,
+      workflowStatus: "connected",
+      workflowRunCount: Number.isFinite(runs?.total_count) ? runs.total_count : recent.length,
+      latestWorkflowRuns: recent.map(run => ({
+        name: redactAiText(run?.name, 100),
+        event: redactAiText(run?.event, 40),
+        status: redactAiText(run?.status, 40),
+        conclusion: typeof run?.conclusion === "string" ? redactAiText(run.conclusion, 40) : null,
+        runNumber: Number.isInteger(run?.run_number) ? run.run_number : null,
+        createdAt: typeof run?.created_at === "string" ? run.created_at.slice(0, 40) : null,
+        updatedAt: typeof run?.updated_at === "string" ? run.updated_at.slice(0, 40) : null,
+        url: typeof run?.html_url === "string" && run.html_url.startsWith("https://github.com/") ? run.html_url.slice(0, 300) : null,
+      })),
+    };
+  } catch (error) {
+    return {
+      provider: "github",
+      configured: true,
+      status: "unavailable",
+      repository,
+      errorCode: redactAiText(error?.message || "github_unavailable", 100),
+    };
+  }
+}
+
+
 async function readInternalMcpBody(request, maxBytes = INTERNAL_MCP_BODY_LIMIT) {
   const declaredLength = Number(request.headers.get("content-length") || 0);
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
@@ -532,13 +724,19 @@ async function handleInternalMcp(request, env, requestId) {
   if (!INTERNAL_MCP_TOOLS.some(tool => tool.name === name)) {
     return internalMcpError(body.id, -32602, "Unknown internal tool");
   }
-  if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length !== 0) {
+  const validArguments = name === "otya_github_repository_summary"
+    ? args && typeof args === "object" && !Array.isArray(args)
+      && Object.keys(args).length === 1
+      && typeof args.repository === "string"
+      && INTERNAL_GITHUB_REPOSITORIES.includes(args.repository)
+    : args && typeof args === "object" && !Array.isArray(args) && Object.keys(args).length === 0;
+  if (!validArguments) {
     return internalMcpJson({
       jsonrpc: "2.0",
       id: body.id,
       result: {
         resultType: "complete",
-        content: [{ type: "text", text: "This tool does not accept arguments." }],
+        content: [{ type: "text", text: "The supplied arguments are not allowed for this tool." }],
         isError: true,
       },
     });
@@ -546,7 +744,11 @@ async function handleInternalMcp(request, env, requestId) {
 
   const data = name === "otya_firebase_remote_config_summary"
     ? await firebaseRemoteConfigSummary(env)
-    : await googleCloudProjectSummary(env);
+    : name === "otya_google_cloud_project_summary"
+      ? await googleCloudProjectSummary(env)
+      : name === "otya_cloudflare_workers_summary"
+        ? await cloudflareWorkersSummary(env)
+        : await githubRepositorySummary(env, args);
 
   console.log(JSON.stringify({
     event: "otya_internal_mcp_tool_call",
