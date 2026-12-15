@@ -97,6 +97,17 @@ test("internal MCP remains disabled until explicitly enabled", async () => {
   assert.equal(response.status, 404);
 });
 
+test("internal MCP discovery describes the complete private read-only tool boundary", async () => {
+  const response = await handleAiInternalRequest(rpcRequest("server/discover"), makeEnv());
+  const body = await json(response);
+  assert.equal(response.status, 200);
+  assert.match(body.result.instructions, /Firebase Remote Config metadata/);
+  assert.match(body.result.instructions, /Google Cloud project summary/);
+  assert.match(body.result.instructions, /Cloudflare Worker inventory metadata/);
+  assert.match(body.result.instructions, /allowlisted GitHub repository\/Actions summaries/);
+  assert.match(body.result.instructions, /No IAM, secrets, source code, logs, artifacts, deployments, writes/);
+});
+
 test("internal MCP exposes only the four approved read-only provider tools", async () => {
   const response = await handleAiInternalRequest(rpcRequest("tools/list"), makeEnv());
   const body = await json(response);
