@@ -316,6 +316,6 @@ test('MCP enforces a bounded JSON request body', async () => {
 })
 
 test('MCP route is mounted only on the canonical OEnd API host and exact /mcp path', () => {
-  assert.match(productionRouter, /import \{ handleOtyaMcpRequest \} from '\.\/lib\/mcp\/otya-mcp\.mjs'/)
+  assert.match(productionRouter, /import \{ handleOtyaMcpMetadataRequest, handleOtyaMcpRequest \} from '\.\/lib\/mcp\/otya-mcp\.mjs'/)
   assert.match(productionRouter, /host === API_HOST && url\.pathname === '\/mcp'[\s\S]*handleOtyaMcpRequest\(request, env\)/)
 })
