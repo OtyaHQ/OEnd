@@ -2,7 +2,7 @@ import { OTYA } from '@/lib/constants'
 import Link from 'next/link'
 
 const GROUPS = [
-  { title: 'Products', links: [['Omy Play', '/omy-play'], ['Download Omy Play', '/download/omy-play'], ['Next', 'https://space.otya.site/ask'], ['Opoint shop', '/shop'], ['OTYA Space', 'https://space.otya.site']] },
+  { title: 'Products', links: [['Omy Play', '/omy-play'], ['Download Omy Play', '/download/omy-play'], ['Opoint shop', '/shop'], ['OTYA Space', 'https://space.otya.site/sign-in']] },
   { title: 'Company', links: [['Products', '/apps'], ['Company', '/company'], ['Developers', '/developers'], ['Journal', '/blog']] },
   { title: 'Support', links: [['Help', '/help'], ['Documentation', '/docs'], ['Service status', '/status'], ['Contact', '/contact'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete account', '/delete-account']] },
 ] as const
@@ -31,6 +31,8 @@ export function SiteFooter() {
         <a href="https://www.instagram.com/otyahq/" target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-[color:var(--cosmos-primary)]">Instagram</a>
         <a href="https://x.com/otyahq" target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-[color:var(--cosmos-primary)]">X</a>
       </nav>
+      <div className="mt-7 flex justify-center"><img src="/otya-company-footer.webp" width="560" height="85" alt="Otya Holdings Limited — Powering a smarter, more connected world." className="h-auto w-full max-w-[560px] object-contain" /></div>
+      <p className="mt-2 text-center text-[11px] leading-5 otya-muted">Otya Holdings Limited is the intended parent entity. URSB registration is in progress.</p>
       <div className="mt-6 flex flex-col gap-1 border-t border-black/[.05] pt-4 text-xs otya-muted sm:flex-row sm:items-center sm:justify-between dark:border-white/[.06]">
         <span>© {new Date().getFullYear()} Otya</span>
         <span>Developed by OtyaHQ</span>
