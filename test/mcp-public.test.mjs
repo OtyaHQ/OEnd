@@ -167,7 +167,10 @@ test("unknown tools and unexpected arguments fail without executing anything", a
     name: "otya_public_catalog",
     arguments: { path: "anything" },
   }), makeEnv());
-  assert.equal((await responseJson(extra)).error.code, -32602);
+  const extraBody = await responseJson(extra);
+  assert.equal(extra.status, 200);
+  assert.equal(extraBody.result.isError, true);
+  assert.match(extraBody.result.content[0].text, /does not accept parameters/);
 });
 
 test("an untrusted Origin is rejected and configured CORS origins are reflected exactly", async () => {
