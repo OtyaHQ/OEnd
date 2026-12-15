@@ -6,8 +6,8 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 export const metadata: Metadata = {
   title: 'Otya — Digital products, services and everyday technology',
-  description: 'Discover Otya: practical digital products, secure account services and Opoint shop services in Mbirizi, Lwengo, Uganda.',
-  keywords: ['Otya', 'Omy Play', 'Opoint', 'Otya ecosystem', 'Uganda technology', 'Mbirizi services'],
+  description: 'Discover Otya digital products, Next assistant guidance, account services and Opoint shop services in Mbirizi, Uganda.',
+  keywords: ['Otya', 'Omy Play', 'Next by OTYA', 'OTYA Space', 'Opoint', 'Uganda technology', 'Mbirizi services'],
   alternates: { canonical: 'https://otya.site' },
   openGraph: {
     type: 'website',
@@ -26,6 +26,14 @@ const offerings = [
     action: 'Explore Omy Play',
     href: '/omy-play',
     product: 'omy-play',
+  },
+  {
+    name: 'Next',
+    eyebrow: 'Otya assistant',
+    description: 'Get Otya guidance, product information and help with supported questions.',
+    action: 'Open Next',
+    href: 'https://space.otya.site/ask',
+    product: 'next',
   },
   {
     name: 'Opoint',
@@ -94,7 +102,7 @@ export default function HomePage() {
               <div className="grid gap-2.5 pt-4">
                 {offerings.map((item) => <Link key={item.name} href={item.href} className="group flex items-center gap-4 rounded-2xl border border-black/[.055] bg-black/[.018] p-3.5 transition-colors hover:border-black/[.14] hover:bg-black/[.035] dark:border-white/[.07] dark:bg-white/[.025] dark:hover:border-white/[.16] dark:hover:bg-white/[.045]">
                   <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white shadow-sm dark:bg-white/[.08]">
-                    <OtyaBrandMark product={item.product} size={36} />
+                    {item.product === 'next' ? <OtyaBrandMark size={36} label="Next by OTYA" /> : <OtyaBrandMark product={item.product} size={36} />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-[10px] font-black uppercase tracking-[.1em] otya-muted">{item.eyebrow}</div>
@@ -119,7 +127,7 @@ export default function HomePage() {
           </div>
           <Link href="/apps" className="inline-flex min-h-10 items-center text-sm font-black">View all products and services <span className="ml-1" aria-hidden="true">→</span></Link>
         </div>
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {offerings.map((item) => <article key={item.name} className="flex h-full flex-col rounded-[26px] border border-black/[.07] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.09] sm:p-7">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-black/[.035] dark:bg-white/[.055]">
