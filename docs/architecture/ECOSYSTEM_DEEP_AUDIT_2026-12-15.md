@@ -147,7 +147,7 @@ The inspected main-branch CI was green for O, Omy and Opoint's principal test/se
 
 There were also important exceptions:
 - Opoint's latest main push included a failed dashboard staging deployment workflow (run 49576605068); the run's detailed job evidence was not available in this review. It needs investigation before staging is called healthy.
-- OEnd's first homepage-refresh validation on its earlier commit failed at the OEnd web validation step. A new run for the updated branch head was still in progress during the audit; do not treat that as passed.
+- OEnd homepage-refresh validation remains a concrete CI blocker: the latest inspected run, 49596018823 on branch head c8b3315c, failed at the “Validate OEnd web” step. Auth and private cross-repository validation were skipped after that failure. Production authorization and deployment jobs were skipped. The cause of the web-validation failure still needs to be read from the job log and fixed; do not treat the branch as passed.
 - The OEnd MCP branches are drafts and have not been deployed or enabled.
 - The OWeb branch uses mock service bindings for contract tests; a passing mock test is not a successful real OID/Opoint integration.
 - No physical-device acceptance was performed for O, Omy or Opoint in this audit.
