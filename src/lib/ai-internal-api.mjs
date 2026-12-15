@@ -271,14 +271,14 @@ async function readBoundedJson(upstream, maxBytes = 512 * 1024) {
 
 async function firebaseRemoteConfigSummary(env) {
   const projectId = typeof env.FIREBASE_PROJECT_ID === "string" ? env.FIREBASE_PROJECT_ID.trim() : "";
-  const account = parseServiceAccount(env.FCM_SERVICE_ACCOUNT_JSON, projectId);
+  const account = parseServiceAccount(env.FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON, projectId);
   if (!projectId || !account) {
     return {
       provider: "firebase-remote-config",
       configured: false,
       status: "setup_required",
       projectId: projectId || null,
-      detail: "The existing Firebase service-account binding is unavailable or does not match the configured Firebase project.",
+      detail: "The dedicated Firebase Remote Config reader secret is unavailable or does not match the configured Firebase project.",
     };
   }
 
