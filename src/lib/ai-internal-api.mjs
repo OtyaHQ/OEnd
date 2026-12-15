@@ -695,7 +695,7 @@ async function handleInternalMcp(request, env, requestId) {
           version: "0.1.0",
           description: "Private read-only Otya infrastructure integrations",
         } },
-        instructions: "Private Otya internal interface. Only read-only Firebase Remote Config and Google Cloud project metadata tools are exposed. No IAM, secrets, deployments, writes, or arbitrary API requests.",
+        instructions: "Private Otya internal interface. Only four fixed read-only tools are exposed: Firebase Remote Config metadata, one Google Cloud project summary, Cloudflare Worker inventory metadata, and allowlisted GitHub repository/Actions summaries. No IAM, secrets, source code, logs, artifacts, deployments, writes, or arbitrary API requests are exposed.",
         ttlMs: 15000,
         cacheScope: "private",
       },
