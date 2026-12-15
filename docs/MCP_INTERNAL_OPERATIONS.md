@@ -4,12 +4,12 @@
 
 This is a private OEnd capability for approved Otya owner operations. It is separate from the public MCP endpoint and its published tool catalogue.
 
-- Public MCP: `https://api.otya.site/mcp`, fixed public catalogue and aggregate public status only.
+- Public Otya Cloud Connector: `https://api.otya.site/mcp`, protected by OID resource-bound OAuth grants and scopes. Its current public registry is limited to a scoped, read-only identity status operation. It does not expose owner or provider-inventory tools.
 - Internal MCP: `/internal/ai/mcp`, handled inside OEnd's existing `/internal/ai/*` backend route. It is reached by O through the existing Cloudflare service binding (`CORE`) and the existing `OTYA_AI_CORE_SERVICE_TOKEN` service identity.
 - Owner surface: the existing private O console remains the user-facing owner surface. Its existing administrator/elevated-session boundary is not replaced by the MCP service token. The service token authenticates O as a backend service; it does not authenticate an end user.
 - No new Worker, public host, external developer credential, OID login token, or second identity system is created.
 
-The internal MCP is feature-gated by `MCP_INTERNAL_ENABLED`, currently `false`. Public MCP remains separately gated by `MCP_PUBLIC_ENABLED = "false"`. The implementation is not deployed or enabled by this PR.
+The internal MCP is feature-gated by `MCP_INTERNAL_ENABLED = "false"`. The public connector remains gated by `OTYA_MCP_ENABLED = "false"`, and OID OAuth by `OTYA_MCP_OAUTH_ENABLED = "false"`. The two surfaces have separate registries and authentication boundaries; neither is deployed or enabled by this PR.
 
 ## Internal tools in this slice
 
@@ -30,7 +30,7 @@ Firebase Remote Config uses its own optional OEnd Worker secret:
 FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON
 ```
 
-It is deliberately separate from `FCM_SERVICE_ACCOUNT_JSON`, which remains the identity used for approved FCM messaging. The Remote Config reader must be a dedicated service account for the Firebase project `otya-player`; the adapter rejects credentials whose `project_id` does not match that configured project.
+It is deliberately separate from `FCM_SERVICE_ACCOUNT_JSON`, which remains the identity used for approved FCM messaging. The current OEnd/OID configuration pins this reader to `otya-player`, and the adapter rejects credentials whose `project_id` does not match that configured value. This is the legacy Firebase project still named by OEnd/OID; Omy Play's current product setup separately names `omyplay-otya-prod`. The live project-purpose map remains an owner verification item. Do not infer that Omy's app should be moved or changed by this reader.
 
 The adapter requests only the OAuth scope:
 
@@ -67,7 +67,7 @@ Google recommends avoiding user-managed service-account keys when possible. For 
 
 The Cloudflare adapter uses these separate settings:
 
-- Runtime variable `CLOUDFLARE_ACCOUNT_ID`: the 32-character Otya Cloudflare account ID. It is not currently filled in by this source change; the tool reports `setup_required` until the verified value is configured.
+- Runtime variable `CLOUDFLARE_ACCOUNT_ID`: the 32-character Otya Cloudflare account ID, pinned to the account that contains the live `otya-id-db` resource. The separate read-only API token remains optional; without it, the tool reports `setup_required`.
 - Worker secret `CLOUDFLARE_READONLY_API_TOKEN`: a dedicated account-scoped API token. Grant only **Workers Metadata Read-Only** (or a reviewed narrower supported permission) for the Otya account. Do not reuse the GitHub Actions deployment token, Global API Key, Workers Scripts Write, Workers Admin or account-wide administrator credentials.
 - Endpoint: `GET /accounts/{account_id}/workers/workers?page=1&per_page=50&order_by=name&order=asc`. The adapter uses the current Workers List API, projects only limited metadata and marks results as truncated when additional pages exist. It does not follow up to inspect Worker scripts or settings.
 
