@@ -1,0 +1,53 @@
+name: Otya MCP foundation checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/lib/mcp/**"
+      - "src/production-router.mjs"
+      - "migrations/0014_mcp_request_audit.sql"
+      - "test/mcp-server.test.mjs"
+      - "docs/MCP_PHASE_A_FOUNDATION.md"
+      - "wrangler.toml"
+      - ".github/workflows/mcp-foundation.yml"
+  push:
+    branches:
+      - feat/otya-mcp-protocol-foundation
+    paths:
+      - "src/lib/mcp/**"
+      - "src/production-router.mjs"
+      - "migrations/0014_mcp_request_audit.sql"
+      - "test/mcp-server.test.mjs"
+      - "docs/MCP_PHASE_A_FOUNDATION.md"
+      - "wrangler.toml"
+      - ".github/workflows/mcp-foundation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: otya-mcp-foundation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  protocol-tests:
+    name: MCP protocol and migration checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/lib/mcp/otya-mcp.mjs
+          node --check src/production-router.mjs
+          node --check test/mcp-server.test.mjs
+      - name: Run MCP foundation tests
+        run: node --test test/mcp-server.test.mjs
+      - name: Verify migration naming and integrity
+        run: node scripts/verify-migration-layout.mjs
