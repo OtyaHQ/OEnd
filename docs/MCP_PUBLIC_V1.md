@@ -67,10 +67,10 @@ A passing local test suite is not proof of a development or production deploymen
 
 A separate, private internal MCP path is being developed for Otya owner operations. It is not added to this public tool registry:
 
-- It is handled inside OEnd's existing \`/internal/ai/*\` route.
-- O calls it through the existing OEnd service binding and \`OTYA_AI_CORE_SERVICE_TOKEN\`.
+- It is handled inside OEnd's existing `/internal/ai/*` route.
+- O calls it through the existing OEnd service binding and `OTYA_AI_CORE_SERVICE_TOKEN`.
 - The existing O owner-console administrator/elevated-session boundary remains the user-facing gate.
 - Its initial allowlist is limited to read-only Firebase Remote Config metadata and one configured Google Cloud project summary.
 - It does not expose Firebase parameter values, service-account JSON, Google Cloud resource listings, IAM policy changes, arbitrary API calls, deployments or writes.
 
-See \`docs/MCP_INTERNAL_OPERATIONS.md\` for the separate trust model, exact provider operations, IAM guidance and enablement checklist. \`MCP_INTERNAL_ENABLED\` is also explicitly \`false\` by default. Internal tools must never be copied into the public \`tools/list\` registry.
+See `docs/MCP_INTERNAL_OPERATIONS.md` for the separate trust model, exact provider operations, IAM guidance and enablement checklist. `MCP_INTERNAL_ENABLED` is also explicitly `false` by default. Internal tools must never be copied into the public `tools/list` registry.
