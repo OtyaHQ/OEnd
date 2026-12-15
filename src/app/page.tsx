@@ -57,7 +57,7 @@ export default function HomePage() {
     <main className="flex-1">
       <section className="relative overflow-hidden border-b border-black/[.05] dark:border-white/[.07]">
         <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_12%_10%,rgba(22,119,255,.08),transparent_32%),radial-gradient(circle_at_88%_18%,rgba(0,189,235,.07),transparent_28%),radial-gradient(circle_at_68%_90%,rgba(22,119,255,.045),transparent_26%)]" />
-        <div className="otya-shell relative grid items-center gap-10 py-14 sm:py-18 lg:grid-cols-[1.05fr_.95fr] lg:gap-14 lg:py-24">
+        <div className="otya-shell relative grid items-center gap-10 py-14 sm:py-16 lg:grid-cols-[1.05fr_.95fr] lg:gap-14 lg:py-24">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-black/[.07] bg-white/60 px-3 py-2 text-xs font-black dark:border-white/[.09] dark:bg-white/[.035]">
               <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--cosmos-primary)]" />
