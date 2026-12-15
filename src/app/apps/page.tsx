@@ -6,9 +6,36 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 export const metadata: Metadata = {
   title: 'Otya products and services',
-  description: 'Explore Otya digital products, account services and the Opoint shop.',
+  description: 'Explore Omy Play, Next, OTYA Space and Opoint shop services from Otya.',
   alternates: { canonical: 'https://otya.site/apps' },
 }
+
+const digitalExperiences = [
+  {
+    name: 'Omy Play',
+    eyebrow: 'Android media',
+    description: 'Play music and video stored on your device, with nearby sharing, Private media and practical tools.',
+    href: '/omy-play',
+    action: 'Explore Omy Play',
+    icon: 'omy-play',
+  },
+  {
+    name: 'Next',
+    eyebrow: 'Otya assistant',
+    description: 'Get Otya guidance and help with product information and supported questions.',
+    href: 'https://space.otya.site/ask',
+    action: 'Open Next',
+    icon: 'next',
+  },
+  {
+    name: 'OTYA Space',
+    eyebrow: 'Account and security',
+    description: 'Manage your Otya account, sign-in methods, security, devices and supported account settings.',
+    href: 'https://space.otya.site',
+    action: 'Open Space',
+    icon: 'space',
+  },
+] as const
 
 export default function ProductsPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
@@ -17,46 +44,62 @@ export default function ProductsPage() {
       <section className="otya-shell py-14 sm:py-20">
         <div className="max-w-[820px]">
           <div className="otya-kicker">Otya ecosystem</div>
-          <h1 className="mt-3 text-[clamp(42px,7vw,78px)] font-black tracking-[-.065em] leading-[.95]">Digital products and real-world services.</h1>
-          <p className="mt-5 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Explore our digital products and the Opoint shop. Each experience has a clear purpose and its own customer journey.</p>
+          <h1 className="mt-3 text-[clamp(42px,7vw,78px)] font-black tracking-[-.065em] leading-[.95]">Products and services for everyday use.</h1>
+          <p className="mt-5 max-w-[720px] text-base leading-8 otya-muted sm:text-xl">Explore Otya's customer-facing digital experiences and local shop services. Each destination explains what it does and where to get started.</p>
         </div>
       </section>
 
-      <section className="otya-shell pb-16 sm:pb-24 grid gap-4">
-        <article className="overflow-hidden rounded-[32px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] grid lg:grid-cols-[.95fr_1.05fr] items-center">
-          <div className="p-7 sm:p-10 lg:p-12">
-            <div className="flex items-center gap-3"><OtyaBrandMark product="omy-play" size={44}/><div><div className="text-xs font-black otya-muted">Android</div><h2 className="text-3xl sm:text-4xl font-black tracking-[-.05em]">Omy Play</h2></div></div>
-            <p className="mt-5 max-w-[620px] text-sm sm:text-base leading-7 otya-muted">Offline-first local music and video playback, nearby Transfer, Private media and practical media tools.</p>
-            <div className="mt-7 flex flex-wrap gap-3"><Link href="/omy-play" className="cosmos-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-black">Explore Omy Play</Link><Link href="/download/omy-play" className="inline-flex min-h-11 items-center rounded-full border border-black/[.08] dark:border-white/[.10] px-5 text-sm font-black">Download</Link></div>
-          </div>
-          <div className="min-h-[320px] p-8 grid place-items-center bg-white rounded-[26px]"><OtyaBrandMark product="omy-play" size={190}/></div>
-        </article>
+      <section className="otya-shell pb-16 sm:pb-24" aria-labelledby="digital-products-heading">
+        <div className="mb-6">
+          <div className="otya-kicker">Digital experiences</div>
+          <h2 id="digital-products-heading" className="mt-2 text-2xl font-black tracking-[-.04em] sm:text-3xl">Choose what you need</h2>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {digitalExperiences.map(item => <article key={item.name} className="flex h-full flex-col rounded-[26px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.08] sm:p-7">
+            <div className="flex items-center gap-3">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-black/[.035] dark:bg-white/[.055]">
+                {item.icon === 'next'
+                  ? <OtyaBrandMark size={38} label="Next by OTYA" />
+                  : <OtyaBrandMark product={item.icon === 'omy-play' ? 'omy-play' : 'oid'} size={38} label={item.name} />}
+              </div>
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[.1em] otya-muted">{item.eyebrow}</p>
+                <h3 className="mt-0.5 text-xl font-black tracking-[-.035em]">{item.name}</h3>
+              </div>
+            </div>
+            <p className="mt-5 flex-1 text-sm leading-7 otya-muted">{item.description}</p>
+            <Link href={item.href} className="mt-6 inline-flex min-h-10 items-center text-sm font-black">
+              {item.action}<span className="ml-1" aria-hidden="true">→</span>
+            </Link>
+          </article>)}
+        </div>
+      </section>
 
-        <div className="grid md:grid-cols-2 gap-4">
-          <article className="rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-7 sm:p-8">
-            <OtyaBrandMark ai size={42}/>
-            <div className="mt-6 text-xs font-black otya-muted">Private owner workspace</div>
-            <h2 className="mt-1 text-2xl sm:text-3xl font-black tracking-[-.045em]">O</h2>
-            <p className="mt-3 text-sm leading-7 otya-muted">O is the private owner workspace for company operations, system oversight and approved actions. Access is restricted to the owner.</p>
-            <Link href="https://space.otya.site/admin/ai" className="mt-6 inline-flex text-sm font-black">Open owner workspace →</Link>
-          </article>
-
-          <article className="rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-7 sm:p-8">
-            <div className="h-11 w-11 rounded-2xl grid place-items-center border border-black/[.07] dark:border-white/[.09] font-black">S</div>
-            <div className="mt-6 text-xs font-black otya-muted">Account environment</div>
-            <h2 className="mt-1 text-2xl sm:text-3xl font-black tracking-[-.045em]">Space</h2>
-            <p className="mt-3 text-sm leading-7 otya-muted">One signed-in place for OID, security, devices, providers, settings, O and role-authorized Admin controls.</p>
-            <Link href="https://space.otya.site" className="mt-6 inline-flex text-sm font-black">Open Space →</Link>
-          </article>
-        <article className="overflow-hidden rounded-[30px] border border-black/[.07] dark:border-white/[.09] bg-[color:var(--cosmos-surface)] p-7 sm:p-9 lg:p-10 grid lg:grid-cols-[1fr_auto] gap-7 items-center">
-          <div>
+      <section className="border-y border-black/[.05] bg-black/[.018] dark:border-white/[.07] dark:bg-white/[.018]" aria-labelledby="opoint-heading">
+        <div className="otya-shell grid gap-8 py-12 sm:py-16 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div className="max-w-[760px]">
             <div className="otya-kicker">Physical shop · Mbirizi, Lwengo</div>
-            <div className="mt-3 flex items-center gap-3"><OtyaBrandMark product="opoint" size={44}/><h2 className="text-3xl sm:text-4xl font-black tracking-[-.055em]">Opoint</h2></div>
-            <p className="mt-4 max-w-[720px] text-sm sm:text-base leading-7 otya-muted">Phones and accessories, electronics, and mobile-money agency services at our physical shop in the Old Market area of Mbirizi. Check availability before visiting.</p>
-            <p className="mt-4 text-xs otya-muted">This is an in-person shop, not an online checkout.</p>
+            <div className="mt-3 flex items-center gap-3">
+              <OtyaBrandMark product="opoint" size={48}/>
+              <h2 id="opoint-heading" className="text-3xl font-black tracking-[-.055em] sm:text-4xl">Opoint</h2>
+            </div>
+            <p className="mt-4 text-sm leading-7 otya-muted sm:text-base">Visit the Opoint shop in the Old Market area of Mbirizi for phones and accessories, electronics and mobile-money agency services. Availability can change, so check the shop information before travelling.</p>
+            <p className="mt-3 text-xs otya-muted">Opoint is an in-person shop, not an online checkout.</p>
           </div>
-          <Link href="/shop" className="cosmos-button inline-flex min-h-12 items-center justify-center rounded-full px-6 text-sm font-black">Visit Opoint ↗</Link>
-        </article>
+          <Link href="/shop" className="cosmos-button inline-flex min-h-12 items-center justify-center rounded-full px-6 text-sm font-black">Shop location and services</Link>
+        </div>
+      </section>
+
+      <section className="otya-shell py-12 sm:py-16">
+        <div className="flex flex-col gap-4 rounded-[26px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.08] sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div>
+            <h2 className="text-xl font-black tracking-[-.035em]">Need help choosing a destination?</h2>
+            <p className="mt-2 text-sm leading-6 otya-muted">Read the guides or contact Otya support for help with a product or account.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/docs" className="cosmos-button inline-flex min-h-10 items-center justify-center rounded-full px-5 text-sm font-black">Documentation</Link>
+            <Link href="/help" className="inline-flex min-h-10 items-center justify-center rounded-full border border-black/[.08] px-5 text-sm font-black dark:border-white/[.11]">Get support</Link>
+          </div>
         </div>
       </section>
     </main>
