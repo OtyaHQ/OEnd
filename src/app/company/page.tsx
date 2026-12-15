@@ -14,22 +14,15 @@ const experiences = [
   {
     name: 'Omy Play',
     type: 'Android product',
-    description: 'A local-first media experience for music and video already stored on an Android device.',
+    description: 'A local-first media experience for music and video already stored on an Android device, with optional Next assistance for Otya guidance when online.',
     href: '/omy-play',
     icon: 'omy-play',
   },
   {
-    name: 'Next',
-    type: 'Otya assistant',
-    description: 'A user-facing assistant for Otya guidance, product information and supported questions.',
-    href: 'https://space.otya.site/ask',
-    icon: 'next',
-  },
-  {
-    name: 'OTYA Space',
-    type: 'Account environment',
-    description: 'One signed-in place for Otya account details, sign-in methods, devices and security.',
-    href: 'https://space.otya.site',
+    name: 'Otya Account & Space',
+    type: 'Account and security',
+    description: 'Create or manage your Otya Account, sign-in methods, devices and security settings.',
+    href: 'https://space.otya.site/sign-in',
     icon: 'space',
   },
   {
@@ -45,7 +38,7 @@ const principles = [
   ['Useful before impressive', 'Products should solve a clear everyday problem before adding complexity.'],
   ['Secure by default', 'Identity, permissions and private data are protected through server-side controls, not UI assumptions.'],
   ['Designed for real conditions', 'Experiences should remain understandable and responsive on ordinary mobile devices and variable networks.'],
-  ['Clear product boundaries', 'Otya is the public umbrella brand. Otya Holdings Limited is the intended parent entity and is currently in the URSB registration process. Each public experience has a clear purpose and access boundary.'],
+  ['Clear product boundaries', 'Otya is the public umbrella brand. Each public experience has a clear purpose, clear information and a defined access boundary.'],
 ] as const
 
 export default function CompanyPage() {
@@ -102,8 +95,8 @@ export default function CompanyPage() {
             <p className="mt-4 max-w-[680px] text-sm leading-7 otya-muted sm:text-base">Otya develops software for practical daily tasks and operates local shop services through Opoint. We aim to keep product behavior clear, protect account access and explain what each service does before people use it.</p>
           </div>
           <div className="rounded-[28px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.08] sm:p-8">
-            <div className="text-sm font-black">Otya Holdings Limited</div>
-            <p className="mt-2 text-xs leading-6 otya-muted">Intended parent entity · URSB registration in progress. Until incorporation and formal account transfers are complete, provider and merchant accounts remain with their verified individual holders.</p>
+            <div className="text-sm font-black">Explore and get in touch</div>
+            <p className="mt-2 text-sm leading-6 otya-muted">Find the products, developer information and public guidance you need, or contact Otya through the official support channel.</p>
             <div className="mt-4 grid gap-3 text-sm">
               <Link href="/apps" className="font-bold">Products and services →</Link>
               <Link href="/developers" className="font-bold">Developer resources →</Link>
