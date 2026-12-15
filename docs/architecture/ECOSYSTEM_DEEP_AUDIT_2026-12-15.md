@@ -41,34 +41,33 @@ The OEnd product-boundary description and architecture index are the current eco
 
 OEnd PR [#446](https://github.com/OtyaHQ/OEnd/pull/446) records a live OID production D1 inspection that found three users but neither the user-consent nor consent-event table, and no migration-ledger entry for the existing 26 November 2026 consent migration. The migration file exists in source: [20261126_user_consent.sql](https://github.com/OtyaHQ/OEnd/blob/main/auth-worker/migrations/20261126_user_consent.sql).
 
-PR #446 adds read-only readiness checks. It does not apply the migration or change production data. This distinction must remain explicit.
+PR #446 adds read-only readiness checks and a Node SQLite integration test that executes the additive migration against a fixture with three synthetic existing accounts. The test verifies existing user rows remain unchanged, new consent defaults are false, CHECK/foreign-key constraints and cascading deletes work, the index exists and reapplication is safe. The PR's OEnd/OID/O validation, Security and Python code-health workflows passed; the production deployment jobs were skipped.
 
-**Required sequence:** inspect the current OID schema and migration ledger; reproduce the schema in isolated staging; verify the migration's foreign-key assumptions against the live users table; apply and test the migration in staging; validate the consent read/write endpoints and existing-user defaults; capture backup and rollback evidence; then obtain explicit production change authorization. Do not infer that the source migration has been applied merely because it exists in GitHub.
+A direct read-only query confirmed that the production OID database still lacks `user_consents` and `consent_events` and the migration ledger entry, with three existing user records. No user rows or production schema were changed. No staging OID database is currently available in the connected Cloudflare account, so PR #446 remains draft. The SQLite fixture is not a substitute for a real staging D1 rehearsal.
+
+**Required sequence:** identify/provision an isolated OID staging D1 with owner approval; apply the migration there; verify the migration ledger, existing-user defaults and consent endpoints; capture backup and rollback evidence; only then obtain explicit production change authorization. Do not infer that the source migration has been applied merely because it exists in GitHub.
 
 **Acceptance evidence:** live schema and migration ledger read-back; endpoint tests for accepted, declined and withdrawn consent; existing-user behavior; audit-event correctness; a documented recovery point and post-migration verification.
 
-### P0 — OEnd has overlapping public MCP implementations
+### P0 — MCP route overlap consolidated in one review PR
 
-OEnd draft [PR #443](https://github.com/OtyaHQ/OEnd/pull/443) adds a public Streamable HTTP MCP server at the API host, OID OAuth/MCP work and a public status tool. Draft [PR #444](https://github.com/OtyaHQ/OEnd/pull/444) separately adds a public MCP implementation at the same public host plus a private O-to-OEnd MCP surface.
+The two proposals were reconciled in [OEnd PR #443](https://github.com/OtyaHQ/OEnd/pull/443), now titled **unify Otya Cloud Connector and private owner operations**. The duplicate public handler from [PR #444](https://github.com/OtyaHQ/OEnd/pull/444) was not carried forward; #444 has been closed as superseded, leaving one public `/mcp` route.
 
-These are not independent features that should simply be merged one after the other. Both touch the production router, Wrangler configuration, MCP readiness documentation and public MCP transport/tool catalogue. Each branch is based on the same main snapshot. The public route, protocol lifecycle, feature flags, OAuth resource validation, migrations and test ownership must be reconciled before merge.
+PR #443 retains the OID resource-bound Authorization Code + PKCE S256 connector and a separate private `/internal/ai/mcp` owner surface reached through O's existing service binding. The public tool registry and internal four-tool registry remain separate. Public connector, OID OAuth and internal owner MCP flags all remain false.
 
-The intended trust model is sound if kept separate:
-- Public external clients authenticate through OID-issued, resource-bound OAuth grants with PKCE, consent, scopes, expiry, refresh rotation and revocation.
-- The private O assistant authenticates as an internal service through its own service binding and narrowly scoped service credential.
-- Public tools must never inherit O owner tools, owner memory, Cloudflare/GitHub administration, credentials, payments or direct database access.
+The combined branch passed the dedicated MCP tests (including internal owner MCP/client tests), OEnd/OID/O deployment-validation checks, security baseline, CodeQL and Python code-health audit. Opoint/Omy private cross-repository source validation was skipped because the optional read-only checkout path was unavailable; every production deploy job was skipped. No migration, credential or deployment was applied.
 
-Both PR descriptions state that production feature flags remain false and that no deployment or credentials were provisioned. PR #443 also states external OAuth is not yet end-to-end complete. PR #444 describes read-only provider inventory only.
-
-**Required sequence:** agree on one public MCP transport and route owner; keep the private O surface as a separate endpoint and tool registry; define distinct token audiences and service authentication; remove duplicate router/config changes; consolidate migration and audit behavior; then run protocol conformance, consent, scope, tenant-isolation, replay, revocation, quota and audit-failure tests. Keep both public and private flags disabled until staging proof is complete.
+**Remaining gates:** keep all flags disabled; provision separate least-privilege reader identities only after approval; complete isolated end-to-end OAuth/consent/revocation and private O service-boundary testing; resolve the Firebase project-purpose map; obtain full cross-repository test evidence and independent review before enablement.
 
 ### P0 — OWeb sign-in is a promising draft, not a released shared login
 
 OWeb main currently describes a static browser workspace shell. Draft [OWeb PR #5](https://github.com/OtyaHQ/OWeb/pull/5) adds the first authenticated BFF milestone: OID sign-in, host-only Secure/HttpOnly cookies, access verification, refresh handling, logout revocation, identity and company-membership display, and allowlisted read-only Opoint data routes. Its latest observed verification run passed, including syntax/configuration tests, Worker bundle validation and Wrangler dry-run.
 
-The PR remains draft and has not been deployed. The UI is still an identity/membership milestone rather than a complete business workspace. It does not yet provide the full inventory, sales, finance, reports or workforce workflows. The customer-owned installation profile also still needs its own identity adapter, service bindings, provisioning and isolation acceptance.
+The BFF's personal work-assignment route was corrected from a non-existent Opoint path to the implemented `GET /v1/me/work-assignments` route, with a regression test asserting the obsolete path is never called. OWeb verification passed on the updated head. The PR remains draft and undeployed. The UI is still an identity/membership milestone rather than a complete business workspace; inventory, sales, finance, reports and workforce business screens/writes remain outstanding. The customer-owned installation profile still needs its own identity adapter, service bindings, provisioning and isolation acceptance.
 
-**Required sequence:** review the BFF session implementation and cookie/origin/CSRF controls; test against isolated real OID and Opoint staging services (not only mocks); verify refresh, logout, session revocation, suspended staff and branch restrictions; then run browser end-to-end tests. Keep business writes disabled until the Opoint API and workflow acceptance tests pass.
+OID's production wrapper was also inspected: it enforces TOTP/recovery verification after password or email-OTP authentication and revokes the new refresh token when the second factor is invalid, missing or unavailable. This resolved the initial source-review suspicion that OWeb's second-factor prompt might be client-only.
+
+**Required sequence:** test the corrected BFF routes and session lifecycle against isolated real OID and Opoint staging services (not only mocks); verify refresh, logout, session revocation, suspended staff and branch restrictions; then run browser end-to-end tests. Keep business writes disabled until the Opoint API and workflow acceptance tests pass.
 
 ### P1 — Firebase project ownership is inconsistent across repositories
 
@@ -88,13 +87,11 @@ This may reflect a deliberate split between a legacy Otya Player project, OID/Go
 
 ### P1 — Omy analytics initialization needs an explicit consent gate
 
-Omy's Firebase guide says Analytics is permitted only with a documented consent and data-minimization policy. The inspected client initialization reads the Remote Config feature key **firebaseAnalytics** with a fallback of **true**. The RemoteControlService returns the supplied fallback when a key is missing, and its local configuration begins empty. The Firebase initialization path does not itself consult the consent service before applying that setting.
+The source review found that Omy's Firebase initialization used Remote Config fallbacks of `true` for both Analytics and Performance Monitoring, while the user's separate app-level telemetry preference was absent. The setting was subsequently implemented in [Omy PR #222](https://github.com/OtyaHQ/Omy/pull/222): a persisted local preference defaults to false, Settings exposes an opt-in switch, the app applies the saved preference before telemetry policy, and both Android manifest collection flags are false. Both SDK collection APIs now require local opt-in; Remote Config can disable collection globally but cannot enable it for a user who has not opted in.
 
-This creates a first-run/offline configuration risk: absence of a Remote Config key can enable analytics without an explicit local opt-in being demonstrated in that path. The current consent service covers terms, privacy and marketing consent, but the inspected model does not expose a separate analytics consent field.
+The PR adds a source-contract test and updates the Firebase setup guide. Its first CI attempts and retries failed before recording any job steps; GitHub exposed no downloadable job logs. The cause is therefore not established, and the Flutter analysis/test/APK build remains unverified. The PR stays draft until full CI evidence is available.
 
-**Required action:** default analytics collection to disabled; persist a clear analytics preference; enable only after an explicit opt-in where required; make remote config capable of disabling but not silently overriding a user's consent; add cold-start, offline, empty-config and revoke-consent tests. Review Crashlytics and Performance Monitoring collection under the same data-minimization policy.
-
-Omy remains local-first. Its current Firebase guide says FCM token storage is present but outbound FCM sending is not yet enabled; Admin credentials and queued retry/dead-letter delivery remain outstanding. Validate signed Android builds and physical-device playback separately from CI.
+Omy remains local-first. FCM token storage is present but outbound FCM sending remains disabled; Admin credentials and queued retry/dead-letter delivery are still outstanding. Physical-device playback and telemetry withdrawal acceptance remain separate release gates.
 
 ### P1 — Opoint is not yet a complete commercial operating platform
 
@@ -126,15 +123,16 @@ That is a strategic migration, not a reason to move existing products or product
 
 ## 4. Pull-request coordination and merge sequence
 
-The current open draft counts observed in the repositories are: OEnd 11, Opoint 1, OWeb 1 and Otya Engine 12; O, Omy and OHub had no open PRs in the inspection. These numbers are a snapshot, not a quality score.
+The current open draft counts after the work in this session are: OEnd 10, Opoint 1, OWeb 1, Omy 1 and Otya Engine 12; O and OHub had no open PRs in the inspection. These numbers are a snapshot, not a quality score.
 
 | Workstream | Current branch state | Recommended handling |
 |---|---|---|
-| OID schema readiness | OEnd #446, draft | Keep read-only until migration repair is separately authorized; finish staging proof |
-| Public and private MCP | OEnd #443 and #444, both draft | Reconcile into one public route and a distinct private O registry before merge |
+| OID schema readiness | OEnd #446, draft; schema fixture test and OEnd/OID/O checks passed | Identify an isolated OID staging D1 and complete a real migration/API rehearsal; no production migration applied |
+| Public and private MCP | OEnd #443, consolidated draft; #444 closed as superseded | One public OID/OAuth connector and a separate internal O-only registry; all flags remain false |
 | Shared identity architecture | OEnd #447, draft docs | Use as the approved design reference after product-owner review |
-| Corporate homepage refresh | OEnd #448, draft; currently not mergeable in the latest PR metadata | Resolve branch/CI issues and validate corporate-site route and brand assets; do not treat as live |
-| OWeb auth/BFF | OWeb #5, draft; latest observed PR verification passed | Review and stage-test against real OID/Opoint services before production |
+| Corporate homepage refresh | OEnd #448, draft; CI web-validation failure remains open | Read the failing job's evidence, correct the branch and validate corporate-site route and brand assets |
+| OWeb auth/BFF | OWeb #5, draft; updated route test passed | Real OID/Opoint staging E2E and complete customer workspace remain outstanding |
+| Omy telemetry consent | Omy #222, draft; CI jobs fail before any steps/logs appear | Resolve the CI runner/logging blocker; obtain Flutter analysis, test and APK evidence |
 | PostgreSQL adapter | Opoint #192, draft and not mergeable | Keep as isolated contract spike until the adapter and migration strategy are approved |
 | Engine foundation | Otya #2/#14/#18/#20/#23/#24/#25/#26/#28 are a dependent draft stack | Preserve dependency order; do not merge later branches independently of their prerequisites |
 | Engine customer-owned model | Otya #12, non-draft | Review separately as architecture/decision documentation; it does not make the runtime production-ready |
@@ -148,7 +146,8 @@ The inspected main-branch CI was green for O, Omy and Opoint's principal test/se
 There were also important exceptions:
 - Opoint's latest main push included a failed dashboard staging deployment workflow (run 49576605068); the run's detailed job evidence was not available in this review. It needs investigation before staging is called healthy.
 - OEnd homepage-refresh validation remains a concrete CI blocker: the latest inspected run, 49596018823 on branch head c8b3315c, failed at the “Validate OEnd web” step. Auth and private cross-repository validation were skipped after that failure. Production authorization and deployment jobs were skipped. The cause of the web-validation failure still needs to be read from the job log and fixed; do not treat the branch as passed.
-- The OEnd MCP branches are drafts and have not been deployed or enabled.
+- OEnd #443 is the single consolidated MCP draft; all public OAuth and private internal feature flags remain disabled and no production deployment occurred.
+- Omy #222 has not obtained Flutter CI evidence yet: its jobs fail before steps are recorded and logs are unavailable. Do not classify this as a code failure without diagnostic evidence.
 - The OWeb branch uses mock service bindings for contract tests; a passing mock test is not a successful real OID/Opoint integration.
 - No physical-device acceptance was performed for O, Omy or Opoint in this audit.
 
