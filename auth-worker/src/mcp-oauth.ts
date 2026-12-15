@@ -26,6 +26,7 @@ type AtomicD1Database = D1Database & {
 interface RateLimiter { limit(input: { key: string }): Promise<{ success: boolean }> }
 interface Env {
   AUTH_DB?: D1Database
+  AUTH_KV?: { get(key: string): Promise<string | null> }
   AUTH_JWT_SECRET?: string
   OTYA_MCP_OAUTH_ENABLED?: string
   AUTH_EDGE_RATE_LIMITER?: RateLimiter
@@ -185,12 +186,24 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
   return new URLSearchParams(raw)
 }
 async function authenticatedUser(request: Request, env: Env): Promise<User | null> {
+  // App management and consent require a current browser session, not merely an
+  // account JWT that remains cryptographically valid after logout.
+  if (!fromOend(request)) return null
+  const sessionRefresh = request.headers.get('x-otya-session-refresh') || ''
+  if (!sessionRefresh || sessionRefresh.length > 512 || /[\r\n]/.test(sessionRefresh) || !env.AUTH_KV?.get) return null
   const header = request.headers.get('Authorization') || ''
   if (!header.startsWith('Bearer ') || !env.AUTH_JWT_SECRET) return null
   const token = header.slice(7).trim()
   if (!token || token.length > 8192 || /[\r\n]/.test(token)) return null
   const payload = await verifyJwt(token, env.AUTH_JWT_SECRET)
   if (!payload?.sub) return null
+  let activeSessionUser: string | null
+  try {
+    activeSessionUser = await env.AUTH_KV.get('rt:' + sessionRefresh)
+  } catch {
+    return null
+  }
+  if (activeSessionUser !== payload.sub) return null
   const row = await database(env).prepare('SELECT id, email, is_verified FROM users WHERE id = ? LIMIT 1')
     .bind(payload.sub).first<{ id?: string; email?: string | null; is_verified?: number }>()
   if (!row?.id || Number(row.is_verified) !== 1 || typeof row.email !== 'string' || !row.email) return null
@@ -605,6 +618,7 @@ async function verifyResourceToken(request: Request, env: Env): Promise<Response
 }
 
 async function clientCollection(request: Request, env: Env): Promise<Response> {
+  if (!fromOend(request)) return response({ error: 'service_not_allowed' }, 403)
   const user = await authenticatedUser(request, env)
   if (!user) return response({ error: 'verified_account_required' }, 401)
   if (request.method === 'GET') {
@@ -647,6 +661,7 @@ async function clientCollection(request: Request, env: Env): Promise<Response> {
 }
 
 async function deleteClient(request: Request, env: Env, clientId: string): Promise<Response> {
+  if (!fromOend(request)) return response({ error: 'service_not_allowed' }, 403)
   if (request.method !== 'DELETE') return response({ error: 'method_not_allowed' }, 405, { Allow: 'DELETE' })
   const user = await authenticatedUser(request, env)
   if (!user) return response({ error: 'verified_account_required' }, 401)
@@ -666,6 +681,7 @@ async function deleteClient(request: Request, env: Env, clientId: string): Promi
 }
 
 async function grantCollection(request: Request, env: Env): Promise<Response> {
+  if (!fromOend(request)) return response({ error: 'service_not_allowed' }, 403)
   const user = await authenticatedUser(request, env)
   if (!user) return response({ error: 'verified_account_required' }, 401)
   if (request.method !== 'GET') return response({ error: 'method_not_allowed' }, 405, { Allow: 'GET' })
@@ -684,6 +700,7 @@ async function grantCollection(request: Request, env: Env): Promise<Response> {
 }
 
 async function deleteGrant(request: Request, env: Env, grantId: string): Promise<Response> {
+  if (!fromOend(request)) return response({ error: 'service_not_allowed' }, 403)
   if (request.method !== 'DELETE') return response({ error: 'method_not_allowed' }, 405, { Allow: 'DELETE' })
   const user = await authenticatedUser(request, env)
   if (!user) return response({ error: 'verified_account_required' }, 401)
@@ -701,6 +718,7 @@ async function deleteGrant(request: Request, env: Env, grantId: string): Promise
 }
 
 async function revokeAllGrants(request: Request, env: Env): Promise<Response> {
+  if (!fromOend(request)) return response({ error: 'service_not_allowed' }, 403)
   if (request.method !== 'POST') return response({ error: 'method_not_allowed' }, 405, { Allow: 'POST' })
   const user = await authenticatedUser(request, env)
   if (!user) return response({ error: 'verified_account_required' }, 401)

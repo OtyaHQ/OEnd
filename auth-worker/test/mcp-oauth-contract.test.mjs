@@ -79,3 +79,14 @@ test('MCP token-pair creation and refresh rotation use atomic D1 batches', () =>
   assert.match(source, /SELECT \?,"refresh"[\s\S]*WHERE token_hash=\? AND token_type="refresh" AND revoked_at=\? AND replaced_by_hash=\?/)
   assert.match(source, /D1 rolls the entire batch back/)
 })
+
+
+test('OID account-owned MCP operations require active refresh-session proof on the private OEnd binding', () => {
+  assert.match(source, /AUTH_KV\?: \{ get\(key: string\): Promise<string \| null> \}/)
+  assert.match(source, /if \(!fromOend\(request\)\) return null/)
+  assert.match(source, /x-otya-session-refresh/)
+  assert.match(source, /env\.AUTH_KV\.get\('rt:' \+ sessionRefresh\)/)
+  assert.match(source, /activeSessionUser !== payload\.sub/)
+  assert.match(source, /async function clientCollection[\s\S]*if \(!fromOend\(request\)\)/)
+  assert.match(source, /async function grantCollection[\s\S]*if \(!fromOend\(request\)\)/)
+})

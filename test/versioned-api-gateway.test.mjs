@@ -276,3 +276,14 @@ test('private OID MCP verification, consent and metadata routes fail closed thro
   }
   assert.equal(called, false)
 })
+
+
+test('public gateway blocks OID MCP app and grant management endpoints', () => {
+  for (const path of [
+    '/v1/auth/mcp/clients',
+    '/v1/auth/mcp/clients/otya_dev_example12345678',
+    '/v1/auth/mcp/grants',
+    '/v1/auth/mcp/grants/grant-id',
+    '/v1/auth/mcp/grants/revoke-all',
+  ]) assert.equal(resolveVersionedApiRoute(path), null)
+})

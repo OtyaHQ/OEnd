@@ -99,8 +99,8 @@ async function refreshAccountSession(auth: AuthBinding, refreshToken: string): P
     if (!upstream.ok) return null
     const data = await decode(upstream)
     const accessToken = typeof data.access_token === 'string' ? data.access_token : ''
-    const rotatedRefresh = typeof data.refresh_token === 'string' ? data.refresh_token : undefined
-    if (!accessToken || !await accountSessionIsValid(auth, accessToken)) return null
+    const rotatedRefresh = typeof data.refresh_token === 'string' ? data.refresh_token : refreshToken
+    if (!accessToken || !rotatedRefresh || !await accountSessionIsValid(auth, accessToken)) return null
     return { accessToken, refreshToken: rotatedRefresh }
   } catch {
     return null
@@ -110,8 +110,8 @@ async function refreshAccountSession(auth: AuthBinding, refreshToken: string): P
 async function activeSession(auth: AuthBinding, request: NextRequest): Promise<SessionTokens | null> {
   let accessToken = request.cookies.get(ACCESS_COOKIE)?.value || ''
   const existingRefresh = request.cookies.get(REFRESH_COOKIE)?.value || ''
-  if (accessToken && await accountSessionIsValid(auth, accessToken)) {
-    return { accessToken }
+  if (accessToken && existingRefresh && await accountSessionIsValid(auth, accessToken)) {
+    return { accessToken, refreshToken: existingRefresh }
   }
   if (!existingRefresh) return null
   return refreshAccountSession(auth, existingRefresh)
@@ -140,6 +140,7 @@ async function oidConsentRequest(
     Authorization: 'Bearer ' + tokens.accessToken,
     Accept: 'application/json',
     'x-otya-service': 'oend',
+    'x-otya-session-refresh': tokens.refreshToken,
   })
   if (body !== undefined) headers.set('Content-Type', 'application/json')
   return auth.fetch(new Request(url, {
@@ -173,7 +174,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
   const data = await decode(upstream)
   const result = json(data, upstream.status)
-  if (tokens.refreshToken) setSessionCookies(result, tokens)
+  if (upstream.status === 401 || upstream.status === 403) clearSessionCookies(result)
+  else if (tokens.refreshToken) setSessionCookies(result, tokens)
   else clearLegacyCookies(result)
   return result
 }
@@ -221,7 +223,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
   const data = await decode(upstream)
   const result = json(data, upstream.status)
-  if (tokens.refreshToken) setSessionCookies(result, tokens)
+  if (upstream.status === 401 || upstream.status === 403) clearSessionCookies(result)
+  else if (tokens.refreshToken) setSessionCookies(result, tokens)
   else clearLegacyCookies(result)
   return result
 }

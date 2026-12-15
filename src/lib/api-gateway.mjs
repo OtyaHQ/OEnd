@@ -38,12 +38,17 @@ const PRIVATE_OID_MCP_PATHS = new Set([
   '/v1/auth/mcp/consent/context',
   '/v1/auth/mcp/consent/respond',
   '/v1/auth/.well-known/oauth-authorization-server',
+  '/v1/auth/mcp/clients',
+  '/v1/auth/mcp/grants',
+  '/v1/auth/mcp/grants/revoke-all',
 ])
 
 export function resolveVersionedApiRoute(pathname) {
   if (typeof pathname !== 'string'
     || RETIRED_SHARED_PHONE_PATHS.has(pathname)
-    || PRIVATE_OID_MCP_PATHS.has(pathname)) return null
+    || PRIVATE_OID_MCP_PATHS.has(pathname)
+    || pathname.startsWith('/v1/auth/mcp/clients/')
+    || pathname.startsWith('/v1/auth/mcp/grants/')) return null
   return ROUTES.find(route => route.exact
     ? pathname === route.prefix
     : pathname === route.prefix || pathname.startsWith(route.prefix + '/')) ?? null
