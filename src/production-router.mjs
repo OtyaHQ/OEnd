@@ -2,7 +2,7 @@ import openNextWorker from '../.open-next/worker.js'
 import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
-import { handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
+import { handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
 import { isSensitiveArtifactProbePath } from './lib/sensitive-artifact-probe.mjs'
 export { OtyaReleaseWorkflow } from './telegram-entrypoint.mjs'
 
@@ -190,6 +190,10 @@ async function routeOtyaRequest(request, env, ctx) {
 
     // Public MCP is a separately scoped OEnd capability. It must not be
     // routed through the product API gateway or the private Admin AI surface.
+    if (host === API_HOST && url.pathname === '/.well-known/oauth-protected-resource/mcp') {
+      return handleOtyaMcpMetadataRequest(request, env)
+    }
+
     if (host === API_HOST && url.pathname === '/mcp') {
       return handleOtyaMcpRequest(request, env)
     }

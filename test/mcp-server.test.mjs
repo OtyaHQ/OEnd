@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { handleOtyaMcpRequest } from '../src/lib/mcp/otya-mcp.mjs'
+import { handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from '../src/lib/mcp/otya-mcp.mjs'
 
 const productionRouter = readFileSync(new URL('../src/production-router.mjs', import.meta.url), 'utf8')
 
@@ -59,11 +59,12 @@ function createEnv(options = {}) {
   return { env, auditRows }
 }
 
-function makeRequest(method, params, headers = {}, id = 'request-1') {
+function makeRequest(method, params, headers = {}, id = 'request-1', metaOverrides = {}) {
   const meta = {
     'io.modelcontextprotocol/protocolVersion': protocolVersion,
     'io.modelcontextprotocol/clientInfo': { name: 'test-client', version: '1.0.0' },
     'io.modelcontextprotocol/clientCapabilities': {},
+    ...metaOverrides,
   }
   const body = {
     jsonrpc: '2.0',
@@ -108,6 +109,9 @@ test('MCP requires a verified OID-issued resource-bound MCP token', async () => 
   const response = await handleOtyaMcpRequest(makeRequest('server/discover', {}), env)
   assert.equal(response.status, 401)
   assert.deepEqual(await response.json(), { error: 'unauthorized' })
+  assert.match(response.headers.get('www-authenticate'), /Bearer/)
+  assert.match(response.headers.get('www-authenticate'), /resource_metadata="https:\/\/api\.otya\.site\/.well-known\/oauth-protected-resource\/mcp"/)
+  assert.match(response.headers.get('www-authenticate'), /scope="status:read"/)
 })
 
 test('server/discover advertises the current stateless protocol and Otya tool capability', async () => {
@@ -142,6 +146,84 @@ test('tools/list filters the catalogue by the OID-granted scopes', async () => {
   })
   const limited = await handleOtyaMcpRequest(makeRequest('tools/list', {}), limitedEnv)
   assert.deepEqual((await limited.json()).result.tools, [])
+})
+
+
+test('MCP Protected Resource Metadata advertises the exact resource, OID issuer and minimal scopes', async () => {
+  const { env } = createEnv()
+  const response = handleOtyaMcpMetadataRequest(new Request('https://api.otya.site/.well-known/oauth-protected-resource/mcp'), env)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=300')
+  assert.deepEqual(await response.json(), {
+    resource: 'https://api.otya.site/mcp',
+    authorization_servers: ['https://api.otya.site'],
+    scopes_supported: ['status:read'],
+    bearer_methods_supported: ['header'],
+  })
+})
+
+test('MCP Protected Resource Metadata is disabled with the connector and GET-only', async () => {
+  const { env } = createEnv({ enabled: false })
+  const disabled = handleOtyaMcpMetadataRequest(new Request('https://api.otya.site/.well-known/oauth-protected-resource/mcp'), env)
+  assert.equal(disabled.status, 503)
+  const { env: enabledEnv } = createEnv()
+  const method = handleOtyaMcpMetadataRequest(new Request('https://api.otya.site/.well-known/oauth-protected-resource/mcp', { method: 'POST' }), enabledEnv)
+  assert.equal(method.status, 405)
+  assert.equal(method.headers.get('allow'), 'GET')
+})
+
+test('MCP accepts omitted clientInfo because it is optional in protocol 2026-07-28', async () => {
+  const { env } = createEnv()
+  const response = await handleOtyaMcpRequest(makeRequest('server/discover', {}, {}, 'request-optional-client', {
+    'io.modelcontextprotocol/clientInfo': undefined,
+  }), env)
+  assert.equal(response.status, 200)
+})
+
+test('MCP rejects malformed optional clientInfo with Invalid params', async () => {
+  const { env } = createEnv()
+  const response = await handleOtyaMcpRequest(makeRequest('server/discover', {}, {}, 'request-invalid-client', {
+    'io.modelcontextprotocol/clientInfo': 'untrusted-string',
+  }), env)
+  assert.equal(response.status, 400)
+  assert.equal((await response.json()).error.code, -32602)
+})
+
+test('MCP rejects fractional JSON-RPC numeric request IDs', async () => {
+  const { env } = createEnv()
+  const request = makeRequest('server/discover', {})
+  const body = await request.json()
+  body.id = 1.5
+  const response = await handleOtyaMcpRequest(new Request(request.url, {
+    method: 'POST',
+    headers: request.headers,
+    body: JSON.stringify(body),
+  }), env)
+  assert.equal(response.status, 400)
+  assert.equal((await response.json()).error.code, -32600)
+})
+
+test('MCP returns a 403 scope challenge for a known tool outside the granted scope', async () => {
+  const { env, auditRows } = createEnv({
+    principal: {
+      ok: true,
+      token_type: 'mcp',
+      resource: 'https://api.otya.site/mcp',
+      client_id: 'dev_limited_client',
+      environment: 'development',
+      scopes: [],
+      expires_at: Math.floor(Date.now() / 1000) + 300,
+    },
+  })
+  const response = await handleOtyaMcpRequest(makeRequest('tools/call', {
+    name: 'otya_public_service_status',
+    arguments: {},
+  }), env)
+  assert.equal(response.status, 403)
+  assert.equal((await response.json()).error.code, -32602)
+  assert.match(response.headers.get('www-authenticate'), /error="insufficient_scope"/)
+  assert.match(response.headers.get('www-authenticate'), /scope="status:read"/)
+  assert.equal(auditRows[0].values[7], 403)
 })
 
 test('tools/call executes the read-only public status tool and writes a redacted audit row', async () => {

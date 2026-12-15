@@ -16,12 +16,20 @@ test('production MCP stays disabled by default', () => {
 test('protected MCP requests use the dedicated OID resource verifier', () => {
   assert.match(handler, /https:\/\/oid\/auth\/mcp\/verify/)
   assert.match(handler, /resource: MCP_RESOURCE/)
+  assert.match(handler, /WWW-Authenticate/)
+  assert.match(handler, /insufficient_scope/)
   assert.doesNotMatch(handler, /https:\/\/oid\/auth\/verify/)
 })
 
 test('the OEnd router mounts only the exact API-host MCP path', () => {
   assert.match(router, /host === API_HOST && url\.pathname === '\/mcp'/)
   assert.match(router, /return handleOtyaMcpRequest\(request, env\)/)
+})
+
+test('MCP Protected Resource Metadata is exposed at the RFC 9728 path', () => {
+  assert.match(handler, /MCP_RESOURCE_METADATA_PATH = '\/\.well-known\/oauth-protected-resource\/mcp'/)
+  assert.match(router, /url\.pathname === '\/\.well-known\/oauth-protected-resource\/mcp'/)
+  assert.match(router, /handleOtyaMcpMetadataRequest\(request, env\)/)
 })
 
 test('tool calls resolve only from the fixed registry and require their scopes', () => {

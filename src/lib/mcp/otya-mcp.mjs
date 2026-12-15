@@ -1,5 +1,8 @@
 const MCP_PROTOCOL_VERSION = '2026-07-28'
 const MCP_RESOURCE = 'https://api.otya.site/mcp'
+const MCP_RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource/mcp'
+const MCP_RESOURCE_METADATA = 'https://api.otya.site' + MCP_RESOURCE_METADATA_PATH
+const MCP_AUTHORIZATION_SERVER = 'https://api.otya.site'
 const MCP_BODY_LIMIT = 64 * 1024
 const MCP_SERVER_INFO = Object.freeze({
   name: 'otya-cloud-connector',
@@ -72,7 +75,7 @@ function originHeaders(origin) {
   if (!origin) return {}
   return {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Expose-Headers': 'X-Otya-Request-Id',
+    'Access-Control-Expose-Headers': 'X-Otya-Request-Id, WWW-Authenticate',
     'Vary': 'Origin',
   }
 }
@@ -133,23 +136,27 @@ async function readRequestBody(request) {
 function validClientMeta(params) {
   if (!isRecord(params) || !isRecord(params._meta)) return false
   const meta = params._meta
+  const clientInfo = meta['io.modelcontextprotocol/clientInfo']
+  const clientInfoValid = clientInfo === undefined
+    || (
+      isRecord(clientInfo)
+      && typeof clientInfo.name === 'string'
+      && clientInfo.name.length > 0
+      && typeof clientInfo.version === 'string'
+      && clientInfo.version.length > 0
+    )
   return typeof meta['io.modelcontextprotocol/protocolVersion'] === 'string'
-    && isRecord(meta['io.modelcontextprotocol/clientInfo'])
-    && typeof meta['io.modelcontextprotocol/clientInfo'].name === 'string'
-    && meta['io.modelcontextprotocol/clientInfo'].name.length > 0
-    && typeof meta['io.modelcontextprotocol/clientInfo'].version === 'string'
-    && meta['io.modelcontextprotocol/clientInfo'].version.length > 0
+    && clientInfoValid
     && isRecord(meta['io.modelcontextprotocol/clientCapabilities'])
 }
 
 function validRpcRequest(message) {
   return isRecord(message)
     && message.jsonrpc === '2.0'
-    && (typeof message.id === 'string' || (typeof message.id === 'number' && Number.isFinite(message.id)))
+    && (typeof message.id === 'string' || (typeof message.id === 'number' && Number.isSafeInteger(message.id)))
     && typeof message.method === 'string'
     && message.method.length > 0
     && isRecord(message.params)
-    && validClientMeta(message.params)
 }
 
 function acceptsMcpContentType(request) {
@@ -160,6 +167,29 @@ function acceptsMcpContentType(request) {
   return contentType === 'application/json'
     && accept.includes('application/json')
     && accept.includes('text/event-stream')
+}
+
+export function handleOtyaMcpMetadataRequest(request, env) {
+  if (env?.OTYA_MCP_ENABLED !== 'true') {
+    return jsonResponse({ error: 'mcp_disabled' }, 503)
+  }
+  if (request.method !== 'GET') {
+    return jsonResponse({ error: 'method_not_allowed' }, 405, { Allow: 'GET' })
+  }
+  return jsonResponse({
+    resource: MCP_RESOURCE,
+    authorization_servers: [MCP_AUTHORIZATION_SERVER],
+    scopes_supported: ['status:read'],
+    bearer_methods_supported: ['header'],
+  }, 200, { 'Cache-Control': 'public, max-age=300' })
+}
+
+function authorizationChallenge(scope = 'status:read', error = '') {
+  const parameters = []
+  if (error) parameters.push(`error="${error}"`)
+  if (scope) parameters.push(`scope="${scope}"`)
+  parameters.push(`resource_metadata="${MCP_RESOURCE_METADATA}"`)
+  return 'Bearer ' + parameters.join(', ')
 }
 
 async function verifyMcpBearerToken(request, env) {
@@ -359,8 +389,19 @@ async function dispatchRpc(message, principal, env) {
   if (message.method === 'tools/call') {
     const name = typeof params.name === 'string' ? params.name : ''
     const tool = MCP_TOOLS.find(candidate => candidate.name === name)
-    if (!tool || !tool.requiredScopes.every(scope => principal.scopes.has(scope))) {
-      return rpcError(id, -32602, 'Tool is not available for this authorization grant.')
+    if (!tool) {
+      return rpcError(id, -32602, 'Tool is not available.')
+    }
+    if (!tool.requiredScopes.every(scope => principal.scopes.has(scope))) {
+      const requiredScopes = tool.requiredScopes.join(' ')
+      return rpcError(
+        id,
+        -32602,
+        'Insufficient scope for this tool.',
+        { requiredScopes: tool.requiredScopes },
+        403,
+        { 'WWW-Authenticate': authorizationChallenge(requiredScopes, 'insufficient_scope') },
+      )
     }
     const args = params.arguments === undefined ? {} : params.arguments
     if (!isRecord(args) || Object.keys(args).length !== 0) {
@@ -437,6 +478,9 @@ export async function handleOtyaMcpRequest(request, env) {
   if (!validRpcRequest(message)) {
     return rpcError(message?.id, -32600, 'Invalid JSON-RPC request.', undefined, 400, cors)
   }
+  if (!validClientMeta(message.params)) {
+    return withOrigin(rpcError(message.id, -32602, 'Required MCP request metadata is missing or invalid.', undefined, 400), origin)
+  }
 
   const params = message.params
   const requestedVersion = params._meta['io.modelcontextprotocol/protocolVersion']
@@ -469,7 +513,10 @@ export async function handleOtyaMcpRequest(request, env) {
 
   const auth = await verifyMcpBearerToken(request, env)
   if (!auth.ok) {
-    return withOrigin(jsonResponse({ error: auth.error }, auth.status), origin)
+    const headers = auth.status === 401
+      ? { 'WWW-Authenticate': authorizationChallenge() }
+      : {}
+    return withOrigin(jsonResponse({ error: auth.error }, auth.status, headers), origin)
   }
 
   const principal = auth.principal

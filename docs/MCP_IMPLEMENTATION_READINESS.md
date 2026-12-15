@@ -42,7 +42,7 @@ The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Strea
 3. **Public API contract:** the developer-platform document specifies API gateway requirements, but the inspected files do not establish that the initial versioned, scope-enforced public API surface is implemented.
 4. **Audit and quota enforcement:** MCP must reuse the same authoritative app/user authorization, audit and rate-limit policy as its equivalent API operations. These controls need concrete verified implementations.
 5. **Tool catalogue:** there is no verified published-tool registry with per-tool scope, audience, risk class, schema validation and versioning.
-6. **Protocol and handler:** a first stateless Streamable HTTP handler and focused tests now exist on the feature branch. Full MCP conformance, OID integration, and live endpoint behavior remain unverified.
+6. **Protocol and handler:** a first stateless Streamable HTTP handler and focused tests now exist on the feature branch. Protected Resource Metadata, optional `clientInfo` handling and 401/403 authorization challenges are now implemented in source and covered by tests. OID integration, authorization-server discovery, full protocol conformance and live endpoint behavior remain unverified.
 
 ## Proposed implementation sequence
 

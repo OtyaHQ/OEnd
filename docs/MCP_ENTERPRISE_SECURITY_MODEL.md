@@ -16,13 +16,15 @@ OID remains the single identity authority. OEnd owns the MCP transport and tool 
 
 ## 2. OAuth and token requirements
 
-The target authorization model is OAuth 2.1 Authorization Code with PKCE using `S256`. Do not use implicit flow, password grant, wildcard redirects, or account JWTs as MCP access tokens.
+The target authorization model is OAuth 2.1 Authorization Code with PKCE using `S256`. Do not use implicit flow, password grant, wildcard redirects, or account JWTs as MCP access tokens. The implementation baseline follows the [MCP 2026-07-28 authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) and [base protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic), plus the relevant OAuth security standards including [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html), [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html), [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728.html), [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636.html) and [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207.html).
 
 The implementation must provide:
 - Exact string matching against pre-registered redirect URIs. Only the narrowly defined localhost-port exception for native applications may be supported.
 - A one-time, short-lived authorization code bound to the user, client, redirect URI, PKCE challenge, exact resource URI, environment and approved scopes.
 - Explicit user consent identifying the client, requested scopes and data access. Consent is stored as a revocable grant.
-- Resource indicators (RFC 8707). The token is valid only for `https://api.otya.site/mcp`, and scope/resource bindings cannot be widened during refresh.
+- Resource indicators (RFC 8707). The `resource` parameter is present in both authorization and token requests. The token is valid only for `https://api.otya.site/mcp`, and scope/resource bindings cannot be widened during refresh.
+- Authorization-server issuer binding and mix-up protection using RFC 9207. Record the issuer from validated metadata with the PKCE/state transaction; compare any returned `iss` exactly before sending an authorization code to a token endpoint. The OID authorization server should emit `iss` on success and error responses and advertise `authorization_response_iss_parameter_supported: true` if it does so.
+- OAuth Protected Resource Metadata at `https://api.otya.site/.well-known/oauth-protected-resource/mcp`; the resource metadata must resolve to the real OID authorization-server metadata. Return a 401 `WWW-Authenticate` challenge with the metadata URL and minimum required scope, and a 403 `insufficient_scope` challenge for known tools whose grant lacks required scopes.
 - Short-lived access tokens (target maximum: 10 minutes) and refresh-token rotation with replay detection for public clients. Store token hashes, not raw bearer values.
 - Revocation by user, app owner, or security operator. Revoking a client or grant must invalidate refresh use immediately and access tokens no later than their short expiry.
 - OID resource-token verification through the private Worker service binding. OEnd must never validate an ordinary OID account JWT as a substitute.
@@ -33,9 +35,11 @@ MCP discovery must implement OAuth Protected Resource Metadata (RFC 9728) at the
 
 Begin with manually reviewed development applications. Each app has an immutable client ID, owner identity, human-readable name, verified redirect URI list, requested/approved scopes, environment, status, creation time and last-rotation/revocation metadata.
 
-Development and production are separate registrations and separate grants. A development app cannot exchange a development authorization code for a production token. Dynamic Client Registration may be added only with abuse controls, quotas, redirect validation and an ownership-verification policy; it is not an excuse to allow arbitrary privileged clients.
+Follow the MCP client-registration priority: use known pre-registration where configured; support Client ID Metadata Documents (CIMD) for third-party clients after validating the HTTPS document, exact `client_id`, metadata structure, redirects and server binding; prompt for reviewed pre-registration if neither is available. Dynamic Client Registration is deprecated by the current MCP specification and should not be implemented in the first release.
 
-Client secrets are not issued to public clients. Confidential clients must use a supported confidential-client authentication method and retain secrets only in an approved secret manager.
+Development and production are separate registrations and separate grants. A development app cannot exchange a development authorization code for a production token.
+
+Client secrets are not issued to public clients. Confidential clients must use a supported confidential-client authentication method and retain secrets only in an approved secret manager. See the [MCP client registration requirements](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration).
 
 ## 4. Scope and tool policy
 

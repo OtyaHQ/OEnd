@@ -17,6 +17,12 @@ The MCP server advertises the display name **Otya Cloud Connector** and the prog
 
 The handler supports server/discover, tools/list, tools/call and ping. It uses the current MCP stateless request metadata and required HTTP headers. It does not implement legacy initialize/session semantics, SSE streams, resources, prompts, subscriptions, or write tools in this slice.
 
+## Protected Resource Metadata and OID verification contract required before activation
+
+OEnd serves the resource metadata document at `GET https://api.otya.site/.well-known/oauth-protected-resource/mcp` when the MCP feature is enabled. It declares the canonical resource `https://api.otya.site/mcp`, the OID authorization-server issuer `https://api.otya.site`, the minimum `status:read` scope, and bearer-header transport. OID must implement the corresponding Authorization Server Metadata and OAuth endpoints before clients can complete authorization.
+
+The implementation follows the MCP 2026-07-28 request metadata rules: `protocolVersion` and `clientCapabilities` are required on every request, while `clientInfo` is optional and must never be treated as an authentication signal.
+
 ## OID verification contract required before activation
 
 OEnd deliberately does not validate OID user-access JWTs itself. Every MCP request must be authenticated by the existing OID service binding using a dedicated resource-server verification endpoint:
@@ -33,6 +39,7 @@ OID must validate the token issuer, signature, expiry, resource/audience, client
 - OTYA_MCP_ENABLED must be explicitly set to "true"; its Wrangler default is false.
 - The handler accepts POST only, validates Origin when supplied, and applies a strict request-size limit.
 - The MCP protocol version and method headers must match the JSON-RPC body. Tool calls also require a matching Mcp-Name header.
+- Protected Resource Metadata is served from the RFC 9728 path. Invalid/missing bearer tokens receive a 401 resource-metadata challenge; insufficient tool scopes receive a 403 `insufficient_scope` challenge.
 - Every request is verified through OID; no user identity is inferred from caller-supplied fields.
 - Rate limits are applied by source IP and verified developer client.
 - Authenticated requests are written to mcp_request_audit. The audit row contains request ID, client ID, environment, protocol version, RPC method, tool name, outcome and HTTP status only. It does not store bearer tokens, tool arguments, emails or returned data.

@@ -16,7 +16,9 @@ OEnd must publish OAuth Protected Resource Metadata at:
 
 `GET https://api.otya.site/.well-known/oauth-protected-resource/mcp`
 
-The document identifies the exact resource URI and the OID authorization server. OID must publish Authorization Server Metadata with the real authorization, token and revocation endpoints, supported grant/response types, `code_challenge_methods_supported: ["S256"]`, and supported scopes. The metadata must not advertise an endpoint or feature that is not implemented.
+The document identifies the exact resource URI and the OID authorization server. OEnd now serves the Protected Resource Metadata contract from source; the metadata advertises `https://api.otya.site` as the authorization-server issuer. OID must publish Authorization Server Metadata at `https://api.otya.site/.well-known/oauth-authorization-server` with the real authorization, token and revocation endpoints, supported grant/response types, `code_challenge_methods_supported: ["S256"]`, scopes and `authorization_response_iss_parameter_supported: true` if it emits `iss`. The metadata must not advertise an endpoint or feature that is not implemented.
+
+The current MCP authorization specification requires clients to bind each authorization attempt to the issuer in validated metadata and validate any authorization-response `iss` exactly before sending a code to a token endpoint (RFC 9207). OID must return its exact issuer string in successful and error authorization responses.
 
 The MCP endpoint's 401 response must include a `WWW-Authenticate` challenge containing the protected-resource metadata URL. Validate the metadata and endpoint URLs against the canonical Otya origins.
 
@@ -61,7 +63,11 @@ Store cryptographically random opaque token values only once in the response. Pe
 
 ## 6. Registration policy
 
-Start with owner-authenticated manual development app registration. The registered owner may manage only their own apps. Production apps require separate review and explicit production enablement. Do not enable unrestricted Dynamic Client Registration or accept arbitrary redirect URI patterns in the first release.
+Start with owner-authenticated manual development app pre-registration. The registered owner may manage only their own apps. Production apps require separate review and explicit production enablement.
+
+For third-party clients, prioritize Client ID Metadata Documents (CIMD) under the MCP 2026-07-28 client-registration rules: require HTTPS client IDs containing a path, fetch with strict timeouts and response-size limits, validate JSON structure, require the document client_id to match its URL exactly, bind credentials to the authorization-server issuer, and validate each redirect URI against the fetched metadata. Cache only according to validated HTTP cache headers and guard against SSRF and DNS rebinding. If a client has previously pre-registered credentials for this issuer, use those first.
+
+Do not implement Dynamic Client Registration in the first release: it is deprecated in the current MCP specification and retained for backwards compatibility. Do not accept arbitrary redirect URI patterns.
 
 Public clients do not receive client secrets. Any future confidential client type must use a supported client-authentication method and secret manager; it must never embed credentials in a public application.
 
@@ -85,6 +91,17 @@ The verifier must not accept an ordinary OID session JWT, legacy bearer, refresh
 - OEnd service identity mismatch: verifier rejected.
 - OID/D1 unavailable: no token is minted and OEnd fails closed.
 
-## 9. Rollout
+## 9. Normative references
+
+- [MCP Authorization — 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+- [MCP Client Registration — 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration)
+- [MCP Base Protocol — 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic)
+- [OAuth 2.1 Security Best Current Practice — RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html)
+- [OAuth Resource Indicators — RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html)
+- [OAuth Protected Resource Metadata — RFC 9728](https://www.rfc-editor.org/rfc/rfc9728.html)
+- [Proof Key for Code Exchange — RFC 7636](https://www.rfc-editor.org/rfc/rfc7636.html)
+- [Authorization Server Issuer Identification — RFC 9207](https://www.rfc-editor.org/rfc/rfc9207.html)
+
+## 10. Rollout
 
 Build and test in an isolated development D1 and Worker environment first. Do not apply this migration to production or expose production OAuth endpoints until product, privacy and security reviews are complete. Development acceptance requires automated tests, migration integrity, consent walkthrough, revocation proof and end-to-end OEnd service-binding verification.
