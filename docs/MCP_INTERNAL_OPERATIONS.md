@@ -17,8 +17,10 @@ The internal MCP is feature-gated by `MCP_INTERNAL_ENABLED`, currently `false`. 
 | --- | --- | --- | --- |
 | `otya_firebase_remote_config_summary` | Firebase Remote Config `GET .../remoteConfig` for `otya-player` | Project ID, template version/update time, parameter names/count, condition/group counts, ETag presence | Parameter values, raw template, Firebase credentials, FCM tokens, users, writes/publish |
 | `otya_google_cloud_project_summary` | Google Cloud Resource Manager v3 `projects.get` for `otya-hq` | Project number, display name, state and create time | Project/resource enumeration, IAM policies, service accounts, keys, logs, databases, buckets, API enablement, deployments, writes |
+| `otya_cloudflare_workers_summary` | Cloudflare Workers List Workers `GET /accounts/{account_id}/workers/workers`, first page only | Worker names, created/deployed/updated timestamps, observability/logpush flags, result count and pagination metadata | Worker source, secrets, settings, logs, routes, bindings, deployments or configuration changes |
+| `otya_github_repository_summary` | GitHub repository metadata and latest Actions workflow runs, for a fixed repository allowlist | Visibility, default branch, archived state, updated/pushed timestamps, five latest workflow run statuses and links | Source contents, workflow logs, artifacts, secrets, issues, PR writes, workflow dispatch, repository mutations |
 
-Both tools accept no arguments. Project identity is fixed by server configuration and checked against the service-account JSON's `project_id` before any Google API call. The Google Cloud result also checks the configured project number.
+Firebase and Google Cloud use distinct service-account identities and fixed project checks. Cloudflare uses its own API token and account ID. GitHub requires a single allowlisted repository name. No adapter accepts arbitrary API paths, URLs, resource IDs, repository owners or tool names from callers.
 
 ## Firebase configuration
 
@@ -61,6 +63,40 @@ The GitHub deployment workflow can copy `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON` in
 
 Google recommends avoiding user-managed service-account keys when possible. For a production cross-cloud workload, prefer Workload Identity Federation or another supported short-lived credential flow over a long-lived JSON private key. The current adapter accepts a service-account JSON secret as a compatibility starting point; treat that as a setup dependency requiring an owner/security review, not the preferred long-term credential model. See Google's [service-account best practices](https://cloud.google.com/iam/docs/best-practices-service-accounts), [service-account key best practices](https://cloud.google.com/iam/docs/best-practices-for-managing-service-account-keys), and [Workload Identity Federation guidance](https://cloud.google.com/iam/docs/best-practices-for-using-workload-identity-federation).
 
+## Cloudflare Workers inventory
+
+The Cloudflare adapter uses these separate settings:
+
+- Runtime variable `CLOUDFLARE_ACCOUNT_ID`: the 32-character Otya Cloudflare account ID. It is not currently filled in by this source change; the tool reports `setup_required` until the verified value is configured.
+- Worker secret `CLOUDFLARE_READONLY_API_TOKEN`: a dedicated account-scoped API token. Grant only **Workers Metadata Read-Only** (or a reviewed narrower supported permission) for the Otya account. Do not reuse the GitHub Actions deployment token, Global API Key, Workers Scripts Write, Workers Admin or account-wide administrator credentials.
+- Endpoint: `GET /accounts/{account_id}/workers/workers?page=1&per_page=50&order_by=name&order=asc`. The adapter uses the current Workers List API, projects only limited metadata and marks results as truncated when additional pages exist. It does not follow up to inspect Worker scripts or settings.
+
+See Cloudflare's [List Workers API](https://developers.cloudflare.com/api/workers/methods/list/), including its read-only metadata permission and pagination contract.
+
+## GitHub repository and CI summary
+
+The GitHub adapter uses a separate Worker secret:
+
+```text
+GITHUB_READONLY_TOKEN
+```
+
+Use a GitHub App installation token or fine-grained personal access token restricted to the approved Otya repositories only. Grant **Metadata: Read** and **Actions: Read**. The current fixed allowlist is:
+
+- `OtyaHQ/OEnd`
+- `OtyaHQ/O`
+- `OtyaHQ/Omy`
+- `OtyaHQ/OPoint`
+- `OtyaHQ/OHub`
+- `OtyaHQ/OWeb`
+- `OtyaHQ/Otya`
+
+The adapter calls only repository metadata and `GET /actions/runs?per_page=5`. It does not retrieve source code, workflow logs, artifacts, commit content, secrets or deployment credentials. Requests for repositories outside the allowlist are rejected before any GitHub call. Do not grant Contents Write, Actions Write, Administration, Secrets, Environments or Deployments permissions.
+
+See GitHub's [fine-grained token permission matrix](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens) and [workflow runs API](https://docs.github.com/en/rest/actions/workflow-runs).
+
+The deployment workflow can copy these two optional values into their own Worker secrets only when the corresponding GitHub Actions repository secrets are deliberately configured. Neither secret has been created, uploaded or enabled by this source change. The Cloudflare account ID must be separately verified and added as a non-secret runtime variable before that adapter can connect.
+
 ## Security controls
 
 - The route remains behind the existing OEnd internal AI service-token check. Invalid or absent service identity returns 401.
@@ -71,15 +107,17 @@ Google recommends avoiding user-managed service-account keys when possible. For 
 - Tool names and schemas are a fixed allowlist; no caller-provided project ID, path, URL, SQL, IAM role or arbitrary API request is accepted.
 - Provider responses are size-bounded and reduced to explicit metadata fields. Credentials and access tokens are never placed in tool results or normal logs.
 - Unknown tools and unexpected arguments fail closed.
-- No write, deploy, IAM, secret-management, database, billing, or user-admin operation is present in the internal registry.
+- No write, deploy, IAM, secret-management, database, billing, or user-admin operation is present in the internal registry. Cloudflare and GitHub credentials are isolated read-only secrets and never inherit the existing deployment credentials.
 
 ## Enablement checklist — not performed
 
 1. Create or identify a dedicated Firebase Remote Config reader identity for `otya-player`. Grant `roles/cloudconfig.viewer` at the Firebase project level, or a reviewed custom role containing only `cloudconfig.configs.get`. Keep this identity separate from the FCM sender service account; do not grant Remote Config Admin, Editor or Owner.
 2. For Google Cloud, create or identify a dedicated operations identity scoped only to project `otya-hq`. Grant only `resourcemanager.projects.get` at project scope. Prefer Workload Identity Federation/short-lived impersonation rather than generating a user-managed key.
 3. If JSON credentials are still required for an approved test, store the Firebase reader credential only as GitHub Actions secret `FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON` and the GCP credential only as `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON`. Never commit either value, paste it in chat, put it in `[vars]`, or place it in O's configuration.
-4. Run OEnd and O worker CI/security checks, then perform an isolated development test with `MCP_INTERNAL_ENABLED = "true"` only in the development environment.
-5. Verify O can call the two named tools, verify wrong service tokens fail, and verify no Firebase values or credentials appear in responses/logs.
-6. Keep both production MCP flags off until the separate deployment and security review is approved.
+4. Configure Cloudflare only with a verified 32-character account ID and a dedicated API token with Workers Metadata Read-Only; store the token as `CLOUDFLARE_READONLY_API_TOKEN`, not as `CLOUDFLARE_API_TOKEN`.
+5. Configure GitHub only with a token restricted to the allowlisted repositories with Metadata Read and Actions Read; store it as `GITHUB_READONLY_TOKEN`, not as a deployment or workflow-write token.
+6. Run OEnd and O worker CI/security checks, then perform an isolated development test with `MCP_INTERNAL_ENABLED = "true"` only in the development environment.
+7. Verify O can call the four named tools, verify wrong service tokens and unapproved repository names fail, and verify no credentials, Firebase values, source code, workflow logs or secrets appear in results/logs.
+8. Keep both production MCP flags off until the separate deployment and security review is approved.
 
 No production deployment, secret creation, credential upload, IAM change, API enablement or production feature-flag change is part of this implementation.
