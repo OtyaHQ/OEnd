@@ -83,7 +83,8 @@ test('public status tool only probes shared identity and never probes owner AI',
 
 test('OID app-management and consent requests carry the private active-session proof from HttpOnly cookies', () => {
   assert.match(handler, /'x-otya-service': 'oend'/)
-  assert.match(handler, /headers\.set\('x-otya-session-refresh', sessionRefresh\)/)
+  const accountBff = read('src/app/api/account-session/[...path]/route.ts')
+  assert.match(accountBff, /headers\.set\('x-otya-session-refresh', sessionRefresh\)/)
   const consentBff = read('src/app/api/mcp/consent/route.ts')
   assert.match(consentBff, /'x-otya-session-refresh': tokens\.refreshToken/)
   assert.match(consentBff, /existingRefresh && await accountSessionIsValid/)
