@@ -5,6 +5,13 @@ on:
     branches: [main]
     paths:
       - "src/lib/mcp/**"
+      - "src/lib/ai-internal-api.mjs"
+      - "test/ai-internal-mcp.test.mjs"
+      - "ai-worker/src/console-tools.mjs"
+      - "ai-worker/src/internal-mcp-client.mjs"
+      - "ai-worker/test/internal-mcp-client.test.mjs"
+      - "ai-worker/package.json"
+      - "ai-worker/package-lock.json"
       - "src/production-router.mjs"
       - "migrations/0014_mcp_request_audit.sql"
       - "test/mcp-*.test.mjs"
@@ -30,6 +37,13 @@ on:
       - feat/otya-mcp-protocol-foundation
     paths:
       - "src/lib/mcp/**"
+      - "src/lib/ai-internal-api.mjs"
+      - "test/ai-internal-mcp.test.mjs"
+      - "ai-worker/src/console-tools.mjs"
+      - "ai-worker/src/internal-mcp-client.mjs"
+      - "ai-worker/test/internal-mcp-client.test.mjs"
+      - "ai-worker/package.json"
+      - "ai-worker/package-lock.json"
       - "src/production-router.mjs"
       - "migrations/0014_mcp_request_audit.sql"
       - "test/mcp-*.test.mjs"
@@ -75,9 +89,14 @@ jobs:
           node --check src/lib/mcp/otya-mcp.mjs
           node --check src/lib/api-gateway.mjs
           node --check src/production-router.mjs
+          node --check src/lib/ai-internal-api.mjs
+          node --check ai-worker/src/console-tools.mjs
+          node --check ai-worker/src/internal-mcp-client.mjs
           node --check test/mcp-server.test.mjs
       - name: Run MCP, gateway and Space security tests
-        run: node --test test/mcp-*.test.mjs test/versioned-api-gateway.test.mjs test/production-router-contract.test.mjs test/space-system-contract.test.mjs
+        run: node --test test/mcp-*.test.mjs test/ai-internal-mcp.test.mjs test/versioned-api-gateway.test.mjs test/production-router-contract.test.mjs test/space-system-contract.test.mjs
+      - name: Test O private MCP client allowlist and service binding
+        run: node --test ai-worker/test/internal-mcp-client.test.mjs
       - name: Verify migration naming and integrity
         run: node scripts/verify-migration-layout.mjs
       - name: Install OID worker dependencies
