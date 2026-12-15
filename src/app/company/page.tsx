@@ -6,7 +6,7 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 export const metadata: Metadata = {
   title: 'About Otya | Company and ecosystem',
-  description: 'Learn about Otya, a Uganda-built technology and services ecosystem behind Omy Play, Next, OTYA Space and Opoint shop services.',
+  description: 'Learn about Otya, a Uganda-built technology and services ecosystem, Omy Play with optional Next guidance, Otya Account and Space, and Opoint shop services.',
   alternates: { canonical: 'https://otya.site/company' },
 }
 
@@ -63,9 +63,7 @@ export default function CompanyPage() {
           {experiences.map(item => <Link key={item.name} href={item.href} className="group flex min-h-[190px] flex-col rounded-[24px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-5 transition-colors hover:border-black/[.16] dark:border-white/[.08] dark:hover:border-white/[.16] sm:p-6">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-black/[.035] dark:bg-white/[.05]">
-                {item.icon === 'next'
-                  ? <OtyaBrandMark size={38} label="Next by OTYA" />
-                  : <OtyaBrandMark product={item.icon === 'omy-play' ? 'omy-play' : item.icon === 'opoint' ? 'opoint' : 'oid'} size={38} label={item.name} />}
+                <OtyaBrandMark product={item.icon === 'omy-play' ? 'omy-play' : item.icon === 'opoint' ? 'opoint' : 'oid'} size={38} label={item.name} />
               </div>
               <div>
                 <div className="text-[10px] font-black uppercase tracking-[.1em] otya-muted">{item.type}</div>
