@@ -195,7 +195,6 @@ async function googleAccessToken(serviceAccount, scope) {
   const header = toBase64Url(utf8Bytes(JSON.stringify({ alg: "RS256", typ: "JWT" })));
   const payload = toBase64Url(utf8Bytes(JSON.stringify({
     iss: serviceAccount.clientEmail,
-    sub: serviceAccount.clientEmail,
     aud: serviceAccount.tokenUri,
     scope,
     iat: now,
@@ -403,6 +402,39 @@ async function googleCloudProjectSummary(env) {
   }
 }
 
+
+async function readInternalMcpBody(request, maxBytes = INTERNAL_MCP_BODY_LIMIT) {
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    throw new RangeError("request_body_too_large");
+  }
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw new RangeError("request_body_too_large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 async function handleInternalMcp(request, env, requestId) {
   if (env.MCP_INTERNAL_ENABLED !== "true") return response({ error: "not_found" }, 404);
   if (request.method !== "POST") return response({ error: "method_not_allowed" }, 405);
@@ -415,11 +447,9 @@ async function handleInternalMcp(request, env, requestId) {
   }
 
   let bodyText = "";
-  try { bodyText = await request.text(); } catch {
+  try { bodyText = await readInternalMcpBody(request); } catch (error) {
+    if (error instanceof RangeError) return response({ error: "request_body_too_large" }, 413);
     return internalMcpError(null, -32700, "Parse error", 400);
-  }
-  if (utf8Bytes(bodyText).byteLength > INTERNAL_MCP_BODY_LIMIT) {
-    return response({ error: "request_body_too_large" }, 413);
   }
 
   let body;
@@ -537,14 +567,15 @@ export async function handleAiInternalRequest(request, env) {
   const path = url.pathname;
   const method = request.method.toUpperCase();
   if (path === "/internal/ai/mcp") {
+    if (!env.RATE_LIMITER || typeof env.RATE_LIMITER.limit !== "function") {
+      return response({ error: "rate_limiter_unavailable" }, 503);
+    }
     const limiterKey = "internal-mcp:" + (request.headers.get("cf-connecting-ip") || "service-binding");
-    if (env.RATE_LIMITER?.limit) {
-      try {
-        const limit = await env.RATE_LIMITER.limit({ key: limiterKey });
-        if (!limit?.success) return response({ error: "rate_limited" }, 429);
-      } catch {
-        return response({ error: "rate_limiter_unavailable" }, 503);
-      }
+    try {
+      const limit = await env.RATE_LIMITER.limit({ key: limiterKey });
+      if (!limit?.success) return response({ error: "rate_limited" }, 429);
+    } catch {
+      return response({ error: "rate_limiter_unavailable" }, 503);
     }
     return handleInternalMcp(request, env, request.headers.get("cf-ray") || crypto.randomUUID());
   }
