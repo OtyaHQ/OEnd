@@ -70,12 +70,23 @@ function httpError(message, status, headers = {}) {
   return jsonResponse({ error: message }, status, headers);
 }
 
-function rpcError(id, code, message, status = 200, headers = {}) {
+function rpcError(id, code, message, status = 200, headers = {}, data) {
   return jsonResponse({
     jsonrpc: "2.0",
     id: id === undefined ? null : id,
-    error: { code, message },
+    error: { code, message, ...(data === undefined ? {} : { data }) },
   }, status, headers);
+}
+
+function headerMismatch(id, message, headers = {}) {
+  return rpcError(id, -32020, message, 400, headers);
+}
+
+function unsupportedProtocolVersion(id, requested, headers = {}) {
+  return rpcError(id, -32022, "Unsupported MCP protocol version", 400, headers, {
+    supported: [CURRENT_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION],
+    requested: String(requested || "missing"),
+  });
 }
 
 function allowedOrigins(env) {
@@ -366,11 +377,19 @@ export async function handlePublicMcpRequest(request, env) {
   }
 
   const headerVersion = request.headers.get("MCP-Protocol-Version");
-  const protocolVersion = headerVersion
-    || (body.method === "initialize" && isRecord(body.params) ? body.params.protocolVersion : null);
+  const legacyInitializeVersion = body.method === "initialize" && isRecord(body.params)
+    ? body.params.protocolVersion
+    : null;
+  if (!headerVersion && legacyInitializeVersion !== LEGACY_PROTOCOL_VERSION) {
+    return headerMismatch(body.id, "MCP-Protocol-Version header is required", cors.headers);
+  }
+  if (headerVersion && legacyInitializeVersion && headerVersion !== legacyInitializeVersion) {
+    return headerMismatch(body.id, "MCP-Protocol-Version header does not match initialize.params.protocolVersion", cors.headers);
+  }
+  const protocolVersion = headerVersion || legacyInitializeVersion;
 
   if (protocolVersion !== CURRENT_PROTOCOL_VERSION && protocolVersion !== LEGACY_PROTOCOL_VERSION) {
-    return rpcError(body.id, -32000, "Unsupported MCP protocol version", 400, cors.headers);
+    return unsupportedProtocolVersion(body.id, protocolVersion, cors.headers);
   }
 
   if (protocolVersion === CURRENT_PROTOCOL_VERSION) {
@@ -381,7 +400,7 @@ export async function handlePublicMcpRequest(request, env) {
   }
 
   const headerError = validateMethodHeaders(request, body, protocolVersion);
-  if (headerError) return rpcError(body.id, -32600, headerError, 400, cors.headers);
+  if (headerError) return headerMismatch(body.id, headerError, cors.headers);
 
   const requestId = request.headers.get("CF-Ray") || crypto.randomUUID();
 
@@ -396,10 +415,10 @@ export async function handlePublicMcpRequest(request, env) {
 
   if (body.method === "initialize") {
     if (protocolVersion !== LEGACY_PROTOCOL_VERSION || !isRecord(body.params)) {
-      return rpcError(body.id, -32601, "Method not found", 200, cors.headers);
+      return rpcError(body.id, -32601, "Method not found", 404, cors.headers);
     }
     if (body.params.protocolVersion !== LEGACY_PROTOCOL_VERSION) {
-      return rpcError(body.id, -32000, "Unsupported MCP protocol version", 400, cors.headers);
+      return unsupportedProtocolVersion(body.id, body.params.protocolVersion, cors.headers);
     }
     return jsonResponse({
       jsonrpc: "2.0",
@@ -418,7 +437,7 @@ export async function handlePublicMcpRequest(request, env) {
 
   if (body.method === "server/discover") {
     if (protocolVersion !== CURRENT_PROTOCOL_VERSION) {
-      return rpcError(body.id, -32601, "Method not found", 200, cors.headers);
+      return rpcError(body.id, -32601, "Method not found", 404, cors.headers);
     }
     return jsonResponse({
       jsonrpc: "2.0",
@@ -477,5 +496,5 @@ export async function handlePublicMcpRequest(request, env) {
     });
   }
 
-  return rpcError(body.id, -32601, "Method not found", 200, cors.headers);
+  return rpcError(body.id, -32601, "Method not found", 404, cors.headers);
 }
