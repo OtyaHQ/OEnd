@@ -127,13 +127,13 @@ Next engineering phases remain: validate this branch in CI, implement the dedica
 
 A separate internal MCP interface has been added to the same feature branch:
 
-- \`src/lib/ai-internal-api.mjs\` handles \`/internal/ai/mcp\` only after the existing \`OTYA_AI_CORE_SERVICE_TOKEN\` check. It is rate-limited, body-bounded, validates MCP \`2026-07-28\` metadata and request headers, and has a fixed two-tool allowlist.
-- \`ai-worker/src/internal-mcp-client.mjs\` calls it only over O's existing \`CORE\` service binding with the internal service token.
-- \`ai-worker/src/console-tools.mjs\` routes private owner questions to the Firebase Remote Config and Google Cloud metadata tools. The existing owner console authorization remains the user-facing owner gate.
-- Firebase Remote Config uses the existing \`FCM_SERVICE_ACCOUNT_JSON\` secret, checks project identity against \`otya-player\`, uses the Remote Config read scope and returns parameter names/counts/version metadata only. Parameter values are withheld.
-- Google Cloud uses a distinct optional \`GCP_OPERATIONS_SERVICE_ACCOUNT_JSON\` secret, checks project identity against \`otya-hq\` and project number \`433947905280\`, and calls only Resource Manager \`projects.get\` using a read-only OAuth scope. It does not enumerate resources or inspect/change IAM.
-- \`wrangler.toml\` has \`MCP_INTERNAL_ENABLED = "false"\` and \`MCP_PUBLIC_ENABLED = "false"\`. The GCP service account secret is optional in the guarded deployment workflow and has not been created or uploaded.
-- \`test/ai-internal-mcp.test.mjs\` and \`ai-worker/test/internal-mcp-client.test.mjs\` cover service-token access, disabled-by-default behavior, protocol headers, provider allowlists, secret/project separation, no-value returns and negative paths. \`validate-config.mjs\` checks both flags and the approved Google project identifiers.
+- `src/lib/ai-internal-api.mjs` handles `/internal/ai/mcp` only after the existing `OTYA_AI_CORE_SERVICE_TOKEN` check. It is rate-limited, body-bounded, validates MCP `2026-07-28` metadata and request headers, and has a fixed two-tool allowlist.
+- `ai-worker/src/internal-mcp-client.mjs` calls it only over O's existing `CORE` service binding with the internal service token.
+- `ai-worker/src/console-tools.mjs` routes private owner questions to the Firebase Remote Config and Google Cloud metadata tools. The existing owner console authorization remains the user-facing owner gate.
+- Firebase Remote Config uses a separate optional `FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON` secret (not the FCM sender identity), checks project identity against `otya-player`, uses the Remote Config read scope and returns parameter names/counts/version metadata only. Parameter values are withheld.
+- Google Cloud uses a distinct optional `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON` secret, checks project identity against `otya-hq` and project number `433947905280`, and calls only Resource Manager `projects.get` using a read-only OAuth scope. It does not enumerate resources or inspect/change IAM.
+- `wrangler.toml` has `MCP_INTERNAL_ENABLED = "false"` and `MCP_PUBLIC_ENABLED = "false"`. The Firebase Remote Config reader and GCP operations secrets are optional in the guarded deployment workflow and have not been created or uploaded.
+- `test/ai-internal-mcp.test.mjs` and `ai-worker/test/internal-mcp-client.test.mjs` cover service-token access, disabled-by-default behavior, protocol headers, provider allowlists, secret/project separation, no-value returns and negative paths. `validate-config.mjs` checks both flags and the approved Google project identifiers.
 
 This is implementation on a draft branch, not a deployed internal integration. No Firebase IAM changes, Google Cloud IAM changes, service-account creation, service-account key upload, API enablement, production flag change or production deployment has been performed. Before enablement, independently inspect the Firebase account's existing IAM grants and use a dedicated, minimally privileged GCP operations identity. Prefer Workload Identity Federation/short-lived credentials over a user-managed service-account key.
 
