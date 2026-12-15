@@ -48,6 +48,8 @@ requireMatch('GCP operations must target the approved Otya project', core, /^GCP
 requireMatch('GCP operations project number must match the approved Otya project', core, /^GCP_PROJECT_NUMBER\s*=\s*"433947905280"$/m)
 requireMatch('GCP operations credential must come from GitHub secret input', deploy, /GCP_OPERATIONS_SERVICE_ACCOUNT_JSON:\s*\$\{\{ secrets\.GCP_OPERATIONS_SERVICE_ACCOUNT_JSON \}\}/)
 requireMatch('GCP operations credential must be stored as a Wrangler secret', deploy, /wrangler secret put GCP_OPERATIONS_SERVICE_ACCOUNT_JSON/)
+requireMatch('Firebase Remote Config reader credential must be a separate GitHub secret input', deploy, /FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON:\s*\$\{\{ secrets\.FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON \}\}/)
+requireMatch('Firebase Remote Config reader credential must be stored as a Wrangler secret', deploy, /wrangler secret put FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON/)
 requireMatch('Firebase project number must be verified', core, /^FIREBASE_PROJECT_NUMBER\s*=\s*"82776565585"$/m)
 requireMatch('Firebase Android app id must be verified', core, /^FIREBASE_ANDROID_APP_ID\s*=\s*"1:82776565585:android:085cf9b4eecb76e9535570"$/m)
 requireMatch('Android package must be verified', core, /^ANDROID_PACKAGE_NAME\s*=\s*"com\.otya\.omyplay"$/m)
