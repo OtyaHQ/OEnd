@@ -119,3 +119,10 @@ The following controlled documents are part of the acceptance baseline:
 - [OID OAuth implementation plan](../auth-worker/docs/MCP_OAUTH_IMPLEMENTATION_PLAN.md) — target authorization-server contracts and verification matrix.
 
 These documents define required controls; they do not claim that the missing OID OAuth implementation or production operational controls already exist. The OID plan is design-only until implemented, tested and reviewed.
+
+
+## OID OAuth source implementation added on the feature branch
+
+The source now contains an additive OID authorization module and migration. The public authorization path returns users to a consent page on space.otya.site; the page reads the host-only session through an OEnd BFF and calls OID over the private service binding. Public account JWTs remain separate from opaque MCP access tokens. OID advertises pre-registration and Client ID Metadata Document support, and does not advertise Dynamic Client Registration.
+
+The OID configuration flag OTYA_MCP_OAUTH_ENABLED=false and OEnd configuration flag OTYA_MCP_ENABLED=false both remain disabled. The new OID D1 migration is source-only.

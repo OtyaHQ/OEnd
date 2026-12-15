@@ -9,6 +9,7 @@ import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook,
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
+import { cleanupExpiredMcpOauth, handleMcpOauthRequest } from './mcp-oauth'
 import {
   isAllowedOpointStaffInvitationRole,
   isOpointStaffInvitationPath,
@@ -616,6 +617,7 @@ export default {
   async scheduled(_controller: ScheduledController, env: ProductionEnv, context: ExecutionContext): Promise<void> {
     if (!env.AUTH_DB) throw new Error('OID auth database binding is unavailable for OTP quota cleanup')
     context.waitUntil(Promise.all([
+      cleanupExpiredMcpOauth(env),
       cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }),
       cleanupExpiredPhoneVerificationChallenges({ AUTH_DB: env.AUTH_DB }),
     ]).then(() => undefined))
@@ -623,6 +625,9 @@ export default {
 
   async fetch(request: Request, env: ProductionEnv): Promise<Response> {
     const url = new URL(request.url)
+
+    const mcpOauthResponse = await handleMcpOauthRequest(request, env)
+    if (mcpOauthResponse) return audited(request, mcpOauthResponse, env)
 
     const egoSmsWebhookResponse = await handleEgoSmsDeliveryWebhook(request, env)
     if (egoSmsWebhookResponse) return egoSmsWebhookResponse

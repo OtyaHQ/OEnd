@@ -243,3 +243,19 @@ A code expires after 10 minutes. Sends are capped per account, phone number and 
 7. Monitor the EgoSMS Local wallet balance and message costs. Do not bulk-send tests or send OTPs to users without a user-requested verification flow.
 
 There is no sandbox assumption in this production configuration. Automated development tests mock the provider response and do not spend live SMS credit. Production live sends must be explicitly enabled after the gates above pass.
+
+
+## Otya Cloud Connector OAuth (development-only foundation)
+
+OID owns the MCP OAuth authorization server. The implementation is additive and disabled by default through OTYA_MCP_OAUTH_ENABLED=false. It does not change ordinary Otya account JWTs, refresh-token sessions, sign-in, password recovery or browser cookies.
+
+- Authorization Server Metadata is served privately to OEnd at /.well-known/oauth-authorization-server; OEnd validates and publishes the canonical public metadata.
+- Public OAuth routes use the existing OEnd /v1/auth/* gateway: GET /v1/auth/mcp/authorize, POST /v1/auth/mcp/token and POST /v1/auth/mcp/revoke.
+- Authorization uses exact redirect URI matching, transaction-specific PKCE S256, a resource parameter fixed to https://api.otya.site/mcp, state, explicit OID user consent and issuer identification.
+- App owners can create and revoke development pre-registered clients through their existing signed-in Otya Space session. Third-party MCP clients can also use validated HTTPS Client ID Metadata Documents; arbitrary Dynamic Client Registration is not enabled.
+- OID issues opaque, ten-minute resource-specific access tokens and rotating refresh tokens. Only token hashes are stored. Refresh-token reuse revokes the token family.
+- OEnd-only consent-context, consent-response and resource-token verification routes require the OEnd service-binding marker and are blocked from the public /v1/auth gateway.
+- Users can list and revoke their own Otya Cloud Connector grants. App owners can revoke their own client registrations.
+- OAuth lifecycle events record client/user references and scopes only. Tokens, codes, PKCE verifiers and raw request payloads are not written to the audit table.
+
+Migration 20261215_mcp_oauth.sql is source-only until deliberately applied to isolated development OID D1. Do not apply it to production or enable the flag as part of this source implementation.

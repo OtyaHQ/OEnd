@@ -106,3 +106,17 @@ The verifier must not accept an ordinary OID session JWT, legacy bearer, refresh
 ## 10. Rollout
 
 Build and test in an isolated development D1 and Worker environment first. Do not apply this migration to production or expose production OAuth endpoints until product, privacy and security reviews are complete. Development acceptance requires automated tests, migration integrity, consent walkthrough, revocation proof and end-to-end OEnd service-binding verification.
+
+
+## Implementation status update — 2026-12-15
+
+A first OID OAuth development implementation now exists in source on the Otya Cloud Connector feature branch:
+
+- Additive OID tables for development clients, authorization transactions, grants, single-use authorization codes, hashed access/refresh tokens and minimized OAuth events.
+- Owner-scoped manual development client registration and revocation, plus validated Client ID Metadata Document resolution.
+- Authorization Code + PKCE S256 with exact redirect matching, resource indicators, state and issuer identification.
+- A Space-hosted consent journey through an OEnd-only BFF. The user account remains on the existing host-only cookie session; account tokens do not appear in URLs or browser JavaScript.
+- Opaque resource-bound access tokens, ten-minute expiry, rotating refresh tokens, refresh-family replay revocation and a private OEnd-only resource verifier.
+- User grant listing/revocation and hourly cleanup with one-year OAuth event retention.
+
+This is source implementation, not a live authorization server. The OID flag remains false, the new migration is not applied, and no OID Worker or production database has been deployed or changed. Typecheck, contract tests and isolated-development end-to-end tests are required before enabling it.
