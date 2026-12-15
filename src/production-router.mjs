@@ -3,6 +3,7 @@ import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
 import { isSensitiveArtifactProbePath } from './lib/sensitive-artifact-probe.mjs'
+import { handlePublicMcpRequest } from './lib/mcp-public.mjs'
 export { OtyaReleaseWorkflow } from './telegram-entrypoint.mjs'
 
 const APP_HOST = 'otya.site'
@@ -185,6 +186,11 @@ async function routeOtyaRequest(request, env, ctx) {
     if (host === STATUS_HOST) {
       const canonicalPath = url.pathname === '/' || url.pathname === '/status' || url.pathname === '/status/' ? '/status/' : url.pathname
       return redirectToHost(url, APP_HOST, canonicalPath, 308)
+    }
+
+    // Public-safe MCP is a feature-gated capability on the existing OEnd API host.
+    if (host === API_HOST && url.pathname === '/mcp') {
+      return handlePublicMcpRequest(request, env)
     }
 
     // One versioned public API gateway; products are reached only by
