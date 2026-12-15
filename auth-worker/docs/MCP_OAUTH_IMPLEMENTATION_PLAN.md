@@ -127,3 +127,8 @@ This is source implementation, not a live authorization server. The OID flag rem
 The feature branch now includes a Space-hosted `/mcp/consent` screen and an OEnd same-origin BFF route at `/api/mcp/consent`. The browser sends only the opaque authorization transaction ID and the user's approve/deny decision. The BFF reads the existing host-only Otya session cookies server-side, validates the current account, and calls OID through the private service binding with the `x-otya-service: oend` marker. It strips secrets from the browser-visible response.
 
 The Space-hosted `/developer-connections` page uses the existing account-session BFF for owner-scoped development app and grant management. OID's metadata, verifier and consent context/respond endpoints are blocked from the public `/v1/auth/*` gateway. The raw OID metadata route is accepted only through OEnd's private service binding.
+
+
+## Atomic token state transitions
+
+OID uses Cloudflare D1 `batch()` transactions when storing an access/refresh token pair and rotating a refresh token. Refresh rotation consumes the old token and inserts both replacement tokens in one transaction. Each replacement insert selects from the old token row only when the guarded update changed its revocation/replacement fields, so a concurrent replay cannot create a replacement pair after losing the race. The whole batch rolls back on SQL failure.

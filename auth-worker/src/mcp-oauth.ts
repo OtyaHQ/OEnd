@@ -1,4 +1,5 @@
 import { verifyJwt } from './crypto'
+import type { D1Database, D1Statement } from './db'
 
 const ISSUER = 'https://api.otya.site'
 const RESOURCE = 'https://api.otya.site/mcp'
@@ -18,14 +19,10 @@ const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'status:read': 'Read public Otya service availability and operational status.',
 }
 
-interface D1Result { meta?: { changes?: number } }
-interface D1Statement {
-  bind(...values: unknown[]): D1Statement
-  first<T = Record<string, unknown>>(): Promise<T | null>
-  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>
-  run(): Promise<D1Result>
+type D1BatchResult = { meta?: { changes?: number } }
+type AtomicD1Database = D1Database & {
+  batch(statements: D1Statement[]): Promise<D1BatchResult[]>
 }
-interface D1Database { prepare(query: string): D1Statement }
 interface RateLimiter { limit(input: { key: string }): Promise<{ success: boolean }> }
 interface Env {
   AUTH_DB?: D1Database
@@ -67,6 +64,11 @@ function record(value: unknown): value is RecordValue {
 function database(env: Env): D1Database {
   if (!env.AUTH_DB) throw new Error('OID database unavailable')
   return env.AUTH_DB
+}
+function atomicDatabase(env: Env): AtomicD1Database {
+  const authDb = database(env)
+  if (typeof authDb.batch !== 'function') throw new Error('OID atomic database batch unavailable')
+  return authDb as AtomicD1Database
 }
 function isEnabled(env: Env): boolean {
   return env.OTYA_MCP_OAUTH_ENABLED === 'true'
@@ -419,13 +421,16 @@ async function issueTokens(env: Env, userId: string, clientId: string, grantId: 
   const refreshHash = await digestHex(refresh)
   const scopesJson = JSON.stringify(scopes)
   try {
-    await database(env).prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,"access",?,?,?,?,?,"development",?,?,?,NULL,NULL,?)')
-      .bind(accessHash, family, grantId, userId, clientId, RESOURCE, scopesJson, now + ACCESS_TTL, now, now).run()
-    await database(env).prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,"refresh",?,?,?,?,?,"development",?,?,?,NULL,NULL,?)')
-      .bind(refreshHash, family, grantId, userId, clientId, RESOURCE, scopesJson, now + REFRESH_TTL, now, now).run()
+    const atomicDb = atomicDatabase(env)
+    // Keep the bearer-token pair all-or-nothing in one D1 transaction.
+    await atomicDb.batch([
+      atomicDb.prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,"access",?,?,?,?,?,"development",?,?,?,NULL,NULL,?)')
+        .bind(accessHash, family, grantId, userId, clientId, RESOURCE, scopesJson, now + ACCESS_TTL, now, now),
+      atomicDb.prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,"refresh",?,?,?,?,?,"development",?,?,?,NULL,NULL,?)')
+        .bind(refreshHash, family, grantId, userId, clientId, RESOURCE, scopesJson, now + REFRESH_TTL, now, now),
+    ])
   } catch {
-    await database(env).prepare('UPDATE mcp_oauth_tokens SET revoked_at=? WHERE token_family_id=? AND revoked_at IS NULL')
-      .bind(now, family).run().catch(() => undefined)
+    // A failed D1 batch rolls back both inserts.
     return null
   }
   if (!await auditTokenPair(env, userId, clientId, familyId ? 'token_refreshed' : 'token_issued', scopes)) {
@@ -511,24 +516,34 @@ async function tokenEndpoint(request: Request, env: Env): Promise<Response> {
 
     const newRefresh = randomToken('rt_')
     const newRefreshHash = await digestHex(newRefresh)
-    const rotated = await database(env).prepare('UPDATE mcp_oauth_tokens SET revoked_at=?,replaced_by_hash=? WHERE token_hash=? AND token_type="refresh" AND revoked_at IS NULL AND expires_at>?')
-      .bind(now, newRefreshHash, hash, now).run()
-    if (Number(rotated.meta?.changes || 0) !== 1) {
+    const access = randomToken('at_')
+    const accessHash = await digestHex(access)
+    const replacementScopes = JSON.stringify(scopes)
+    let rotationResults: D1BatchResult[]
+    try {
+      const atomicDb = atomicDatabase(env)
+      // The old token is consumed and both replacements are inserted atomically.
+      // Each INSERT selects from the updated old-token row, so no replacement
+      // is created if the guarded UPDATE loses a concurrent replay race.
+      rotationResults = await atomicDb.batch([
+        atomicDb.prepare('UPDATE mcp_oauth_tokens SET revoked_at=?,replaced_by_hash=? WHERE token_hash=? AND token_type="refresh" AND revoked_at IS NULL AND expires_at>?')
+          .bind(now, newRefreshHash, hash, now),
+        atomicDb.prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) SELECT ?,"access",?,?,?,?,?,"development",?,?,?,NULL,NULL,? FROM mcp_oauth_tokens WHERE token_hash=? AND token_type="refresh" AND revoked_at=? AND replaced_by_hash=?')
+          .bind(accessHash, family, token.grant_id, token.user_id, clientId, RESOURCE, replacementScopes, now + ACCESS_TTL, now, now, hash, now, newRefreshHash),
+        atomicDb.prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) SELECT ?,"refresh",?,?,?,?,?,"development",?,?,?,NULL,NULL,? FROM mcp_oauth_tokens WHERE token_hash=? AND token_type="refresh" AND revoked_at=? AND replaced_by_hash=?')
+          .bind(newRefreshHash, family, token.grant_id, token.user_id, clientId, RESOURCE, replacementScopes, now + REFRESH_TTL, now, now, hash, now, newRefreshHash),
+      ])
+    } catch {
+      // D1 rolls the entire batch back if any statement fails.
+      return oauthError('temporarily_unavailable', 503)
+    }
+    if (Number(rotationResults[0]?.meta?.changes || 0) !== 1
+      || Number(rotationResults[1]?.meta?.changes || 0) !== 1
+      || Number(rotationResults[2]?.meta?.changes || 0) !== 1) {
+      // Conditional SELECTs prevent orphan replacements if a replay won.
       await revokeFamily(env, family)
       await audit(env, String(token.user_id), clientId, 'refresh_replay_detected', originalScopes)
       return oauthError('invalid_grant')
-    }
-
-    const access = randomToken('at_')
-    const accessHash = await digestHex(access)
-    try {
-      await database(env).prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,"access",?,?,?,?,?,"development",?,?,?,NULL,NULL,?)')
-        .bind(accessHash, family, token.grant_id, token.user_id, clientId, RESOURCE, JSON.stringify(scopes), now + ACCESS_TTL, now, now).run()
-      await database(env).prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,"refresh",?,?,?,?,?,"development",?,?,?,NULL,NULL,?)')
-        .bind(newRefreshHash, family, token.grant_id, token.user_id, clientId, RESOURCE, JSON.stringify(scopes), now + REFRESH_TTL, now, now).run()
-    } catch {
-      await revokeFamily(env, family)
-      return oauthError('temporarily_unavailable', 503)
     }
     if (!await audit(env, String(token.user_id), clientId, 'token_refreshed', scopes)) {
       await revokeFamily(env, family)

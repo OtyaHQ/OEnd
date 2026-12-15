@@ -7,6 +7,7 @@ const source = read('src/mcp-oauth.ts')
 const entrypoint = read('src/production-entrypoint.ts')
 const config = read('wrangler.toml')
 const migration = read('migrations/20261215_mcp_oauth.sql')
+const databaseTypes = read('src/db.ts')
 
 test('OID MCP OAuth is additive and disabled by default', () => {
   assert.match(config, /^OTYA_MCP_OAUTH_ENABLED = "false"$/m)
@@ -65,4 +66,16 @@ test('migration defines only additive OID OAuth tables', () => {
   assert.match(migration, /FOREIGN KEY \(user_id\) REFERENCES users\(id\) ON DELETE CASCADE/)
   assert.match(migration, /environment TEXT NOT NULL CHECK \(environment IN \('development'\)\)/)
   assert.doesNotMatch(migration, /DROP TABLE|ALTER TABLE users|DELETE FROM users/i)
+})
+
+
+test('MCP token-pair creation and refresh rotation use atomic D1 batches', () => {
+  assert.match(databaseTypes, /batch\?\(statements: D1Statement\[\]\)/)
+  assert.match(source, /function atomicDatabase\(env: Env\): AtomicD1Database/)
+  assert.match(source, /atomicDb\.batch\(\[/)
+  assert.match(source, /let rotationResults: D1BatchResult\[\]/)
+  assert.match(source, /const rotated =|rotationResults\[0\]/)
+  assert.match(source, /SELECT \?,"access"[\s\S]*WHERE token_hash=\? AND token_type="refresh" AND revoked_at=\? AND replaced_by_hash=\?/)
+  assert.match(source, /SELECT \?,"refresh"[\s\S]*WHERE token_hash=\? AND token_type="refresh" AND revoked_at=\? AND replaced_by_hash=\?/)
+  assert.match(source, /D1 rolls the entire batch back/)
 })
