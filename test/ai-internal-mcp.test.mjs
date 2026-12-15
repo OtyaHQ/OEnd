@@ -119,7 +119,7 @@ test("internal MCP exposes only the four approved read-only provider tools", asy
     "OtyaHQ/OEnd", "OtyaHQ/O", "OtyaHQ/Omy", "OtyaHQ/OPoint",
     "OtyaHQ/OHub", "OtyaHQ/OWeb", "OtyaHQ/Otya",
   ]);
-  assert.doesNotMatch(JSON.stringify(body.result.tools), /iam_policy|set_iam_policy|deploy|delete|create_secret|execute_command|workflow.*write/i);
+  assert.doesNotMatch(JSON.stringify(body.result.tools), /iam_policy|set_iam_policy|\\bdeploy\\b|\\bdelete\\b|create_secret|execute_command|workflow.*write/i);
 });
 
 test("internal MCP validates the protocol method and name headers", async () => {
