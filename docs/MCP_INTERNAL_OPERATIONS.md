@@ -22,17 +22,25 @@ Both tools accept no arguments. Project identity is fixed by server configuratio
 
 ## Firebase configuration
 
-The Firebase adapter reuses OEnd's existing \`FCM_SERVICE_ACCOUNT_JSON\` runtime secret and the configured Firebase project \`otya-player\`. It requests only the OAuth scope:
+Firebase Remote Config uses its own optional OEnd Worker secret:
+
+\`\`\`text
+FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON
+\`\`\`
+
+It is deliberately separate from \`FCM_SERVICE_ACCOUNT_JSON\`, which remains the identity used for approved FCM messaging. The Remote Config reader must be a dedicated service account for the Firebase project \`otya-player\`; the adapter rejects credentials whose \`project_id\` does not match that configured project.
+
+The adapter requests only the OAuth scope:
 
 \`\`\`text
 https://www.googleapis.com/auth/firebase.remoteconfig
 \`\`\`
 
-The tool uses a GET request and deliberately projects the response to metadata. It never serializes Firebase Remote Config parameter values into MCP results or logs.
+It uses a GET request and deliberately projects the response to metadata. It never serializes Firebase Remote Config parameter values into MCP results or logs.
 
-Before enabling the internal MCP flag, review the existing FCM service account's effective IAM permissions. Do not broaden its role for MCP. For Remote Config read access, Google's predefined \`roles/cloudconfig.viewer\` includes \`cloudconfig.configs.get\` and does not include \`cloudconfig.configs.update\`; the Admin role includes update permission and is not needed for this tool. The Viewer role also includes project/client metadata reads, so a custom role can be considered if an even narrower permission set is required. See the official [Firebase Remote Config roles and permissions](https://cloud.google.com/iam/docs/roles-permissions/cloudconfig) and [Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions).
+For Remote Config read access, Google's predefined \`roles/cloudconfig.viewer\` includes \`cloudconfig.configs.get\` and does not include \`cloudconfig.configs.update\`; the Admin role includes update permission and is not needed. The Viewer role also includes project/client metadata reads, so a custom role can be considered if an even narrower permission set is required. See the official [Firebase Remote Config roles and permissions](https://cloud.google.com/iam/docs/roles-permissions/cloudconfig) and [Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions).
 
-The existing FCM service account may serve other approved notification operations. Do not assume it is already least-privilege for Remote Config; inspect its current role grants independently before enabling MCP.
+Do not grant Remote Config Admin, Editor or Owner to this reader identity. Do not reuse or broaden the FCM sender identity for this integration.
 
 ## Google Cloud configuration
 
