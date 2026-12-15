@@ -97,7 +97,7 @@ test("internal MCP remains disabled until explicitly enabled", async () => {
   assert.equal(response.status, 404);
 });
 
-test("internal MCP exposes only the two approved read-only provider tools", async () => {
+test("internal MCP exposes only the four approved read-only provider tools", async () => {
   const response = await handleAiInternalRequest(rpcRequest("tools/list"), makeEnv());
   const body = await json(response);
   assert.equal(response.status, 200);
@@ -106,12 +106,20 @@ test("internal MCP exposes only the two approved read-only provider tools", asyn
   assert.deepEqual(body.result.tools.map(tool => tool.name), [
     "otya_firebase_remote_config_summary",
     "otya_google_cloud_project_summary",
+    "otya_cloudflare_workers_summary",
+    "otya_github_repository_summary",
   ]);
   for (const tool of body.result.tools) {
     assert.equal(tool.annotations.readOnlyHint, true);
+    assert.equal(tool.annotations.destructiveHint, false);
     assert.equal(tool.inputSchema.additionalProperties, false);
   }
-  assert.doesNotMatch(JSON.stringify(body.result.tools), /iam_policy|set_iam_policy|deploy|delete|create_secret|execute_command/i);
+  const github = body.result.tools.find(tool => tool.name === "otya_github_repository_summary");
+  assert.deepEqual(github.inputSchema.properties.repository.enum, [
+    "OtyaHQ/OEnd", "OtyaHQ/O", "OtyaHQ/Omy", "OtyaHQ/OPoint",
+    "OtyaHQ/OHub", "OtyaHQ/OWeb", "OtyaHQ/Otya",
+  ]);
+  assert.doesNotMatch(JSON.stringify(body.result.tools), /iam_policy|set_iam_policy|deploy|delete|create_secret|execute_command|workflow.*write/i);
 });
 
 test("internal MCP validates the protocol method and name headers", async () => {
@@ -326,4 +334,168 @@ test("unknown internal tools and arbitrary arguments fail closed", async () => {
     arguments: { projectId: "attacker-project" },
   }), makeEnv());
   assert.equal((await json(invalid)).result.isError, true);
+});
+
+
+test("Cloudflare Workers tool reports setup-required without a dedicated read-only credential", async () => {
+  let calls = 0;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => { calls++; throw new Error("unexpected_fetch"); };
+  try {
+    const response = await handleAiInternalRequest(rpcRequest("tools/call", {
+      name: "otya_cloudflare_workers_summary",
+      arguments: {},
+    }), makeEnv({ CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) }));
+    const body = await json(response);
+    assert.equal(body.result.structuredContent.status, "setup_required");
+    assert.equal(body.result.structuredContent.provider, "cloudflare-workers");
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("Cloudflare Workers tool reads only bounded Worker metadata and never returns its token", async () => {
+  const previousFetch = globalThis.fetch;
+  let calledUrl = "";
+  globalThis.fetch = async (url, init = {}) => {
+    calledUrl = String(url);
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer cf-read-only-test-token-123456789");
+    assert.equal(init.method, undefined);
+    return new Response(JSON.stringify({
+      success: true,
+      result_info: { page: 1, per_page: 50, total_count: 61, total_pages: 2 },
+      result: [{
+        id: "sensitive-worker-id",
+        name: "oend",
+        created_on: "2026-10-01T00:00:00Z",
+        deployed_on: "2026-12-01T00:00:00Z",
+        updated_on: "2026-12-02T00:00:00Z",
+        logpush: false,
+        observability: { enabled: true },
+        url: "https://internal-preview.workers.dev",
+      }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const response = await handleAiInternalRequest(rpcRequest("tools/call", {
+      name: "otya_cloudflare_workers_summary",
+      arguments: {},
+    }), makeEnv({
+      CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+      CLOUDFLARE_READONLY_API_TOKEN: "cf-read-only-test-token-123456789",
+    }));
+    const body = await json(response);
+    assert.equal(new URL(calledUrl).pathname, "/client/v4/accounts/" + "a".repeat(32) + "/workers/workers");
+    assert.equal(new URL(calledUrl).searchParams.get("per_page"), "50");
+    assert.equal(body.result.structuredContent.status, "connected");
+    assert.equal(body.result.structuredContent.totalCount, 61);
+    assert.equal(body.result.structuredContent.truncated, true);
+    assert.deepEqual(body.result.structuredContent.workers, [{
+      name: "oend",
+      createdOn: "2026-10-01T00:00:00Z",
+      deployedOn: "2026-12-01T00:00:00Z",
+      updatedOn: "2026-12-02T00:00:00Z",
+      observabilityEnabled: true,
+      logpushEnabled: false,
+    }]);
+    assert.doesNotMatch(JSON.stringify(body.result), /cf-read-only-test-token|sensitive-worker-id|internal-preview/);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("GitHub tool returns setup-required without its separate read-only token", async () => {
+  let calls = 0;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => { calls++; throw new Error("unexpected_fetch"); };
+  try {
+    const response = await handleAiInternalRequest(rpcRequest("tools/call", {
+      name: "otya_github_repository_summary",
+      arguments: { repository: "OtyaHQ/OEnd" },
+    }), makeEnv());
+    const body = await json(response);
+    assert.equal(body.result.structuredContent.status, "setup_required");
+    assert.equal(body.result.structuredContent.repository, "OtyaHQ/OEnd");
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("GitHub tool restricts repository selection and never returns its token", async () => {
+  let calls = 0;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    calls++;
+    const address = String(url);
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer github-read-only-test-token-123456789");
+    if (address === "https://api.github.com/repos/OtyaHQ/OEnd") {
+      return new Response(JSON.stringify({
+        full_name: "OtyaHQ/OEnd",
+        private: true,
+        visibility: "private",
+        default_branch: "main",
+        archived: false,
+        updated_at: "2026-12-14T12:00:00Z",
+        pushed_at: "2026-12-14T11:00:00Z",
+        clone_url: "https://github.com/OtyaHQ/OEnd.git",
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (address === "https://api.github.com/repos/OtyaHQ/OEnd/actions/runs?per_page=5") {
+      return new Response(JSON.stringify({
+        total_count: 2,
+        workflow_runs: [{
+          name: "Validate Otya source",
+          event: "push",
+          status: "completed",
+          conclusion: "success",
+          run_number: 812,
+          created_at: "2026-12-14T10:00:00Z",
+          updated_at: "2026-12-14T10:05:00Z",
+          html_url: "https://github.com/OtyaHQ/OEnd/actions/runs/12345",
+          head_sha: "sensitive-commit-metadata",
+        }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    throw new Error("unexpected_github_endpoint");
+  };
+  try {
+    const response = await handleAiInternalRequest(rpcRequest("tools/call", {
+      name: "otya_github_repository_summary",
+      arguments: { repository: "OtyaHQ/OEnd" },
+    }), makeEnv({ GITHUB_READONLY_TOKEN: "github-read-only-test-token-123456789" }));
+    const body = await json(response);
+    assert.equal(calls, 2);
+    assert.equal(body.result.structuredContent.status, "connected");
+    assert.equal(body.result.structuredContent.repository, "OtyaHQ/OEnd");
+    assert.equal(body.result.structuredContent.visibility, "private");
+    assert.equal(body.result.structuredContent.defaultBranch, "main");
+    assert.equal(body.result.structuredContent.workflowRunCount, 2);
+    assert.equal(body.result.structuredContent.latestWorkflowRuns[0].conclusion, "success");
+    assert.doesNotMatch(JSON.stringify(body.result), /github-read-only-test-token|sensitive-commit-metadata|clone_url/);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("GitHub tool rejects arbitrary repositories and extra arguments before provider access", async () => {
+  let calls = 0;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => { calls++; throw new Error("unexpected_fetch"); };
+  try {
+    const unknown = await handleAiInternalRequest(rpcRequest("tools/call", {
+      name: "otya_github_repository_summary",
+      arguments: { repository: "attacker/other-repo" },
+    }), makeEnv({ GITHUB_READONLY_TOKEN: "github-read-only-test-token-123456789" }));
+    assert.equal((await json(unknown)).result.isError, true);
+    const extra = await handleAiInternalRequest(rpcRequest("tools/call", {
+      name: "otya_github_repository_summary",
+      arguments: { repository: "OtyaHQ/OEnd", token: "caller-controlled" },
+    }), makeEnv({ GITHUB_READONLY_TOKEN: "github-read-only-test-token-123456789" }));
+    assert.equal((await json(extra)).result.isError, true);
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
 });
