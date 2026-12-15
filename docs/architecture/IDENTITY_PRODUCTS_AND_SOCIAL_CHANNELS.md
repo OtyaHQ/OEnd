@@ -12,6 +12,12 @@ Existing `2IS########` IDs remain accepted as legacy aliases while existing acco
 
 The private UUID remains the relational primary key. Email addresses, public Otya IDs, Google subject IDs and any future verified login aliases resolve to that same account. Account linking must prove control of both identities; never merge accounts on matching display names alone.
 
+## Branded app sign-in standard
+
+Every Otya first-party product may retain its own name, logo, colours and onboarding, but the person account and account-security authority are shared through OID. A person registers once; product profile data and product permissions remain owned by their respective services.
+
+The target flow, app-brand registry, OID Authorization Code + PKCE requirements, browser/native session rules and staged rollout are defined in [Branded apps and shared identity](BRANDED_APPS_AND_SHARED_IDENTITY.md). This is the canonical cross-product sign-in standard. It does not imply generic first-party SSO is already deployed: the existing OID account APIs and OEnd browser session proxy are present, but the general OID first-party client/authorization flow remains a separately gated implementation task. The MCP-specific OAuth implementation must not be reused as a generic app login token.
+
 ## Product-specific sign-in and authorization
 
 | Product | Sign-in experience | Authority after authentication |
