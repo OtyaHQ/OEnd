@@ -36,7 +36,7 @@ export default function HelpPage() {
           <p className="mt-3 text-sm leading-6 otya-muted sm:text-base">Find help for Omy Play, your Otya account and Space, Next, or Opoint shop services. Start with a topic below or contact the support team.</p>
         </header>
 
-        <div className="mb-7 grid gap-3 sm:grid-cols-2">
+        <div className="mb-7 grid sm:grid-cols-2 gap-3">
           <Link href="/omy-play" className="flex min-h-28 flex-col justify-between rounded-[24px] border border-black/[.06] bg-white/75 p-5 dark:border-white/[.08] dark:bg-white/[.025]">
             <OtyaBrandMark product="omy-play" size={40}/>
             <span><strong className="block text-base">Omy Play</strong><span className="text-xs otya-muted">Product information, downloads and local media help</span></span>
@@ -76,7 +76,7 @@ export default function HelpPage() {
             <h2 id="official-telegram-title" className="mt-1 text-xl font-black">Official Otya on Telegram</h2>
             <p className="mt-2 text-sm leading-6 otya-muted">Use these official links for Otya announcements and supported bot services. Telegram is not an account sign-in, verification or recovery method.</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid sm:grid-cols-2 gap-3">
             <a href={SITE_CONFIG.telegramChannel} target="_blank" rel="noopener noreferrer" className="flex min-h-24 items-center gap-3 rounded-[20px] border border-black/[.06] bg-white/70 p-4 dark:border-white/[.08] dark:bg-white/[.025]">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-[#229ED9]/10 font-black text-[#229ED9]">➤</span>
               <span><strong className="block text-sm">Official Otya Channel</strong><span className="mt-1 block text-xs otya-muted">@otyaplayer · News, releases and updates</span></span>
@@ -90,7 +90,7 @@ export default function HelpPage() {
 
         <section id="contact" className="mt-9" aria-labelledby="contact-title">
           <div className="mb-3 flex items-end justify-between gap-4"><h2 id="contact-title" className="text-xl font-black">Contact Otya</h2><span className="text-xs otya-muted">Human support</span></div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid sm:grid-cols-2 gap-3">
             <a href="mailto:support@otya.site?subject=Otya%20Support" className="flex min-h-20 items-center gap-3 rounded-[20px] border border-black/[.06] bg-white/70 p-4 dark:border-white/[.08] dark:bg-white/[.025]"><span className="grid h-9 w-9 place-items-center rounded-full bg-black/[.045] font-black dark:bg-white/[.06]">✉</span><span><strong className="block text-sm">Email support</strong><span className="mt-1 block text-xs otya-muted">support@otya.site</span></span></a>
             <a href={SITE_CONFIG.telegram} target="_blank" rel="noopener noreferrer" className="flex min-h-20 items-center gap-3 rounded-[20px] border border-black/[.06] bg-white/70 p-4 dark:border-white/[.08] dark:bg-white/[.025]"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#229ED9]/10 font-black text-[#229ED9]">➤</span><span><strong className="block text-sm">Telegram bot</strong><span className="mt-1 block text-xs otya-muted">@OtyaPlayerBot</span></span></a>
           </div>
