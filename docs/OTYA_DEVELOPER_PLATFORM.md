@@ -42,6 +42,7 @@ Candidate v1 developer scopes are intentionally small:
 - `media:metadata:read`
 - `ai:chat`
 - `webhooks:manage`
+- `status:read` — read the public operational status of Otya services (development candidate; not available until its MCP OAuth grant and API authorization are implemented).
 
 A scope must not exist until its server-side authorization, audit logging, rate limit and privacy behavior are implemented and tested.
 

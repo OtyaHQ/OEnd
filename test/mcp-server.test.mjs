@@ -1,0 +1,238 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { handleOtyaMcpRequest } from '../src/lib/mcp/otya-mcp.mjs'
+
+const productionRouter = readFileSync(new URL('../src/production-router.mjs', import.meta.url), 'utf8')
+
+const protocolVersion = '2026-07-28'
+
+function createEnv(options = {}) {
+  const auditRows = []
+  const principal = options.principal || {
+    ok: true,
+    token_type: 'mcp',
+    resource: 'https://api.otya.site/mcp',
+    client_id: 'dev_test_client',
+    environment: 'development',
+    scopes: ['status:read'],
+    expires_at: Math.floor(Date.now() / 1000) + 300,
+  }
+  const env = {
+    OTYA_MCP_ENABLED: options.enabled === false ? 'false' : 'true',
+    AUTH: {
+      async fetch(request) {
+        const url = new URL(request.url)
+        if (url.pathname === '/auth/mcp/verify') {
+          if (options.authStatus) return new Response('{}', { status: options.authStatus })
+          return Response.json(principal)
+        }
+        if (url.pathname === '/auth/me') return new Response(null, { status: 401 })
+        return new Response('{}', { status: 404 })
+      },
+    },
+    AI_SUPPORT: {
+      async fetch() {
+        return Response.json({ ok: true })
+      },
+    },
+    RATE_LIMITER: {
+      async limit() {
+        return { success: true }
+      },
+    },
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...values) {
+            return {
+              async run() {
+                auditRows.push({ sql, values })
+                return { success: true }
+              },
+            }
+          },
+        }
+      },
+    },
+  }
+  return { env, auditRows }
+}
+
+function makeRequest(method, params, headers = {}, id = 'request-1') {
+  const meta = {
+    'io.modelcontextprotocol/protocolVersion': protocolVersion,
+    'io.modelcontextprotocol/clientInfo': { name: 'test-client', version: '1.0.0' },
+    'io.modelcontextprotocol/clientCapabilities': {},
+  }
+  const body = {
+    jsonrpc: '2.0',
+    id,
+    method,
+    params: { ...params, _meta: meta },
+  }
+  const requestHeaders = {
+    Authorization: 'Bearer test-mcp-access-token',
+    Accept: 'application/json, text/event-stream',
+    'Content-Type': 'application/json',
+    'MCP-Protocol-Version': protocolVersion,
+    'Mcp-Method': method,
+    ...headers,
+  }
+  if (method === 'tools/call' && typeof params.name === 'string' && !('Mcp-Name' in headers)) {
+    requestHeaders['Mcp-Name'] = params.name
+  }
+  return new Request('https://api.otya.site/mcp', {
+    method: 'POST',
+    headers: requestHeaders,
+    body: JSON.stringify(body),
+  })
+}
+
+test('MCP endpoint stays disabled until the explicit feature flag is enabled', async () => {
+  const { env } = createEnv({ enabled: false })
+  const response = await handleOtyaMcpRequest(makeRequest('server/discover', {}), env)
+  assert.equal(response.status, 503)
+  assert.deepEqual(await response.json(), { error: 'mcp_disabled' })
+})
+
+test('MCP endpoint rejects GET and exposes only the POST transport', async () => {
+  const { env } = createEnv()
+  const response = await handleOtyaMcpRequest(new Request('https://api.otya.site/mcp'), env)
+  assert.equal(response.status, 405)
+  assert.equal(response.headers.get('allow'), 'POST, OPTIONS')
+})
+
+test('MCP requires a verified OID-issued resource-bound MCP token', async () => {
+  const { env } = createEnv({ authStatus: 401 })
+  const response = await handleOtyaMcpRequest(makeRequest('server/discover', {}), env)
+  assert.equal(response.status, 401)
+  assert.deepEqual(await response.json(), { error: 'unauthorized' })
+})
+
+test('server/discover advertises the current stateless protocol and Otya tool capability', async () => {
+  const { env, auditRows } = createEnv()
+  const response = await handleOtyaMcpRequest(makeRequest('server/discover', {}), env)
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.deepEqual(body.result.supportedVersions, [protocolVersion])
+  assert.deepEqual(body.result.capabilities, { tools: { listChanged: false } })
+  assert.equal(body.result._meta['io.modelcontextprotocol/serverInfo'].name, 'otya-oend-mcp')
+  assert.equal(auditRows.length, 1)
+  assert.equal(auditRows[0].values[5], null)
+})
+
+test('tools/list filters the catalogue by the OID-granted scopes', async () => {
+  const { env } = createEnv()
+  const allowed = await handleOtyaMcpRequest(makeRequest('tools/list', {}), env)
+  const allowedBody = await allowed.json()
+  assert.deepEqual(allowedBody.result.tools.map(tool => tool.name), ['otya_public_service_status'])
+
+  const { env: limitedEnv } = createEnv({
+    principal: {
+      ok: true,
+      token_type: 'mcp',
+      resource: 'https://api.otya.site/mcp',
+      client_id: 'dev_limited_client',
+      environment: 'development',
+      scopes: [],
+      expires_at: Math.floor(Date.now() / 1000) + 300,
+    },
+  })
+  const limited = await handleOtyaMcpRequest(makeRequest('tools/list', {}), limitedEnv)
+  assert.deepEqual((await limited.json()).result.tools, [])
+})
+
+test('tools/call executes the read-only public status tool and writes a redacted audit row', async () => {
+  const { env, auditRows } = createEnv()
+  const response = await handleOtyaMcpRequest(makeRequest('tools/call', {
+    name: 'otya_public_service_status',
+    arguments: {},
+  }), env)
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.result.isError, false)
+  assert.equal(body.result.structuredContent.status, 'operational')
+  assert.deepEqual(body.result.structuredContent.components, {
+    identity: 'operational',
+    owner_ai: 'operational',
+  })
+  assert.equal(auditRows.length, 1)
+  assert.equal(auditRows[0].values[4], 'tools/call')
+  assert.equal(auditRows[0].values[5], 'otya_public_service_status')
+  assert.equal(JSON.stringify(auditRows).includes('test-mcp-access-token'), false)
+  assert.equal(JSON.stringify(auditRows).includes('arguments'), false)
+})
+
+test('tools/call requires the MCP name header to match the JSON-RPC tool name', async () => {
+  const { env, auditRows } = createEnv()
+  const response = await handleOtyaMcpRequest(makeRequest('tools/call', {
+    name: 'otya_public_service_status',
+    arguments: {},
+  }, { 'Mcp-Name': 'different-tool' }), env)
+  assert.equal(response.status, 400)
+  assert.equal((await response.json()).error.code, -32020)
+  assert.equal(auditRows.length, 0)
+})
+
+test('MCP rejects a matching but unsupported protocol version with the supported-version error', async () => {
+  const { env } = createEnv()
+  const request = makeRequest('server/discover', {})
+  const body = await request.json()
+  body.params._meta['io.modelcontextprotocol/protocolVersion'] = '2025-11-25'
+  const headers = new Headers(request.headers)
+  headers.set('MCP-Protocol-Version', '2025-11-25')
+  const unsupported = new Request(request.url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  })
+  const response = await handleOtyaMcpRequest(unsupported, env)
+  assert.equal(response.status, 400)
+  assert.equal((await response.json()).error.code, -32022)
+})
+
+test('MCP rejects an unapproved Origin before calling OID', async () => {
+  let authCalled = false
+  const { env } = createEnv()
+  env.AUTH.fetch = async () => {
+    authCalled = true
+    return Response.json({})
+  }
+  const response = await handleOtyaMcpRequest(makeRequest('server/discover', {}, { Origin: 'https://untrusted.example' }), env)
+  assert.equal(response.status, 403)
+  assert.equal(authCalled, false)
+})
+
+test('MCP fails closed when its D1 audit table is unavailable', async () => {
+  const { env } = createEnv()
+  env.DB.prepare = () => {
+    throw new Error('table missing')
+  }
+  const response = await handleOtyaMcpRequest(makeRequest('tools/list', {}), env)
+  assert.equal(response.status, 503)
+  assert.deepEqual(await response.json(), { error: 'mcp_audit_unavailable' })
+})
+
+test('MCP enforces a bounded JSON request body', async () => {
+  const { env } = createEnv()
+  const request = new Request('https://api.otya.site/mcp', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer test-mcp-access-token',
+      Accept: 'application/json, text/event-stream',
+      'Content-Type': 'application/json',
+      'MCP-Protocol-Version': protocolVersion,
+      'Mcp-Method': 'tools/list',
+    },
+    body: JSON.stringify({ oversized: 'x'.repeat(70 * 1024) }),
+  })
+  const response = await handleOtyaMcpRequest(request, env)
+  assert.equal(response.status, 413)
+  assert.deepEqual(await response.json(), { error: 'request_too_large' })
+})
+
+test('MCP route is mounted only on the canonical OEnd API host and exact /mcp path', () => {
+  assert.match(productionRouter, /import \{ handleOtyaMcpRequest \} from '\.\/lib\/mcp\/otya-mcp\.mjs'/)
+  assert.match(productionRouter, /host === API_HOST && url\.pathname === '\/mcp'[\s\S]*handleOtyaMcpRequest\(request, env\)/)
+})

@@ -49,6 +49,8 @@ declare interface CloudflareEnvExtensions {
   AI_QUEUE:        AiQueueProducer
   VECTORIZE:       VectorizeIndex
   AUTH:            AuthService   // Service Binding to otya-auth worker
+  OTYA_MCP_ENABLED?: string
+  OTYA_MCP_ALLOWED_ORIGINS?: string
   RESEND_API_KEY?: string
   INTERNAL_SECRET?: string       // Shared secret for /internal/delete-user
   TURNSTILE_SITE_KEY?: string    // Public Cloudflare Turnstile site key

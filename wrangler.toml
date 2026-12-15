@@ -43,6 +43,9 @@ FIREBASE_APP_CHECK_MODE = "monitor"
 ADMIN_EMAILS = "otyahq@gmail.com"
 RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
 RESEND_WEBHOOK_VIA_OID = "false"
+# The MCP handler is present in source but remains unavailable until OID's
+# dedicated MCP resource-token verifier and development OAuth flow are ready.
+OTYA_MCP_ENABLED = "false"
 
 [assets]
 directory = ".open-next/assets"

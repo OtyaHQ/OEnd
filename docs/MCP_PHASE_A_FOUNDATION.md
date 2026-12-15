@@ -1,0 +1,50 @@
+# Otya MCP — Phase A protocol foundation
+
+**Status:** implementation started on the feature branch; not deployed or enabled  
+**Canonical service:** OEnd  
+**Identity authority:** OID  
+**MCP endpoint target:** https://api.otya.site/mcp  
+**Protocol revision:** 2026-07-28
+
+## Scope of this first slice
+
+This change adds the first OEnd-hosted, stateless Streamable HTTP MCP handler and routes the exact /mcp path on the existing OEnd API host. The endpoint is disabled by default through OTYA_MCP_ENABLED=false. No new Worker, public host, DNS record, second identity provider, or separate backend is introduced.
+
+The initial tool catalogue contains one read-only tool:
+
+- otya_public_service_status — returns operational/degraded status for the OID identity service and O owner-AI service. It requires status:read.
+
+The handler supports server/discover, tools/list, tools/call and ping. It uses the current MCP stateless request metadata and required HTTP headers. It does not implement legacy initialize/session semantics, SSE streams, resources, prompts, subscriptions, or write tools in this slice.
+
+## OID verification contract required before activation
+
+OEnd deliberately does not validate OID user-access JWTs itself. Every MCP request must be authenticated by the existing OID service binding using a dedicated resource-server verification endpoint:
+
+- Request: POST https://oid/auth/mcp/verify
+- Header: Authorization: Bearer <MCP access token>
+- JSON body: {"resource":"https://api.otya.site/mcp"}
+- Successful response must contain ok=true, token_type="mcp", resource equal to the requested MCP resource, client_id, environment ("development" or "production"), scopes (string array), and expires_at (Unix seconds).
+
+OID must validate the token issuer, signature, expiry, resource/audience, client identity, environment, grant status and scopes. An ordinary OID account access token must not be accepted as an MCP token. OEnd independently checks the returned resource, token type, client identifier, environment, scope format and expiry. Until the OID endpoint exists and the assertion matches this contract, OEnd returns 503 or 401 and does not invoke tools.
+
+## Security controls in this slice
+
+- OTYA_MCP_ENABLED must be explicitly set to "true"; its Wrangler default is false.
+- The handler accepts POST only, validates Origin when supplied, and applies a strict request-size limit.
+- The MCP protocol version and method headers must match the JSON-RPC body. Tool calls also require a matching Mcp-Name header.
+- Every request is verified through OID; no user identity is inferred from caller-supplied fields.
+- Rate limits are applied by source IP and verified developer client.
+- Authenticated requests are written to mcp_request_audit. The audit row contains request ID, client ID, environment, protocol version, RPC method, tool name, outcome and HTTP status only. It does not store bearer tokens, tool arguments, emails or returned data.
+- If rate limiting or the D1 audit insert is unavailable, the request fails closed.
+- The first tool is read-only. Public MCP does not expose O Admin, Cloudflare/GitHub administration, secret storage, production deployments, payments, or direct database access.
+
+## Required work before a development connection
+
+1. Implement the dedicated MCP resource-token verification endpoint and development OAuth flow in OID.
+2. Implement and verify Developer App registration, scope grants, token expiry/revocation and exact resource binding.
+3. Apply migration 0014_mcp_request_audit.sql to the development D1 database through the approved migration process.
+4. Configure a development MCP client and verify Origin behavior, protocol conformance, scope filtering, rate limits, audit rows and status-tool results.
+5. Run the OEnd test, typecheck, lint and config/migration validation suites.
+6. Keep production disabled until all acceptance criteria in MCP_IMPLEMENTATION_READINESS.md are met.
+
+Merging this branch or passing CI does not deploy the endpoint. Applying the migration to production, enabling production OAuth, changing DNS, or deploying the Worker requires a separate reviewed release decision.

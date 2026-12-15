@@ -1,12 +1,12 @@
 # Otya MCP implementation readiness
 
-**Status:** engineering audit complete; implementation not yet enabled  
+**Status:** Phase A protocol foundation implemented on `feat/otya-mcp-protocol-foundation`; feature flag remains false; not deployed  
 **Canonical service owner:** OEnd  
 **Identity authority:** OID  
 **Platform owner:** Otya OS  
 **Public developer documentation:** OHub  
 **Private owner assistant:** O  
-**Review date:** 2026-11-22
+**Review date:** 2026-12-15
 
 ## Decision
 
@@ -20,7 +20,7 @@ The current OEnd developer-platform specification defines OTYA MCP as an optiona
 
 The current OEnd runtime is `oend`, configured in `wrangler.toml`, with the API host routed to the OEnd Worker. It has service bindings to `oid`, `o`, `opoint` and `omy-play`. OID is the shared identity service.
 
-The repository inspection did not locate an implemented MCP transport, JSON-RPC `initialize`, `tools/list`, `tools/call` handler, MCP endpoint, or dedicated MCP OAuth resource-server implementation. The developer-platform document is a product/architecture specification, not proof of a working MCP service.
+The feature branch adds an OEnd-hosted stateless Streamable HTTP handler at the exact `https://api.otya.site/mcp` path, a read-only public service-status tool, protocol and handler tests, a D1 audit-table migration, and a phase-A foundation note. The handler remains disabled by `OTYA_MCP_ENABLED=false` and has not been deployed. OID's dedicated `POST /auth/mcp/verify` resource-token verifier and development OAuth flow do not yet exist in the inspected OID source, so the handler cannot authenticate a client yet. Migration `0014_mcp_request_audit.sql` has not been applied. This is an implementation foundation, not a ready or live MCP service.
 
 ## Existing security boundaries to preserve
 
@@ -40,7 +40,7 @@ The repository inspection did not locate an implemented MCP transport, JSON-RPC 
 3. **Public API contract:** the developer-platform document specifies API gateway requirements, but the inspected files do not establish that the initial versioned, scope-enforced public API surface is implemented.
 4. **Audit and quota enforcement:** MCP must reuse the same authoritative app/user authorization, audit and rate-limit policy as its equivalent API operations. These controls need concrete verified implementations.
 5. **Tool catalogue:** there is no verified published-tool registry with per-tool scope, audience, risk class, schema validation and versioning.
-6. **Protocol implementation:** no verified Streamable HTTP MCP endpoint or protocol conformance tests were found.
+6. **Protocol and handler:** a first stateless Streamable HTTP handler and focused tests now exist on the feature branch. Full MCP conformance, OID integration, and live endpoint behavior remain unverified.
 
 ## Proposed implementation sequence
 
@@ -61,8 +61,8 @@ The repository inspection did not locate an implemented MCP transport, JSON-RPC 
 
 ### Phase C — MCP facade in OEnd
 
-- Add a single HTTPS Streamable HTTP endpoint under the OEnd API host after confirming the exact public route and compatibility policy.
-- Implement protocol initialization/version negotiation and tool discovery/calls against a fixed allow-listed registry.
+- The feature branch mounts a single HTTPS Streamable HTTP handler at the exact `/mcp` path on the existing OEnd API host; the feature flag stays false until identity and testing gates pass.
+- Implement stateless `server/discover`, version/header validation, and tool discovery/calls against a fixed allow-listed registry; do not implement legacy session initialization.
 - Map each tool to an existing public API operation; do not call internal databases or private Admin AI tools directly.
 - Validate Origin, request size, content type, protocol headers/version and bearer token on every request.
 - Return safe, structured errors and never include secrets or internal infrastructure details.
@@ -83,7 +83,7 @@ These are candidates, not approved or implemented tools:
 - Otya public product and documentation discovery.
 - Authenticated user's own basic profile, only with an explicit profile scope.
 - User-authorized notification status/metadata, only after the notification API and consent model are verified.
-- Read-only public service status.
+- Read-only public service status (first development candidate; `status:read`, not available until OID issues a matching grant).
 - Opoint read-only company reports only after tenant and branch isolation is proven and separately consented.
 
 Do not publish a generic `execute`, `admin`, `database_query`, `cloudflare_manage`, `github_write`, `send_email` or `make_payment` tool.
