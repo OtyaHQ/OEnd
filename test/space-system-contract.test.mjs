@@ -33,8 +33,9 @@ test('Space remains honest about device-first media', () => {
 test('developer connections are exposed as a customer Space feature, not an owner admin panel', () => {
   const manager = read('src/app/developer-connections/page.tsx')
   assert.match(space, /Developer connections/)
-  assert.match(manager, /\/api\/account-session\/mcp\/clients/)
-  assert.match(manager, /\/api\/account-session\/mcp\/grants/)
+  assert.match(manager, /fetch\('\/api\/account-session\/' \+ path/)
+  assert.match(manager, /accountFetch\('mcp\/clients'\)/)
+  assert.match(manager, /accountFetch\('mcp\/grants'\)/)
   assert.match(manager, /status:read/)
   assert.doesNotMatch(manager, /client_secret|access_token|refresh_token/)
 })
