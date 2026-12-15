@@ -7,7 +7,6 @@ const AUTHORIZATION_ENDPOINT = ISSUER + '/v1/auth/mcp/authorize'
 const TOKEN_ENDPOINT = ISSUER + '/v1/auth/mcp/token'
 const REVOCATION_ENDPOINT = ISSUER + '/v1/auth/mcp/revoke'
 const CONSENT_URL = 'https://space.otya.site/mcp/consent'
-const SERVICE_NAME = 'oend'
 const ACCESS_TTL = 600
 const REFRESH_TTL = 30 * 24 * 60 * 60
 const CODE_TTL = 90
