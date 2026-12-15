@@ -1,5 +1,7 @@
-# Otya MCP implementation readiness
+# Otya Cloud Connector implementation readiness
 
+**Connector name:** Otya Cloud Connector  
+**MCP server identity:** `otya-cloud-connector`  
 **Status:** Phase A protocol foundation implemented on `feat/otya-mcp-protocol-foundation`; feature flag remains false; not deployed  
 **Canonical service owner:** OEnd  
 **Identity authority:** OID  
@@ -12,7 +14,7 @@
 
 Build the Otya MCP server as a capability-limited interface inside OEnd. Do not create a second backend, a second identity provider, a separate public AI product, or a new Worker solely to host MCP.
 
-Canonical names are Otya OS, OEnd, OID, O, Opoint, Omy Play and OHub. MCP is an OEnd capability, not a separate product brand.
+Canonical names are Otya OS, OEnd, OID, O, Opoint, Omy Play, OHub and Otya Cloud Connector. Otya Cloud Connector is the branded developer-facing MCP capability hosted by OEnd, not a separate backend.
 
 ## Repository evidence
 
@@ -20,7 +22,7 @@ The current OEnd developer-platform specification defines OTYA MCP as an optiona
 
 The current OEnd runtime is `oend`, configured in `wrangler.toml`, with the API host routed to the OEnd Worker. It has service bindings to `oid`, `o`, `opoint` and `omy-play`. OID is the shared identity service.
 
-The feature branch adds an OEnd-hosted stateless Streamable HTTP handler at the exact `https://api.otya.site/mcp` path, a read-only public service-status tool, protocol and handler tests, a D1 audit-table migration, and a phase-A foundation note. The handler remains disabled by `OTYA_MCP_ENABLED=false` and has not been deployed. OID's dedicated `POST /auth/mcp/verify` resource-token verifier and development OAuth flow do not yet exist in the inspected OID source, so the handler cannot authenticate a client yet. Migration `0014_mcp_request_audit.sql` has not been applied. This is an implementation foundation, not a ready or live MCP service.
+The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Streamable HTTP handler at the exact `https://api.otya.site/mcp` path, a read-only public service-status tool, protocol and handler tests, a D1 audit-table migration, and a phase-A foundation note. The handler remains disabled by `OTYA_MCP_ENABLED=false` and has not been deployed. OID's dedicated `POST /auth/mcp/verify` resource-token verifier and development OAuth flow do not yet exist in the inspected OID source, so the handler cannot authenticate a client yet. Migration `0014_mcp_request_audit.sql` has not been applied. This is an implementation foundation, not a ready or live MCP service.
 
 ## Existing security boundaries to preserve
 

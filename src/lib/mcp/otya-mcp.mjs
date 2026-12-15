@@ -1,7 +1,13 @@
 const MCP_PROTOCOL_VERSION = '2026-07-28'
 const MCP_RESOURCE = 'https://api.otya.site/mcp'
 const MCP_BODY_LIMIT = 64 * 1024
-const MCP_SERVER_INFO = Object.freeze({ name: 'otya-oend-mcp', version: '0.1.0' })
+const MCP_SERVER_INFO = Object.freeze({
+  name: 'otya-cloud-connector',
+  title: 'Otya Cloud Connector',
+  version: '0.1.0',
+  description: 'The official Otya developer connector for approved, scope-limited integrations across Otya services.',
+  websiteUrl: 'https://otya.site',
+})
 const DEFAULT_ALLOWED_ORIGINS = new Set([
   'https://chatgpt.com',
   'https://chat.openai.com',
@@ -327,7 +333,7 @@ async function dispatchRpc(message, principal, env) {
       supportedVersions: [MCP_PROTOCOL_VERSION],
       capabilities: { tools: { listChanged: false } },
       _meta: serverMeta(),
-      instructions: 'Otya MCP is the scoped, read-only developer interface to OEnd. Available tools depend on the OID-issued MCP grant. Private O Admin capabilities are not exposed here.',
+      instructions: 'Otya Cloud Connector is the scoped developer interface to approved Otya services. Available tools depend on the OID-issued grant. Private O Admin capabilities are not exposed here.',
       ttlMs: 60000,
       cacheScope: 'private',
     })

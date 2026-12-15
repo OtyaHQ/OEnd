@@ -11,7 +11,7 @@ OTYA may serve third-party developers without exposing OTYA's private infrastruc
 3. **Developer Apps** — registered third-party applications with an App ID, environment, redirect URIs, scopes, rate limits, credentials and audit history.
 4. **OAuth** — user-authorized access. Third-party apps never receive OTYA user passwords.
 5. **Webhooks** — signed outbound events delivered to developer servers with replay protection and retry policy.
-6. **OTYA MCP** — optional AI/agent interface exposing only explicitly published tools and scopes. It is separate from private Admin AI tools.
+6. **Otya Cloud Connector (MCP)** — optional AI/agent interface exposing only explicitly published tools and scopes. It is separate from private Admin AI tools.
 7. **OTYA Media SDK** — a future, separately versioned product that may expose selected OTYA media-engine capabilities. It is not required for the cloud developer platform.
 
 ## Trust boundaries
@@ -119,9 +119,9 @@ SDKs should provide:
 
 Never ship OTYA administrator secrets or server-to-server credentials inside an SDK.
 
-## MCP boundary
+## Otya Cloud Connector boundary
 
-The public OTYA MCP surface is a separately authorized facade over published developer capabilities. It must not expose the private Admin AI tool registry.
+Otya Cloud Connector is the public, separately authorized MCP facade over published developer capabilities. It must not expose the private Admin AI tool registry.
 
 Each MCP tool requires the same app/user authorization and audit policy as the equivalent API capability. Tool descriptions must not reveal secrets, internal binding names or private infrastructure topology beyond what developers need to integrate.
 
@@ -142,7 +142,7 @@ The Media SDK must have its own licensing, codec/patent review, versioning, comp
 - Usage
 - Logs
 - SDKs
-- MCP
+- Otya Cloud Connector
 - Documentation
 
 The portal must never show secret values after their one-time creation flow unless the underlying credential system explicitly supports safe retrieval. Prefer rotate/reissue over repeated secret display.
@@ -156,7 +156,7 @@ The portal must never show secret values after their one-time creation flow unle
 5. Add signed webhooks.
 6. Publish Dart/Flutter SDK.
 7. Publish TypeScript SDK.
-8. Add MCP facade.
+8. Add Otya Cloud Connector.
 9. Add production app review/quotas.
 10. Consider OTYA Media SDK.
 11. Consider a plugin/extension marketplace only after code-execution and permission isolation are designed and independently reviewed.

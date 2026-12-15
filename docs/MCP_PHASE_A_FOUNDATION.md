@@ -1,6 +1,7 @@
-# Otya MCP — Phase A protocol foundation
+# Otya Cloud Connector — Phase A implementation foundation
 
 **Status:** implementation started on the feature branch; not deployed or enabled  
+**Connector display name:** Otya Cloud Connector  
 **Canonical service:** OEnd  
 **Identity authority:** OID  
 **MCP endpoint target:** https://api.otya.site/mcp  
@@ -8,9 +9,9 @@
 
 ## Scope of this first slice
 
-This change adds the first OEnd-hosted, stateless Streamable HTTP MCP handler and routes the exact /mcp path on the existing OEnd API host. The endpoint is disabled by default through OTYA_MCP_ENABLED=false. No new Worker, public host, DNS record, second identity provider, or separate backend is introduced.
+This change adds the Otya Cloud Connector, implemented as an OEnd-hosted, stateless Streamable HTTP MCP server and routes the exact /mcp path on the existing OEnd API host. The endpoint is disabled by default through OTYA_MCP_ENABLED=false. No new Worker, public host, DNS record, second identity provider, or separate backend is introduced.
 
-The initial tool catalogue contains one read-only tool:
+The MCP server advertises the display name **Otya Cloud Connector** and the programmatic identity `otya-cloud-connector`. The initial tool catalogue contains one read-only tool:
 
 - otya_public_service_status — returns operational/degraded status for the OID identity service and O owner-AI service. It requires status:read.
 
