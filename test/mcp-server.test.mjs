@@ -165,6 +165,8 @@ test('OID Authorization Server Metadata is proxied only after issuer and endpoin
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     authorization_response_iss_parameter_supported: true,
+    client_id_metadata_document_supported: true,
+    token_endpoint_auth_methods_supported: ['none'],
   }
   const { env } = createEnv({ authMetadata: metadata })
   const response = await handleOtyaMcpAuthorizationServerMetadataRequest(

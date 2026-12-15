@@ -252,11 +252,17 @@ async function resolveCimdClient(env: Env, clientId: string): Promise<Client | n
   const redirects = [...new Set(metadata.redirect_uris as string[])]
   const now = Math.floor(Date.now() / 1000)
   try {
-    await database(env).prepare("INSERT INTO mcp_oauth_clients (client_id,owner_user_id,client_name,redirect_uris_json,allowed_scopes_json,environment,registration_kind,status,created_at,updated_at) VALUES (?,NULL,?,?,?,'development','cimd','active',?,?) ON CONFLICT(client_id) DO UPDATE SET client_name=excluded.client_name,redirect_uris_json=excluded.redirect_uris_json,allowed_scopes_json=excluded.allowed_scopes_json,updated_at=excluded.updated_at WHERE mcp_oauth_clients.registration_kind='cimd' AND mcp_oauth_clients.status='active'")
+    await database(env).prepare("INSERT OR IGNORE INTO mcp_oauth_clients (client_id,owner_user_id,client_name,redirect_uris_json,allowed_scopes_json,environment,registration_kind,status,created_at,updated_at) VALUES (?,NULL,?,?,?,'development','cimd','active',?,?)")
       .bind(clientId, metadata.client_name.trim(), JSON.stringify(redirects), JSON.stringify(scopes), now, now).run()
   } catch { return null }
   const stored = await getClient(env, clientId)
-  return stored?.status === 'active' && stored.registration_kind === 'cimd' ? stored : null
+  if (!stored || stored.status !== 'active' || stored.registration_kind !== 'cimd') return null
+  // Pin the first accepted CIMD metadata snapshot. A changed name, redirect set
+  // or scope ceiling is rejected; it cannot silently widen an existing client.
+  if (stored.client_name !== metadata.client_name.trim()
+    || JSON.stringify(jsonArray(stored.redirect_uris_json)) !== JSON.stringify(redirects)
+    || JSON.stringify(jsonArray(stored.allowed_scopes_json)) !== JSON.stringify(scopes)) return null
+  return stored
 }
 async function resolveClient(env: Env, clientId: string): Promise<Client | null> {
   if (!clientId || clientId.length > 2048) return null
@@ -720,6 +726,7 @@ export async function handleMcpOauthRequest(request: Request, env: Env): Promise
 
   try {
     if (path === '/.well-known/oauth-authorization-server') {
+      if (!fromOend(request)) return response({ error: 'service_not_allowed' }, 403)
       if (request.method !== 'GET') return response({ error: 'method_not_allowed' }, 405, { Allow: 'GET' })
       return metadata()
     }

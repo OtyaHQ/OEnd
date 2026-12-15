@@ -33,9 +33,17 @@ function vary(headers, value) {
   headers.set('vary', [...values].join(', '))
 }
 const RETIRED_SHARED_PHONE_PATHS = new Set(['/v1/auth/phone/request', '/v1/auth/phone/verify'])
+const PRIVATE_OID_MCP_PATHS = new Set([
+  '/v1/auth/mcp/verify',
+  '/v1/auth/mcp/consent/context',
+  '/v1/auth/mcp/consent/respond',
+  '/v1/auth/.well-known/oauth-authorization-server',
+])
 
 export function resolveVersionedApiRoute(pathname) {
-  if (typeof pathname !== 'string' || RETIRED_SHARED_PHONE_PATHS.has(pathname)) return null
+  if (typeof pathname !== 'string'
+    || RETIRED_SHARED_PHONE_PATHS.has(pathname)
+    || PRIVATE_OID_MCP_PATHS.has(pathname)) return null
   return ROUTES.find(route => route.exact
     ? pathname === route.prefix
     : pathname === route.prefix || pathname.startsWith(route.prefix + '/')) ?? null

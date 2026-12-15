@@ -21,6 +21,8 @@ test('OID metadata advertises canonical endpoints, S256 and Client ID Metadata D
   assert.match(source, /revocation_endpoint: REVOCATION_ENDPOINT/)
   assert.match(source, /code_challenge_methods_supported: \['S256'\]/)
   assert.match(source, /client_id_metadata_document_supported: true/)
+  assert.match(source, /INSERT OR IGNORE INTO mcp_oauth_clients/)
+  assert.match(source, /Pin the first accepted CIMD metadata snapshot/)
   assert.match(source, /authorization_response_iss_parameter_supported: true/)
 })
 
@@ -41,6 +43,7 @@ test('authorization checks exact redirect, exact resource, state and PKCE S256',
 
 test('consent and resource verification are restricted to the OEnd service binding', () => {
   assert.match(source, /request\.headers\.get\('x-otya-service'\) === 'oend'/)
+  assert.match(source, /if \(!fromOend\(request\)\) return response\(\{ error: 'service_not_allowed' \}, 403\)/)
   assert.match(source, /consent_approved/)
   assert.match(source, /consent_denied/)
   assert.match(source, /function verifyResourceToken/)

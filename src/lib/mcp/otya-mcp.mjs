@@ -225,7 +225,10 @@ export async function handleOtyaMcpAuthorizationServerMetadataRequest(request, e
     || !metadata.grant_types_supported.includes('refresh_token')
     || !Array.isArray(metadata.code_challenge_methods_supported)
     || !metadata.code_challenge_methods_supported.includes('S256')
-    || metadata.authorization_response_iss_parameter_supported !== true) {
+    || metadata.authorization_response_iss_parameter_supported !== true
+    || metadata.client_id_metadata_document_supported !== true
+    || !Array.isArray(metadata.token_endpoint_auth_methods_supported)
+    || !metadata.token_endpoint_auth_methods_supported.includes('none')) {
     return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
   }
 
@@ -272,6 +275,7 @@ async function verifyMcpBearerToken(request, env) {
         Authorization: authorization,
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        'x-otya-service': 'oend',
       },
       body: JSON.stringify({ resource: MCP_RESOURCE }),
       signal: AbortSignal.timeout(5000),
