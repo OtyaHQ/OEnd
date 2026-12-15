@@ -118,17 +118,437 @@ async function resolveSecretStoreValue(value) {
   }
 }
 
+const INTERNAL_MCP_PROTOCOL_VERSION = "2026-07-28";
+const INTERNAL_MCP_BODY_LIMIT = 32 * 1024;
+const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
+const GOOGLE_TIMEOUT_MS = 8000;
+const FIREBASE_REMOTE_CONFIG_SCOPE = "https://www.googleapis.com/auth/firebase.remoteconfig";
+const GCP_READONLY_SCOPE = "https://www.googleapis.com/auth/cloud-platform.read-only";
+
+const INTERNAL_MCP_TOOLS = [
+  {
+    name: "otya_firebase_remote_config_summary",
+    title: "Firebase Remote Config summary",
+    description: "Read-only summary for Otya's approved Firebase Remote Config project. Returns project identity, template version, update time, and parameter names only. Never returns parameter values, service-account data, FCM tokens, or user records.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "otya_google_cloud_project_summary",
+    title: "Google Cloud project summary",
+    description: "Read-only metadata for the single configured Otya Google Cloud project. Requires a dedicated read-only service account. It cannot list resources, inspect IAM policies, create credentials, enable APIs, or modify infrastructure.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+];
+
+function internalMcpJson(body, status = 200) {
+  return response(body, status);
+}
+
+function internalMcpError(id, code, message, status = 200, data) {
+  return internalMcpJson({
+    jsonrpc: "2.0",
+    id: id === undefined ? null : id,
+    error: { code, message, ...(data === undefined ? {} : { data }) },
+  }, status);
+}
+
+function toBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function utf8Bytes(value) {
+  return new TextEncoder().encode(value);
+}
+
+function parseServiceAccount(raw, expectedProjectId) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  let account;
+  try { account = JSON.parse(raw); } catch { return null; }
+  if (!account || typeof account !== "object" || Array.isArray(account)) return null;
+  const projectId = typeof account.project_id === "string" ? account.project_id.trim() : "";
+  const clientEmail = typeof account.client_email === "string" ? account.client_email.trim() : "";
+  const privateKey = typeof account.private_key === "string" ? account.private_key : "";
+  const tokenUri = typeof account.token_uri === "string" && account.token_uri.trim()
+    ? account.token_uri.trim()
+    : GOOGLE_TOKEN_ENDPOINT;
+  if (!projectId || projectId !== expectedProjectId || !clientEmail || !privateKey) return null;
+  let parsed;
+  try { parsed = new URL(tokenUri); } catch { return null; }
+  if (
+    parsed.protocol !== "https:"
+    || parsed.origin !== "https://oauth2.googleapis.com"
+    || parsed.pathname !== "/token"
+    || parsed.username
+    || parsed.password
+    || parsed.search
+    || parsed.hash
+  ) return null;
+  return { projectId, clientEmail, privateKey, tokenUri: parsed.toString() };
+}
+
+async function googleAccessToken(serviceAccount, scope) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = toBase64Url(utf8Bytes(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const payload = toBase64Url(utf8Bytes(JSON.stringify({
+    iss: serviceAccount.clientEmail,
+    sub: serviceAccount.clientEmail,
+    aud: serviceAccount.tokenUri,
+    scope,
+    iat: now,
+    exp: now + 3600,
+  })));
+  const signingInput = header + "." + payload;
+  const pemBody = serviceAccount.privateKey
+    .replace(/-----BEGIN PRIVATE KEY-----/, "")
+    .replace(/-----END PRIVATE KEY-----/, "")
+    .replace(/\s+/g, "");
+  if (!pemBody || !/^[A-Za-z0-9+/]+={0,2}$/.test(pemBody)) {
+    throw new Error("service_account_key_invalid");
+  }
+  const derBytes = Uint8Array.from(atob(pemBody), character => character.charCodeAt(0));
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    derBytes.buffer,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    key,
+    utf8Bytes(signingInput),
+  );
+  const assertion = signingInput + "." + toBase64Url(new Uint8Array(signature));
+  const tokenResponse = await fetch(serviceAccount.tokenUri, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+    signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
+  });
+  if (!tokenResponse.ok) throw new Error("google_oauth_http_" + tokenResponse.status);
+  const tokenBody = await tokenResponse.json().catch(() => ({}));
+  if (typeof tokenBody.access_token !== "string" || !tokenBody.access_token) {
+    throw new Error("google_oauth_missing_access_token");
+  }
+  return tokenBody.access_token;
+}
+
+async function readBoundedJson(upstream, maxBytes = 512 * 1024) {
+  const length = Number(upstream.headers.get("content-length") || 0);
+  if (Number.isFinite(length) && length > maxBytes) throw new Error("provider_response_too_large");
+  if (!upstream.body) return {};
+  const reader = upstream.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw new Error("provider_response_too_large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+}
+
+async function firebaseRemoteConfigSummary(env) {
+  const projectId = typeof env.FIREBASE_PROJECT_ID === "string" ? env.FIREBASE_PROJECT_ID.trim() : "";
+  const account = parseServiceAccount(env.FCM_SERVICE_ACCOUNT_JSON, projectId);
+  if (!projectId || !account) {
+    return {
+      provider: "firebase-remote-config",
+      configured: false,
+      status: "setup_required",
+      projectId: projectId || null,
+      detail: "The existing Firebase service-account binding is unavailable or does not match the configured Firebase project.",
+    };
+  }
+
+  try {
+    const accessToken = await googleAccessToken(account, FIREBASE_REMOTE_CONFIG_SCOPE);
+    const upstream = await fetch(
+      "https://firebaseremoteconfig.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/remoteConfig",
+      {
+        headers: { Authorization: "Bearer " + accessToken, Accept: "application/json", "Accept-Encoding": "gzip" },
+        signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
+      },
+    );
+    if (!upstream.ok) {
+      try { await upstream.body?.cancel(); } catch {}
+      return {
+        provider: "firebase-remote-config",
+        configured: true,
+        status: upstream.status === 403 ? "permission_denied" : "unavailable",
+        projectId,
+        httpStatus: upstream.status,
+      };
+    }
+    const template = await readBoundedJson(upstream);
+    const parameters = template?.parameters && typeof template.parameters === "object"
+      && !Array.isArray(template.parameters) ? template.parameters : {};
+    const conditions = Array.isArray(template?.conditions) ? template.conditions : [];
+    const groups = template?.parameterGroups && typeof template.parameterGroups === "object"
+      && !Array.isArray(template.parameterGroups) ? template.parameterGroups : {};
+    return {
+      provider: "firebase-remote-config",
+      configured: true,
+      status: "connected",
+      projectId,
+      versionNumber: template?.version?.versionNumber ?? null,
+      updateTime: template?.version?.updateTime ?? null,
+      parameterCount: Object.keys(parameters).length,
+      parameterNames: Object.keys(parameters).slice(0, 100),
+      conditionCount: conditions.length,
+      parameterGroupCount: Object.keys(groups).length,
+      etagPresent: Boolean(upstream.headers.get("etag")),
+      valuesWithheld: true,
+    };
+  } catch (error) {
+    return {
+      provider: "firebase-remote-config",
+      configured: true,
+      status: "unavailable",
+      projectId,
+      errorCode: redactAiText(error?.message || "firebase_unavailable", 100),
+    };
+  }
+}
+
+async function googleCloudProjectSummary(env) {
+  const projectId = typeof env.GCP_PROJECT_ID === "string" ? env.GCP_PROJECT_ID.trim() : "";
+  const expectedNumber = typeof env.GCP_PROJECT_NUMBER === "string" ? env.GCP_PROJECT_NUMBER.trim() : "";
+  const account = parseServiceAccount(env.GCP_OPERATIONS_SERVICE_ACCOUNT_JSON, projectId);
+  if (!projectId || !account) {
+    return {
+      provider: "google-cloud-resource-manager",
+      configured: false,
+      status: "setup_required",
+      projectId: projectId || null,
+      detail: "A separate GCP_OPERATIONS_SERVICE_ACCOUNT_JSON secret for the configured project is required.",
+    };
+  }
+
+  try {
+    const accessToken = await googleAccessToken(account, GCP_READONLY_SCOPE);
+    const upstream = await fetch(
+      "https://cloudresourcemanager.googleapis.com/v3/projects/" + encodeURIComponent(projectId),
+      {
+        headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" },
+        signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
+      },
+    );
+    if (!upstream.ok) {
+      try { await upstream.body?.cancel(); } catch {}
+      return {
+        provider: "google-cloud-resource-manager",
+        configured: true,
+        status: upstream.status === 403 ? "permission_denied" : "unavailable",
+        projectId,
+        httpStatus: upstream.status,
+      };
+    }
+    const project = await readBoundedJson(upstream, 64 * 1024);
+    const projectNumber = typeof project?.projectNumber === "string"
+      ? project.projectNumber
+      : (typeof project?.name === "string" && project.name.startsWith("projects/")
+        ? project.name.slice("projects/".length)
+        : "");
+    if (expectedNumber && projectNumber && projectNumber !== expectedNumber) {
+      return {
+        provider: "google-cloud-resource-manager",
+        configured: true,
+        status: "project_identity_mismatch",
+        projectId,
+      };
+    }
+    return {
+      provider: "google-cloud-resource-manager",
+      configured: true,
+      status: "connected",
+      projectId,
+      projectNumber: projectNumber || expectedNumber || null,
+      displayName: typeof project?.displayName === "string" ? project.displayName.slice(0, 120) : null,
+      lifecycleState: typeof project?.state === "string" ? project.state : null,
+      createTime: typeof project?.createTime === "string" ? project.createTime : null,
+      permissions: ["resourcemanager.projects.get"],
+      readOnly: true,
+    };
+  } catch (error) {
+    return {
+      provider: "google-cloud-resource-manager",
+      configured: true,
+      status: "unavailable",
+      projectId,
+      errorCode: redactAiText(error?.message || "gcp_unavailable", 100),
+    };
+  }
+}
+
+async function handleInternalMcp(request, env, requestId) {
+  if (env.MCP_INTERNAL_ENABLED !== "true") return response({ error: "not_found" }, 404);
+  if (request.method !== "POST") return response({ error: "method_not_allowed" }, 405);
+  const contentType = request.headers.get("content-type") || "";
+  if (!/^application\/json(?:\s*;|$)/i.test(contentType)) return response({ error: "unsupported_media_type" }, 415);
+  const accept = request.headers.get("accept") || "";
+  const accepted = accept.split(",").map(value => value.trim().split(";")[0].toLowerCase());
+  if (!accepted.includes("application/json") || !accepted.includes("text/event-stream")) {
+    return response({ error: "accept_header_must_allow_json_and_event_stream" }, 406);
+  }
+
+  let bodyText = "";
+  try { bodyText = await request.text(); } catch {
+    return internalMcpError(null, -32700, "Parse error", 400);
+  }
+  if (utf8Bytes(bodyText).byteLength > INTERNAL_MCP_BODY_LIMIT) {
+    return response({ error: "request_body_too_large" }, 413);
+  }
+
+  let body;
+  try { body = JSON.parse(bodyText); } catch {
+    return internalMcpError(null, -32700, "Parse error", 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)
+    || body.jsonrpc !== "2.0" || typeof body.method !== "string"
+    || !(typeof body.id === "string" || (typeof body.id === "number" && Number.isFinite(body.id)))) {
+    return internalMcpError(null, -32600, "Invalid Request", 400);
+  }
+
+  const meta = body.params && typeof body.params === "object" ? body.params._meta : null;
+  if (!meta || meta["io.modelcontextprotocol/protocolVersion"] !== INTERNAL_MCP_PROTOCOL_VERSION
+    || !meta["io.modelcontextprotocol/clientCapabilities"]
+    || typeof meta["io.modelcontextprotocol/clientCapabilities"] !== "object"
+    || request.headers.get("mcp-protocol-version") !== INTERNAL_MCP_PROTOCOL_VERSION) {
+    return internalMcpError(body.id, -32020, "MCP request metadata or protocol header is invalid", 400);
+  }
+  if (request.headers.get("mcp-method") !== body.method) {
+    return internalMcpError(body.id, -32020, "Mcp-Method header does not match the JSON-RPC method", 400);
+  }
+  if (body.method === "tools/call") {
+    const toolName = body.params?.name;
+    if (typeof toolName !== "string" || request.headers.get("mcp-name") !== toolName) {
+      return internalMcpError(body.id, -32020, "Mcp-Name header does not match params.name", 400);
+    }
+  }
+
+  if (body.method === "server/discover") {
+    return internalMcpJson({
+      jsonrpc: "2.0",
+      id: body.id,
+      result: {
+        resultType: "complete",
+        supportedVersions: [INTERNAL_MCP_PROTOCOL_VERSION],
+        capabilities: { tools: {} },
+        _meta: { "io.modelcontextprotocol/serverInfo": {
+          name: "otya-internal-operations-mcp",
+          version: "0.1.0",
+          description: "Private read-only Otya infrastructure integrations",
+        } },
+        instructions: "Private Otya internal interface. Only read-only Firebase Remote Config and Google Cloud project metadata tools are exposed. No IAM, secrets, deployments, writes, or arbitrary API requests.",
+        ttlMs: 15000,
+        cacheScope: "private",
+      },
+    });
+  }
+
+  if (body.method === "tools/list") {
+    return internalMcpJson({
+      jsonrpc: "2.0",
+      id: body.id,
+      result: {
+        resultType: "complete",
+        tools: INTERNAL_MCP_TOOLS,
+        ttlMs: 15000,
+        cacheScope: "private",
+      },
+    });
+  }
+
+  if (body.method !== "tools/call") {
+    return internalMcpError(body.id, -32601, "Method not found", 404);
+  }
+
+  const name = body.params?.name;
+  const args = body.params?.arguments ?? {};
+  if (!INTERNAL_MCP_TOOLS.some(tool => tool.name === name)) {
+    return internalMcpError(body.id, -32602, "Unknown internal tool");
+  }
+  if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length !== 0) {
+    return internalMcpJson({
+      jsonrpc: "2.0",
+      id: body.id,
+      result: {
+        resultType: "complete",
+        content: [{ type: "text", text: "This tool does not accept arguments." }],
+        isError: true,
+      },
+    });
+  }
+
+  const data = name === "otya_firebase_remote_config_summary"
+    ? await firebaseRemoteConfigSummary(env)
+    : await googleCloudProjectSummary(env);
+
+  console.log(JSON.stringify({
+    event: "otya_internal_mcp_tool_call",
+    requestId,
+    tool: name,
+    outcome: data.status,
+  }));
+
+  return internalMcpJson({
+    jsonrpc: "2.0",
+    id: body.id,
+    result: {
+      resultType: "complete",
+      content: [{ type: "text", text: JSON.stringify(data) }],
+      structuredContent: data,
+    },
+  });
+}
+
+
 export async function handleAiInternalRequest(request, env) {
   const expected = await resolveSecretStoreValue(env?.OTYA_AI_CORE_SERVICE_TOKEN);
   const provided = String(request.headers.get("x-otya-ai-core-token") || "");
   if (expected.length < 32 || !constantTimeEqual(expected, provided)) {
     return response({ error: "unauthorized" }, 401);
   }
-  if (!env?.DB) return response({ error: "core_database_unavailable" }, 503);
 
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
+  if (path === "/internal/ai/mcp") {
+    const limiterKey = "internal-mcp:" + (request.headers.get("cf-connecting-ip") || "service-binding");
+    if (env.RATE_LIMITER?.limit) {
+      try {
+        const limit = await env.RATE_LIMITER.limit({ key: limiterKey });
+        if (!limit?.success) return response({ error: "rate_limited" }, 429);
+      } catch {
+        return response({ error: "rate_limiter_unavailable" }, 503);
+      }
+    }
+    return handleInternalMcp(request, env, request.headers.get("cf-ray") || crypto.randomUUID());
+  }
+  if (!env?.DB) return response({ error: "core_database_unavailable" }, 503);
 
   if (method === "GET" && path === "/internal/ai/operations-snapshot") {
     const window = safeWindow(url.searchParams.get("window"));
