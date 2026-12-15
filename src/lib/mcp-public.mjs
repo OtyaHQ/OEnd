@@ -259,10 +259,20 @@ function validateMethodHeaders(request, body, protocolVersion) {
 
 async function executeTool(name, argumentsValue, env, requestId) {
   if (!isRecord(argumentsValue)) {
-    return { error: { code: -32602, message: "Tool arguments must be an object" } };
+    return {
+      result: {
+        content: [{ type: "text", text: "Invalid tool arguments: an object is required." }],
+        isError: true,
+      },
+    };
   }
   if (Object.keys(argumentsValue).length !== 0) {
-    return { error: { code: -32602, message: "This tool does not accept arguments" } };
+    return {
+      result: {
+        content: [{ type: "text", text: "Invalid tool arguments: this tool does not accept parameters." }],
+        isError: true,
+      },
+    };
   }
 
   let data;
