@@ -169,6 +169,57 @@ function acceptsMcpContentType(request) {
     && accept.includes('text/event-stream')
 }
 
+const OID_AUTHORIZATION_METADATA_PATH = '/.well-known/oauth-authorization-server'
+const OID_AUTHORIZATION_ENDPOINT = MCP_AUTHORIZATION_SERVER + '/v1/auth/mcp/authorize'
+const OID_TOKEN_ENDPOINT = MCP_AUTHORIZATION_SERVER + '/v1/auth/mcp/token'
+const OID_REVOCATION_ENDPOINT = MCP_AUTHORIZATION_SERVER + '/v1/auth/mcp/revoke'
+
+export async function handleOtyaMcpAuthorizationServerMetadataRequest(request, env) {
+  if (env?.OTYA_MCP_ENABLED !== 'true') {
+    return jsonResponse({ error: 'mcp_disabled' }, 503)
+  }
+  if (request.method !== 'GET') {
+    return jsonResponse({ error: 'method_not_allowed' }, 405, { Allow: 'GET' })
+  }
+  if (!env?.AUTH?.fetch) {
+    return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
+  }
+
+  let response
+  try {
+    response = await env.AUTH.fetch(new Request('https://oid' + OID_AUTHORIZATION_METADATA_PATH, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    }))
+  } catch {
+    return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
+  }
+  if (!response.ok) {
+    try { await response.body?.cancel() } catch {}
+    return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
+  }
+
+  const raw = await response.text().catch(() => '')
+  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) {
+    return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
+  }
+  let metadata
+  try { metadata = JSON.parse(raw) } catch {}
+  if (!isRecord(metadata)
+    || metadata.issuer !== MCP_AUTHORIZATION_SERVER
+    || metadata.authorization_endpoint !== OID_AUTHORIZATION_ENDPOINT
+    || metadata.token_endpoint !== OID_TOKEN_ENDPOINT
+    || metadata.revocation_endpoint !== OID_REVOCATION_ENDPOINT
+    || !Array.isArray(metadata.code_challenge_methods_supported)
+    || !metadata.code_challenge_methods_supported.includes('S256')
+    || metadata.authorization_response_iss_parameter_supported !== true) {
+    return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
+  }
+
+  return jsonResponse(metadata, 200, { 'Cache-Control': 'public, max-age=300' })
+}
+
 export function handleOtyaMcpMetadataRequest(request, env) {
   if (env?.OTYA_MCP_ENABLED !== 'true') {
     return jsonResponse({ error: 'mcp_disabled' }, 503)
