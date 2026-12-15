@@ -47,8 +47,10 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           npx wrangler d1 migrations list DB --remote | tee /tmp/core-migrations.txt
-          if grep -Eq '[0-9]{4}_[A-Za-z0-9_-]+\.sql' /tmp/core-migrations.txt; then
-            echo 'ERROR: Core D1 has unapplied repository migrations.'
+          pending_migrations="$(grep -A12 -F 'Migrations to be applied:' /tmp/core-migrations.txt | grep -Eo '[0-9]{4,8}_[A-Za-z0-9_-]+\.sql' || true)"
+          if [ -n "$pending_migrations" ]; then
+            echo 'ERROR: Core D1 has unapplied repository migrations:'
+            printf '%s\n' "$pending_migrations"
             exit 1
           fi
 
