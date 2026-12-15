@@ -192,6 +192,7 @@ jobs:
           MIGRATION_LAYOUT: ${{ steps.migration_layout.outcome }}
           CORE_MIGRATIONS: ${{ steps.core_migrations.outcome }}
           AUTH_MIGRATIONS: ${{ steps.auth_migrations.outcome }}
+          OID_CONSENT_SCHEMA: ${{ steps.oid_consent_schema.outcome }}
           TIME_TRAVEL: ${{ steps.time_travel.outcome }}
           CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outcome }}
           PRODUCT_TIME_TRAVEL: ${{ steps.product_time_travel.outcome }}
