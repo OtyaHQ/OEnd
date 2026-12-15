@@ -22,7 +22,7 @@ The current OEnd developer-platform specification defines OTYA MCP as an optiona
 
 The current OEnd runtime is `oend`, configured in `wrangler.toml`, with the API host routed to the OEnd Worker. It has service bindings to `oid`, `o`, `opoint` and `omy-play`. OID is the shared identity service.
 
-The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Streamable HTTP handler at the exact `https://api.otya.site/mcp` path, a read-only public service-status tool, protocol and handler tests, a D1 audit-table migration, and a phase-A foundation note. The handler remains disabled by `OTYA_MCP_ENABLED=false` and has not been deployed. OEnd now serves Protected Resource Metadata and has a fail-closed proxy for OID Authorization Server Metadata; OID's dedicated `POST /auth/mcp/verify` resource-token verifier, metadata and development OAuth flow do not yet exist in the inspected OID source, so external client authorization is not yet possible. Migration `0014_mcp_request_audit.sql` has not been applied. This is an implementation foundation, not a ready or live MCP service.
+The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Streamable HTTP handler at the exact `https://api.otya.site/mcp` path, a read-only public service-status tool, protocol and handler tests, a D1 audit-table migration, and the Phase A foundation. OEnd serves Protected Resource Metadata and proxies OID Authorization Server Metadata through a private service binding. OID now has a development-only OAuth foundation: owner-scoped app registration, pinned CIMD metadata, PKCE authorization codes, consent transactions, hashed resource-bound tokens, refresh rotation/replay revocation, user grant revocation and a private verifier. Otya Space now includes the consent page, same-origin consent BFF and developer-connection management page. Both feature flags remain false, migrations remain source-only and no service has been deployed. External-client connection is not ready until typecheck, test suites and isolated development verification pass.
 
 ## Existing security boundaries to preserve
 
@@ -37,8 +37,8 @@ The feature branch adds the Otya Cloud Connector, an OEnd-hosted stateless Strea
 
 ## Readiness gaps before a public MCP endpoint
 
-1. **Developer App registry:** no verified implementation was found for app registration, environment separation, redirect URI allow-listing, credential rotation/revocation or app ownership.
-2. **OAuth authorization server:** the existing OID user login/JWT contract is not, by itself, evidence of the MCP OAuth authorization-code + PKCE flow, resource indicators/audience binding, issuer metadata/validation, consent, scope grants or refresh-token lifecycle for third-party clients. OEnd now exposes the Protected Resource Metadata endpoint and proxies Authorization Server Metadata, but OID's metadata and OAuth endpoints are still missing.
+1. **Developer App registry:** development pre-registration, exact redirect allow-listing, owner-scoped revoke and CIMD metadata pinning now exist in source. Production registration and independent review are intentionally absent.
+2. **OAuth authorization server:** OID now contains a separate, disabled-by-default Authorization Code + PKCE S256 implementation for development, resource-bound opaque tokens, consent, refresh rotation and revocation. OEnd proxies validated Authorization Server Metadata. Full OAuth interoperability, token replay, concurrency and cookie-mediated consent still require end-to-end tests.
 3. **Public API contract:** the developer-platform document specifies API gateway requirements, but the inspected files do not establish that the initial versioned, scope-enforced public API surface is implemented.
 4. **Audit and quota enforcement:** MCP must reuse the same authoritative app/user authorization, audit and rate-limit policy as its equivalent API operations. These controls need concrete verified implementations.
 5. **Tool catalogue:** there is no verified published-tool registry with per-tool scope, audience, risk class, schema validation and versioning.
@@ -126,3 +126,12 @@ These documents define required controls; they do not claim that the missing OID
 The source now contains an additive OID authorization module and migration. The public authorization path returns users to a consent page on space.otya.site; the page reads the host-only session through an OEnd BFF and calls OID over the private service binding. Public account JWTs remain separate from opaque MCP access tokens. OID advertises pre-registration and Client ID Metadata Document support, and does not advertise Dynamic Client Registration.
 
 The OID configuration flag OTYA_MCP_OAUTH_ENABLED=false and OEnd configuration flag OTYA_MCP_ENABLED=false both remain disabled. The new OID D1 migration is source-only.
+
+
+## Consent and developer connection interface
+
+The Space-only `/mcp/consent` page loads the authorization request through `/api/mcp/consent`. The BFF validates same-origin browser requests, uses existing host-only HttpOnly Otya session cookies, validates the signed-in account, and adds the OEnd service marker only on private OID binding calls. It never sends access or refresh tokens to browser JavaScript or the MCP client.
+
+The Space-only `/developer-connections` page manages the authenticated user's development clients and OAuth grants using the existing `/api/account-session` BFF. Users can create a development client with exact redirect URIs, list and revoke their own applications, list grants and revoke individual grants. The first available scope is `status:read`.
+
+These interfaces are source implementation only. OID and OEnd feature flags remain false. Production migrations and deployments remain prohibited until all acceptance gates pass.

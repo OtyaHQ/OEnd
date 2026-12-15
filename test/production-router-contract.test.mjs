@@ -52,3 +52,12 @@ test('sensitive artifact probes are rejected before OpenNext routing', () => {
   assert.match(read('src/lib/sensitive-artifact-probe.mjs'), /sql\|sqlite/)
   assert.match(read('src/lib/sensitive-artifact-probe.mjs'), /zip\|tar/)
 })
+
+
+test('MCP consent and developer app routes are isolated to the Space host', () => {
+  const router = read('src/production-router.mjs')
+  assert.match(router, /pathname === '\/mcp\/consent'/)
+  assert.match(router, /pathname === '\/developer-connections'/)
+  assert.match(router, /host === APP_HOST && url\.pathname === '\/mcp\/consent'[\s\S]*redirectToHost\(url, SPACE_HOST, '\/mcp\/consent'\)/)
+  assert.match(router, /host === APP_HOST && url\.pathname === '\/developer-connections'[\s\S]*redirectToHost\(url, SPACE_HOST, '\/developer-connections'\)/)
+})

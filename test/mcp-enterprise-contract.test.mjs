@@ -15,6 +15,7 @@ test('production MCP stays disabled by default', () => {
 
 test('protected MCP requests use the dedicated OID resource verifier', () => {
   assert.match(handler, /https:\/\/oid\/auth\/mcp\/verify/)
+  assert.match(handler, /'x-otya-service': 'oend'/)
   assert.match(handler, /resource: MCP_RESOURCE/)
   assert.match(handler, /WWW-Authenticate/)
   assert.match(handler, /insufficient_scope/)
@@ -55,4 +56,16 @@ test('CI is least-privilege and runs the complete MCP test set', () => {
   assert.match(workflow, /^permissions:\s*\n  contents: read$/m)
   assert.match(workflow, /node --test test\/mcp-\*\.test\.mjs/)
   assert.doesNotMatch(workflow, /wrangler deploy|cloudflare deploy/i)
+})
+
+
+test('the metadata proxy also uses the private OEnd service binding identity', () => {
+  assert.match(handler, /OID_AUTHORIZATION_METADATA_PATH/)
+  assert.match(handler, /'x-otya-service': 'oend'/)
+  assert.match(handler, /metadata\.client_id_metadata_document_supported !== true/)
+  const apiGateway = read('src/lib/api-gateway.mjs')
+  assert.match(apiGateway, /PRIVATE_OID_MCP_PATHS/)
+  assert.match(apiGateway, /\/v1\/auth\/mcp\/verify/)
+  assert.match(apiGateway, /\/v1\/auth\/mcp\/consent\/context/)
+  assert.match(apiGateway, /\/v1\/auth\/mcp\/consent\/respond/)
 })

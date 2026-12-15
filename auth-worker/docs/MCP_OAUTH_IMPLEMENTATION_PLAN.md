@@ -120,3 +120,10 @@ A first OID OAuth development implementation now exists in source on the Otya Cl
 - User grant listing/revocation and hourly cleanup with one-year OAuth event retention.
 
 This is source implementation, not a live authorization server. The OID flag remains false, the new migration is not applied, and no OID Worker or production database has been deployed or changed. Typecheck, contract tests and isolated-development end-to-end tests are required before enabling it.
+
+
+## Space consent and account connection interfaces
+
+The feature branch now includes a Space-hosted `/mcp/consent` screen and an OEnd same-origin BFF route at `/api/mcp/consent`. The browser sends only the opaque authorization transaction ID and the user's approve/deny decision. The BFF reads the existing host-only Otya session cookies server-side, validates the current account, and calls OID through the private service binding with the `x-otya-service: oend` marker. It strips secrets from the browser-visible response.
+
+The Space-hosted `/developer-connections` page uses the existing account-session BFF for owner-scoped development app and grant management. OID's metadata, verifier and consent context/respond endpoints are blocked from the public `/v1/auth/*` gateway. The raw OID metadata route is accepted only through OEnd's private service binding.

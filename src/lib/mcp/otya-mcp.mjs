@@ -189,7 +189,10 @@ export async function handleOtyaMcpAuthorizationServerMetadataRequest(request, e
   try {
     response = await env.AUTH.fetch(new Request('https://oid' + OID_AUTHORIZATION_METADATA_PATH, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        'x-otya-service': 'oend',
+      },
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     }))
