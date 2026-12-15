@@ -71,7 +71,11 @@ test('the metadata proxy also uses the private OEnd service binding identity', (
 })
 
 
-test('public status tool never enumerates or probes the private owner AI service', () => {
-  assert.doesNotMatch(handler, /owner_ai|https:\/\/o\/health/)
-  assert.match(handler, /O and O Admin are\s+private owner capabilities/)
+test('public status tool only probes shared identity and never probes owner AI', () => {
+  const start = handler.indexOf('async function readPublicServiceStatus')
+  const end = handler.indexOf('function visibleTools', start)
+  const statusTool = handler.slice(start, end)
+  assert.ok(start >= 0 && end > start)
+  assert.match(statusTool, /probeService\(env\.AUTH, 'https:\/\/oid\/auth\/me'/)
+  assert.doesNotMatch(statusTool, /AI_SUPPORT|owner_ai|https:\/\/o\/health/)
 })
