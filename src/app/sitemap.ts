@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/status`,                changeFrequency: 'hourly',  priority: 0.6 },
     { url: `${BASE}/official`,              changeFrequency: 'monthly', priority: 0.6 },
     { url: `${BASE}/press`,                 changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${BASE}/delete-account`,        changeFrequency: 'yearly',  priority: 0.45 },
     { url: `${BASE}/privacy`,               changeFrequency: 'yearly',  priority: 0.4 },
     { url: `${BASE}/terms`,                 changeFrequency: 'yearly',  priority: 0.4 },
   ]
