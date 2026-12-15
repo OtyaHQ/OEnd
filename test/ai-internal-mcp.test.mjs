@@ -141,7 +141,7 @@ test("Firebase tool reports setup-required without a matching service account an
     const response = await handleAiInternalRequest(rpcRequest("tools/call", {
       name: "otya_firebase_remote_config_summary",
       arguments: {},
-    }), makeEnv({ FCM_SERVICE_ACCOUNT_JSON: undefined }));
+    }), makeEnv({ FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON: undefined }));
     const body = await json(response);
     assert.equal(response.status, 200);
     assert.equal(body.result.structuredContent.status, "setup_required");
@@ -189,7 +189,7 @@ test("Firebase tool returns template metadata only and never parameter values or
     const response = await handleAiInternalRequest(rpcRequest("tools/call", {
       name: "otya_firebase_remote_config_summary",
       arguments: {},
-    }), makeEnv({ FCM_SERVICE_ACCOUNT_JSON: account }));
+    }), makeEnv({ FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON: account }));
     const body = await json(response);
     assert.equal(response.status, 200);
     assert.equal(body.result.structuredContent.status, "connected");
@@ -216,7 +216,7 @@ test("Google Cloud tool does not reuse the Firebase service account or make a re
     const response = await handleAiInternalRequest(rpcRequest("tools/call", {
       name: "otya_google_cloud_project_summary",
       arguments: {},
-    }), makeEnv({ FCM_SERVICE_ACCOUNT_JSON: await makeServiceAccount("otya-player") }));
+    }), makeEnv({ FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON: await makeServiceAccount("otya-player") }));
     const body = await json(response);
     assert.equal(response.status, 200);
     assert.equal(body.result.structuredContent.status, "setup_required");
