@@ -36,7 +36,7 @@ function modernRequest(method, params = {}, options = {}) {
   };
   const headers = new Headers({
     "Content-Type": "application/json",
-    "Accept": "application/json",
+    "Accept": "application/json, text/event-stream",
     "MCP-Protocol-Version": CURRENT,
     "Mcp-Method": method,
     "CF-Connecting-IP": "203.0.113.10",
@@ -81,6 +81,53 @@ test("current MCP server/discover advertises stateless supported versions and to
   assert.match(body.result.instructions, /read-only/);
 });
 
+
+test("modern requests require a protocol header and unsupported versions advertise supported versions", async () => {
+  const missingHeader = modernRequest("tools/list", {}, {
+    headers: { "MCP-Protocol-Version": "" },
+  });
+  const missingResponse = await handlePublicMcpRequest(missingHeader, makeEnv());
+  assert.equal(missingResponse.status, 400);
+  assert.equal((await responseJson(missingResponse)).error.code, -32020);
+
+  const requested = "2099-01-01";
+  const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json, text/event-stream",
+    "MCP-Protocol-Version": requested,
+    "Mcp-Method": "server/discover",
+    "CF-Connecting-IP": "203.0.113.10",
+  };
+  const body = {
+    jsonrpc: "2.0",
+    id: "version-1",
+    method: "server/discover",
+    params: {
+      _meta: {
+        "io.modelcontextprotocol/protocolVersion": requested,
+        "io.modelcontextprotocol/clientCapabilities": {},
+      },
+    },
+  };
+  const response = await handlePublicMcpRequest(new Request("https://api.otya.site/mcp", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  }), makeEnv());
+  const result = await responseJson(response);
+  assert.equal(response.status, 400);
+  assert.equal(result.error.code, -32022);
+  assert.equal(result.error.data.requested, requested);
+  assert.deepEqual(result.error.data.supported, [CURRENT, LEGACY]);
+});
+
+test("unsupported methods return HTTP 404 with method-not-found JSON-RPC errors", async () => {
+  const response = await handlePublicMcpRequest(modernRequest("resources/list"), makeEnv());
+  const body = await responseJson(response);
+  assert.equal(response.status, 404);
+  assert.equal(body.error.code, -32601);
+});
+
 test("tools/list returns only the public read-only tool catalogue", async () => {
   const response = await handlePublicMcpRequest(modernRequest("tools/list"), makeEnv());
   const body = await responseJson(response);
@@ -102,7 +149,9 @@ test("MCP-Method and Mcp-Name must match the JSON-RPC body", async () => {
   const wrongMethod = modernRequest("tools/list", {}, {
     headers: { "Mcp-Method": "tools/call" },
   });
-  assert.equal((await handlePublicMcpRequest(wrongMethod, makeEnv())).status, 400);
+  const wrongMethodResponse = await handlePublicMcpRequest(wrongMethod, makeEnv());
+  assert.equal(wrongMethodResponse.status, 400);
+  assert.equal((await responseJson(wrongMethodResponse)).error.code, -32020);
 
   const wrongName = modernRequest("tools/call", {
     name: "otya_public_catalog",
@@ -110,7 +159,9 @@ test("MCP-Method and Mcp-Name must match the JSON-RPC body", async () => {
   }, {
     headers: { "Mcp-Name": "otya_public_status" },
   });
-  assert.equal((await handlePublicMcpRequest(wrongName, makeEnv())).status, 400);
+  const wrongNameResponse = await handlePublicMcpRequest(wrongName, makeEnv());
+  assert.equal(wrongNameResponse.status, 400);
+  assert.equal((await responseJson(wrongNameResponse)).error.code, -32020);
 });
 
 test("status tool returns only sanitized aggregate states", async () => {
