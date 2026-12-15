@@ -6,15 +6,15 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 import { SITE_CONFIG } from '@/lib/constants'
 
 export const metadata: Metadata = {
-  title: 'Help & Support | Otya',
+  title: 'Help | Omy Play',
   description: 'Get help with Omy Play, your Otya account and Space, Next and Opoint shop services.',
   alternates: { canonical: 'https://otya.site/help' },
 }
 
 const quickHelp = [
-  ['I cannot sign in', 'Use your Otya email and password, a passwordless email code, or Google if it is linked to your account. Telegram is used for public announcements, release posts and event notifications; it cannot sign you in or send account verification codes.'],
+  ['I cannot sign in', 'Use your OTYA email and password, a passwordless email code, or Google if it is linked to your account. Telegram is used only for public announcements, release posts and event notifications; it cannot sign you in or send account verification codes.'],
   ['I need to manage my Otya account', 'Open Otya Space to review your account, sign-in methods, devices and security settings. Use the account recovery flow if you cannot sign in.'],
-  ['I did not receive a verification code', 'Check spam or promotions first. Request a new code only when needed, then use the newest valid code sent to your account email.'],
+  ['I did not receive a verification code', 'Registration sends one verification code automatically. Check spam or promotions first, then request a new code only if you still need one. When a newer code is issued, use that newest code.'],
   ['I did not receive a password-reset email', 'Request one fresh reset code and check spam or promotions. Avoid repeatedly requesting codes because only the newest valid reset request should be used.'],
   ['Music or videos are missing in Omy Play', 'Allow the media permissions requested by Android, then refresh or rescan the local library. Local media scanning does not require an Otya account.'],
   ['Playback stops in the background', 'Omy Play uses Android media-session controls for playback. If playback is interrupted, review Android battery or background restrictions for Omy Play. Notification permission is separate from starting local playback.'],
@@ -43,7 +43,7 @@ export default function HelpPage() {
           </Link>
           <Link href="https://space.otya.site/sign-in" className="flex min-h-28 flex-col justify-between rounded-[24px] border border-black/[.06] bg-white/75 p-5 dark:border-white/[.08] dark:bg-white/[.025]">
             <OtyaBrandMark product="oid" size={40}/>
-            <span><strong className="block text-base">Otya Account & Space</strong><span className="text-xs otya-muted">Sign in, recover access and manage security</span></span>
+            <span><strong className="block text-base">OID</strong><span className="block text-xs font-bold">Otya Account & Space</span><span className="text-xs otya-muted">Sign in, recover access and manage security</span></span>
           </Link>
           <Link href="https://space.otya.site/ask" className="flex min-h-28 flex-col justify-between rounded-[24px] border border-black/[.06] bg-white/75 p-5 dark:border-white/[.08] dark:bg-white/[.025]">
             <OtyaBrandMark size={40} label="Next by OTYA"/>
