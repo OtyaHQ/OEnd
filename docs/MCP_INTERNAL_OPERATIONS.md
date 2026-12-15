@@ -97,6 +97,17 @@ See GitHub's [fine-grained token permission matrix](https://docs.github.com/en/r
 
 The deployment workflow can copy these two optional values into their own Worker secrets only when the corresponding GitHub Actions repository secrets are deliberately configured. Neither secret has been created, uploaded or enabled by this source change. The Cloudflare account ID must be separately verified and added as a non-secret runtime variable before that adapter can connect.
 
+## O owner-console integration
+
+The private O console uses its existing authenticated owner route and the O-to-OEnd Cloudflare Service Binding client. Its fixed tool router exposes:
+
+- Firebase Remote Config metadata.
+- Google Cloud project metadata.
+- Cloudflare Worker inventory.
+- GitHub repository and latest Actions-run summaries for the seven allowlisted repositories.
+
+The owner-console client repeats the repository/argument allowlist before making the service-binding request. The internal OEnd service-token check is not a substitute for the owner login/MFA check: both boundaries remain required. The O console does not receive provider credentials and cannot use these read tools to request source code, logs, artifacts, arbitrary API paths or writes.
+
 ## Security controls
 
 - The route remains behind the existing OEnd internal AI service-token check. Invalid or absent service identity returns 401.
