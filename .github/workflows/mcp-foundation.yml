@@ -7,8 +7,9 @@ on:
       - "src/lib/mcp/**"
       - "src/production-router.mjs"
       - "migrations/0014_mcp_request_audit.sql"
-      - "test/mcp-server.test.mjs"
-      - "docs/MCP_PHASE_A_FOUNDATION.md"
+      - "test/mcp-*.test.mjs"
+      - "docs/MCP_*.md"
+      - "auth-worker/docs/MCP_*.md"
       - "wrangler.toml"
       - ".github/workflows/mcp-foundation.yml"
   push:
@@ -18,8 +19,9 @@ on:
       - "src/lib/mcp/**"
       - "src/production-router.mjs"
       - "migrations/0014_mcp_request_audit.sql"
-      - "test/mcp-server.test.mjs"
-      - "docs/MCP_PHASE_A_FOUNDATION.md"
+      - "test/mcp-*.test.mjs"
+      - "docs/MCP_*.md"
+      - "auth-worker/docs/MCP_*.md"
       - "wrangler.toml"
       - ".github/workflows/mcp-foundation.yml"
 
@@ -48,6 +50,6 @@ jobs:
           node --check src/production-router.mjs
           node --check test/mcp-server.test.mjs
       - name: Run MCP foundation tests
-        run: node --test test/mcp-server.test.mjs
+        run: node --test test/mcp-*.test.mjs
       - name: Verify migration naming and integrity
         run: node scripts/verify-migration-layout.mjs

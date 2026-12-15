@@ -1,0 +1,90 @@
+# OID implementation plan — OAuth for Otya Cloud Connector
+
+**Status:** design target; none of these MCP OAuth routes or tables are asserted to exist today  
+**Owner:** OID  
+**Resource server:** OEnd at `https://api.otya.site/mcp`
+
+## 1. Role separation
+
+OID is the OAuth authorization server and sole account identity authority. OEnd is the MCP protected resource and transport. Product APIs remain responsible for final record-level and tenant-level authorization.
+
+The existing OID account JWT and refresh-token/session lifecycle must remain unchanged. Never reinterpret an account JWT as an MCP token. The MCP OAuth subsystem is additive, isolated by schema and route, and disabled in development until its test suite is complete.
+
+## 2. Discovery contracts
+
+OEnd must publish OAuth Protected Resource Metadata at:
+
+`GET https://api.otya.site/.well-known/oauth-protected-resource/mcp`
+
+The document identifies the exact resource URI and the OID authorization server. OID must publish Authorization Server Metadata with the real authorization, token and revocation endpoints, supported grant/response types, `code_challenge_methods_supported: ["S256"]`, and supported scopes. The metadata must not advertise an endpoint or feature that is not implemented.
+
+The MCP endpoint's 401 response must include a `WWW-Authenticate` challenge containing the protected-resource metadata URL. Validate the metadata and endpoint URLs against the canonical Otya origins.
+
+## 3. OAuth flow
+
+Use Authorization Code with PKCE S256. Require state and exact registered redirect URI matching. Bind the authorization request and resulting code to:
+- client ID and client status;
+- OID user ID and active account state;
+- exact MCP resource URI;
+- environment (development or production);
+- the exact requested and consented scopes;
+- redirect URI and PKCE challenge;
+- expiry and single-use status.
+
+Use short-lived single-use authorization codes. Exchange requires the matching client ID, redirect URI, resource and PKCE verifier. Never issue an access token in the authorization redirect.
+
+The consent screen must display the verified app identity, resource, scopes and data categories. Store user consent as a revocable grant. Do not silently approve new scopes during refresh. A revoked user grant or disabled app blocks future token exchange and resource verification.
+
+For public clients, rotate refresh tokens on every successful refresh and detect reuse of an invalidated token. Revoke the active refresh-token family on replay. Bind refresh grants to the same client, user, resource, environment and original approved scopes.
+
+## 4. Proposed routes
+
+These are target contracts, not existing routes:
+- `GET /auth/mcp/authorize` — validates authorization parameters, active OID user session and consent; redirects only to a registered URI.
+- `POST /auth/mcp/token` — exchanges a valid authorization code or rotates a refresh token.
+- `POST /auth/mcp/revoke` — revokes an access/refresh token or entire grant.
+- `POST /auth/mcp/verify` — private OEnd-to-OID resource-server verification through the existing Worker service binding. It returns only the minimum assertion needed by OEnd: `ok`, `token_type`, `resource`, `client_id`, `environment`, `scopes`, and `expires_at`.
+
+Protect the private verifier with the OID service-binding boundary and an independent OEnd service identity check. Do not expose token introspection details to anonymous internet callers. Apply request limits to authorize, token, revoke and verify separately.
+
+## 5. Proposed persistent model
+
+Implement an additive OID migration after confirming the production schema, D1 compatibility, backup and rollback process. Suggested tables:
+
+- `mcp_oauth_clients`: immutable client ID, owner user ID, name, environment, exact redirect URI set, approved scope ceiling, status, creation/update/revocation timestamps.
+- `mcp_oauth_grants`: user, client, exact resource, environment, approved scopes, consent timestamp/version, status and revocation timestamp.
+- `mcp_oauth_codes`: SHA-256 code hash, grant/client/user references, exact redirect URI, resource, scope snapshot, PKCE S256 challenge, expiry and consumed timestamp.
+- `mcp_oauth_tokens`: token hash, token type, token-family/grant references, resource, environment, scope snapshot, expiry, revoked/replaced metadata and minimal last-used metadata.
+- `mcp_oauth_security_events`: minimized event metadata for app changes, consent, token exchange, rotation, replay, revocation and verifier rejection.
+
+Store cryptographically random opaque token values only once in the response. Persist hashes. Use uniqueness constraints and conditional updates to make authorization-code consumption and refresh rotation atomic. Store no bearer or authorization-code plaintext in logs.
+
+## 6. Registration policy
+
+Start with owner-authenticated manual development app registration. The registered owner may manage only their own apps. Production apps require separate review and explicit production enablement. Do not enable unrestricted Dynamic Client Registration or accept arbitrary redirect URI patterns in the first release.
+
+Public clients do not receive client secrets. Any future confidential client type must use a supported client-authentication method and secret manager; it must never embed credentials in a public application.
+
+## 7. Verification behavior
+
+For every MCP access-token verification, OID checks token hash, type, status, expiry, client status, grant status, exact resource, environment and approved scope snapshot. The verifier returns no account email, profile, refresh token or raw token. An unknown, malformed, revoked, expired, wrong-resource or disabled-client token fails closed.
+
+The verifier must not accept an ordinary OID session JWT, legacy bearer, refresh token, or a token issued for a different environment/resource.
+
+## 8. Required test matrix
+
+- Valid dev token: exact resource/client/environment/scopes.
+- Ordinary OID access JWT, refresh token, unknown token and malformed token: rejected.
+- Wrong resource, wrong environment, expired, revoked token, disabled app or revoked grant: rejected.
+- Code reuse, expired code, mismatched redirect URI, mismatched client and incorrect PKCE verifier: rejected.
+- Missing or non-S256 PKCE: rejected.
+- Redirect URI differs by a trailing slash, query, host, scheme or case: rejected unless exact registered value.
+- Refresh rotation succeeds once; old token replay revokes its active family.
+- Scope/resource cannot be increased through refresh.
+- Concurrent code or refresh reuse has exactly one successful consumer.
+- OEnd service identity mismatch: verifier rejected.
+- OID/D1 unavailable: no token is minted and OEnd fails closed.
+
+## 9. Rollout
+
+Build and test in an isolated development D1 and Worker environment first. Do not apply this migration to production or expose production OAuth endpoints until product, privacy and security reviews are complete. Development acceptance requires automated tests, migration integrity, consent walkthrough, revocation proof and end-to-end OEnd service-binding verification.

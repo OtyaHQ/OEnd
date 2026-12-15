@@ -107,3 +107,15 @@ The MCP service is not complete until:
 ## Operational rule
 
 A merged PR, green CI run, or configured Worker is not proof of a production MCP deployment. Report implementation, CI validation, development deployment and production verification as separate states.
+
+
+## Enterprise security and operations baseline
+
+The following controlled documents are part of the acceptance baseline:
+
+- [Enterprise security and governance model](MCP_ENTERPRISE_SECURITY_MODEL.md) — OAuth, token, scope, tool admission, data handling and release requirements.
+- [Threat model](MCP_THREAT_MODEL.md) — trust boundaries, STRIDE-style threats and mandatory abuse tests.
+- [Operations and release runbook](MCP_OPERATIONS_RUNBOOK.md) — rollout states, monitoring, incident response and rollback.
+- [OID OAuth implementation plan](../auth-worker/docs/MCP_OAUTH_IMPLEMENTATION_PLAN.md) — target authorization-server contracts and verification matrix.
+
+These documents define required controls; they do not claim that the missing OID OAuth implementation or production operational controls already exist. The OID plan is design-only until implemented, tested and reviewed.

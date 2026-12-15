@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+const handler = read('src/lib/mcp/otya-mcp.mjs')
+const router = read('src/production-router.mjs')
+const config = read('wrangler.toml')
+const workflow = read('.github/workflows/mcp-foundation.yml')
+
+test('production MCP stays disabled by default', () => {
+  assert.match(config, /^OTYA_MCP_ENABLED = "false"$/m)
+  assert.doesNotMatch(config, /^OTYA_MCP_ENABLED = "true"$/m)
+})
+
+test('protected MCP requests use the dedicated OID resource verifier', () => {
+  assert.match(handler, /https:\/\/oid\/auth\/mcp\/verify/)
+  assert.match(handler, /resource: MCP_RESOURCE/)
+  assert.doesNotMatch(handler, /https:\/\/oid\/auth\/verify/)
+})
+
+test('the OEnd router mounts only the exact API-host MCP path', () => {
+  assert.match(router, /host === API_HOST && url\.pathname === '\/mcp'/)
+  assert.match(router, /return handleOtyaMcpRequest\(request, env\)/)
+})
+
+test('tool calls resolve only from the fixed registry and require their scopes', () => {
+  assert.match(handler, /const tool = MCP_TOOLS\.find\(candidate => candidate\.name === name\)/)
+  assert.match(handler, /tool\.requiredScopes\.every\(scope => principal\.scopes\.has\(scope\)\)/)
+  assert.match(handler, /requiredScopes: \['status:read'\]/)
+  assert.doesNotMatch(handler, /name: '(?:admin|execute|database_query|cloudflare_manage|github_write|make_payment)'/)
+})
+
+test('authentication, rate limiting and audit failures do not fall back open', () => {
+  assert.match(handler, /if \(!env\?\.AUTH\?\.fetch\) return \{ ok: false, status: 503/)
+  assert.match(handler, /rate_limited_or_rate_limiter_unavailable/)
+  assert.match(handler, /if \(!audited\)/)
+  assert.match(handler, /mcp_audit_unavailable/)
+})
+
+test('audit schema is minimized and excludes caller payloads and credentials', () => {
+  assert.match(handler, /INSERT INTO mcp_request_audit \(request_id, client_id, environment, protocol_version, rpc_method, tool_name, outcome, http_status\)/)
+  assert.doesNotMatch(handler, /INSERT INTO mcp_request_audit[^\n]*(?:token|arguments|payload|email)/i)
+})
+
+test('CI is least-privilege and runs the complete MCP test set', () => {
+  assert.match(workflow, /^permissions:\s*\n  contents: read$/m)
+  assert.match(workflow, /node --test test\/mcp-\*\.test\.mjs/)
+  assert.doesNotMatch(workflow, /wrangler deploy|cloudflare deploy/i)
+})
