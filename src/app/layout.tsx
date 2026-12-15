@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     template: '%s | Otya',
   },
   description:
-    'Explore Otya digital products, Next assistant guidance, account services, official support and Opoint physical shop services in Uganda.',
+    'Explore Otya digital products including Omy Play with optional Next guidance, Otya Account and Space, official support and Opoint shop services in Uganda.',
   keywords: [
     'Otya',
     'Omy Play',
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
     siteName: 'Otya',
     title: 'Otya — One ecosystem. Endless possibilities.',
     description:
-      'Innovate, connect and grow with Otya digital products, Next assistant guidance, OTYA Space and Opoint shop services.',
+      'Innovate, connect and grow with Otya digital products, Omy Play with optional Next guidance, Otya Account and Space, and Opoint shop services.',
     images: [
       {
         url: 'https://otya.site/otya-release-card.jpg',
