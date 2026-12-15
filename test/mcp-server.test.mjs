@@ -27,7 +27,11 @@ function createEnv(options = {}) {
           if (options.authStatus) return new Response('{}', { status: options.authStatus })
           return Response.json(principal)
         }
-        if (url.pathname === '/.well-known/oauth-authorization-server' && options.authMetadata) return Response.json(options.authMetadata)
+        if (url.pathname === '/.well-known/oauth-authorization-server' && options.authMetadata) {
+          return new Response(JSON.stringify(options.authMetadata), {
+            headers: { 'Content-Type': options.authMetadataContentType || 'application/json' },
+          })
+        }
         if (url.pathname === '/auth/me') return new Response(null, { status: 401 })
         return new Response('{}', { status: 404 })
       },
@@ -158,6 +162,8 @@ test('OID Authorization Server Metadata is proxied only after issuer and endpoin
     token_endpoint: 'https://api.otya.site/v1/auth/mcp/token',
     revocation_endpoint: 'https://api.otya.site/v1/auth/mcp/revoke',
     code_challenge_methods_supported: ['S256'],
+    response_types_supported: ['code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
     authorization_response_iss_parameter_supported: true,
   }
   const { env } = createEnv({ authMetadata: metadata })
@@ -177,6 +183,38 @@ test('OID Authorization Server Metadata proxy fails closed on mismatched issuer 
   )
   assert.equal(response.status, 503)
   assert.deepEqual(await response.json(), { error: 'mcp_authorization_server_unavailable' })
+})
+
+
+test('OID Authorization Server Metadata proxy rejects non-JSON responses', async () => {
+  const { env } = createEnv({
+    authMetadata: { issuer: 'https://api.otya.site' },
+    authMetadataContentType: 'text/html',
+  })
+  const response = await handleOtyaMcpAuthorizationServerMetadataRequest(
+    new Request('https://api.otya.site/.well-known/oauth-authorization-server'),
+    env,
+  )
+  assert.equal(response.status, 503)
+})
+
+test('OID Authorization Server Metadata proxy requires authorization-code, refresh and S256 support', async () => {
+  const metadata = {
+    issuer: 'https://api.otya.site',
+    authorization_endpoint: 'https://api.otya.site/v1/auth/mcp/authorize',
+    token_endpoint: 'https://api.otya.site/v1/auth/mcp/token',
+    revocation_endpoint: 'https://api.otya.site/v1/auth/mcp/revoke',
+    response_types_supported: ['code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
+    code_challenge_methods_supported: ['S256'],
+    authorization_response_iss_parameter_supported: true,
+  }
+  const { env } = createEnv({ authMetadata: { ...metadata, grant_types_supported: ['authorization_code'] } })
+  const response = await handleOtyaMcpAuthorizationServerMetadataRequest(
+    new Request('https://api.otya.site/.well-known/oauth-authorization-server'),
+    env,
+  )
+  assert.equal(response.status, 503)
 })
 
 test('MCP Protected Resource Metadata advertises the exact resource, OID issuer and minimal scopes', async () => {
@@ -347,5 +385,7 @@ test('MCP enforces a bounded JSON request body', async () => {
 
 test('MCP route is mounted only on the canonical OEnd API host and exact /mcp path', () => {
   assert.match(productionRouter, /import \{ handleOtyaMcpAuthorizationServerMetadataRequest, handleOtyaMcpMetadataRequest, handleOtyaMcpRequest \} from '\.\/lib\/mcp\/otya-mcp\.mjs'/)
+  assert.match(productionRouter, /host === API_HOST && url\.pathname === '\/\.well-known\/oauth-authorization-server'[\s\S]*handleOtyaMcpAuthorizationServerMetadataRequest\(request, env\)/)
+  assert.match(productionRouter, /host === API_HOST && url\.pathname === '\/\.well-known\/oauth-protected-resource\/mcp'[\s\S]*handleOtyaMcpMetadataRequest\(request, env\)/)
   assert.match(productionRouter, /host === API_HOST && url\.pathname === '\/mcp'[\s\S]*handleOtyaMcpRequest\(request, env\)/)
 })

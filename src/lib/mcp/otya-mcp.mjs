@@ -190,12 +190,19 @@ export async function handleOtyaMcpAuthorizationServerMetadataRequest(request, e
     response = await env.AUTH.fetch(new Request('https://oid' + OID_AUTHORIZATION_METADATA_PATH, {
       method: 'GET',
       headers: { Accept: 'application/json' },
+      redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     }))
   } catch {
     return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
   }
-  if (!response.ok) {
+  const contentType = (response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase()
+  if (!response.ok || response.status >= 300 || contentType !== 'application/json') {
+    try { await response.body?.cancel() } catch {}
+    return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
+  }
+  const declaredLength = Number(response.headers.get('Content-Length') || 0)
+  if (Number.isFinite(declaredLength) && declaredLength > 16 * 1024) {
     try { await response.body?.cancel() } catch {}
     return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
   }
@@ -211,6 +218,11 @@ export async function handleOtyaMcpAuthorizationServerMetadataRequest(request, e
     || metadata.authorization_endpoint !== OID_AUTHORIZATION_ENDPOINT
     || metadata.token_endpoint !== OID_TOKEN_ENDPOINT
     || metadata.revocation_endpoint !== OID_REVOCATION_ENDPOINT
+    || !Array.isArray(metadata.response_types_supported)
+    || !metadata.response_types_supported.includes('code')
+    || !Array.isArray(metadata.grant_types_supported)
+    || !metadata.grant_types_supported.includes('authorization_code')
+    || !metadata.grant_types_supported.includes('refresh_token')
     || !Array.isArray(metadata.code_challenge_methods_supported)
     || !metadata.code_challenge_methods_supported.includes('S256')
     || metadata.authorization_response_iss_parameter_supported !== true) {
