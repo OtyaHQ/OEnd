@@ -142,3 +142,18 @@ These interfaces are source implementation only. OID and OEnd feature flags rema
 See [MCP product integration roadmap](MCP_PRODUCT_INTEGRATION_ROADMAP.md) for the verified boundaries and acceptance gates for Opoint, Omy Play, OHub, Google Cloud/BigQuery and private owner services. No downstream product tools are approved by this phase.
 
 The public status tool checks OID identity only. It does not probe O, O Admin or another private owner service.
+
+
+## Private owner operations MCP — separate internal registry
+
+The owner-only operations interface is hosted inside the existing OEnd `/internal/ai/*` boundary at `/internal/ai/mcp`. O reaches it only through its existing `CORE` service binding and `OTYA_AI_CORE_SERVICE_TOKEN`. O's existing owner-console authorization and elevated-session checks remain the user-facing authorization gate; the service token authenticates O as a backend service, not an OID user.
+
+The internal registry is separate from the public Otya Cloud Connector. It exposes exactly four read-only tools:
+- Firebase Remote Config metadata for the project currently pinned by OEnd/OID (`otya-player`). Parameter values are withheld. Omy Play's current product configuration separately names `omyplay-otya-prod`; resolving that project-purpose relationship remains an explicit verification task.
+- Google Cloud Resource Manager metadata for `otya-hq` / project number `433947905280`, using only `projects.get`.
+- Cloudflare Workers inventory metadata for the verified Otya account, using a separate read-only credential. No source, settings, logs, routes, bindings or secrets are read.
+- GitHub repository metadata and the five latest Actions run summaries for the fixed Otya repository allowlist. No source, logs, artifacts, secrets or writes are exposed.
+
+`MCP_INTERNAL_ENABLED = "false"` remains the default. The public Otya Cloud Connector remains independently gated by `OTYA_MCP_ENABLED = "false"`, and the OID OAuth issuer by `OTYA_MCP_OAUTH_ENABLED = "false"`. Optional reader credentials have not been created or uploaded. No IAM grants, API enablement or production deployment is included.
+
+See [private owner operations and credential boundaries](MCP_INTERNAL_OPERATIONS.md).
