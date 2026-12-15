@@ -348,8 +348,17 @@ async function googleCloudProjectSummary(env) {
 
   try {
     const accessToken = await googleAccessToken(account, GCP_READONLY_SCOPE);
+    if (!expectedNumber) {
+      return {
+        provider: "google-cloud-resource-manager",
+        configured: true,
+        status: "setup_required",
+        projectId,
+        detail: "The configured Google Cloud project number is required for Resource Manager v3.",
+      };
+    }
     const upstream = await fetch(
-      "https://cloudresourcemanager.googleapis.com/v3/projects/" + encodeURIComponent(projectId),
+      "https://cloudresourcemanager.googleapis.com/v3/projects/" + encodeURIComponent(expectedNumber),
       {
         headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" },
         signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
@@ -371,7 +380,9 @@ async function googleCloudProjectSummary(env) {
       : (typeof project?.name === "string" && project.name.startsWith("projects/")
         ? project.name.slice("projects/".length)
         : "");
-    if (expectedNumber && projectNumber && projectNumber !== expectedNumber) {
+    const returnedProjectId = typeof project?.projectId === "string" ? project.projectId : "";
+    if ((expectedNumber && projectNumber && projectNumber !== expectedNumber)
+      || (returnedProjectId && returnedProjectId !== projectId)) {
       return {
         provider: "google-cloud-resource-manager",
         configured: true,
@@ -383,7 +394,7 @@ async function googleCloudProjectSummary(env) {
       provider: "google-cloud-resource-manager",
       configured: true,
       status: "connected",
-      projectId,
+      projectId: returnedProjectId || projectId,
       projectNumber: projectNumber || expectedNumber || null,
       displayName: typeof project?.displayName === "string" ? project.displayName.slice(0, 120) : null,
       lifecycleState: typeof project?.state === "string" ? project.state : null,
