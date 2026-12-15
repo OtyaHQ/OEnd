@@ -22,18 +22,10 @@ const offerings = [
   {
     name: 'Omy Play',
     eyebrow: 'Digital product · Android',
-    description: 'Play music and video already on your device, with practical tools and nearby sharing.',
+    description: 'Play local music and video, use nearby sharing and Private media, and access optional Next guidance when online.',
     action: 'Explore Omy Play',
     href: '/omy-play',
     product: 'omy-play',
-  },
-  {
-    name: 'Next',
-    eyebrow: 'Otya assistant',
-    description: 'Get Otya guidance, product information and help with supported questions.',
-    action: 'Open Next',
-    href: 'https://space.otya.site/ask',
-    product: 'next',
   },
   {
     name: 'Opoint',
@@ -48,7 +40,7 @@ const offerings = [
     eyebrow: 'Account · Security',
     description: 'Manage your Otya account, sign-in methods, devices and security settings.',
     action: 'Open Space',
-    href: 'https://space.otya.site/account/',
+    href: 'https://space.otya.site/sign-in',
     product: 'oid',
   },
 ] as const
@@ -127,7 +119,7 @@ export default function HomePage() {
           </div>
           <Link href="/apps" className="inline-flex min-h-10 items-center text-sm font-black">View all products and services <span className="ml-1" aria-hidden="true">→</span></Link>
         </div>
-        <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {offerings.map((item) => <article key={item.name} className="flex h-full flex-col rounded-[26px] border border-black/[.07] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.09] sm:p-7">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-black/[.035] dark:bg-white/[.055]">
