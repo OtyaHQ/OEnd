@@ -108,7 +108,7 @@ async function refreshAccountSession(auth: AuthBinding, refreshToken: string): P
 }
 
 async function activeSession(auth: AuthBinding, request: NextRequest): Promise<SessionTokens | null> {
-  let accessToken = request.cookies.get(ACCESS_COOKIE)?.value || ''
+  const accessToken = request.cookies.get(ACCESS_COOKIE)?.value || ''
   const existingRefresh = request.cookies.get(REFRESH_COOKIE)?.value || ''
   if (accessToken && existingRefresh && await accountSessionIsValid(auth, accessToken)) {
     return { accessToken, refreshToken: existingRefresh }
