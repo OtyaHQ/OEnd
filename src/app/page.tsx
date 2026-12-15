@@ -102,7 +102,7 @@ export default function HomePage() {
               <div className="grid gap-2.5 pt-4">
                 {offerings.map((item) => <Link key={item.name} href={item.href} className="group flex items-center gap-4 rounded-2xl border border-black/[.055] bg-black/[.018] p-3.5 transition-colors hover:border-black/[.14] hover:bg-black/[.035] dark:border-white/[.07] dark:bg-white/[.025] dark:hover:border-white/[.16] dark:hover:bg-white/[.045]">
                   <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white shadow-sm dark:bg-white/[.08]">
-                    {item.product === 'next' ? <OtyaBrandMark size={36} label="Next by OTYA" /> : {item.product === 'next' ? <OtyaBrandMark size={36} label="Next by OTYA" /> : <OtyaBrandMark product={item.product} size={36} />}}
+                    {item.product === 'next' ? <OtyaBrandMark size={36} label="Next by OTYA" /> : <OtyaBrandMark product={item.product} size={36} />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-[10px] font-black uppercase tracking-[.1em] otya-muted">{item.eyebrow}</div>
@@ -131,7 +131,7 @@ export default function HomePage() {
           {offerings.map((item) => <article key={item.name} className="flex h-full flex-col rounded-[26px] border border-black/[.07] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.09] sm:p-7">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-black/[.035] dark:bg-white/[.055]">
-                <OtyaBrandMark product={item.product} size={36} />
+                {item.product === 'next' ? <OtyaBrandMark size={36} label="Next by OTYA" /> : <OtyaBrandMark product={item.product} size={36} />}
               </div>
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[.1em] otya-muted">{item.eyebrow}</p>
