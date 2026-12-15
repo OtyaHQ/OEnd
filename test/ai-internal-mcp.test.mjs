@@ -163,6 +163,7 @@ test("Firebase tool returns template metadata only and never parameter values or
       const form = new URLSearchParams(init.body);
       const claims = decodeJwtPayload(form.get("assertion"));
       assert.equal(claims.scope, "https://www.googleapis.com/auth/firebase.remoteconfig");
+      assert.equal("sub" in claims, false);
       return new Response(JSON.stringify({ access_token: "firebase-test-access-token" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -237,6 +238,7 @@ test("Google Cloud tool reads only the configured project summary with a read-on
       const form = new URLSearchParams(init.body);
       const claims = decodeJwtPayload(form.get("assertion"));
       assert.equal(claims.scope, "https://www.googleapis.com/auth/cloud-platform.read-only");
+      assert.equal("sub" in claims, false);
       return new Response(JSON.stringify({ access_token: "gcp-test-access-token" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -291,6 +293,25 @@ test("Google Cloud service-account project mismatch is rejected before contactin
   } finally {
     globalThis.fetch = previousFetch;
   }
+});
+
+
+test("internal MCP rejects oversized request bodies before JSON parsing", async () => {
+  const request = rpcRequest("tools/list", {}, {
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) + " ".repeat(33 * 1024),
+  });
+  const response = await handleAiInternalRequest(request, makeEnv());
+  assert.equal(response.status, 413);
+  assert.equal((await json(response)).error, "request_body_too_large");
+});
+
+test("internal MCP fails closed when the existing OEnd rate limiter is unavailable", async () => {
+  const response = await handleAiInternalRequest(
+    rpcRequest("tools/list"),
+    makeEnv({ RATE_LIMITER: undefined }),
+  );
+  assert.equal(response.status, 503);
+  assert.equal((await json(response)).error, "rate_limiter_unavailable");
 });
 
 test("unknown internal tools and arbitrary arguments fail closed", async () => {
