@@ -238,7 +238,6 @@ async function sendCode(env: SecureOtpEnv, to: string, subject: string, intro: s
     tags: [{ name: 'category', value: 'account-security' }, { name: 'purpose', value: subject.toLowerCase().includes('password') ? 'password-reset' : 'email-verification' }],
   })
 }
-}
 
 export async function hardenRegistrationVerification(response: Response, env: SecureOtpEnv): Promise<void> {
   if (!response.ok) return
