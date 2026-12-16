@@ -63,7 +63,7 @@ export default function OfficialLinksPage() {
         <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
           <Link href="/company">About Otya</Link>
           <Link href="/help">Help</Link>
-          <Link href="/contact">Contact</Link>
+          <Link href="/help#contact">Contact</Link>
           <Link href="https://otya.site/docs">Documentation</Link>
         </div>
       </section>
