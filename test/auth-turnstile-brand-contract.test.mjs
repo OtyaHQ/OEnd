@@ -58,7 +58,9 @@ test('email/password and Google sign-in retain fresh Turnstile protection; Teleg
 
   assert.match(challenge, /api\/security\/turnstile\/config/)
   assert.match(challenge, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit/)
-  assert.match(challenge, /Cloudflare protection/)
+  assert.match(challenge, /Security check/)
+  assert.match(challenge, /aria-label="Security verification"/)
+  assert.doesNotMatch(challenge, /Cloudflare protection|Cloudflare security verification/)
 
   assert.doesNotMatch(signIn, /startTelegram\(\)/)
   assert.doesNotMatch(signIn, /\/api\/auth\/telegram\/start\?mode=login/)
