@@ -241,7 +241,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
       return json({ error: 'Phone verification is temporarily unavailable.' }, 503)
     }
 
-    const message = `Otya · Opoint: Your verification code is ${code}. It expires in 10 minutes. Never share it.`
+    const message = `Otya Opoint: Your verification code is ${code}. It expires in 10 minutes. Never share it.`
     try {
       const sent = await sendEgoSms(env, phone, message)
       await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges
