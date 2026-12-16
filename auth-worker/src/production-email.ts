@@ -55,8 +55,8 @@ export async function deliverRegistrationEmails(response: Response, env: Product
   if (!userId || !email) return
 
   const name = String(user?.name ?? '')
-    .replace(/[\\u0000-\\u001f\\u007f<>]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80) || 'there'
   const code = generateOtp()
@@ -81,7 +81,7 @@ export async function deliverRegistrationEmails(response: Response, env: Product
         '',
         'If you did not create this Otya account, you can ignore this message.',
         '— Otya',
-      ].join('\\n'),
+      ].join('\n'),
       idempotencyKey: 'otya:registration-verification:' + userId + ':' + digest.slice(-32),
       tags: [
         { name: 'category', value: 'account-security' },
@@ -160,7 +160,10 @@ export async function deliverNewDeviceAlert(
     await env.AUTH_KV.delete(legacyKey)
     return
   }
-  if (previous === fingerprint) return
+  if (previous === fingerprint) {
+    if (legacy) await env.AUTH_KV.delete(legacyKey)
+    return
+  }
   if (!previous) {
     await env.AUTH_KV.put(key, fingerprint, { expirationTtl: LAST_LOGIN_NETWORK_TTL })
     return
@@ -188,8 +191,8 @@ export async function deliverNewDeviceAlert(
         '',
         'Never share your password, verification codes or recovery codes.',
         '— Otya Security',
-      ].join('\\n'),
-      idempotencyKey: 'otya:new-device:' + userId + ':' + fingerprint.slice(-32),
+      ].join('\n'),
+      idempotencyKey: 'otya:new-device:' + userId + ':' + fingerprint.slice(-24) + ':' + Math.floor(Date.now() / 600000),
       tags: [
         { name: 'category', value: 'account-security' },
         { name: 'purpose', value: 'new-device-alert' },
