@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { OTYA } from '@/lib/constants'
 import { signOutBrowser } from '@/lib/browser-sign-out.mjs'
 import { useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 
 type User = { name?: string; email?: string; avatar_url?: string }
 type Session = { authenticated?: boolean; user?: User }
@@ -29,8 +30,8 @@ function CloseGlyph() { return <svg viewBox="0 0 24 24" className="h-5 w-5" fill
 function AccountGlyph() { return <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 19c.75-3.2 3.1-5 6.5-5s5.75 1.8 6.5 5"/></svg> }
 function SpaceGlyph() { return <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-6h5v6"/></svg> }
 
-function Brand() {
-  return <Link href={OTYA.website} className="inline-flex items-center shrink-0" aria-label="Otya home — One ecosystem. Endless possibilities.">
+function Brand({ active = false }: { active?: boolean }) {
+  return <Link href={OTYA.website} className="inline-flex items-center shrink-0" aria-label="Otya home — One ecosystem. Endless possibilities." aria-current={active ? 'page' : undefined}>
     <img
       src="/otya-master-lockup.webp"
       width={190}
@@ -43,6 +44,7 @@ function Brand() {
 }
 
 export function SiteNav() {
+  const pathname = usePathname()
   const [user, setUser] = useState<User | null>(null)
   const [checked, setChecked] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -72,8 +74,18 @@ export function SiteNav() {
   useEffect(() => {
     if (!accountOpen) return
     const close = (event: MouseEvent) => { if (accountWrap.current && !accountWrap.current.contains(event.target as Node)) setAccountOpen(false) }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setAccountOpen(false)
+        accountWrap.current?.querySelector('button')?.focus()
+      }
+    }
     document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
   }, [accountOpen])
 
   useEffect(() => {
@@ -118,8 +130,11 @@ export function SiteNav() {
     <header className="sticky top-0 z-50 border-b border-black/[.06] dark:border-white/[.08] bg-[color:var(--nav-bg)] backdrop-blur-2xl">
       <div className="otya-shell h-16 flex items-center gap-2 sm:gap-3">
         <button ref={menuButton} aria-expanded={menuOpen} aria-controls="otya-mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu" className="lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-black/[.05] dark:hover:bg-white/[.06]"><MenuGlyph/></button>
-        <Brand />
-        <nav className="hidden lg:flex ml-7 items-center gap-1" aria-label="Main navigation">{publicLinks.map(([label, href]) => <Link key={href} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} className="min-h-10 inline-flex items-center rounded-full px-3.5 text-[13px] font-extrabold otya-muted hover:bg-black/[.045] dark:hover:bg-white/[.06]">{label}</Link>)}</nav>
+        <Brand active={pathname === '/'} />
+        <nav className="hidden lg:flex ml-7 items-center gap-1" aria-label="Main navigation">{publicLinks.map(([label, href]) => {
+          const active = pathname === href || pathname.startsWith(`${href}/`)
+          return <Link key={href} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} aria-current={active ? 'page' : undefined} className={`min-h-10 inline-flex items-center rounded-full px-3.5 text-[13px] font-extrabold otya-muted hover:bg-black/[.045] dark:hover:bg-white/[.06] ${active ? 'bg-black/[.05] text-[color:var(--cosmos-text-primary)] dark:bg-white/[.07]' : ''}`}>{label}</Link>
+        })}</nav>
         <div className="ml-auto flex items-center gap-2">
           <a href="https://otya.site/docs" className="hidden md:inline-flex min-h-10 items-center rounded-full px-3.5 text-xs font-black otya-muted hover:bg-black/[.04] dark:hover:bg-white/[.05]">Docs</a>
           {signedIn ? <a href="https://space.otya.site" className="hidden sm:inline-flex min-h-10 items-center gap-2 rounded-full border border-black/[.08] dark:border-white/[.10] px-3.5 text-xs font-black hover:bg-black/[.04] dark:hover:bg-white/[.05]" aria-label="Open Space"><SpaceGlyph/>Space</a> : <a href="https://space.otya.site/sign-in" className="hidden sm:inline-flex min-h-10 items-center rounded-full px-3.5 text-xs font-black">Sign in</a>}
@@ -142,7 +157,10 @@ export function SiteNav() {
         <div className="h-16 flex items-center px-4 border-b border-black/[.06] dark:border-white/[.08]"><Brand/><button onClick={() => setMenuOpen(false)} aria-label="Close menu" className="ml-auto h-11 w-11 grid place-items-center rounded-full"><CloseGlyph/></button></div>
         <div className="p-4 text-sm">
           {signedIn && <a href="https://space.otya.site" onClick={() => setMenuOpen(false)} className="mb-4 flex items-center gap-3 rounded-2xl px-3 py-3 font-black bg-black/[.035] dark:bg-white/[.05]"><SpaceGlyph/>Open Space</a>}
-          <div className="space-y-1">{publicLinks.map(([label, href]) => <Link key={href} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} onClick={() => setMenuOpen(false)} className="block rounded-2xl px-3 py-3 font-bold hover:bg-black/[.045] dark:hover:bg-white/[.06]">{label}</Link>)}</div>
+          <div className="space-y-1">{publicLinks.map(([label, href]) => {
+            const active = pathname === href || pathname.startsWith(`${href}/`)
+            return <Link key={href} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} aria-current={active ? 'page' : undefined} onClick={() => setMenuOpen(false)} className={`block rounded-2xl px-3 py-3 font-bold hover:bg-black/[.045] dark:hover:bg-white/[.06] ${active ? 'bg-black/[.05] text-[color:var(--cosmos-text-primary)] dark:bg-white/[.07]' : ''}`}>{label}</Link>
+          })}</div>
           <div className="mt-4 pt-4 border-t border-black/[.06] dark:border-white/[.08] space-y-1"><a href="https://otya.site/docs" className="block rounded-2xl px-3 py-3 font-bold">Documentation</a><a href="https://otya.site/status" className="block rounded-2xl px-3 py-3 font-bold">Service status</a></div>
           {signedIn ? <button onClick={() => void signOut()} className="mt-4 w-full text-left rounded-2xl px-3 py-3 text-red-500">Sign out</button> : <a href="https://space.otya.site/sign-in" onClick={() => setMenuOpen(false)} className="cosmos-button mt-4 flex min-h-11 items-center justify-center rounded-full px-4 font-black">Sign in</a>}
         </div>
