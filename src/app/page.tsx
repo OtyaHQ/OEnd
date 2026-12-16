@@ -41,7 +41,7 @@ const offerings = [
     description: 'Manage your Otya account, sign-in methods, devices and security settings.',
     action: 'Open Space',
     href: 'https://space.otya.site/sign-in',
-    product: 'oid',
+    product: undefined,
   },
 ] as const
 
