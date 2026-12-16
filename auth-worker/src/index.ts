@@ -612,7 +612,7 @@ const EMAIL_LOGIN_OTP_MAX_ATTEMPTS = 5
 const EMAIL_LOGIN_OTP_MAX_VERIFY_PER_EMAIL = 10
 const EMAIL_LOGIN_OTP_MAX_VERIFY_PER_IP = 20
 const EMAIL_LOGIN_OTP_CODE_RE = /^[A-Z][0-9]{4}$/
-const EMAIL_LOGIN_OTP_GENERIC_MESSAGE = 'If an eligible Otya account exists for that address, look for a sign-in code from noreply@otya.site in your Inbox, Spam or Junk, or Promotions. The code expires after 10 minutes; only the newest code works. If it does not arrive, wait briefly and request one new code.'
+const EMAIL_LOGIN_OTP_GENERIC_MESSAGE = 'If an Otya Account matches that address, a sign-in code will be sent. Check your Inbox, Spam or Junk, and Promotions. The code expires after 10 minutes; only the newest code works. If it does not arrive, wait briefly before requesting another.'
 const EMAIL_LOGIN_OTP_INVALID_MESSAGE = 'Invalid or expired sign-in code.'
 
 async function sha256Hex(value: string): Promise<string> {
