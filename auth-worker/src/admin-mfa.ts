@@ -228,12 +228,11 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
         ].join('\n'),
       })
     } catch (error) {
-      await env.AUTH_KV.delete('admin_mfa_otp:' + user.id).catch(() => undefined)
-      console.error(
+      // Preserve the ten-minute challenge when delivery is uncertain; a retry replaces it.\n      console.error(
         '[auth/admin-mfa] Verification email failed:',
         error instanceof Error ? error.name : 'UnknownError',
       )
-      return json({ error: 'Owner verification could not be sent. Try again shortly.' }, 503)
+      return json({ error: 'We could not confirm whether the owner verification message was delivered. Check your inbox before trying again.' }, 503)
     }
     return json({ ok: true, next: 'otp' })
   }
