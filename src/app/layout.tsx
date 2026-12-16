@@ -70,8 +70,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Otya — Offline Music & Video for Android',
-    description: 'One ecosystem. Endless possibilities. Innovate | Connect | Grow.',
+    title: 'Otya — Digital products and real-world services',
+    description: 'Explore Otya products, secure account services and real-world shop services in Uganda.',
     images: ['https://otya.site/otya-release-card.jpg'],
     site: '@otyahq',
     creator: '@otyahq',
