@@ -144,7 +144,16 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
   }
   if (!env.RESEND_API_KEY) return authError('Email service is unavailable', 503)
 
-  const safeName = displayName || email.split('@')[0] || 'there'
+  const safeName = displayName
+    .replace(/[\\u0000-\\u001f\\u007f<>]/g, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim()
+    .slice(0, 80) || email.split('@')[0] || 'there'
+  const expiryLabel = new Intl.DateTimeFormat('en-UG', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Africa/Kampala',
+  }).format(new Date(expiration)) + ' East Africa Time'
   const tokenDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
   const digestHex = Array.from(tokenDigest).map(byte => byte.toString(16).padStart(2, '0')).join('')
   try {
@@ -164,7 +173,7 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
         '',
         token,
         '',
-        `This invitation expires at ${new Date(expiration).toISOString()}.`,
+        'This invitation expires on ' + expiryLabel + '.',
         'After you accept, the shop owner must activate your membership before you can access shop operations.',
         '',
         'If you were not expecting this invitation, you can ignore this email.',
