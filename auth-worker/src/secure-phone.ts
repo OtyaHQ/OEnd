@@ -199,7 +199,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
   const user = await userForRequest(request, env)
   if (!user) return json({ error: 'Sign in to Otya first.' }, 401)
   if (!(env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === 'true')) {
-    return json({ error: 'Phone verification is not enabled for this environment.' }, 503)
+    return json({ error: 'Phone verification is temporarily unavailable. Try again later.' }, 503)
   }
 
   if (path === '/auth/phone/request') {
@@ -241,7 +241,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
       return json({ error: 'Phone verification is temporarily unavailable.' }, 503)
     }
 
-    const message = `Otya Communications · Opoint: your phone verification code is ${code}. It expires in 10 minutes. Never share it.`
+    const message = `Otya · Opoint: Your verification code is ${code}. It expires in 10 minutes. Never share it.`
     try {
       const sent = await sendEgoSms(env, phone, message)
       await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges
@@ -266,18 +266,18 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
       if (error instanceof EgoSmsRejectedError) {
         await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges SET status='FAILED',provider_status='FAILED'
           WHERE user_id=? AND challenge_id=? AND status='PENDING'`).bind(user.id, challengeId).run()
-        return json({ error: 'The SMS provider rejected the verification message.' }, 502)
+        return json({ error: 'We couldn't send the verification message. Try again later.' }, 502)
       }
       if (error instanceof EgoSmsConfigurationError) {
         await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges SET status='FAILED',provider_status='DISABLED'
           WHERE user_id=? AND challenge_id=? AND status='PENDING'`).bind(user.id, challengeId).run()
-        return json({ error: 'Phone verification is not configured for this environment.' }, 503)
+        return json({ error: 'Phone verification is temporarily unavailable. Try again later.' }, 503)
       }
       // No blind retry: a timeout may occur after EgoSMS accepted the request.
       await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges SET provider_status='UNKNOWN'
         WHERE user_id=? AND challenge_id=? AND status='PENDING'`).bind(user.id, challengeId).run()
       console.error('[auth/phone] EgoSMS outcome unknown; automatic retry is suppressed')
-      return json({ ok: true, status: 'unknown', message: 'Provider response was inconclusive; do not repeat the send immediately.' }, 202)
+      return json({ ok: true, status: 'unknown', message: 'We couldn't confirm whether the message was sent. Check your phone before requesting another code.' }, 202)
     }
   }
 
