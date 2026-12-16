@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+
+test('homepage and Omy Play page show the labelled product-interface preview', () => {
+  const asset = read('public/brand/otya-app-preview.svg')
+  const home = read('src/app/page.tsx')
+  const product = read('src/app/omy-play/page.tsx')
+
+  assert.ok(existsSync(new URL('../public/brand/otya-app-preview.svg', import.meta.url)))
+  for (const label of ['Video', 'Music', 'Me', 'Omy Play']) assert.ok(asset.includes(label), label)
+  for (const source of [home, product]) {
+    assert.match(source, /\/brand\/otya-app-preview\.svg/)
+    assert.match(source, /Illustrative interface preview/)
+    assert.match(source, /not an in-app screenshot/)
+  }
+  assert.match(home, /alt="Illustrative Omy Play interface/)
+  assert.match(product, /alt="Illustrative Omy Play interface/)
+})
+
+test('global social metadata describes the Otya umbrella website', () => {
+  const layout = read('src/app/layout.tsx')
+  assert.match(layout, /title: 'Otya — Digital products and real-world services'/)
+  assert.match(layout, /Explore Otya products, secure account services and real-world shop services in Uganda\./)
+  assert.doesNotMatch(layout, /title: 'Otya — Offline Music & Video for Android'/)
+})
+
+test('public navigation exposes active pages and keyboard dismissal for account menus', () => {
+  const nav = read('src/components/SiteNav.tsx')
+  assert.match(nav, /usePathname/)
+  assert.match(nav, /aria-current={active \? 'page' : undefined}/)
+  assert.match(nav, /event\.key === 'Escape'/)
+})
+
+test('footer surfaces contact, documentation, service status and press information', () => {
+  const footer = read('src/components/SiteFooter.tsx')
+  for (const label of ['Contact', 'Documentation', 'Service status', 'Press & media']) {
+    assert.ok(footer.includes(label), label)
+  }
+})
