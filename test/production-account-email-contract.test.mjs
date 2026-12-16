@@ -23,7 +23,9 @@ test('registration verification uses Resend and an HMAC-only active OTP', () => 
   assert.match(email, /otya:registration-verification:/)
   assert.match(email, /idempotencyKey:/)
   assert.match(email, /category', value: 'account-security'/)
-  assert.match(email, /await env\.AUTH_KV\.delete\(key\)/)
+  assert.ok(email.includes('await env.AUTH_KV.put(key, digest'))
+  assert.ok(email.includes('a timeout may follow successful acceptance'))
+  assert.ok(!email.includes('AUTH_KV.delete(key)'))
   assert.doesNotMatch(email, /env\.EMAIL\s*(?:\.|\?|\[|\()/)
 })
 
