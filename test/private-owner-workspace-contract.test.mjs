@@ -41,6 +41,8 @@ test('public product pages do not expose private owner tools or the private assi
     'src/app/shop/page.tsx',
     'src/app/privacy/page.tsx',
     'src/app/terms/page.tsx',
+    'src/app/delete-account/page.tsx',
+    'src/app/developers/page.tsx',
     'src/components/SiteFooter.tsx',
   ].map(path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')).join('\n')
 
