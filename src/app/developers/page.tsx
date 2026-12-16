@@ -16,6 +16,8 @@ const resources = [
   ['Security reporting', 'Find safe guidance for reporting a security concern without sharing credentials or sensitive customer information.', '/help'],
   ['Partnership enquiries', 'Contact Otya to discuss a supported product integration, partnership or technical collaboration.', '/help#contact'],
 ] as const
+
+export default function DevelopersPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
     <SiteNav />
     <main className="flex-1">
