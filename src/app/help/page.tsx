@@ -33,7 +33,7 @@ export default function HelpPage() {
         <header className="mb-8">
           <div className="text-[11px] font-black uppercase tracking-[.15em] otya-muted">Otya · Help and support</div>
           <h1 className="mt-2 text-3xl font-black tracking-[-.055em] sm:text-5xl">How can we help?</h1>
-          <p className="mt-3 text-sm leading-6 otya-muted sm:text-base">Find help for Omy Play, your Otya account and Space, Next, or Opoint shop services. Start with a topic below or contact the support team.</p>
+          <p className="mt-3 text-sm leading-6 otya-muted sm:text-base">Find help for Omy Play, your Otya account and Space, optional Next guidance, or Opoint shop services. Start with a topic below or email Otya support.</p>
         </header>
 
         <div className="mb-7 grid sm:grid-cols-2 gap-3">
@@ -42,7 +42,7 @@ export default function HelpPage() {
             <span><strong className="block text-base">Omy Play</strong><span className="text-xs otya-muted">Product information, downloads and local media help</span></span>
           </Link>
           <Link href="https://space.otya.site/sign-in" className="flex min-h-28 flex-col justify-between rounded-[24px] border border-black/[.06] bg-white/75 p-5 dark:border-white/[.08] dark:bg-white/[.025]">
-            <OtyaBrandMark product="oid" size={40}/>
+            <OtyaBrandMark product="oid" size={40} label="Otya Account & Space"/>
             <span><strong className="block text-base">Otya Account & Space</strong><span className="text-xs otya-muted">Sign in, recover access and manage security</span></span>
           </Link>
           <Link href="/omy-play" className="flex min-h-28 flex-col justify-between rounded-[24px] border border-black/[.06] bg-white/75 p-5 dark:border-white/[.08] dark:bg-white/[.025]">
