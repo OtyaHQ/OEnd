@@ -99,7 +99,7 @@ export default function CompanyPage() {
               <Link href="/apps" className="font-bold">Products and services →</Link>
               <Link href="/developers" className="font-bold">Developer resources →</Link>
               <Link href="/docs" className="font-bold">Documentation →</Link>
-              <Link href="/contact" className="font-bold">Contact →</Link>
+              <Link href="/help#contact" className="font-bold">Contact →</Link>
             </div>
           </div>
         </div>
