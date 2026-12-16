@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="720" viewBox="0 0 900 720" role="img" aria-labelledby="title desc">
+  <title id="title">Omy Play interface preview</title>
+  <desc id="desc">An illustrative Android media app interface with Video, Music and Me sections and a local media library.</desc>
+  <defs>
+    <linearGradient id="backdrop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#071326"/><stop offset=".55" stop-color="#0B1C38"/><stop offset="1" stop-color="#102B4B"/></linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#111D31"/><stop offset="1" stop-color="#091426"/></linearGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1677FF"/><stop offset="1" stop-color="#00BDEB"/></linearGradient>
+    <linearGradient id="thumb1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#234A73"/><stop offset="1" stop-color="#42B7C8"/></linearGradient>
+    <linearGradient id="thumb2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#593C85"/><stop offset="1" stop-color="#D77C9C"/></linearGradient>
+    <linearGradient id="thumb3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9A6437"/><stop offset="1" stop-color="#E3B75D"/></linearGradient>
+    <filter id="shadow" x="-40%" y="-30%" width="180%" height="180%"><feDropShadow dx="0" dy="24" stdDeviation="24" flood-color="#000814" flood-opacity=".55"/></filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="42"/></filter>
+  </defs>
+  <rect width="900" height="720" rx="36" fill="url(#backdrop)"/>
+  <circle cx="160" cy="150" r="115" fill="#1677FF" opacity=".18" filter="url(#glow)"/>
+  <circle cx="735" cy="570" r="150" fill="#00BDEB" opacity=".14" filter="url(#glow)"/>
+  <g opacity=".95">
+    <rect x="62" y="238" width="175" height="58" rx="18" fill="#122B4B" stroke="#5E91C4" stroke-opacity=".38"/>
+    <circle cx="89" cy="267" r="8" fill="#00BDEB"/>
+    <text x="108" y="263" fill="#A8C7E8" font-size="10" font-weight="700" letter-spacing="1.6" font-family="Arial,sans-serif">LOCAL FIRST</text>
+    <text x="108" y="279" fill="#FFFFFF" font-size="12" font-weight="600" font-family="Arial,sans-serif">Your media stays yours</text>
+    <rect x="660" y="438" width="178" height="62" rx="18" fill="#122B4B" stroke="#5E91C4" stroke-opacity=".38"/>
+    <circle cx="687" cy="469" r="8" fill="#27C9B8"/>
+    <text x="706" y="464" fill="#A8C7E8" font-size="10" font-weight="700" letter-spacing="1.4" font-family="Arial,sans-serif">THREE CLEAR AREAS</text>
+    <text x="706" y="481" fill="#FFFFFF" font-size="12" font-weight="600" font-family="Arial,sans-serif">Video · Music · Me</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="275" y="20" width="350" height="680" rx="48" fill="#050A13" stroke="#60738D" stroke-width="2"/>
+    <rect x="289" y="34" width="322" height="652" rx="37" fill="url(#screen)"/>
+    <rect x="397" y="42" width="106" height="17" rx="9" fill="#050A13"/>
+    <text x="312" y="76" fill="#F5F8FC" font-size="11" font-weight="700" font-family="Arial,sans-serif">9:41</text>
+    <g fill="#F5F8FC" opacity=".8"><rect x="547" y="65" width="3" height="9" rx="1"/><rect x="553" y="61" width="3" height="13" rx="1"/><rect x="559" y="57" width="3" height="17" rx="1"/><rect x="570" y="62" width="22" height="11" rx="3" fill="none" stroke="#F5F8FC" stroke-width="1.2"/><rect x="592" y="65" width="2" height="5" rx="1"/></g>
+    <g transform="translate(310 96)">
+      <circle cx="17" cy="17" r="17" fill="url(#hero)"/>
+      <path d="M13 8v18l15-9z" fill="#FFFFFF"/>
+      <text x="46" y="15" fill="#FFFFFF" font-size="19" font-weight="800" font-family="Arial,sans-serif">Omy Play</text>
+      <text x="46" y="32" fill="#96A9C2" font-size="10" font-weight="500" font-family="Arial,sans-serif">Your media. Still yours.</text>
+      <circle cx="273" cy="17" r="16" fill="#1B2A40"/>
+      <circle cx="270" cy="14" r="5" fill="none" stroke="#D6E3F1" stroke-width="1.7"/>
+      <path d="m274 18 5 5" stroke="#D6E3F1" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(307 160)">
+      <rect width="93" height="34" rx="17" fill="#1677FF"/>
+      <text x="46.5" y="21.5" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="Arial,sans-serif">Video</text>
+      <rect x="101" width="93" height="34" rx="17" fill="#192940"/>
+      <text x="147.5" y="21.5" text-anchor="middle" fill="#B8C8DA" font-size="12" font-weight="600" font-family="Arial,sans-serif">Music</text>
+      <rect x="202" width="93" height="34" rx="17" fill="#192940"/>
+      <text x="248.5" y="21.5" text-anchor="middle" fill="#B8C8DA" font-size="12" font-weight="600" font-family="Arial,sans-serif">Me</text>
+    </g>
+    <text x="311" y="226" fill="#FFFFFF" font-size="18" font-weight="800" font-family="Arial,sans-serif">Pick up where you left off</text>
+    <rect x="307" y="242" width="286" height="142" rx="18" fill="url(#hero)"/>
+    <circle cx="530" cy="301" r="48" fill="#FFFFFF" opacity=".1"/>
+    <circle cx="530" cy="301" r="29" fill="#FFFFFF" opacity=".18"/>
+    <path d="M522 284v34l28-17z" fill="#FFFFFF"/>
+    <text x="326" y="277" fill="#E9F7FF" font-size="10" font-weight="700" letter-spacing="1.5" font-family="Arial,sans-serif">YOUR VIDEO LIBRARY</text>
+    <text x="326" y="304" fill="#FFFFFF" font-size="19" font-weight="800" font-family="Arial,sans-serif">Continue watching</text>
+    <text x="326" y="325" fill="#E9F7FF" font-size="11" font-family="Arial,sans-serif">Local videos on this device</text>
+    <rect x="326" y="346" width="108" height="4" rx="2" fill="#FFFFFF" opacity=".3"/>
+    <rect x="326" y="346" width="48" height="4" rx="2" fill="#FFFFFF"/>
+    <text x="311" y="422" fill="#FFFFFF" font-size="17" font-weight="800" font-family="Arial,sans-serif">Recently added</text>
+    <text x="588" y="422" text-anchor="end" fill="#70C9F2" font-size="10" font-weight="700" font-family="Arial,sans-serif">SEE ALL</text>
+    <g>
+      <rect x="307" y="437" width="82" height="67" rx="12" fill="url(#thumb1)"/>
+      <path d="M327 486c12-21 22-23 32-8 7-11 15-9 20 8z" fill="#D7F4E8" opacity=".68"/>
+      <circle cx="367" cy="455" r="8" fill="#F7E8C2" opacity=".8"/>
+      <text x="401" y="461" fill="#F5F8FC" font-size="12" font-weight="700" font-family="Arial,sans-serif">Weekend moments</text>
+      <text x="401" y="480" fill="#91A7C1" font-size="10" font-family="Arial,sans-serif">Video · On this device</text>
+      <text x="401" y="496" fill="#91A7C1" font-size="9" font-family="Arial,sans-serif">Recently opened</text>
+      <rect x="307" y="516" width="82" height="67" rx="12" fill="url(#thumb2)"/>
+      <circle cx="348" cy="549" r="18" fill="#FFFFFF" opacity=".2"/>
+      <path d="M343 538v22l17-11z" fill="#FFFFFF"/>
+      <text x="401" y="540" fill="#F5F8FC" font-size="12" font-weight="700" font-family="Arial,sans-serif">Saved for later</text>
+      <text x="401" y="559" fill="#91A7C1" font-size="10" font-family="Arial,sans-serif">Video · Local folder</text>
+      <text x="401" y="575" fill="#91A7C1" font-size="9" font-family="Arial,sans-serif">On your phone</text>
+    </g>
+    <rect x="307" y="602" width="286" height="60" rx="18" fill="#111F33" stroke="#263C56"/>
+    <g fill="#8FA7C3" font-family="Arial,sans-serif" font-size="9" font-weight="600" text-anchor="middle">
+      <circle cx="355" cy="623" r="6" fill="#1677FF"/><text x="355" y="646" fill="#7BCBFF">Video</text>
+      <circle cx="450" cy="623" r="6" fill="#8FA7C3"/><text x="450" y="646">Music</text>
+      <circle cx="545" cy="623" r="6" fill="#8FA7C3"/><text x="545" y="646">Me</text>
+    </g>
+  </g>
+  <text x="450" y="710" text-anchor="middle" fill="#9AB3CF" font-size="10" letter-spacing="1.4" font-family="Arial,sans-serif">ILLUSTRATIVE PRODUCT PREVIEW</text>
+</svg>
