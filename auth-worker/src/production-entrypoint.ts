@@ -689,7 +689,7 @@ export default {
       const response = await authWorker.fetch(request, requestEnv as Parameters<typeof authWorker.fetch>[1])
       if (response.ok) {
         await deliverNewDeviceAlert(request, response, env).catch(error => {
-          console.error('[auth/email] Google new-device alert failed:', (error as Error)?.message)
+          console.error('[auth/email] Google new-device alert failed:', error instanceof Error ? error.name : 'UnknownError')
         })
       }
       const normalized = await normalizeAccountResponse(response, env)
@@ -704,13 +704,13 @@ export default {
       // worker may create temporary legacy state, but no compatibility email is
       // allowed and the Resend pipeline replaces the active code exactly once.
       await deliverRegistrationEmails(response, env).catch(error => {
-        console.error('[auth/email] Registration verification delivery failed:', (error as Error)?.message)
+        console.error('[auth/email] Registration verification delivery failed:', error instanceof Error ? error.name : 'UnknownError')
       })
     }
 
     if (request.method === 'POST' && ['/auth/login', '/auth/login/otp/verify'].includes(url.pathname) && response.ok) {
       await deliverNewDeviceAlert(request, response, env).catch(error => {
-        console.error('[auth/email] Sign-in new-device alert failed:', (error as Error)?.message)
+        console.error('[auth/email] Sign-in new-device alert failed:', error instanceof Error ? error.name : 'UnknownError')
       })
     }
 
