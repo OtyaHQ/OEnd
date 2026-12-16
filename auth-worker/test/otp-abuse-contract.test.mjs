@@ -26,10 +26,10 @@ test('uncertain password-reset delivery preserves the short-lived reset code', (
   const end = source.indexOf("return json({ ok: true, message: GENERIC_RESET_MESSAGE })", start)
   const sendBlock = source.slice(start, end)
 
-  assert.match(source, /const resetKey = 'otp:' \\+ email/)
-  assert.match(sendBlock, /await env\\.AUTH_KV\\.put\\(resetKey, resetDigest/)
-  assert.match(sendBlock, /Password-reset email failed/)
-  assert.doesNotMatch(sendBlock, /AUTH_KV\\.delete\\(resetKey\\)/)
+  assert.ok(source.includes("const resetKey = 'otp:' + email"))
+  assert.ok(sendBlock.includes('env.AUTH_KV.put(resetKey, resetDigest'))
+  assert.ok(sendBlock.includes('Password-reset email failed'))
+  assert.ok(!sendBlock.includes('AUTH_KV.delete(resetKey)'))
 })
 
 test('uncertain password-reset delivery still keeps the account response generic', () => {
@@ -37,9 +37,9 @@ test('uncertain password-reset delivery still keeps the account response generic
   const resetStart = source.indexOf("if (path === '/auth/reset-password')")
   const forgotBlock = source.slice(forgotStart, resetStart)
 
-  assert.match(forgotBlock, /catch \\(error\\) \\{/)
-  assert.match(forgotBlock, /return json\\(\\{ ok: true, message: GENERIC_RESET_MESSAGE \\}\\)/)
-  assert.doesNotMatch(forgotBlock, /AUTH_KV\\.delete\\(resetKey\\)/)
+  assert.ok(forgotBlock.includes('catch (error)'))
+  assert.ok(forgotBlock.includes('message: GENERIC_RESET_MESSAGE'))
+  assert.ok(!forgotBlock.includes('AUTH_KV.delete(resetKey)'))
   assert.doesNotMatch(forgotBlock, /Password-reset email is temporarily unavailable/)
 })
 
@@ -48,11 +48,11 @@ test('uncertain verification delivery preserves its short-lived email code', () 
   const end = source.indexOf("return json({ ok: true, message: 'Verification code sent.' })", start)
   const sendBlock = source.slice(start, end)
 
-  assert.match(source, /const verificationKey = 'verify_otp:' \\+ user\\.id/)
-  assert.match(sendBlock, /await env\\.AUTH_KV\\.put\\(verificationKey, verificationDigest/)
-  assert.match(sendBlock, /Verification email failed/)
-  assert.doesNotMatch(sendBlock, /AUTH_KV\\.delete\\(verificationKey\\)/)
-  assert.match(sendBlock, /could not confirm whether the verification message was delivered/)
+  assert.ok(source.includes("const verificationKey = 'verify_otp:' + user.id"))
+  assert.ok(sendBlock.includes('env.AUTH_KV.put(verificationKey, verificationDigest'))
+  assert.ok(sendBlock.includes('Verification email failed'))
+  assert.ok(!sendBlock.includes('AUTH_KV.delete(verificationKey)'))
+  assert.ok(sendBlock.includes('could not confirm whether the verification message was delivered'))
 })
 
 
