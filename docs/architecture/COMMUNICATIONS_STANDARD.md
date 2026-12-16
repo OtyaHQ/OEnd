@@ -140,6 +140,9 @@ Do not duplicate templates just to create alternate sender labels. Fix the share
 - Write the communication intent to a durable outbox in the same transaction as the product event where possible.
 - Use idempotency keys scoped to product, event and recipient/category. A retry must not create duplicate messages.
 - Use bounded retries, processing leases, dead-letter state and operational review. Never blindly retry an ambiguous SMS transport outcome.
+- For email OTPs, retain only a keyed digest with a short expiry. Reuse the same idempotency key for transport retries. If the final transport result is uncertain, keep the challenge usable until expiry or a newer request replaces it; do not invalidate a code that may already be in the recipient's inbox.
+- Represent ambiguous SMS delivery as `UNKNOWN`, keep the short-lived challenge verifiable if it may have been delivered, and do not retry automatically. Show the user that delivery could not be confirmed and advise them to check their phone before requesting another code.
+- New-network sign-in alerts must not include a raw IP address. Use a secret-keyed network fingerprint for deduplication, localize event time for the user, and keep the alert limited to account-security actions.
 - Verify Resend/EgoSMS webhook authenticity, timestamp/replay protections, event IDs and payload limits before updating receipts.
 - Treat provider events as delivery evidence, not proof of the underlying account or financial action.
 - Track accepted, delivered, bounced, complained, suppressed, failed, unknown and dead-letter outcomes.
