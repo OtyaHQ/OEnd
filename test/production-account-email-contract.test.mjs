@@ -23,8 +23,15 @@ test('registration verification uses Resend and an HMAC-only active OTP', () => 
   assert.doesNotMatch(email, /env\.EMAIL\s*(?:\.|\?|\[|\()/)
 })
 
-test('new-device alerts use isolated Resend state during legacy cleanup', () => {
-  assert.match(email, /resend_last_login_ip:\$\{userId\}/)
+test('new-device alerts use privacy-preserving network fingerprints and stable delivery identity', () => {
+  assert.match(email, /resend_last_login_network:\$\{userId\}/)
+  assert.match(email, /otya:new-device-network:/)
+  assert.match(email, /crypto\.subtle\.sign/)
+  assert.match(email, /otya:new-device:/)
+  assert.match(email, /timeZone: 'Africa\/Kampala'/)
+  assert.match(email, /account\/security/)
   assert.match(email, /subject: 'New login to your Otya account'/)
   assert.match(email, /Otya <noreply@otya\.site>/)
+  assert.doesNotMatch(email, /IP address\s*:/)
+  assert.doesNotMatch(email, /console\.error\([^\n]*\.message/)
 })
