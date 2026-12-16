@@ -28,7 +28,7 @@ test('registration verification uses Resend and an HMAC-only active OTP', () => 
 })
 
 test('new-device alerts use privacy-preserving network fingerprints and stable delivery identity', () => {
-  assert.match(email, /resend_last_login_network:\$\{userId\}/)
+  assert.ok(email.includes("'resend_last_login_network:' + userId"))
   assert.match(email, /otya:new-device-network:/)
   assert.match(email, /crypto\.subtle\.sign/)
   assert.match(email, /otya:new-device:/)
