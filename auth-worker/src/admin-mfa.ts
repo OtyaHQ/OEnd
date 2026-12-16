@@ -208,24 +208,33 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
     const otp = generateOtp()
     const digest = await otpDigest(user.id, otp)
     await env.AUTH_KV.put('admin_mfa_otp:' + user.id, digest, { expirationTtl: OTP_TTL })
-    await sendResendEmail(env.RESEND_API_KEY, {
-      from: 'Otya <noreply@otya.site>',
-      to: [user.email!],
-      subject: 'Otya owner security verification',
-      idempotencyKey: 'otya:owner-mfa:' + user.id + ':' + digest.slice(-32),
-      tags: [{ name: 'category', value: 'account-security' }, { name: 'purpose', value: 'owner-mfa' }],
-      text: [
-        'A request was made to unlock Otya owner controls.',
-        '',
-        'Verification code: ' + otp,
-        '',
-        'This code expires in 10 minutes. Your enrolled authenticator app or a single-use recovery code is also required.',
-        '',
-        'Your trusted owner device remains active until you sign out, revoke it, replace it, or a security event requires re-verification.',
-        '',
-        'If you did not request this, do not share the code and review your Otya Account security.',
-      ].join('\n'),
-    })
+    try {
+      await sendResendEmail(env.RESEND_API_KEY, {
+        from: 'Otya <noreply@otya.site>',
+        to: [user.email!],
+        subject: 'Otya owner security verification',
+        idempotencyKey: 'otya:owner-mfa:' + user.id + ':' + digest.slice(-32),
+        tags: [{ name: 'category', value: 'account-security' }, { name: 'purpose', value: 'owner-mfa' }],
+        text: [
+          'A request was made to unlock Otya owner controls.',
+          '',
+          'Verification code: ' + otp,
+          '',
+          'This code expires in 10 minutes. Your enrolled authenticator app or a single-use recovery code is also required.',
+          '',
+          'Your trusted owner device remains active until you sign out, revoke it, replace it, or a security event requires re-verification.',
+          '',
+          'If you did not request this, do not share the code and review your Otya Account security.',
+        ].join('\\n'),
+      })
+    } catch (error) {
+      await env.AUTH_KV.delete('admin_mfa_otp:' + user.id).catch(() => undefined)
+      console.error(
+        '[auth/admin-mfa] Verification email failed:',
+        error instanceof Error ? error.name : 'UnknownError',
+      )
+      return json({ error: 'Owner verification could not be sent. Try again shortly.' }, 503)
+    }
     return json({ ok: true, next: 'otp' })
   }
 
