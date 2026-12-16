@@ -288,7 +288,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
         'otya:password-reset:' + resetDigest.slice(-32),
       )
     } catch (error) {
-      if (await env.AUTH_KV.get(resetKey) === resetDigest) await env.AUTH_KV.delete(resetKey)
+      // Keep the short-lived digest: the message may have been accepted before a timeout.
       console.error('[auth/otp] Password-reset email failed:', error instanceof Error ? error.name : 'UnknownError')
     }
     return json({ ok: true, message: GENERIC_RESET_MESSAGE })
@@ -334,7 +334,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
   if (path === '/auth/send-verification') {
     if (!user.email) return json({ error: 'Add an email address to your OTYA Account before verifying email.', code: 'EMAIL_REQUIRED' }, 400)
     if (user.is_verified) return json({ ok: true, message: 'Email already verified.' })
-    if (!env.RESEND_API_KEY) return json({ error: 'Verification email is temporarily unavailable.' }, 503)
+    if (!env.RESEND_API_KEY) return json({ error: 'We could not confirm whether the verification message was delivered. Check your inbox before requesting another code.' }, 503)
     if (!(await bump(env, `secure_otp_send:verify:${user.id}`, MAX_SENDS, SEND_WINDOW_TTL))) {
       return json({ error: 'Too many verification codes requested. Try again later.' }, 429)
     }
@@ -349,7 +349,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
         'otya:email-verification:' + user.id + ':' + verificationDigest.slice(-32),
       )
     } catch (error) {
-      if (await env.AUTH_KV.get(verificationKey) === verificationDigest) await env.AUTH_KV.delete(verificationKey)
+      // Keep the short-lived digest: the message may have been accepted before a timeout.
       console.error('[auth/otp] Verification email failed:', error instanceof Error ? error.name : 'UnknownError')
       return json({ error: 'Verification email is temporarily unavailable.' }, 503)
     }
