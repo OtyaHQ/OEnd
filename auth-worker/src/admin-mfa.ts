@@ -228,7 +228,8 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
         ].join('\n'),
       })
     } catch (error) {
-      // Preserve the ten-minute challenge when delivery is uncertain; a retry replaces it.\n      console.error(
+      // Preserve the ten-minute challenge when delivery is uncertain; a retry replaces it.
+      console.error(
         '[auth/admin-mfa] Verification email failed:',
         error instanceof Error ? error.name : 'UnknownError',
       )
