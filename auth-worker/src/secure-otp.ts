@@ -250,7 +250,7 @@ export async function hardenRegistrationVerification(response: Response, env: Se
     if (!stored || stored.startsWith('hmac-sha256:') || !CODE_RE.test(stored.trim().toUpperCase())) return
     await env.AUTH_KV.put(key, await digestCode(env, 'verify-email', userId, stored), { expirationTtl: OTP_TTL })
   } catch (error) {
-    console.error('[auth/otp] Could not harden registration code:', (error as Error)?.message)
+    console.error('[auth/otp] Could not harden registration code:', error instanceof Error ? error.name : 'UnknownError')
   }
 }
 
@@ -334,7 +334,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
   if (path === '/auth/send-verification') {
     if (!user.email) return json({ error: 'Add an email address to your OTYA Account before verifying email.', code: 'EMAIL_REQUIRED' }, 400)
     if (user.is_verified) return json({ ok: true, message: 'Email already verified.' })
-    if (!env.RESEND_API_KEY) return json({ error: 'We could not confirm whether the verification message was delivered. Check your inbox before requesting another code.' }, 503)
+    if (!env.RESEND_API_KEY) return json({ error: 'Email verification is temporarily unavailable. Try again later.' }, 503)
     if (!(await bump(env, `secure_otp_send:verify:${user.id}`, MAX_SENDS, SEND_WINDOW_TTL))) {
       return json({ error: 'Too many verification codes requested. Try again later.' }, 429)
     }
@@ -351,7 +351,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     } catch (error) {
       // Keep the short-lived digest: the message may have been accepted before a timeout.
       console.error('[auth/otp] Verification email failed:', error instanceof Error ? error.name : 'UnknownError')
-      return json({ error: 'Verification email is temporarily unavailable.' }, 503)
+      return json({ error: 'We could not confirm whether the verification message was delivered. Check your inbox before requesting another code.' }, 503)
     }
     return json({ ok: true, message: 'Verification code sent.' })
   }
