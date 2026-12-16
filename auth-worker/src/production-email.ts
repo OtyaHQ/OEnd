@@ -138,6 +138,7 @@ export async function deliverNewDeviceAlert(
 
   const key = 'resend_last_login_network:' + userId
   const legacyKey = 'resend_last_login_ip:' + userId
+  const currentIp = request.headers.get('CF-Connecting-IP')?.trim() ?? ''
   let previous: string | null = null
   let legacy: string | null = null
   try {
@@ -153,9 +154,9 @@ export async function deliverNewDeviceAlert(
     return
   }
 
-  // Migrate and remove the prior raw-IP baseline without treating the migration
-  // itself as a new-device event.
-  if (!previous && legacy) {
+  // Remove an old raw-IP baseline only after comparing it in memory with the
+  // current edge IP. A changed network must still trigger the security alert.
+  if (!previous && legacy && legacy === currentIp) {
     await env.AUTH_KV.put(key, fingerprint, { expirationTtl: LAST_LOGIN_NETWORK_TTL })
     await env.AUTH_KV.delete(legacyKey)
     return
@@ -164,7 +165,7 @@ export async function deliverNewDeviceAlert(
     if (legacy) await env.AUTH_KV.delete(legacyKey)
     return
   }
-  if (!previous) {
+  if (!previous && !legacy) {
     await env.AUTH_KV.put(key, fingerprint, { expirationTtl: LAST_LOGIN_NETWORK_TTL })
     return
   }
