@@ -50,7 +50,9 @@ export default function ProductsPage() {
           {digitalExperiences.map(item => <article key={item.name} className="flex h-full flex-col rounded-[26px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-6 dark:border-white/[.08] sm:p-7">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-black/[.035] dark:bg-white/[.055]">
-                <OtyaBrandMark product={item.icon === 'omy-play' ? 'omy-play' : 'oid'} size={38} label={item.name} />
+                {item.icon === 'omy-play'
+                  ? <OtyaBrandMark product="omy-play" size={38} label={item.name} />
+                  : <OtyaBrandMark size={38} label={item.name} />}
               </div>
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[.1em] otya-muted">{item.eyebrow}</p>
