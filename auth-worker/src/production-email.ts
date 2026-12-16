@@ -44,10 +44,11 @@ export async function deliverRegistrationEmails(response: Response, env: Product
   const email = String(user?.email ?? '').trim().toLowerCase()
   if (!userId || !email) return
 
-  const name = String(user?.name ?? '').trim() || 'there'
+  const name = String(user?.name ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'there'
   const code = generateOtp()
-  const key = `verify_otp:${userId}`
-  await env.AUTH_KV.put(key, await verificationDigest(env, userId, code), { expirationTtl: VERIFY_TTL })
+  const key = \`verify_otp:\${userId}\`
+  const digest = await verificationDigest(env, userId, code)
+  await env.AUTH_KV.put(key, digest, { expirationTtl: VERIFY_TTL })
 
   try {
     await sendResendEmail(env.RESEND_API_KEY, {
@@ -55,7 +56,7 @@ export async function deliverRegistrationEmails(response: Response, env: Product
       to: [email],
       subject: 'Your Otya verification code',
       text: [
-        `Hi ${name},`,
+        \`Hi \${name},\`,
         '',
         'Use this code to verify your Otya email address:',
         '',
@@ -67,11 +68,30 @@ export async function deliverRegistrationEmails(response: Response, env: Product
         'If you did not create this Otya account, you can ignore this message.',
         '— Otya',
       ].join('\n'),
+      idempotencyKey: \`otya:registration-verification:\${userId}:\${digest.slice(-32)}\`,
+      tags: [{ name: 'category', value: 'account-security' }, { name: 'purpose', value: 'email-verification' }],
     })
   } catch (error) {
     await env.AUTH_KV.delete(key)
-    console.error('[auth/email] Registration verification delivery failed:', (error as Error)?.message)
+    console.error('[auth/email] Registration verification delivery failed:', error instanceof Error ? error.name : 'UnknownError')
   }
+}
+
+async function networkFingerprint(env: ProductionEmailEnv, request: Request): Promise<string> {
+  const ip = request.headers.get('CF-Connecting-IP')?.trim()
+    ?? request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim()
+    ?? ''
+  if (!ip) return ''
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(env.AUTH_JWT_SECRET),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(\`otya:new-device-network:\${ip}\`))
+  return toHex(new Uint8Array(signature))
+}
 }
 
 function clientIp(request: Request): string {
@@ -87,20 +107,31 @@ export async function deliverNewDeviceAlert(request: Request, response: Response
   const email = String(user?.email ?? '').trim().toLowerCase()
   if (!userId || !email) return
 
-  const ip = clientIp(request)
-  const key = `resend_last_login_ip:${userId}`
+  const fingerprint = await networkFingerprint(env, request).catch(error => {
+    console.error('[auth/email] New-device fingerprint unavailable:', error instanceof Error ? error.name : 'UnknownError')
+    return ''
+  })
+  if (!fingerprint) return
+
+  const key = \`resend_last_login_network:\${userId}\`
   let previous: string | null = null
   try {
     previous = await env.AUTH_KV.get(key)
   } catch (error) {
-    console.error('[auth/email] New-device state update failed:', (error as Error)?.message)
+    console.error('[auth/email] New-device state update failed:', error instanceof Error ? error.name : 'UnknownError')
     return
   }
-  if (previous === ip) return
+  if (previous === fingerprint) return
   if (!previous) {
-    await env.AUTH_KV.put(key, ip, { expirationTtl: LAST_LOGIN_IP_TTL })
+    await env.AUTH_KV.put(key, fingerprint, { expirationTtl: LAST_LOGIN_IP_TTL })
     return
   }
+
+  const localTime = new Intl.DateTimeFormat('en-UG', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Africa/Kampala',
+  }).format(new Date())
 
   try {
     await sendResendEmail(env.RESEND_API_KEY, {
@@ -108,20 +139,23 @@ export async function deliverNewDeviceAlert(request: Request, response: Response
       to: [email],
       subject: 'New login to your Otya account',
       text: [
-        'We detected a login to your Otya account from a different network.',
+        'We detected a sign-in to your Otya Account from a network not seen before.',
         '',
-        `IP address : ${ip}`,
-        `Time       : ${new Date().toUTCString()}`,
+        \`Time: \${localTime} (East Africa Time)\`,
         '',
         'If this was you, no action is needed.',
-        'If it was not you, review your Otya account security and active sessions.',
+        'If it was not you, review your active sessions and change your password:',
+        'https://space.otya.site/account/security',
         '',
-        '— The Otya Security Team',
+        'Never share your password, verification codes or recovery codes.',
+        '— Otya Security',
       ].join('\n'),
+      idempotencyKey: \`otya:new-device:\${userId}:\${fingerprint.slice(-32)}\`,
+      tags: [{ name: 'category', value: 'account-security' }, { name: 'purpose', value: 'new-device-alert' }],
     })
-    // Advance the baseline only after the provider accepts the alert.
-    await env.AUTH_KV.put(key, ip, { expirationTtl: LAST_LOGIN_IP_TTL })
+    // Advance the privacy-preserving baseline only after provider acceptance.
+    await env.AUTH_KV.put(key, fingerprint, { expirationTtl: LAST_LOGIN_IP_TTL })
   } catch (error) {
-    console.error('[auth/email] New-device alert delivery failed:', (error as Error)?.message)
+    console.error('[auth/email] New-device alert delivery failed:', error instanceof Error ? error.name : 'UnknownError')
   }
 }
