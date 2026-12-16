@@ -19,7 +19,7 @@ test('registration verification uses Resend and an HMAC-only active OTP', () => 
   assert.match(email, /sendResendEmail/)
   assert.match(email, /otya-otp:verify-email:/)
   assert.match(email, /hmac-sha256:/)
-  assert.match(email, /verify_otp:\$\{userId\}/)
+  assert.ok(email.includes("'verify_otp:' + userId"))
   assert.match(email, /otya:registration-verification:/)
   assert.match(email, /idempotencyKey:/)
   assert.match(email, /category', value: 'account-security'/)
