@@ -89,7 +89,7 @@ export async function deliverRegistrationEmails(response: Response, env: Product
       ],
     })
   } catch (error) {
-    if (await env.AUTH_KV.get(key) === digest) await env.AUTH_KV.delete(key)
+    // Keep the short-lived digest: a timeout may follow successful acceptance.
     console.error(
       '[auth/email] Registration verification delivery failed:',
       error instanceof Error ? error.name : 'UnknownError',
