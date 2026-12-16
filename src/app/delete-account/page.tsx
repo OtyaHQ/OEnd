@@ -25,13 +25,18 @@ export default function DeleteAccountPage() {
         <h2 className="text-xl font-black tracking-[-.025em]">Request deletion</h2>
         <div className="mt-4 grid gap-4 text-sm leading-7 otya-muted">
           <p><strong className="font-black" style={{ color: 'var(--cosmos-text-primary)' }}>From Omy Play:</strong> open <strong>Me → Otya Account → Delete account</strong> and follow the confirmation steps.</p>
-          <p><strong className="font-black" style={{ color: 'var(--cosmos-text-primary)' }}>Without the app:</strong> email Otya support and ask for your Otya account to be deleted. When possible, send the request from an email address already linked to the account, or include your public OID so ownership can be verified.</p>
-          <p>Never send a password, one-time code, access token, refresh token, API key or other secret in a deletion request.</p>
+          <p><strong className="font-black" style={{ color: 'var(--cosmos-text-primary)' }}>Without the app:</strong> email Otya support and ask for your Otya account to be deleted. When possible, send the request from an email address already linked to the account, or include your Otya ID so ownership can be verified.</p>
+          <p>Never include your password, sign-in code or recovery code in a deletion request.</p>
         </div>
         <div className="mt-5 flex flex-wrap gap-3">
           <a href={deletionEmail} className="cosmos-button min-h-11 inline-flex items-center justify-center rounded-xl px-5 text-sm font-black">Email deletion request</a>
           <Link href="https://space.otya.site/account" className="min-h-11 inline-flex items-center justify-center rounded-xl border px-5 text-sm font-black" style={{ borderColor: 'var(--cosmos-divider)' }}>Open Otya Space</Link>
         </div>
+      </section>
+
+      <section className="mt-5 rounded-[24px] border p-5 sm:p-6" style={{ borderColor: 'var(--cosmos-divider)', background: 'color-mix(in srgb,var(--cosmos-card) 82%,transparent)' }}>
+        <h2 className="text-xl font-black tracking-[-.025em]">Before you delete your account</h2>
+        <p className="mt-3 text-sm leading-7 otya-muted">If you use Omy Play playlist backup, delete that backup separately before deleting your Otya account. In Omy Play, open <strong>Me → Playlist backup → Delete Drive backup</strong>. The backup is stored in your private Google Drive app folder and is not automatically removed when your Otya account is deleted.</p>
       </section>
 
       <section className="mt-5 rounded-[24px] border p-5 sm:p-6" style={{ borderColor: 'var(--cosmos-divider)', background: 'color-mix(in srgb,var(--cosmos-card) 82%,transparent)' }}>
