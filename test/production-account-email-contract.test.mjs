@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const wrapper = read('auth-worker/src/production-entrypoint.ts')
+const productionEntrypoint = wrapper
 const email = read('auth-worker/src/production-email.ts')
 const wrangler = read('auth-worker/wrangler.toml')
 
@@ -19,6 +20,9 @@ test('registration verification uses Resend and an HMAC-only active OTP', () => 
   assert.match(email, /otya-otp:verify-email:/)
   assert.match(email, /hmac-sha256:/)
   assert.match(email, /verify_otp:\$\{userId\}/)
+  assert.match(email, /otya:registration-verification:/)
+  assert.match(email, /idempotencyKey:/)
+  assert.match(email, /category', value: 'account-security'/)
   assert.match(email, /await env\.AUTH_KV\.delete\(key\)/)
   assert.doesNotMatch(email, /env\.EMAIL\s*(?:\.|\?|\[|\()/)
 })
@@ -34,4 +38,9 @@ test('new-device alerts use privacy-preserving network fingerprints and stable d
   assert.match(email, /Otya <noreply@otya\.site>/)
   assert.doesNotMatch(email, /IP address\s*:/)
   assert.doesNotMatch(email, /console\.error\([^\n]*\.message/)
+  assert.match(productionEntrypoint, /Google new-device alert failed:[^\\n]*error\\.name/)
+  assert.match(productionEntrypoint, /Registration verification delivery failed:[^\\n]*error\\.name/)
+  assert.match(productionEntrypoint, /Sign-in new-device alert failed:[^\\n]*error\\.name/)
+  assert.match(productionEntrypoint, /Africa\\/Kampala/)
+  assert.doesNotMatch(productionEntrypoint, /invitation expires at \\`\\$\\{new Date\\(expiration\\)\\.toISOString\\(\\)\\}/i)
 })
