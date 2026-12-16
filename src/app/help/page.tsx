@@ -42,7 +42,7 @@ export default function HelpPage() {
             <span><strong className="block text-base">Omy Play</strong><span className="text-xs otya-muted">Product information, downloads and local media help</span></span>
           </Link>
           <Link href="https://space.otya.site/sign-in" className="flex min-h-28 flex-col justify-between rounded-[24px] border border-black/[.06] bg-white/75 p-5 dark:border-white/[.08] dark:bg-white/[.025]">
-            <OtyaBrandMark product="oid" size={40} label="Otya Account & Space"/>
+            <OtyaBrandMark size={40} label="Otya Account & Space"/>
             <span><strong className="block text-base">Otya Account & Space</strong><span className="text-xs otya-muted">Sign in, recover access and manage security</span></span>
           </Link>
           <Link href="/omy-play" className="flex min-h-28 flex-col justify-between rounded-[24px] border border-black/[.06] bg-white/75 p-5 dark:border-white/[.08] dark:bg-white/[.025]">
