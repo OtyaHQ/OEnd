@@ -225,7 +225,7 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
           'Your trusted owner device remains active until you sign out, revoke it, replace it, or a security event requires re-verification.',
           '',
           'If you did not request this, do not share the code and review your Otya Account security.',
-        ].join('\\n'),
+        ].join('\n'),
       })
     } catch (error) {
       await env.AUTH_KV.delete('admin_mfa_otp:' + user.id).catch(() => undefined)
