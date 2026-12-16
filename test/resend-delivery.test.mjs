@@ -36,18 +36,6 @@ test('service notice uses published alias and preserves all message lines', asyn
 })
 
 test('transient email failures retry at most three times with one idempotency key', async () => {
-  const retryable = [
-    [
-      new TypeError('network unavailable'),
-      new TypeError('network unavailable'),
-      new TypeError('network unavailable'),
-    ],
-    [408, 425, 429, 500, 503].map(status => Response.json({}, {
-      status,
-      headers: { 'retry-after': '0' },
-    })).flatMap(response => [response, response, response]),
-  ].flat()
-
   // A network interruption and representative HTTP retry classes use the same
   // stable request key for every attempt; an ambiguous outcome is never retried
   // with a fresh identity.
@@ -62,7 +50,6 @@ test('transient email failures retry at most three times with one idempotency ke
       assert.deepEqual(keys, ['otya:test:retry', 'otya:test:retry', 'otya:test:retry'])
     })
   }
-  assert.equal(retryable.length, 18)
 })
 
 test('an ambiguous successful response without an accepted message ID is not retried', async () => {
