@@ -50,7 +50,7 @@ function extractName(text: string): string { const name=text.match(/\b(?:Hi|Hell
 function selectTemplate(email: ResendEmail): TemplateSelection | null {
   const subject=email.subject.toLowerCase(); const otp=extractOtp(email.text); const name=extractName(email.text)
   // Keep privileged-code instructions and subject intact.
-  if (subject.includes('admin')) return null
+  if (subject.includes('admin') || subject.includes('owner security')) return null
   if(subject.includes('verification code')&&otp)return{id:'otya-verification-code-1',variables:{NAME:name,CODE:otp,MINUTES:extractMinutes(email.text)}}
   if((subject.includes('password')||subject.includes('reset'))&&otp)return{id:'otya-password-reset-1',variables:{NAME:name,CODE:otp,MINUTES:extractMinutes(email.text)}}
   if(subject.includes('welcome'))return{id:'otya-welcome-1',variables:{NAME:name}}
