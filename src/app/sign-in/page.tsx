@@ -379,7 +379,7 @@ export default function SignInPage() {
         setPassword('')
         setOtp('')
         setMode('verify')
-        setNotice('Account created. We sent one verification code to your email. Enter it below to finish setup.')
+        setNotice('Your account has been created. Otya is requesting an email verification code. Check your Inbox, Spam or Junk, and Promotions. If it does not arrive, select Resend code. Codes expire after 10 minutes; only the newest code works.')
         return
       }
       await verifySessionAndOpen()
@@ -388,7 +388,7 @@ export default function SignInPage() {
   }
 
   const title = mode === 'register' ? 'Create your Otya account' : mode === 'email-otp' ? 'Sign in with an email code' : mode === 'verify' ? 'Verify your email' : mode === 'twofactor' ? 'Confirm it’s you' : mode === 'forgot' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : mode === 'owner-otp' ? 'Confirm owner access' : mode === 'owner-totp' ? 'Confirm owner identity' : mode === 'owner' ? 'Owner access' : 'Sign in to Otya'
-  const subtitle = mode === 'email-otp' ? `Enter the 5-character sign-in code sent to ${email || 'your email'}. If two-step verification is enabled, provide an authenticator or recovery code too.` : mode === 'verify' ? `Enter the 5-character code sent to ${email || 'your email'}.` : mode === 'twofactor' ? 'Use your authenticator or a recovery code.' : mode === 'forgot' ? 'Enter your email to request a reset code.' : mode === 'reset' ? 'Enter the code from your email and choose a new password.' : mode === 'owner-otp' ? 'This is the same Otya account. Enter the fresh code sent to its verified owner email.' : mode === 'owner-totp' ? 'Complete owner verification with your authenticator app or a one-time recovery code.' : mode === 'owner' ? 'Admin is a role inside this Otya account, not a second account.' : registration ? 'Create one account for Otya.' : 'One account opens your Otya Space.'
+  const subtitle = mode === 'email-otp' ? `Enter the 5-character sign-in code sent to ${email || 'your email'}. If two-step verification is enabled, provide an authenticator or recovery code too.` : mode === 'verify' ? `Enter the latest 5-character code if you have received it. Check your Inbox, Spam or Junk, and Promotions. Use Resend code if it does not arrive.` : mode === 'twofactor' ? 'Use your authenticator or a recovery code.' : mode === 'forgot' ? 'Enter your email to request a reset code.' : mode === 'reset' ? 'Enter the code from your email and choose a new password.' : mode === 'owner-otp' ? 'This is the same Otya account. Enter the fresh code sent to its verified owner email.' : mode === 'owner-totp' ? 'Complete owner verification with your authenticator app or a one-time recovery code.' : mode === 'owner' ? 'Admin is a role inside this Otya account, not a second account.' : registration ? 'Create one account for Otya.' : 'One account opens your Otya Space.'
 
   return <main className="otya-auth-page min-h-screen text-[color:var(--cosmos-text-primary)] grid place-items-center px-4 py-8 sm:py-12">
     <section className="w-full max-w-[460px]">
