@@ -253,7 +253,7 @@ export default function SignInPage() {
       setOtp('')
       if (!resend) { setSecondFactor(''); setUseRecovery(false) }
       setMode('email-otp')
-      setNotice(data.message || 'If an eligible Otya account exists for this address, a sign-in code has been sent.')
+      setNotice(data.message || 'If an Otya Account matches that address, a sign-in code will be sent. Check your Inbox, Spam or Junk, and Promotions.')
     } catch (cause) { setError((cause as Error).message) }
     finally { resetSecurityChallenge(); setBusy(false) }
   }
