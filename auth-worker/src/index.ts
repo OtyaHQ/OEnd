@@ -747,7 +747,8 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
       })
     }
   } catch (error) {
-    // Keep the ten-minute challenge pending: an uncertain transport outcome may still have delivered it.\n    console.error('[auth/email-otp] Sign-in code delivery failed:', error instanceof Error ? error.name : 'UnknownError')
+    // Keep the ten-minute challenge pending: an uncertain transport outcome may still have delivered it.
+    console.error('[auth/email-otp] Sign-in code delivery failed:', error instanceof Error ? error.name : 'UnknownError')
   }
 
   return jsonOk({ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE }, env, 202, req)
