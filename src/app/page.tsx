@@ -3,18 +3,18 @@ import type { Metadata } from 'next'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 import { HomeStart } from '@/components/HomeStart'
-import { OtyaBrandMark } from '@/components/OtyaBrandMark'
+import Image from 'next/image'
 
 export const metadata: Metadata = {
   title: 'Otya — Digital products and real-world services',
-  description: 'Explore the Otya ecosystem: digital products, account services and Opoint shop services in Mbirizi, Lwengo, Uganda.',
+  description: 'Discover Otya digital products, secure account services and Opoint in-person shop services in Uganda.',
   keywords: ['Otya', 'Opoint', 'Omy Play', 'Otya ecosystem', 'Mbirizi electronics shop', 'mobile money agency Mbirizi', 'Uganda technology'],
   alternates: { canonical: 'https://otya.site' },
   openGraph: {
     type: 'website',
     url: 'https://otya.site',
     title: 'Otya — Digital products and real-world services',
-    description: 'Explore Otya products and services, including Opoint physical shop services in Mbirizi, Uganda.',
+    description: 'Discover Otya products, account services and the Opoint shop in Mbirizi, Uganda.',
     images: [{ url: '/otya-release-card.jpg', width: 1200, height: 630, alt: 'Otya ecosystem' }],
   },
 }
@@ -28,8 +28,8 @@ export default function HomePage() {
         <div className="otya-shell relative py-12 sm:py-16 lg:py-20 grid lg:grid-cols-[1.02fr_.98fr] gap-8 items-center">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-black/[.06] dark:border-white/[.08] px-3 py-2 text-xs font-black bg-white/55 dark:bg-white/[.03]">Otya · Built in Uganda</div>
-            <h1 className="mt-7 max-w-[800px] text-[clamp(44px,7vw,84px)] font-bold tracking-[-.055em] leading-[1.04]">Connected technology.<br/><span className="otya-muted">Made for everyday life.</span></h1>
-            <p className="mt-7 max-w-[700px] text-base sm:text-xl leading-8 otya-muted">Meet Otya, a connected product and services ecosystem built in Uganda. Explore useful digital products, private account services and Opoint&apos;s shop in Mbirizi, Lwengo.</p>
+            <h1 className="mt-7 max-w-[800px] text-[clamp(44px,7vw,84px)] font-bold tracking-[-.055em] leading-[1.04]">Technology for everyday life.<br/><span className="otya-muted">Connected by Otya.</span></h1>
+            <p className="mt-7 max-w-[700px] text-base sm:text-xl leading-8 otya-muted">Otya brings practical digital products and real-world services together. Explore Omy Play, manage your account securely in Space, or visit Opoint in Mbirizi, Lwengo.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/apps" className="cosmos-button inline-flex min-h-12 items-center rounded-full px-6 text-sm font-black">Explore products</Link>
               <Link href="/shop" className="inline-flex min-h-12 items-center rounded-full border border-black/[.08] dark:border-white/[.10] px-5 text-sm font-black bg-white/55 dark:bg-white/[.03]">Visit Opoint</Link>
@@ -41,7 +41,7 @@ export default function HomePage() {
             <div className="absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgba(22,119,255,.13),transparent_65%)] blur-2xl" />
             <div className="relative rounded-[34px] border border-black/[.07] dark:border-white/[.09] bg-[color:var(--cosmos-surface)] dark:bg-white/[.035] p-4 sm:p-5 shadow-[0_30px_90px_rgba(8,11,18,.16)] backdrop-blur-xl">
               <div className="flex items-center justify-between px-2 pb-4"><div><div className="text-xs font-black otya-muted">Featured product</div><div className="mt-1 text-2xl font-black tracking-[-.04em]">Omy Play</div></div><span className="text-xs font-bold otya-muted">Watch. Enjoy.</span></div>
-              <div className="mx-auto min-h-[280px] max-w-[310px] grid place-items-center rounded-[26px] bg-white shadow-2xl"><OtyaBrandMark product="omy-play" size={190}/></div>
+              <div className="mx-auto w-full overflow-hidden rounded-[26px] bg-[#071326] shadow-2xl"><Image src="/brand/otya-app-preview.svg" alt="Illustrative Omy Play interface showing its Video, Music and Me sections and local media library" width={900} height={720} priority sizes="(max-width: 1024px) 90vw, 430px" className="h-auto w-full"/></div><p className="px-2 pt-3 text-center text-[11px] otya-muted">Illustrative interface preview · not an in-app screenshot</p>
               <div className="pt-5 px-2 pb-1 flex flex-wrap gap-3"><Link href="/omy-play" className="text-sm font-black">View product →</Link><Link href="/download/omy-play" className="text-sm font-black otya-muted">Download</Link></div>
             </div>
           </div>
