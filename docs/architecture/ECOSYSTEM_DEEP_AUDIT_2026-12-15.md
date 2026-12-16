@@ -1,6 +1,6 @@
 # Otya ecosystem deep audit and prioritized delivery plan
 
-**Snapshot date:** 15 December 2026  
+**Snapshot date:** 16 December 2026  
 **Scope:** OEnd, OID (inside OEnd/auth-worker), O, Omy Play, Opoint, OWeb, OHub and Otya Engine.  
 **Purpose:** establish a source-backed view of product maturity, cross-repository dependencies, delivery risks and release acceptance. This is an engineering assessment, not a production security certification.
 
@@ -130,9 +130,10 @@ The current open draft counts after the work in this session are: OEnd 10, Opoin
 | OID schema readiness | OEnd #446, draft; schema fixture test and OEnd/OID/O checks passed | Identify an isolated OID staging D1 and complete a real migration/API rehearsal; no production migration applied |
 | Public and private MCP | OEnd #443, consolidated draft; #444 closed as superseded | One public OID/OAuth connector and a separate internal O-only registry; all flags remain false |
 | Shared identity architecture | OEnd #447, draft docs | Use as the approved design reference after product-owner review |
-| Corporate homepage refresh | OEnd #448, draft; CI web-validation failure remains open | Read the failing job's evidence, correct the branch and validate corporate-site route and brand assets |
+| Corporate homepage refresh | OEnd #448, draft; latest PR checks failed before steps were recorded and logs were unavailable; root cause is unconfirmed | Recheck the single retry, then obtain runner/check annotations or a complete run before treating this as a code failure |
 | OWeb auth/BFF | OWeb #5, draft; updated route test passed | Real OID/Opoint staging E2E and complete customer workspace remain outstanding |
-| Omy telemetry consent | Omy #222, draft; CI jobs fail before any steps/logs appear | Resolve the CI runner/logging blocker; obtain Flutter analysis, test and APK evidence |
+| Omy telemetry consent | Omy #222, draft; all three PR jobs and retries failed before recording steps; no logs are available | Obtain one complete Flutter dependency, analysis, test and APK run; do not classify the unexplained startup failures as source defects |
+| Opoint staging dashboard | Main run #49576605068 failed with zero jobs; current workflow declares manual dispatch and an exact staging confirmation gate | Reconcile the run/event mismatch and prove the isolated Workers prerequisites before any explicitly approved staging deploy |
 | PostgreSQL adapter | Opoint #192, draft and not mergeable | Keep as isolated contract spike until the adapter and migration strategy are approved |
 | Engine foundation | Otya #2/#14/#18/#20/#23/#24/#25/#26/#28 are a dependent draft stack | Preserve dependency order; do not merge later branches independently of their prerequisites |
 | Engine customer-owned model | Otya #12, non-draft | Review separately as architecture/decision documentation; it does not make the runtime production-ready |
@@ -144,10 +145,12 @@ Avoid mass-merging, rebasing unrelated stacks onto one another or deleting branc
 The inspected main-branch CI was green for O, Omy and Opoint's principal test/security workflows, and OHub's public-surface check was green. OWeb's latest successful full validation was on its draft authentication/BFF branch. Otya Engine CI passed on the draft .ot integration branch, including Rust quality/tests and minimum supported Rust compatibility.
 
 There were also important exceptions:
-- Opoint's latest main push included a failed dashboard staging deployment workflow (run 49576605068); the run's detailed job evidence was not available in this review. It needs investigation before staging is called healthy.
-- OEnd homepage-refresh validation remains a concrete CI blocker: the latest inspected run, 49596018823 on branch head c8b3315c, failed at the “Validate OEnd web” step. Auth and private cross-repository validation were skipped after that failure. Production authorization and deployment jobs were skipped. The cause of the web-validation failure still needs to be read from the job log and fixed; do not treat the branch as passed.
+- Opoint's latest main push produced failed staging-dashboard workflow run [#49576605068](https://github.com/OtyaHQ/OPoint/actions/runs/49576605068). The workflow-run API returned **zero jobs**, so no prerequisites, dry-run or deploy step is evidenced. The current workflow file is manual-dispatch-only and requires the exact `DEPLOY-STAGING` confirmation plus private OID/Opoint staging Worker checks. The run's reported `push` event does not match that current trigger declaration; reconcile the historical workflow revision/event before calling staging healthy. The separate Opoint main workflows on the same commit (backend, Verify Opoint, CodeQL, security baseline and dependency audit: runs 49576609811, 49576609821, 49576609828, 49576609648 and 49576609622) passed.
+- OEnd homepage-refresh PR #448 latest head `8ec59af8b741a58699f9ab0efa6b111539bd6f87` produced run [49608353753](https://github.com/OtyaHQ/OEnd/actions/runs/49608353753). The validation job failed in roughly two seconds; the Jobs API returned no recorded steps and downloadable logs returned `BlobNotFound`. Related Python/security checks also failed immediately with no recorded steps. Production authorization and deployment jobs were skipped. A single retry of the validation workflow has been requested; no source-level failure is established yet.
+- OEnd ecosystem-audit PR #449's Security run [49610467397](https://github.com/OtyaHQ/OEnd/actions/runs/49610467397) similarly failed CodeQL and the security baseline before step details or downloadable logs were available. A single retry has been requested. Do not classify either workflow as a code failure or a pass until complete evidence is available.
 - OEnd #443 is the single consolidated MCP draft; all public OAuth and private internal feature flags remain disabled and no production deployment occurred.
-- Omy #222 has not obtained Flutter CI evidence yet: its jobs fail before steps are recorded and logs are unavailable. Do not classify this as a code failure without diagnostic evidence.
+- Omy #222's three PR workflows (runs 49609279211, 49609279172 and 49609279164) failed within seconds. Job-step lookups returned empty lists and log downloads returned `BlobNotFound`; the earlier retries produced the same result. Flutter analysis, tests and APK build remain unverified. Do not classify this as a source-code failure without diagnostic evidence.
+- Across OEnd and Omy, the observed pattern is a **pre-step Actions execution failure** on unrelated workflows/repositories, not a diagnosis of its cause. Runner/account/billing administration and useful check annotations were not available in this inspection. Treat CI as blocked/unknown, not green; do not infer billing exhaustion or a code regression.
 - The OWeb branch uses mock service bindings for contract tests; a passing mock test is not a successful real OID/Opoint integration.
 - No physical-device acceptance was performed for O, Omy or Opoint in this audit.
 
