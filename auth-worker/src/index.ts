@@ -747,10 +747,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
       })
     }
   } catch (error) {
-    await env.AUTH_DB.prepare(
-      "UPDATE email_login_challenges SET status='FAILED' WHERE user_id=? AND challenge_id=? AND status='PENDING'",
-    ).bind(user.id, challengeId).run().catch(() => undefined)
-    console.error('[auth/email-otp] Sign-in code delivery failed:', (error as Error)?.name || 'Error')
+    // Keep the ten-minute challenge pending: an uncertain transport outcome may still have delivered it.\n    console.error('[auth/email-otp] Sign-in code delivery failed:', error instanceof Error ? error.name : 'UnknownError')
   }
 
   return jsonOk({ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE }, env, 202, req)
