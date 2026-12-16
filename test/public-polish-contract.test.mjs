@@ -25,3 +25,42 @@ test('public Help teaches the current one-account and verification flow', () => 
   assert.match(help,/Contact Otya/)
   assert.doesNotMatch(help,/use Resend only|Telegram sign-in is not shown until/i)
 })
+
+test('customer pages keep infrastructure names and engineering labels behind the service boundary', () => {
+  const publicPages = [
+    'src/app/page.tsx',
+    'src/app/apps/page.tsx',
+    'src/app/company/page.tsx',
+    'src/app/help/page.tsx',
+    'src/app/docs/page.tsx',
+    'src/app/developers/page.tsx',
+    'src/app/status/page.tsx',
+    'src/app/status/StatusClient.tsx',
+    'src/app/official/page.tsx',
+    'src/app/press/page.tsx',
+    'src/app/blog/page.tsx',
+    'src/app/terms/page.tsx',
+    'src/app/delete-account/page.tsx',
+    'src/components/SiteNav.tsx',
+    'src/components/SiteFooter.tsx',
+  ].map(read).join('\n')
+
+  assert.doesNotMatch(publicPages, /Cloudflare|Resend|Firebase|GitHub|OHub|OEnd|\bOID\b|\bD1\b|\bKV\b|Worker binding|webhook|API key/i)
+  assert.doesNotMatch(publicPages, /space\.otya\.site\/admin\/ai|space\.otya\.site\/ask/)
+})
+
+test('Privacy explains optional encrypted playlist recovery and its separate deletion', () => {
+  const privacy = read('src/app/privacy/page.tsx')
+  const deletion = read('src/app/delete-account/page.tsx')
+  assert.match(privacy, /Optional playlist recovery/)
+  assert.match(privacy, /recovery snapshot contains playlist names/)
+  assert.match(privacy, /snapshot is encrypted before it is stored/)
+  assert.match(privacy, /does not automatically delete this separate backup/)
+  assert.match(privacy, /Service providers and international processing/)
+  assert.match(privacy, /Cloudflare/)
+  assert.match(privacy, /Google Firebase/)
+  assert.match(privacy, /Resend/)
+  assert.doesNotMatch(privacy, /GitHub/)
+  assert.match(deletion, /Me → Playlist backup → Delete Drive backup/)
+  assert.match(deletion, /not automatically removed when your Otya account is deleted/)
+})
