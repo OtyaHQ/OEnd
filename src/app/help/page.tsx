@@ -22,7 +22,7 @@ const quickHelp = [
   ['How does Private work?', 'Private keeps supported local media inside Omy Play app-private storage until you restore it. Keep a separate backup of important files before moving or changing device storage.'],
   ['Where can I find Opoint shop details?', 'The Opoint page explains the shop location area and service categories in Mbirizi. Availability can change, so contact support before travelling when you need to confirm a particular item or service.'],
   ['How do I use Next?', 'Next is an optional assistant within Omy Play that can provide Otya guidance when you are online. It is not a separate Otya Space web destination, and local music and video playback do not depend on it.'],
-  ['Security and safe downloads', 'Install Omy Play only from the official Otya download page. Never share passwords, one-time codes, recovery codes, API keys, secret tokens or signing credentials.'],
+  ['Security and safe downloads', 'Install Omy Play only from the official Otya download page. Never share your password, sign-in or verification code, or recovery code. Otya support will never ask you to send these details.'],
 ] as const
 
 export default function HelpPage() {
