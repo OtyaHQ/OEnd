@@ -4,7 +4,7 @@ import Link from 'next/link'
 const GROUPS = [
   { title: 'Products', links: [['Omy Play', '/omy-play'], ['Download Omy Play', '/download/omy-play'], ['Opoint shop', '/shop'], ['OTYA Space', 'https://space.otya.site/sign-in']] },
   { title: 'Company', links: [['Products', '/apps'], ['Company', '/company'], ['Developers', '/developers'], ['Journal', '/blog']] },
-  { title: 'Support', links: [['Help', '/help'], ['Documentation', '/docs'], ['Service status', '/status'], ['Contact', '/contact'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete account', '/delete-account']] },
+  { title: 'Support', links: [['Help', '/help'], ['Documentation', '/docs'], ['Service status', '/status'], ['Contact', '/help#contact'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete account', '/delete-account']] },
 ] as const
 
 export function SiteFooter() {
