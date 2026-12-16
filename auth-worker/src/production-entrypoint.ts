@@ -145,8 +145,8 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
   if (!env.RESEND_API_KEY) return authError('Email service is unavailable', 503)
 
   const safeName = displayName
-    .replace(/[\\u0000-\\u001f\\u007f<>]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80) || email.split('@')[0] || 'there'
   const expiryLabel = new Intl.DateTimeFormat('en-UG', {
