@@ -63,7 +63,11 @@ export default function CompanyPage() {
           {experiences.map(item => <Link key={item.name} href={item.href} className="group flex min-h-[190px] flex-col rounded-[24px] border border-black/[.06] bg-[color:var(--cosmos-surface)] p-5 transition-colors hover:border-black/[.16] dark:border-white/[.08] dark:hover:border-white/[.16] sm:p-6">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-black/[.035] dark:bg-white/[.05]">
-                <OtyaBrandMark product={item.icon === 'omy-play' ? 'omy-play' : item.icon === 'opoint' ? 'opoint' : 'oid'} size={38} label={item.name} />
+                {item.icon === 'omy-play'
+                  ? <OtyaBrandMark product="omy-play" size={38} label={item.name} />
+                  : item.icon === 'opoint'
+                    ? <OtyaBrandMark product="opoint" size={38} label={item.name} />
+                    : <OtyaBrandMark size={38} label={item.name} />}
               </div>
               <div>
                 <div className="text-[10px] font-black uppercase tracking-[.1em] otya-muted">{item.type}</div>
