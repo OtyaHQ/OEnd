@@ -21,28 +21,40 @@ test('password-reset verification is bounded across distributed IPs', () => {
   assert.match(source, /secure_otp_attempt_global:reset:\$\{email\}/)
 })
 
-test('failed password-reset delivery removes the unusable reset code', () => {
-  assert.match(source, /const resetKey = `otp:\$\{email\}`/)
-  assert.match(source, /await env\.AUTH_KV\.delete\(resetKey\)/)
-  assert.match(source, /Password-reset email failed/)
+test('uncertain password-reset delivery preserves the short-lived reset code', () => {
+  const start = source.indexOf("const resetDigest")
+  const end = source.indexOf("return json({ ok: true, message: GENERIC_RESET_MESSAGE })", start)
+  const sendBlock = source.slice(start, end)
+
+  assert.match(source, /const resetKey = 'otp:' \\+ email/)
+  assert.match(sendBlock, /await env\\.AUTH_KV\\.put\\(resetKey, resetDigest/)
+  assert.match(sendBlock, /Password-reset email failed/)
+  assert.doesNotMatch(sendBlock, /AUTH_KV\\.delete\\(resetKey\\)/)
 })
 
-test('failed password-reset delivery still keeps the account response generic', () => {
+test('uncertain password-reset delivery still keeps the account response generic', () => {
   const forgotStart = source.indexOf("if (path === '/auth/forgot-password')")
   const resetStart = source.indexOf("if (path === '/auth/reset-password')")
   const forgotBlock = source.slice(forgotStart, resetStart)
 
-  assert.match(forgotBlock, /catch \(error\) \{[\s\S]*AUTH_KV\.delete\(resetKey\)[\s\S]*\}/)
-  assert.match(forgotBlock, /return json\(\{ ok: true, message: GENERIC_RESET_MESSAGE \}\)/)
+  assert.match(forgotBlock, /catch \\(error\\) \\{/)
+  assert.match(forgotBlock, /return json\\(\\{ ok: true, message: GENERIC_RESET_MESSAGE \\}\\)/)
+  assert.doesNotMatch(forgotBlock, /AUTH_KV\\.delete\\(resetKey\\)/)
   assert.doesNotMatch(forgotBlock, /Password-reset email is temporarily unavailable/)
 })
 
-test('failed verification delivery removes the unusable verification code', () => {
-  assert.match(source, /const verificationKey = `verify_otp:\$\{user\.id\}`/)
-  assert.match(source, /await env\.AUTH_KV\.delete\(verificationKey\)/)
-  assert.match(source, /Verification email failed/)
-  assert.match(source, /Verification email is temporarily unavailable/)
+test('uncertain verification delivery preserves its short-lived email code', () => {
+  const start = source.indexOf("const verificationDigest")
+  const end = source.indexOf("return json({ ok: true, message: 'Verification code sent.' })", start)
+  const sendBlock = source.slice(start, end)
+
+  assert.match(source, /const verificationKey = 'verify_otp:' \\+ user\\.id/)
+  assert.match(sendBlock, /await env\\.AUTH_KV\\.put\\(verificationKey, verificationDigest/)
+  assert.match(sendBlock, /Verification email failed/)
+  assert.doesNotMatch(sendBlock, /AUTH_KV\\.delete\\(verificationKey\\)/)
+  assert.match(sendBlock, /could not confirm whether the verification message was delivered/)
 })
+
 
 test('OTP endpoints add a per-IP Cloudflare edge burst limit while preserving KV windows', () => {
   assert.match(source, /AUTH_EDGE_RATE_LIMITER/)
