@@ -42,7 +42,7 @@ export default function DevelopersPage() {
         <div className="mt-8 rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-black/[.018] dark:bg-white/[.018] p-7 sm:p-9">
           <div className="otya-kicker">Integration access</div>
           <h2 className="mt-3 text-2xl sm:text-4xl font-black tracking-[-.045em]">One account. Clear permissions. Approved connections.</h2>
-          <p className="mt-4 max-w-[820px] text-sm sm:text-base leading-7 otya-muted">Email and Google are supported sign-in choices for an Otya Account. Access to business or privileged features is granted separately and must be verified for the relevant service. Otya does not currently offer open, self-service API keys or unrestricted production access. Contact Otya to discuss an approved integration and its requirements.</p>
+          <p className="mt-4 max-w-[820px] text-sm sm:text-base leading-7 otya-muted">Email and Google are supported sign-in choices for an Otya Account. Access to business or privileged features is granted separately and must be verified for the relevant service. Otya does not currently offer self-service access to live customer accounts or business data. Integration proposals are reviewed individually. Contact Otya to discuss your use case and requirements.</p>
           <a href="mailto:support@otya.site?subject=Otya%20developer%20or%20partnership%20enquiry" className="mt-6 inline-flex min-h-11 items-center rounded-full px-5 text-sm font-black cosmos-button">Discuss an integration</a>
           <p className="mt-3 text-xs leading-5 otya-muted">Never include passwords, verification codes, private keys or customer records in an enquiry.</p>
         </div>
