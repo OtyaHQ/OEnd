@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
+
+const source = readFileSync(new URL('../src/egosms.ts', import.meta.url), 'utf8')
+const { sendEgoSms, getEgoSmsLocalBalance, EgoSmsConfigurationError, EgoSmsOutcomeUnknownError, EgoSmsRejectedError } =
+  await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source, { mode: 'transform' })).toString('base64'))
+const env = { EGOSMS_ENABLED: 'true', EGOSMS_USERNAME: { async get() { return 'fixture-user' } }, EGOSMS_PASSWORD: { async get() { return 'fixture-pass' } } }
+const phone = '+256700111222'
+
+test('one accepted SMS uses the fixed host, Uganda format and rejects redirects', async t => {
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    requests++
+    assert.equal(url, 'https://comms.egosms.co/api/v1/json/')
+    assert.equal(init.redirect, 'error')
+    assert.deepEqual(JSON.parse(init.body), { method: 'SendSms', userdata: { username: 'fixture-user', password: 'fixture-pass' }, msgdata: [{ number: '256700111222', message: 'Fixture', priority: 1 }] })
+    return Response.json({ Status: 'OK', MsgFollowUpUniqueCode: 'fixture-tracking', Cost: '50' })
+  })
+  assert.deepEqual(await sendEgoSms(env, phone, 'Fixture'), { trackingCode: 'fixture-tracking', cost: 50 })
+  assert.equal(requests, 1)
+})
+
+test('disabled SMS never calls provider', async t => {
+  t.mock.method(globalThis, 'fetch', async () => { assert.fail('unexpected provider call') })
+  await assert.rejects(sendEgoSms({ ...env, EGOSMS_ENABLED: 'false' }, phone, 'Fixture'), EgoSmsConfigurationError)
+})
+
+test('unknown, invalid, and oversized responses never trigger a blind retry', async t => {
+  let requests = 0
+  const fixtures = [
+    () => new Response('not-json'),
+    () => new Response('x'.repeat(65537)),
+    () => new Response('{}', { headers: { 'Content-Length': '65537' } }),
+    () => Response.json({ Status: 'OK' }),
+    () => Response.json({ Status: 'OK', MsgFollowUpUniqueCode: 'fixture' }, { status: 500 }),
+    () => { throw new Error('network ambiguity') },
+  ]
+  t.mock.method(globalThis, 'fetch', async () => { const factory = fixtures[requests++]; return factory() })
+  for (let i = 0; i < fixtures.length; i++) await assert.rejects(sendEgoSms(env, phone, 'Fixture'), EgoSmsOutcomeUnknownError)
+  assert.equal(requests, fixtures.length)
+})
+
+test('API-level explicit rejection is distinct from unknown outcome', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ Status: 'Failed' }))
+  await assert.rejects(sendEgoSms(env, phone, 'Fixture'), EgoSmsRejectedError)
+})
+
+test('wallet balance is read-only and never accepts an empty or negative balance', async t => {
+  const values = [0, '20', '', -1]
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    assert.deepEqual(JSON.parse(init.body), { method: 'Balance', userdata: { username: 'fixture-user', password: 'fixture-pass' }, walletType: 'Local' })
+    return Response.json({ Status: 'OK', Balance: values[calls++] })
+  })
+  assert.equal(await getEgoSmsLocalBalance(env), 0)
+  assert.equal(await getEgoSmsLocalBalance(env), 20)
+  await assert.rejects(getEgoSmsLocalBalance(env), EgoSmsOutcomeUnknownError)
+  await assert.rejects(getEgoSmsLocalBalance(env), EgoSmsOutcomeUnknownError)
+})
+
+test('deadline covers stalled response-body consumption', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.method(globalThis, 'fetch', async () => new Response(new ReadableStream({ start() {} })))
+  const operation = sendEgoSms(env, phone, 'Fixture')
+  const rejected = assert.rejects(operation, EgoSmsOutcomeUnknownError)
+  // Allow async secret resolution and provider body consumption to start.
+  for (let i = 0; i < 10; i++) await Promise.resolve()
+  t.mock.timers.tick(10001)
+  await rejected
+})

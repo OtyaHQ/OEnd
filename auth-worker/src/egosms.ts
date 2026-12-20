@@ -14,6 +14,8 @@ export interface EgoSmsEnv {
 }
 
 const EGOSMS_LIVE_ENDPOINT = "https://comms.egosms.co/api/v1/json/";
+const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024;
+const PROVIDER_DEADLINE_MS = 10_000;
 export const UGANDA_E164_PHONE_RE = /^\+256[0-9]{9}$/;
 
 export class EgoSmsRejectedError extends Error {
@@ -60,6 +62,39 @@ async function credentials(env: EgoSmsEnv): Promise<{ username: string; password
   return { username, password };
 }
 
+async function readProviderResponse(response: Response): Promise<Record<string, unknown>> {
+  const length = response.headers.get("content-length");
+  if (response.redirected || (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_PROVIDER_RESPONSE_BYTES)) || !response.body) {
+    throw new EgoSmsOutcomeUnknownError();
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_PROVIDER_RESPONSE_BYTES) {
+        void reader.cancel().catch(() => {});
+        throw new EgoSmsOutcomeUnknownError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const data: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes));
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new EgoSmsOutcomeUnknownError();
+  return data as Record<string, unknown>;
+}
+
 async function callEgoSms(
   env: EgoSmsEnv,
   method: "SendSms" | "Balance",
@@ -67,19 +102,31 @@ async function callEgoSms(
 ): Promise<Record<string, unknown>> {
   const auth = await credentials(env);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    const response = await fetch(EGOSMS_LIVE_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        method,
-        userdata: auth,
-        ...extra,
+    const { response, payload } = await Promise.race([
+      (async () => {
+        const response = await fetch(EGOSMS_LIVE_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            method,
+            userdata: auth,
+            ...extra,
+          }),
+          signal: controller.signal,
+          redirect: "error",
+          cache: "no-store",
+        });
+        return { response, payload: await readProviderResponse(response) };
+      })(),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => {
+          controller.abort();
+          reject(new EgoSmsOutcomeUnknownError());
+        }, PROVIDER_DEADLINE_MS);
       }),
-      signal: controller.signal,
-    });
-    const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
+    ]);
     // EgoSMS can return HTTP 200 for an API-level failure. Status is authoritative.
     if (payload?.Status === "Failed") throw new EgoSmsRejectedError();
     if (!response.ok || payload?.Status !== "OK") throw new EgoSmsOutcomeUnknownError();
@@ -93,7 +140,8 @@ async function callEgoSms(
     // No automatic retry: the request may have reached EgoSMS before a timeout.
     throw new EgoSmsOutcomeUnknownError();
   } finally {
-    clearTimeout(timeout);
+    if (timeout !== undefined) clearTimeout(timeout);
+    controller.abort();
   }
 }
 
@@ -140,7 +188,7 @@ export async function sendEgoSms(
 export async function getEgoSmsLocalBalance(env: EgoSmsEnv): Promise<number> {
   const payload = await callEgoSms(env, "Balance", { walletType: "Local" });
   const raw = payload.Balance;
-  const balance = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : Number.NaN;
+  const balance = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : Number.NaN;
   if (!Number.isFinite(balance) || balance < 0) throw new EgoSmsOutcomeUnknownError();
   return balance;
 }
