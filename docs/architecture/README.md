@@ -34,6 +34,8 @@ This index is the authoritative entry point for Otya architecture documentation.
 | Telegram use and production implementation record | [Telegram communications-only policy](../security/TELEGRAM_COMMUNICATIONS_ONLY.md) | Allowed outbound use and prohibited identity/recovery use |
 | Shared email, SMS, push and Telegram identity; consent, templates and delivery controls | [Otya Communications Standard](COMMUNICATIONS_STANDARD.md) | Common sender identity, product channel boundaries, message categories and release gates |
 
+| Cross-repository product status, open integration risks and delivery priorities | [Ecosystem deep audit — 15 December 2026](ECOSYSTEM_DEEP_AUDIT_2026-12-15.md) | Source-backed snapshot across OEnd/OID, O, Omy, Opoint, OWeb, OHub and Otya Engine; not a production-readiness certificate |
+
 A document outside its assigned area may link to a decision but should not define a competing version of that decision. When a document conflicts with this index, update the canonical owner document and then correct stale references.
 
 ## 3. Client access contract
