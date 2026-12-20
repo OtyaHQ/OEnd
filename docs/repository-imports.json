@@ -79,7 +79,7 @@
       },
       "patches": {
         "test/hud_workspace_test.dart": {
-          "destinationSha256": "49189ce010dc36106240451eded9bab82c27a7c144e05f942dfb669af593d679",
+          "destinationSha256": "5d0abff5e9c0590ea6aaf7be73bffc0110574fe30452c38095fd41cab26956d6",
           "reason": "Construct the synthetic PEM marker at runtime to test redaction without falsely matching the parent repository credential scanner. Source content and its original SHA-256 remain recorded."
         }
       }
