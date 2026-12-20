@@ -41,7 +41,7 @@ jobs:
     outputs:
       opoint_sha: ${{ steps.opoint_source.outputs.sha }}
       omy_play_sha: ${{ steps.omy_play_source.outputs.sha }}
-      cross_repo_ready: ${{ steps.cross_repo_access.outputs.ready }}
+      cross_repo_ready: ${{ steps.cross_repo_access.outputs.release_ready }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -59,27 +59,19 @@ jobs:
           npm ci --ignore-scripts
           npm test
           npx tsc --noEmit
-      - name: Check read-only access to private ecosystem repositories
+      - name: Check read-only access to fixed ecosystem repositories
         id: cross_repo_access
-        shell: bash
         env:
           CROSS_REPO_READ_TOKEN: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${CROSS_REPO_READ_TOKEN:-}" ]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Private Opoint and Omy validation is skipped. Configure OTYA_CROSS_REPO_READ_TOKEN with Contents: read access to OtyaHQ/OPoint and OtyaHQ/Omy. Production deployment remains blocked until this validation is available."
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: node scripts/check-cross-repo-access.mjs
 
-      - name: Checkout private Opoint source for release validation
+      - name: Checkout Opoint source for release validation
         if: steps.cross_repo_access.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OtyaHQ/OPoint
           ref: main
-          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN || github.token }}
           path: validation/OPoint
           persist-credentials: false
 
@@ -113,13 +105,13 @@ jobs:
           npm run build
           npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.toml
 
-      - name: Checkout private Omy Play source for release validation
+      - name: Checkout Omy Play source for release validation
         if: steps.cross_repo_access.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OtyaHQ/Omy
           ref: main
-          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN || github.token }}
           path: validation/Omy
           persist-credentials: false
 

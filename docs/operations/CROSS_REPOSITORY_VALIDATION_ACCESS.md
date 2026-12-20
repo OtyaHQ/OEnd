@@ -22,7 +22,7 @@ Do not grant Contents: write, Actions: write, Administration, Secrets, or workfl
 
 ## Why the secret is required
 
-The default `GITHUB_TOKEN` issued to a workflow in `OtyaHQ/OEnd` is scoped to OEnd. It cannot automatically read the separate private Opoint and Omy Play repositories. Anonymous `git clone` therefore fails for both repositories.
+The default `GITHUB_TOKEN` issued to a workflow in `OtyaHQ/OEnd` is scoped to OEnd. It cannot automatically read the separate private Opoint and Omy Play repositories. If these repositories are private, anonymous cloning cannot access them. Public source can be validated without the dedicated token.
 
 The deployment validation job uses `actions/checkout` with the read-only token and `persist-credentials: false`. It fetches each repository's `main` branch, records the exact commit SHA, and validates that source. The credential is passed through the checkout action, not embedded in a URL or printed in shell output.
 
@@ -33,4 +33,4 @@ The deployment validation job uses `actions/checkout` with the read-only token a
 3. Run the OEnd deployment validation workflow with `component=validate-only`.
 4. Rotate the token under the normal credential policy and update the secret before expiry.
 
-When the token is not configured, OEnd and its own workers continue their internal CI checks. Only OPoint/Omy cross-repository validation is skipped, with a visible notice. The workflow reports `cross_repo_ready=false` and blocks the production authorization job, so no deployment can proceed until both private repositories have been validated with the read-only token. The existing `DEPLOY` confirmation remains required as a separate gate.
+When the token is not configured, CI first checks the public GitHub metadata for both fixed repository IDs, owner ID, exact names, public visibility, active state and main default branch. Only if both are public and match may the default read-only workflow token check out and validate their source; otherwise validation is skipped with a visible notice. In either case the workflow reports `cross_repo_ready=false` and blocks production authorization. The dedicated read token, successful source validation and explicit `DEPLOY` confirmation remain required for production. Backup and operations-readiness credential gates are unchanged.
