@@ -7,7 +7,7 @@ const INTERNAL_GITHUB_REPOSITORIES = new Set([
   "OtyaHQ/OPoint",
   "OtyaHQ/OHub",
   "OtyaHQ/OWeb",
-  "OtyaHQ/Otya",
+  "OtyaHQ/.github",
 ]);
 const INTERNAL_TOOLS = new Set([
   "otya_firebase_remote_config_summary",

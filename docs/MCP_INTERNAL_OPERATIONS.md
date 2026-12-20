@@ -89,7 +89,7 @@ Use a GitHub App installation token or fine-grained personal access token restri
 - `OtyaHQ/OPoint`
 - `OtyaHQ/OHub`
 - `OtyaHQ/OWeb`
-- `OtyaHQ/Otya`
+- `OtyaHQ/.github`
 
 The adapter calls only repository metadata and `GET /actions/runs?per_page=5`. It does not retrieve source code, workflow logs, artifacts, commit content, secrets or deployment credentials. Requests for repositories outside the allowlist are rejected before any GitHub call. Do not grant Contents Write, Actions Write, Administration, Secrets, Environments or Deployments permissions.
 
@@ -132,3 +132,7 @@ The owner-console client repeats the repository/argument allowlist before making
 8. Keep both production MCP flags off until the separate deployment and security review is approved.
 
 No production deployment, secret creation, credential upload, IAM change, API enablement or production feature-flag change is part of this implementation.
+
+### Repository consolidation and project identity
+
+The OtyaHQ organization profile repository (.github) is included in the fixed read-only allowlist. O, OWeb and OHub remain listed until consolidation acceptance and retirement. The Google Cloud adapter requests the narrower Resource Manager project read-only OAuth scope, validates project number configuration before acquiring credentials, and only reports connected when Resource Manager returns both the exact resource name and project ID. Both Google credential readers accept the existing Secret Store binding interface. Token exchanges are size-bounded and redirects are rejected. This does not provision a service identity or enable any cloud API.

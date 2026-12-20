@@ -128,7 +128,7 @@ test("internal MCP exposes only the four approved read-only provider tools", asy
   const github = body.result.tools.find(tool => tool.name === "otya_github_repository_summary");
   assert.deepEqual(github.inputSchema.properties.repository.enum, [
     "OtyaHQ/OEnd", "OtyaHQ/O", "OtyaHQ/Omy", "OtyaHQ/OPoint",
-    "OtyaHQ/OHub", "OtyaHQ/OWeb", "OtyaHQ/Otya",
+    "OtyaHQ/OHub", "OtyaHQ/OWeb", "OtyaHQ/.github",
   ]);
   assert.doesNotMatch(JSON.stringify(body.result.tools), /iam_policy|set_iam_policy|\bdeploy\b|\bdelete\b|create_secret|execute_command/i);
 });
@@ -256,7 +256,7 @@ test("Google Cloud tool reads only the configured project summary with a read-on
     if (address === "https://oauth2.googleapis.com/token") {
       const form = new URLSearchParams(init.body);
       const claims = decodeJwtPayload(form.get("assertion"));
-      assert.equal(claims.scope, "https://www.googleapis.com/auth/cloud-platform.read-only");
+      assert.equal(claims.scope, "https://www.googleapis.com/auth/cloudplatformprojects.readonly");
       assert.equal("sub" in claims, false);
       return new Response(JSON.stringify({ access_token: "gcp-test-access-token" }), {
         status: 200,
@@ -509,4 +509,59 @@ test("GitHub tool rejects arbitrary repositories and extra arguments before prov
   } finally {
     globalThis.fetch = previousFetch;
   }
+});
+
+test("Google Cloud rejects missing or malformed project number before credential exchange", async () => {
+  const account = await makeServiceAccount("otya-hq");
+  const previousFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("unexpected_fetch"); };
+  try {
+    for (const number of ["", "not-a-number", "0", "123/another-project"]) {
+      const res = await handleAiInternalRequest(rpcRequest("tools/call", {
+        name: "otya_google_cloud_project_summary", arguments: {},
+      }), makeEnv({ GCP_OPERATIONS_SERVICE_ACCOUNT_JSON: account, GCP_PROJECT_NUMBER: number }));
+      assert.equal((await json(res)).result.structuredContent.status, "setup_required");
+    }
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test("Google Cloud requires a verified exact project resource name and ID", async () => {
+  const account = await makeServiceAccount("otya-hq");
+  const previousFetch = globalThis.fetch;
+  try {
+    for (const metadata of [{}, {name:"projects/433947905280"}, {projectId:"otya-hq"},
+      {name:"projects/12345",projectId:"otya-hq"}, {name:"projects/433947905280",projectId:"wrong-project"}]) {
+      globalThis.fetch = async (url, init) => {
+        assert.equal(init.redirect, "error");
+        if (String(url) === "https://oauth2.googleapis.com/token") {
+          return new Response(JSON.stringify({access_token:"test-readonly-token"}));
+        }
+        return new Response(JSON.stringify(metadata));
+      };
+      const res = await handleAiInternalRequest(rpcRequest("tools/call", {
+        name: "otya_google_cloud_project_summary", arguments: {},
+      }), makeEnv({GCP_OPERATIONS_SERVICE_ACCOUNT_JSON: {get:async () => account}}));
+      assert.equal((await json(res)).result.structuredContent.status, "project_identity_mismatch");
+    }
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test("oversized Google OAuth response fails closed before a Cloud API request", async () => {
+  const account = await makeServiceAccount("otya-hq");
+  const previousFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls++;
+    assert.equal(String(url), "https://oauth2.googleapis.com/token");
+    return new Response(JSON.stringify({access_token:"x".repeat(20000)}));
+  };
+  try {
+    const res = await handleAiInternalRequest(rpcRequest("tools/call", {
+      name: "otya_google_cloud_project_summary", arguments: {},
+    }), makeEnv({GCP_OPERATIONS_SERVICE_ACCOUNT_JSON: account}));
+    assert.equal((await json(res)).result.structuredContent.status, "unavailable");
+    assert.equal(calls, 1);
+  } finally { globalThis.fetch = previousFetch; }
 });

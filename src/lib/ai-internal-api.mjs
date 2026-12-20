@@ -123,7 +123,7 @@ const INTERNAL_MCP_BODY_LIMIT = 32 * 1024;
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const GOOGLE_TIMEOUT_MS = 8000;
 const FIREBASE_REMOTE_CONFIG_SCOPE = "https://www.googleapis.com/auth/firebase.remoteconfig";
-const GCP_READONLY_SCOPE = "https://www.googleapis.com/auth/cloud-platform.read-only";
+const GCP_READONLY_SCOPE = "https://www.googleapis.com/auth/cloudplatformprojects.readonly";
 
 const INTERNAL_GITHUB_REPOSITORIES = Object.freeze([
   "OtyaHQ/OEnd",
@@ -132,7 +132,7 @@ const INTERNAL_GITHUB_REPOSITORIES = Object.freeze([
   "OtyaHQ/OPoint",
   "OtyaHQ/OHub",
   "OtyaHQ/OWeb",
-  "OtyaHQ/Otya",
+  "OtyaHQ/.github",
 ]);
 
 const INTERNAL_MCP_TOOLS = [
@@ -253,6 +253,7 @@ async function googleAccessToken(serviceAccount, scope) {
   const assertion = signingInput + "." + toBase64Url(new Uint8Array(signature));
   const tokenResponse = await fetch(serviceAccount.tokenUri, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -260,9 +261,12 @@ async function googleAccessToken(serviceAccount, scope) {
     }),
     signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
   });
-  if (!tokenResponse.ok) throw new Error("google_oauth_http_" + tokenResponse.status);
-  const tokenBody = await tokenResponse.json().catch(() => ({}));
-  if (typeof tokenBody.access_token !== "string" || !tokenBody.access_token) {
+  if (!tokenResponse.ok) {
+    try { await tokenResponse.body?.cancel(); } catch {}
+    throw new Error("google_oauth_http_" + tokenResponse.status);
+  }
+  const tokenBody = await readBoundedJson(tokenResponse, 16 * 1024);
+  if (typeof tokenBody?.access_token !== "string" || !/^[!-~]{1,8192}$/.test(tokenBody.access_token)) {
     throw new Error("google_oauth_missing_access_token");
   }
   return tokenBody.access_token;
@@ -300,7 +304,7 @@ async function readBoundedJson(upstream, maxBytes = 512 * 1024) {
 
 async function firebaseRemoteConfigSummary(env) {
   const projectId = typeof env.FIREBASE_PROJECT_ID === "string" ? env.FIREBASE_PROJECT_ID.trim() : "";
-  const account = parseServiceAccount(env.FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON, projectId);
+  const account = parseServiceAccount(await resolveSecretStoreValue(env.FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON), projectId);
   if (!projectId || !account) {
     return {
       provider: "firebase-remote-config",
@@ -316,6 +320,7 @@ async function firebaseRemoteConfigSummary(env) {
     const upstream = await fetch(
       "https://firebaseremoteconfig.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/remoteConfig",
       {
+        redirect: "error",
         headers: { Authorization: "Bearer " + accessToken, Accept: "application/json", "Accept-Encoding": "gzip" },
         signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
       },
@@ -364,7 +369,7 @@ async function firebaseRemoteConfigSummary(env) {
 async function googleCloudProjectSummary(env) {
   const projectId = typeof env.GCP_PROJECT_ID === "string" ? env.GCP_PROJECT_ID.trim() : "";
   const expectedNumber = typeof env.GCP_PROJECT_NUMBER === "string" ? env.GCP_PROJECT_NUMBER.trim() : "";
-  const account = parseServiceAccount(env.GCP_OPERATIONS_SERVICE_ACCOUNT_JSON, projectId);
+  const account = parseServiceAccount(await resolveSecretStoreValue(env.GCP_OPERATIONS_SERVICE_ACCOUNT_JSON), projectId);
   if (!projectId || !account) {
     return {
       provider: "google-cloud-resource-manager",
@@ -375,20 +380,22 @@ async function googleCloudProjectSummary(env) {
     };
   }
 
+  // Reject malformed configuration before making a credential exchange.
+  if (!/^[1-9][0-9]{0,19}$/.test(expectedNumber)) {
+    return {
+      provider: "google-cloud-resource-manager",
+      configured: false,
+      status: "setup_required",
+      projectId,
+      detail: "A valid Google Cloud project number is required for Resource Manager v3.",
+    };
+  }
   try {
     const accessToken = await googleAccessToken(account, GCP_READONLY_SCOPE);
-    if (!expectedNumber) {
-      return {
-        provider: "google-cloud-resource-manager",
-        configured: true,
-        status: "setup_required",
-        projectId,
-        detail: "The configured Google Cloud project number is required for Resource Manager v3.",
-      };
-    }
     const upstream = await fetch(
       "https://cloudresourcemanager.googleapis.com/v3/projects/" + encodeURIComponent(expectedNumber),
       {
+        redirect: "error",
         headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" },
         signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
       },
@@ -404,14 +411,13 @@ async function googleCloudProjectSummary(env) {
       };
     }
     const project = await readBoundedJson(upstream, 64 * 1024);
-    const projectNumber = typeof project?.projectNumber === "string"
-      ? project.projectNumber
-      : (typeof project?.name === "string" && project.name.startsWith("projects/")
-        ? project.name.slice("projects/".length)
-        : "");
+    // Resource Manager v3 requires an exact resource name and project ID.
+    const projectNumber = typeof project?.name === "string" && project.name.startsWith("projects/")
+      ? project.name.slice("projects/".length)
+      : "";
     const returnedProjectId = typeof project?.projectId === "string" ? project.projectId : "";
-    if ((expectedNumber && projectNumber && projectNumber !== expectedNumber)
-      || (returnedProjectId && returnedProjectId !== projectId)) {
+    if (projectNumber !== expectedNumber || returnedProjectId !== projectId
+      || (project?.projectNumber !== undefined && project.projectNumber !== expectedNumber)) {
       return {
         provider: "google-cloud-resource-manager",
         configured: true,
@@ -423,8 +429,8 @@ async function googleCloudProjectSummary(env) {
       provider: "google-cloud-resource-manager",
       configured: true,
       status: "connected",
-      projectId: returnedProjectId || projectId,
-      projectNumber: projectNumber || expectedNumber || null,
+      projectId: returnedProjectId,
+      projectNumber,
       displayName: typeof project?.displayName === "string" ? project.displayName.slice(0, 120) : null,
       lifecycleState: typeof project?.state === "string" ? project.state : null,
       createTime: typeof project?.createTime === "string" ? project.createTime : null,
