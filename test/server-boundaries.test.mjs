@@ -91,14 +91,15 @@ test('failed login-alert email preserves the previous network so the next login 
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
   const { deliverNewDeviceAlert } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
   const values = new Map([['resend_last_login_ip:user', 'old-network']])
-  const env = { AUTH_KV: { get: async key => values.get(key), put: async (key, value) => values.set(key, value) }, RESEND_API_KEY: 'reject' }
+  const env = { AUTH_KV: { get: async key => values.get(key) ?? null, put: async (key, value) => values.set(key, value), delete: async key => values.delete(key) }, AUTH_JWT_SECRET: 'x'.repeat(64), RESEND_API_KEY: 'reject' }
   const request = new Request('https://auth/login', { headers: { 'CF-Connecting-IP': 'new-network' } })
   const response = () => Response.json({ user: { id: 'user', email: 'user@example.com' } })
   await deliverNewDeviceAlert(request, response(), env)
   assert.equal(values.get('resend_last_login_ip:user'), 'old-network')
   env.RESEND_API_KEY = 'accept'
   await deliverNewDeviceAlert(request, response(), env)
-  assert.equal(values.get('resend_last_login_ip:user'), 'new-network')
+  assert.equal(values.has('resend_last_login_ip:user'), false)
+  assert.match(values.get('resend_last_login_network:user'), /^[a-f0-9]{64}$/)
 })
 
 test('direct push batches continue after network failure with bounded concurrency and accurate counts', async t => {

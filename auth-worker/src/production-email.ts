@@ -181,6 +181,8 @@ export async function deliverNewDeviceAlert(
       from: 'Otya <noreply@otya.site>',
       to: [email],
       subject: 'New login to your Otya account',
+      // The generic hosted security-alert template omits the canonical link.
+      skipTemplate: true,
       text: [
         'We detected a sign-in to your Otya Account from a network not seen before.',
         '',
