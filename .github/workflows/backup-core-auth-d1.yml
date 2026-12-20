@@ -86,7 +86,7 @@ jobs:
         run: node scripts/export-core-auth-d1.mjs
 
       - name: Install pinned Wrangler CLI
-        run: npx --yes wrangler@4.173.1 --version
+        run: npx --yes wrangler@4.175.0 --version
 
       - name: Upload Core backup to private R2 and verify read-back
         shell: bash
@@ -103,8 +103,8 @@ jobs:
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otya-core-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -126,8 +126,8 @@ jobs:
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-auth-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otya-oid-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -149,8 +149,8 @@ jobs:
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otya-ai-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -172,8 +172,8 @@ jobs:
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/legacy-core-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -195,8 +195,8 @@ jobs:
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-auth-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/legacy-auth-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -218,8 +218,8 @@ jobs:
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/legacy-omy-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -272,8 +272,8 @@ jobs:
           test -n "$EXPECTED_SHA256" && test -n "$EXPECTED_BYTES"
           OBJECT="otyapoint-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otyapoint-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
-          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
@@ -300,7 +300,7 @@ jobs:
           set -euo pipefail
           DATE_UTC="$(date -u +%F)"
           BACKUP_FILE="$RUNNER_TEMP/backup-omy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
-          npx --yes wrangler@4.173.1 d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config wrangler.omy-play-production.toml
+          npx --yes wrangler@4.175.0 d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config wrangler.omy-play-production.toml
           test -s "$BACKUP_FILE"
           BACKUP_BYTES="$(wc -c < "$BACKUP_FILE" | tr -d ' ')"
           test "$BACKUP_BYTES" -le 536870912
@@ -328,8 +328,8 @@ jobs:
           test -s "$BACKUP_FILE" && test -n "$BACKUP_KEY"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/omy-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
-          npx --yes wrangler@4.173.1 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.173.1 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
+          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
