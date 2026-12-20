@@ -7,7 +7,7 @@ updates:
       day: "monday"
       time: "05:00"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 8
+    open-pull-requests-limit: 2
     groups:
       backend-safe-updates:
         applies-to: version-updates
@@ -24,7 +24,7 @@ updates:
       day: "monday"
       time: "05:15"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 6
+    open-pull-requests-limit: 2
     groups:
       auth-worker-safe-updates:
         applies-to: version-updates
@@ -41,7 +41,7 @@ updates:
       day: "monday"
       time: "05:20"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       next-worker-safe-updates:
         applies-to: version-updates
@@ -58,7 +58,7 @@ updates:
       day: "monday"
       time: "05:30"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 8
+    open-pull-requests-limit: 2
     groups:
       github-actions-safe-updates:
         applies-to: version-updates
@@ -75,7 +75,7 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       owner-flutter-safe-updates:
         applies-to: version-updates
@@ -92,7 +92,7 @@ updates:
       day: "monday"
       time: "06:10"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       owner-android-safe-updates:
         applies-to: version-updates
@@ -109,7 +109,7 @@ updates:
       day: "monday"
       time: "06:20"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       payment-connector-safe-updates:
         applies-to: version-updates
