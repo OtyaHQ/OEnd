@@ -1,8 +1,8 @@
 # Worker environment and release policy — prototype phase
 
-**Assessment date:** 14 December 2026  
+**Assessment date:** 20 December 2026  
 **Scope:** O, OBackup, OEnd, OID, Omy and OPoint  
-**Status:** Operating policy for the current prototype; not a production-readiness certification. The live Worker inventory below is historical evidence from 26 November 2026 and must be refreshed before a release.
+**Status:** Operating policy for the current prototype; not a production-readiness certification. The 26 November production version numbers below are historical; targeted staging inventory was refreshed on 20 December 2026. Refresh version and binding details before every release.
 
 ## Decision
 
@@ -10,7 +10,7 @@ Otya does **not** need a duplicate, always-on staging Worker for every product t
 
 Use Cloudflare's native **Versions & Deployments** for releases, keep CI and local integration testing as the primary pre-merge checks, and send **100% of production traffic to one approved version** after the release gates pass. Do not introduce percentage-based gradual rollouts yet.
 
-A separate, isolated backend test environment remains a future safety gate for end-to-end tests that create identities, staff memberships, invitations, email events, financial records or provider state. Do not run those write tests against production merely because the prototype has no active users.
+The targeted isolated OPoint/OID backend test environment is the safety gate for end-to-end tests that create identities, staff memberships, invitations, email events, financial records or provider state. Do not run those write tests against production merely because the prototype has no active users.
 
 ## Live Cloudflare baseline observed on 26 November 2026
 
@@ -25,7 +25,7 @@ The last read-only account inventory performed on 26 November 2026 found six can
 | `omy` | 10 | 100% to one version |
 | `opoint` | 16 | 100% to one version |
 
-The live account read-back found `workers.dev` disabled and Preview endpoints disabled for all six Workers. No staging Worker, OPoint staging D1 or OPoint staging KV resource was present in that inventory. Do not infer that a staging environment exists from a Wrangler config file or a passing dry-run.
+The live account read-back found `workers.dev` disabled and Preview endpoints disabled for all six Workers. No staging Worker was present in that historical inventory. On 20 December 2026 the account inventory confirmed the six production Workers plus `oid-staging` and `opoint-api-staging`, with `oid-staging-db` and `opoint-staging-db`. No Omy staging Worker, database or bucket exists. Provision no permanent Omy staging resources. Do not infer deployment or acceptance from a Wrangler file or a passing dry-run.
 
 Cloudflare already creates a Worker version when code or configuration is uploaded. A standard `wrangler deploy` deploys the new version to 100% of traffic by default. The current single-version 100% deployments are the right prototype posture.
 
@@ -53,9 +53,9 @@ Before each release, verify Cloudflare's currently published version-retention l
 
 A Cloudflare Preview's service binding calls the configured target Worker's deployed version; it does not automatically bind to a matching Preview of that service. If an end-to-end Preview must call a non-production identity or business API, point it at a dedicated persistent test Worker rather than assuming the dependent service Preview will be selected automatically.
 
-## When to add a staging backend
+## Targeted staging backend
 
-Before real staff onboarding or external pilot use, create one deliberately small isolated backend test stack only if the following end-to-end tests are needed:
+Before real staff onboarding or external pilot use, validate the existing deliberately small isolated backend test stack for:
 
 - **OID test Worker + isolated OID D1/KV:** test account creation, email OTP, MFA, session refresh/revocation and consent without creating production identities.
 - **OPoint API test Worker + isolated OPoint D1:** test company setup, invitations, membership activation, branch scope, work assignments, ledger and outbox behavior against synthetic data.
@@ -63,12 +63,12 @@ Before real staff onboarding or external pilot use, create one deliberately smal
 
 The test stack must have its own credentials and resource IDs. Keep transactional email disabled or routed to a controlled test sink, and keep AI, payment and provider execution disabled. Do not attach production cron schedules, queue consumers, custom domains or public routes to previews. Protect any shared test endpoint with Access or equivalent authentication. Never copy production databases into the test environment without a reviewed data-minimization and sanitization process.
 
-This is a **future targeted staging stack**, not a requirement to provision duplicate O, OBackup, OEnd, OID, Omy and OPoint Workers now.
+This is the **targeted financial and identity staging stack**. Do not add permanent staging Workers or duplicate cloud databases for Omy, O, OBackup or OEnd. OWeb browser acceptance may use a temporary protected preview attached only to the isolated OPoint/OID test stack. Other products use local synthetic test fixtures and CI; production remains release-gated.
 
 ## Product-specific posture
 
 - **Omy:** CI and real Android-device acceptance are more valuable than a permanent duplicate API Worker for a local-first media player. Use Worker versions for its backend changes; verify media playback, notifications, permissions, transfer and upgrade behavior on physical devices before publishing an app build.
-- **Opoint:** use local D1/Miniflare and contract tests now. Before the first real staff onboarding, complete end-to-end identity, invitation, membership, branch and assignment tests on the isolated OID/OPoint test stack.
+- **Opoint:** use local D1/Miniflare and contract tests plus the existing isolated staging services. Before the first real staff onboarding, complete end-to-end identity, invitation, membership, branch and assignment tests on the isolated OID/OPoint test stack.
 - **OID and OEnd:** changes affecting authentication, sessions, email, security, shared APIs or routing require stronger contract tests and an isolated end-to-end test path before they are enabled for real users.
 - **O:** keep the owner-only boundary and AI write restrictions. Test with synthetic data; do not create a duplicate Worker solely for version promotion.
 - **OBackup:** test bookmark capture and restore against disposable D1 databases. Never rehearse a restore against production; Worker rollback does not restore database contents.
