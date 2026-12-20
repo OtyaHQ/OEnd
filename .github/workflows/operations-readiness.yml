@@ -71,6 +71,28 @@ jobs:
             echo 'WARNING: Auth D1 has migration-ledger drift; inspect before changing the repair path.'
           fi
 
+      - name: Verify OID consent schema and migration ledger
+        id: oid_consent_schema
+        continue-on-error: true
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
+          D1_QUERY_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/0501d1c1-7f7f-4760-9486-b594bae6436f/query"
+          HEADERS=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+
+          CONSENT_SQL="SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('user_consents', 'consent_events') ORDER BY name"
+          CONSENT_RESPONSE="$(curl --fail --silent --show-error "${HEADERS[@]}" --data "$(jq -n --arg sql "$CONSENT_SQL" '{sql:$sql}')" "$D1_QUERY_URL")"
+          echo "$CONSENT_RESPONSE" | jq -e '.success == true and ([.result[]?.results[]?.name] | sort == ["consent_events", "user_consents"])' >/dev/null
+
+          MIGRATION_SQL="SELECT name FROM d1_migrations WHERE name = '20261126_user_consent.sql'"
+          MIGRATION_RESPONSE="$(curl --fail --silent --show-error "${HEADERS[@]}" --data "$(jq -n --arg sql "$MIGRATION_SQL" '{sql:$sql}')" "$D1_QUERY_URL")"
+          echo "$MIGRATION_RESPONSE" | jq -e '.success == true and ([.result[]?.results[]?.name] | index("20261126_user_consent.sql") != null)' >/dev/null
+
+          echo 'OID consent tables and the matching migration ledger entry are present.'
+
       - name: Verify canonical OEnd OID and O D1 Time Travel recovery points
         id: time_travel
         continue-on-error: true
@@ -143,6 +165,7 @@ jobs:
           MIGRATION_LAYOUT: ${{ steps.migration_layout.outcome }}
           CORE_MIGRATIONS: ${{ steps.core_migrations.outcome }}
           AUTH_MIGRATIONS: ${{ steps.auth_migrations.outcome }}
+          OID_CONSENT_SCHEMA: ${{ steps.oid_consent_schema.outcome }}
           TIME_TRAVEL: ${{ steps.time_travel.outcome }}
           CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outcome }}
           PRODUCT_TIME_TRAVEL: ${{ steps.product_time_travel.outcome }}
@@ -153,6 +176,7 @@ jobs:
             echo "- Repository migration layout: ${MIGRATION_LAYOUT}."
             echo "- Core production migration drift check: ${CORE_MIGRATIONS}."
             echo "- Auth migration visibility check: ${AUTH_MIGRATIONS}."
+            echo "- OID consent tables and migration ledger: ${OID_CONSENT_SCHEMA}."
             echo "- Canonical OEnd/OID/O D1 Time Travel availability: ${TIME_TRAVEL}."
             echo "- Private Opoint/Omy repository read access: ${CROSS_REPO_ACCESS}."
             echo "- Opoint/Omy production D1 Time Travel availability: ${PRODUCT_TIME_TRAVEL}."
@@ -168,14 +192,15 @@ jobs:
           MIGRATION_LAYOUT: ${{ steps.migration_layout.outcome }}
           CORE_MIGRATIONS: ${{ steps.core_migrations.outcome }}
           AUTH_MIGRATIONS: ${{ steps.auth_migrations.outcome }}
+          OID_CONSENT_SCHEMA: ${{ steps.oid_consent_schema.outcome }}
           TIME_TRAVEL: ${{ steps.time_travel.outcome }}
           CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outcome }}
           PRODUCT_TIME_TRAVEL: ${{ steps.product_time_travel.outcome }}
         run: |
           set -euo pipefail
-          for result in "$MIGRATION_LAYOUT" "$CORE_MIGRATIONS" "$AUTH_MIGRATIONS" "$TIME_TRAVEL" "$CROSS_REPO_ACCESS" "$PRODUCT_TIME_TRAVEL"; do
+          for result in "$MIGRATION_LAYOUT" "$CORE_MIGRATIONS" "$AUTH_MIGRATIONS" "$OID_CONSENT_SCHEMA" "$TIME_TRAVEL" "$CROSS_REPO_ACCESS" "$PRODUCT_TIME_TRAVEL"; do
             if [ "$result" != 'success' ]; then
-              echo "ERROR: Otya production operations readiness is blocked (migration_layout=$MIGRATION_LAYOUT, core_migrations=$CORE_MIGRATIONS, auth_migrations=$AUTH_MIGRATIONS, time_travel=$TIME_TRAVEL, cross_repo_access=$CROSS_REPO_ACCESS, product_time_travel=$PRODUCT_TIME_TRAVEL)."
+              echo "ERROR: Otya production operations readiness is blocked (migration_layout=$MIGRATION_LAYOUT, core_migrations=$CORE_MIGRATIONS, auth_migrations=$AUTH_MIGRATIONS, oid_consent_schema=$OID_CONSENT_SCHEMA, time_travel=$TIME_TRAVEL, cross_repo_access=$CROSS_REPO_ACCESS, product_time_travel=$PRODUCT_TIME_TRAVEL)."
               exit 1
             fi
           done
