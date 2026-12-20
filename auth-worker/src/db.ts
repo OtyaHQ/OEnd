@@ -14,6 +14,8 @@ export interface D1Statement {
 
 export interface D1Database {
   prepare(query: string): D1Statement
+  /** Optional in tests; Cloudflare D1 bindings implement atomic batch(). */
+  batch?(statements: D1Statement[]): Promise<Array<{ meta?: { changes?: number; last_row_id?: number } }>>
   exec(query: string): Promise<{ count: number; duration: number }>
 }
 

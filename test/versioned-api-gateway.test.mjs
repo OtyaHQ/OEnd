@@ -11,6 +11,12 @@ test('the public API has one canonical route group per service and bounded legac
   assert.equal(resolveVersionedApiRoute('/v1/auth/me')?.binding, 'AUTH')
   assert.equal(resolveVersionedApiRoute('/v1/auth/phone/request'), null)
   assert.equal(resolveVersionedApiRoute('/v1/auth/phone/verify'), null)
+  for (const path of [
+    '/v1/auth/mcp/verify',
+    '/v1/auth/mcp/consent/context',
+    '/v1/auth/mcp/consent/respond',
+    '/v1/auth/.well-known/oauth-authorization-server',
+  ]) assert.equal(resolveVersionedApiRoute(path), null)
   assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
   assert.equal(resolveVersionedApiRoute('/v1/omy/health')?.binding, 'OMY_API')
   assert.equal(resolveVersionedApiRoute('/v1/omy-play/health')?.binding, 'OMY_API')
@@ -246,3 +252,38 @@ test('shared OID phone verification paths are not routed to consumer clients', a
   assert.equal(called, false)
 })
 
+
+
+test('private OID MCP verification, consent and metadata routes fail closed through the public gateway', async () => {
+  let called = false
+  for (const path of [
+    '/v1/auth/mcp/verify',
+    '/v1/auth/mcp/consent/context',
+    '/v1/auth/mcp/consent/respond',
+    '/v1/auth/.well-known/oauth-authorization-server',
+  ]) {
+    const isGet = path.endsWith('/context') || path.endsWith('oauth-authorization-server')
+    const result = await dispatchVersionedApiRequest(
+      new Request('https://api.otya.site' + path, {
+        method: isGet ? 'GET' : 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: isGet ? undefined : '{}',
+      }),
+      { AUTH: { async fetch() { called = true; return new Response('unexpected') } } },
+    )
+    assert.equal(result.status, 404)
+    assert.deepEqual(await result.json(), { error: 'api_route_not_found' })
+  }
+  assert.equal(called, false)
+})
+
+
+test('public gateway blocks OID MCP app and grant management endpoints', () => {
+  for (const path of [
+    '/v1/auth/mcp/clients',
+    '/v1/auth/mcp/clients/otya_dev_example12345678',
+    '/v1/auth/mcp/grants',
+    '/v1/auth/mcp/grants/grant-id',
+    '/v1/auth/mcp/grants/revoke-all',
+  ]) assert.equal(resolveVersionedApiRoute(path), null)
+})

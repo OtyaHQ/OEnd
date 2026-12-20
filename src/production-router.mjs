@@ -2,6 +2,7 @@ import openNextWorker from '../.open-next/worker.js'
 import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
+import { handleOtyaMcpAuthorizationServerMetadataRequest, handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
 import { isSensitiveArtifactProbePath } from './lib/sensitive-artifact-probe.mjs'
 export { OtyaReleaseWorkflow } from './telegram-entrypoint.mjs'
 
@@ -88,6 +89,8 @@ function isSpaceSurfacePath(pathname) {
     || pathname.startsWith('/admin/')
     || pathname === '/sign-in'
     || pathname === '/sign-in/'
+    || pathname === '/mcp/consent'
+    || pathname === '/developer-connections'
     || pathname.startsWith('/api/')
     || isSharedAppAssetPath(pathname)
 }
@@ -187,6 +190,20 @@ async function routeOtyaRequest(request, env, ctx) {
       return redirectToHost(url, APP_HOST, canonicalPath, 308)
     }
 
+    // Public MCP is a separately scoped OEnd capability. It must not be
+    // routed through the product API gateway or the private Admin AI surface.
+    if (host === API_HOST && url.pathname === '/.well-known/oauth-authorization-server') {
+      return handleOtyaMcpAuthorizationServerMetadataRequest(request, env)
+    }
+
+    if (host === API_HOST && url.pathname === '/.well-known/oauth-protected-resource/mcp') {
+      return handleOtyaMcpMetadataRequest(request, env)
+    }
+
+    if (host === API_HOST && url.pathname === '/mcp') {
+      return handleOtyaMcpRequest(request, env)
+    }
+
     // One versioned public API gateway; products are reached only by
     // private Cloudflare service bindings.
     if (host === API_HOST && (
@@ -239,6 +256,8 @@ async function routeOtyaRequest(request, env, ctx) {
     if (request.method === 'GET' || request.method === 'HEAD') {
       if (host === APP_HOST && (url.pathname === '/account' || url.pathname === '/account/')) return redirectToHost(url, SPACE_HOST, '/account/')
       if (host === APP_HOST && (url.pathname === '/sign-in' || url.pathname === '/sign-in/')) return redirectToHost(url, SPACE_HOST, '/sign-in/')
+      if (host === APP_HOST && url.pathname === '/mcp/consent') return redirectToHost(url, SPACE_HOST, '/mcp/consent')
+      if (host === APP_HOST && url.pathname === '/developer-connections') return redirectToHost(url, SPACE_HOST, '/developer-connections')
       if (host === APP_HOST && (url.pathname === '/admin' || url.pathname.startsWith('/admin/'))) return redirectToHost(url, SPACE_HOST, url.pathname)
       if (host === APP_HOST && (url.pathname === '/ask' || url.pathname === '/ask/')) return redirectToHost(url, SPACE_HOST, '/admin/ai/')
       if (host === APP_HOST && url.pathname === '/download/otya-player') return redirectToHost(url, APP_HOST, '/download/omy-play', 308)

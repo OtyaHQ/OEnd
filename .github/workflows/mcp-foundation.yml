@@ -1,0 +1,107 @@
+name: Otya MCP foundation checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/lib/mcp/**"
+      - "src/lib/ai-internal-api.mjs"
+      - "test/ai-internal-mcp.test.mjs"
+      - "ai-worker/src/console-tools.mjs"
+      - "ai-worker/src/internal-mcp-client.mjs"
+      - "ai-worker/test/internal-mcp-client.test.mjs"
+      - "ai-worker/package.json"
+      - "ai-worker/package-lock.json"
+      - "src/production-router.mjs"
+      - "migrations/0014_mcp_request_audit.sql"
+      - "test/mcp-*.test.mjs"
+      - "docs/MCP_*.md"
+      - "auth-worker/docs/MCP_*.md"
+      - "auth-worker/src/**"
+      - "auth-worker/migrations/**"
+      - "auth-worker/test/**"
+      - "auth-worker/package.json"
+      - "auth-worker/package-lock.json"
+      - "src/lib/api-gateway.mjs"
+      - "src/app/api/mcp/consent/**"
+      - "src/app/mcp/consent/**"
+      - "src/app/developer-connections/**"
+      - "src/app/space/page.tsx"
+      - "test/versioned-api-gateway.test.mjs"
+      - "test/production-router-contract.test.mjs"
+      - "test/space-system-contract.test.mjs"
+      - "wrangler.toml"
+      - ".github/workflows/mcp-foundation.yml"
+  push:
+    branches:
+      - feat/otya-mcp-protocol-foundation
+    paths:
+      - "src/lib/mcp/**"
+      - "src/lib/ai-internal-api.mjs"
+      - "test/ai-internal-mcp.test.mjs"
+      - "ai-worker/src/console-tools.mjs"
+      - "ai-worker/src/internal-mcp-client.mjs"
+      - "ai-worker/test/internal-mcp-client.test.mjs"
+      - "ai-worker/package.json"
+      - "ai-worker/package-lock.json"
+      - "src/production-router.mjs"
+      - "migrations/0014_mcp_request_audit.sql"
+      - "test/mcp-*.test.mjs"
+      - "docs/MCP_*.md"
+      - "auth-worker/docs/MCP_*.md"
+      - "auth-worker/src/**"
+      - "auth-worker/migrations/**"
+      - "auth-worker/test/**"
+      - "auth-worker/package.json"
+      - "auth-worker/package-lock.json"
+      - "src/lib/api-gateway.mjs"
+      - "src/app/api/mcp/consent/**"
+      - "src/app/mcp/consent/**"
+      - "src/app/developer-connections/**"
+      - "src/app/space/page.tsx"
+      - "test/versioned-api-gateway.test.mjs"
+      - "test/production-router-contract.test.mjs"
+      - "test/space-system-contract.test.mjs"
+      - "wrangler.toml"
+      - ".github/workflows/mcp-foundation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: otya-mcp-foundation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  protocol-tests:
+    name: MCP protocol and migration checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/lib/mcp/otya-mcp.mjs
+          node --check src/lib/api-gateway.mjs
+          node --check src/production-router.mjs
+          node --check src/lib/ai-internal-api.mjs
+          node --check ai-worker/src/console-tools.mjs
+          node --check ai-worker/src/internal-mcp-client.mjs
+          node --check test/mcp-server.test.mjs
+      - name: Run MCP, gateway and Space security tests
+        run: node --test test/mcp-*.test.mjs test/ai-internal-mcp.test.mjs test/versioned-api-gateway.test.mjs test/production-router-contract.test.mjs test/space-system-contract.test.mjs
+      - name: Test O private MCP client allowlist and service binding
+        run: node --test ai-worker/test/internal-mcp-client.test.mjs
+      - name: Verify migration naming and integrity
+        run: node scripts/verify-migration-layout.mjs
+      - name: Install OID worker dependencies
+        run: npm ci --prefix auth-worker
+      - name: Type-check OID worker
+        run: npm run typecheck --prefix auth-worker
+      - name: Test OID worker including MCP OAuth contracts
+        run: npm test --prefix auth-worker
