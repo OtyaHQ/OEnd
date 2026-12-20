@@ -1,0 +1,32 @@
+# Cloud identity verification and repository retirement
+
+The consolidated applications are in OEnd: O owner app (`apps/o`), OWeb (`apps/oweb`), OHub (`docs/ohub`). Omy and OPoint retain their separate product backends. The original imported documents are historical snapshots; this cutover document is authoritative for source location. Archive rather than delete the legacy repositories, but only after the gates below.
+
+## Cloud identity preflight
+
+From an authorized Cloud Shell with a read-only Google identity that can read the four named projects, check out the reviewed OEnd main commit and run:
+
+```sh
+python3 scripts/verify_cloud_integration.py
+```
+
+It uses the existing gcloud session, requests only exact project and Android app records using GET and refuses redirects, wrong IDs and inactive registrations. It never prints access tokens, credential documents, raw responses, SHA certificate fingerprints or Firebase configuration. Its offline tests run in CI; a live run is a separate release gate. Verify the legacy project's purpose and package mapping (source records disagree), OPoint's returned project ID, signing certificates, actual App Check registrations and OAuth audience separately. Do not migrate app IDs or reuse one product's credentials for another product.
+
+For CI, set up a dedicated read-only Workload Identity Federation provider scoped to the immutable OtyaHQ owner ID, immutable repository ID, and reviewed main ref or a protected GitHub environment. Limit the service account to the exact project/app metadata permissions required; use separate identities for runtime access and deployment. Never grant Owner or Editor or copy credentials into Git. CI federation is not automatically a Cloudflare runtime credential; configure separate trusted runtime federation and verify token exchange from that environment before enabling MCP. Public MCP and private operational MCP remain disabled until acceptance.
+
+References:
+- [Google Cloud workload identity federation for deployment pipelines](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)
+- [Firebase project identity API](https://firebase.google.com/docs/reference/firebase-management/rest/v1beta1/projects/get)
+- [Firebase Android app identity API](https://firebase.google.com/docs/reference/firebase-management/rest/v1beta1/projects.androidApps/get)
+
+## Retirement checklist
+
+| Legacy repository | Replacement | Required acceptance before archive |
+| --- | --- | --- |
+| OHub | `docs/ohub` + root public smoke workflow | Live checks pass on OEnd main, confirm site/docs publishing source, update public security policy URL in deployed OEnd, preserve tags/releases/issues |
+| OWeb | `apps/oweb` and root verification | Verify staging deployment, authenticated OID session and OPoint read-only data/revocation; reconcile original PR #5 and preserve release history |
+| O | `apps/o` and root owner client CI | Verify private signed-release distribution outside public repository artifacts; transfer signing authority by approved secret management, verify update signature and rollback, check owner authentication on real device |
+
+The root OEnd repository is public. **Do not transfer owner signing material or upload signed owner APKs into public repository artifacts.** Use restricted build/distribution infrastructure (for example a protected private release runner with access-controlled storage). Keep the old release process until a safe replacement has been proven. Do not retire any source linked by a live cloud deployment, Google identity trust, pages/release configuration or package feed until the replacement is verified.
+
+Keep existing hostnames, app IDs, data stores, and staging/production boundaries. No archival operation implies deleting a deployed Worker, database, Firebase project or cloud service.

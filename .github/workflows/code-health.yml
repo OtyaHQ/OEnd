@@ -37,5 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test the audit tool
         run: python3 -m unittest discover -s tests -p 'test_code_health_audit.py' -v
+      - name: Test the Google Cloud and Firebase identity preflight
+        run: python3 -m unittest discover -s tests -p 'test_cloud_integration.py' -v
       - name: Publish maintenance inventory
         run: python3 scripts/audit_code_health.py --format text | tee "$GITHUB_STEP_SUMMARY"
