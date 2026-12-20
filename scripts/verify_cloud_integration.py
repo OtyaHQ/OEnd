@@ -1,5 +1,6 @@
 """Read-only project and Android app identity preflight; no config or IAM mutations."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -79,13 +80,20 @@ def verify(get):
 
 def main():
     try:
-        # Uses the operator's existing authenticated gcloud session. No login or key creation.
-        auth = subprocess.run(["gcloud", "auth", "print-access-token", "--quiet"],
-                              capture_output=True, text=True, timeout=30, check=True)
-        token = auth.stdout.strip()
+        # CI uses a short-lived, scoped federated token. Only local operators may
+        # fall back to their existing gcloud session; never log either token.
+        token = os.environ.get("GCP_PREFLIGHT_ACCESS_TOKEN", "")
+        if not token:
+            require(os.environ.get("GITHUB_ACTIONS") != "true", "Federated access token required in CI")
+            auth = subprocess.run(["gcloud", "auth", "print-access-token", "--quiet"],
+                                  capture_output=True, text=True, timeout=30, check=True)
+            token = auth.stdout.strip()
         require(bool(token) and not any(c.isspace() for c in token), "No usable access token")
         results = verify(lambda url: get_json(url, token))
-        print(json.dumps({"identityChecks": "passed", "projects": results}, indent=2))
+        if os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("OTYA_PREFLIGHT_SUMMARY_ONLY") == "true":
+            print(json.dumps({"identityChecks": "passed", "verifiedProjectCount": len(results)}))
+        else:
+            print(json.dumps({"identityChecks": "passed", "projects": results}, indent=2))
         print("Identity only: verify legacy project purpose, signing, App Check, OAuth, "
               "runtime federation and staging journeys before release.")
         return 0
