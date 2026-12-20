@@ -160,13 +160,17 @@ export async function handleEgoSmsDeliveryWebhook(
         (tracking_code, recipient_digest, provider_status, provider_delivery_at, received_at)
       VALUES (?, ?, ?, ?, datetime('now'))
       ON CONFLICT(tracking_code) DO UPDATE SET
-        recipient_digest=excluded.recipient_digest,
         provider_status=CASE
           WHEN egosms_delivery_receipts.provider_status='DELIVERED' THEN 'DELIVERED'
           ELSE excluded.provider_status
         END,
-        provider_delivery_at=COALESCE(excluded.provider_delivery_at, egosms_delivery_receipts.provider_delivery_at),
+        provider_delivery_at=CASE
+          WHEN egosms_delivery_receipts.provider_status='DELIVERED'
+            THEN COALESCE(egosms_delivery_receipts.provider_delivery_at, CASE WHEN excluded.provider_status='DELIVERED' THEN excluded.provider_delivery_at END)
+          ELSE COALESCE(excluded.provider_delivery_at, egosms_delivery_receipts.provider_delivery_at)
+        END,
         received_at=datetime('now')
+      WHERE egosms_delivery_receipts.recipient_digest=excluded.recipient_digest
     `).bind(trackingCode, recipientDigest, normalizedStatus, deliveryDate).run()
 
     await env.AUTH_DB.prepare(`
@@ -180,7 +184,9 @@ export async function handleEgoSmsDeliveryWebhook(
             WHERE tracking_code=? AND recipient_digest=?
           )
       WHERE provider_tracking_code=? AND replace(phone_number, '+', '')=?
-    `).bind(trackingCode, recipientDigest, trackingCode, recipientDigest, trackingCode, number).run()
+        AND EXISTS (SELECT 1 FROM egosms_delivery_receipts
+          WHERE tracking_code=phone_verification_challenges.provider_tracking_code AND recipient_digest=?)
+    `).bind(trackingCode, recipientDigest, trackingCode, recipientDigest, trackingCode, number, recipientDigest).run()
 
     // Acknowledge quickly; no customer-facing action is performed in the webhook.
     return new Response(null, { status: 200, headers: { 'Cache-Control': 'no-store' } })
@@ -234,6 +240,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
           challenge_id=excluded.challenge_id,phone_number=excluded.phone_number,
           code_digest=excluded.code_digest,attempt_count=0,expires_at=excluded.expires_at,
           status='PENDING',provider_status='NOT_SENT',provider_tracking_code=NULL,
+          delivery_status='PENDING',delivery_at=NULL,
           created_at=datetime('now'),consumed_at=NULL
       `).bind(user.id, challengeId, phone, codeDigest, expiresAt).run()
     } catch (error) {
@@ -380,4 +387,3 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
   })
   return handleSecurePhoneRequest(forwarded, env)
 }
-
