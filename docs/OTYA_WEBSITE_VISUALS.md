@@ -4,4 +4,4 @@ The website must show the OTYA product rather than generic software artwork.
 
 Current product preview: `public/brand/otya-app-preview.svg`.
 
-It demonstrates the agreed Android hierarchy: Video, Music and Me. It is an interface preview, not a substitute for final release screenshots. When the redesigned Android build is validated, replace or supplement this preview with real device screenshots captured from that build while preserving the same page structure.
+The source-controlled SVG is an illustrative interface preview showing the agreed Android hierarchy: Video, Music and Me. The homepage and Omy Play product page must label it as illustrative, not as a capture from a released build. When the redesigned Android build is validated, replace or supplement it with real device screenshots captured from that build while preserving the same page structure.

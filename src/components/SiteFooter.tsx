@@ -3,8 +3,8 @@ import Link from 'next/link'
 
 const GROUPS = [
   { title: 'Products', links: [['Omy Play', '/omy-play'], ['Download Omy Play', '/download/omy-play'], ['Opoint shop', '/shop'], ['OID & Space', 'https://space.otya.site']] },
-  { title: 'Company', links: [['Products', '/apps'], ['Company', '/company'], ['Developers', '/developers']] },
-  { title: 'Support', links: [['Help', '/help'], ['Journal', '/blog'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete account', '/delete-account']] },
+  { title: 'Company', links: [['Products', '/apps'], ['Company', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
+  { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete account', '/delete-account']] },
 ] as const
 
 export function SiteFooter() {

@@ -1,4 +1,4 @@
-import { OtyaBrandMark } from '@/components/OtyaBrandMark'
+import Image from 'next/image'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
@@ -78,7 +78,7 @@ export default async function OmyPlayPage() {
           </div>
           <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs otya-muted"><span>Offline-first</span><span>Local music & video</span><span>Nearby Send</span><span>Sign-in optional</span></div>
         </div>
-        <div className="min-h-[340px] rounded-[30px] bg-white grid place-items-center"><OtyaBrandMark product="omy-play" size={220}/></div>
+        <div className="overflow-hidden rounded-[30px] border border-white/10 bg-[#071326] p-3 shadow-[0_28px_80px_rgba(0,12,32,.32)]"><Image src="/brand/otya-app-preview.svg" alt="Illustrative Omy Play interface showing Video, Music and Me with a local media library" width={900} height={720} priority sizes="(max-width: 1024px) 92vw, 560px" className="h-auto w-full rounded-[22px]"/><p className="px-2 pb-2 pt-3 text-center text-[11px] text-slate-300">Illustrative interface preview · not an in-app screenshot</p></div>
       </section>
 
       <section className="border-y" style={{ borderColor: 'var(--cosmos-divider)', background: 'linear-gradient(120deg,color-mix(in srgb,var(--cosmos-primary) 7%,var(--cosmos-surface)),color-mix(in srgb,var(--cosmos-cyan) 6%,var(--cosmos-surface)))' }}>
