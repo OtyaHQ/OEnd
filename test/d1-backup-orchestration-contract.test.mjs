@@ -65,13 +65,19 @@ test("all OEnd Cloudflare workflows and D1 exports use the audited Wrangler base
   assert.ok(readiness.includes("wrangler@4.173.1"));
 });
 
-test("operations readiness uses token-scoped private repository checkouts and fails closed", () => {
+test("operations readiness uses verified read-only checkouts for diagnostics and requires dedicated authority", () => {
   assert.ok(readiness.includes("OTYA_CROSS_REPO_READ_TOKEN"));
   assert.ok(readiness.includes("repository: OtyaHQ/OPoint"));
   assert.ok(readiness.includes("repository: OtyaHQ/Omy"));
   assert.ok(readiness.includes("persist-credentials: false"));
   assert.equal(readiness.includes("Omy_Play.git"), false);
   assert.ok(readiness.includes("PRODUCT_TIME_TRAVEL"));
+  assert.ok(readiness.includes("node scripts/check-cross-repo-access.mjs"));
+  assert.equal(readiness.match(/if: steps\.cross_repo_access\.outputs\.ready == 'true'/g)?.length, 3);
+  assert.equal(readiness.match(/token: \$\{\{ secrets\.OTYA_CROSS_REPO_READ_TOKEN \|\| github\.token \}\}/g)?.length, 2);
+  assert.ok(readiness.includes('CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outputs.release_ready }}'));
+  assert.ok(readiness.includes('if [ "$CROSS_REPO_ACCESS" != true ] || [ "$CROSS_REPO_DIAGNOSTICS" != true ]; then'));
+
   assert.ok(readiness.includes("if: always()"));
 });
 
