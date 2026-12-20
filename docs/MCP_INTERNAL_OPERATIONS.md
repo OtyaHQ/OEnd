@@ -57,7 +57,7 @@ The target project is configured as:
 - Project ID: `otya-hq`
 - Project number: `433947905280`
 
-The tool requests the OAuth scope `https://www.googleapis.com/auth/cloud-platform.read-only` and calls only Resource Manager v3 `projects.get`. That method requires `resourcemanager.projects.get`; no project listing or IAM API is called. Prefer a project-scoped custom role containing only `resourcemanager.projects.get`, rather than Project Editor, Owner, or a broad predefined role. See Google's [projects.get API reference](https://cloud.google.com/resource-manager/reference/rest/v3/projects/get).
+The tool requests the OAuth scope `https://www.googleapis.com/auth/cloudplatformprojects.readonly` and calls only Resource Manager v3 `projects.get`. That method requires `resourcemanager.projects.get`; no project listing or IAM API is called. Prefer a project-scoped custom role containing only `resourcemanager.projects.get`, rather than Project Editor, Owner, or a broad predefined role. See Google's [projects.get API reference](https://cloud.google.com/resource-manager/reference/rest/v3/projects/get).
 
 The GitHub deployment workflow can copy `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON` into a Wrangler secret only when that GitHub Actions secret is explicitly configured. It is not set by this PR, and no service account, key, IAM binding or Google Cloud project setting has been created or changed.
 
