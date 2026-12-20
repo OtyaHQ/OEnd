@@ -90,7 +90,7 @@ async function readProviderResponse(response: Response): Promise<Record<string, 
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  const data: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  const data: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes));
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new EgoSmsOutcomeUnknownError();
   return data as Record<string, unknown>;
 }
@@ -140,7 +140,7 @@ async function callEgoSms(
     // No automatic retry: the request may have reached EgoSMS before a timeout.
     throw new EgoSmsOutcomeUnknownError();
   } finally {
-    clearTimeout(timeout);
+    if (timeout !== undefined) clearTimeout(timeout);
     controller.abort();
   }
 }
