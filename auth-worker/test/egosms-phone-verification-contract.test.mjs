@@ -45,23 +45,19 @@ test('delivery receipt is idempotent and does not retain the recipient phone num
   try {
     db.exec('CREATE TABLE users (id TEXT PRIMARY KEY, phone_number TEXT, phone_verified_at TEXT, phone_verification_method TEXT)')
     db.exec(migration)
-    const insert = db.prepare(`
-      INSERT INTO egosms_delivery_receipts
-        (tracking_code,recipient_digest,provider_status,provider_delivery_at,received_at)
-      VALUES (?,?,?,?,datetime('now'))
-      ON CONFLICT(tracking_code) DO UPDATE SET
-        recipient_digest=excluded.recipient_digest,
-        provider_status=CASE
-          WHEN egosms_delivery_receipts.provider_status='DELIVERED' THEN 'DELIVERED'
-          ELSE excluded.provider_status
-        END,
-        provider_delivery_at=COALESCE(excluded.provider_delivery_at,egosms_delivery_receipts.provider_delivery_at),
-        received_at=datetime('now')
-    `)
-    insert.run('track-12345678','hmac-sha256:'+'b'.repeat(64),'DELIVERED',new Date().toISOString())
-    insert.run('track-12345678','hmac-sha256:'+'b'.repeat(64),'UNKNOWN',null)
+    // Execute the actual SQL used by the webhook, not a duplicate.
+    const sql = phone.match(/prepare\(\`(\s*INSERT INTO egosms_delivery_receipts[\s\S]*?)\`\)/)?.[1]
+    assert.ok(sql)
+    const insert = db.prepare(sql)
+    const original = '2026-11-25T10:00:00.000Z'
+    const digest = 'hmac-sha256:'+'b'.repeat(64)
+    insert.run('track-12345678',digest,'DELIVERED',original)
+    insert.run('track-12345678',digest,'UNKNOWN','2026-11-25T11:00:00.000Z')
+    insert.run('track-12345678','hmac-sha256:'+'c'.repeat(64),'FAILED',null)
     const receipt = db.prepare('SELECT * FROM egosms_delivery_receipts WHERE tracking_code=?').get('track-12345678')
     assert.equal(receipt.provider_status, 'DELIVERED')
+    assert.equal(receipt.provider_delivery_at, original)
+    assert.equal(receipt.recipient_digest, digest)
     assert.equal('number' in receipt, false)
     assert.equal('phone_number' in receipt, false)
   } finally { db.close() }
@@ -163,3 +159,34 @@ test('shared OID phone routes are retired and only private Opoint service routes
   assert.match(wrangler, /binding = "OPOINT_PHONE_SERVICE_TOKEN"/)
 })
 
+test('replacement challenges reset delivery status and reject mismatched receipt updates', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.exec('CREATE TABLE users (id TEXT PRIMARY KEY, phone_number TEXT, phone_verified_at TEXT, phone_verification_method TEXT)')
+    db.exec(migration)
+    db.prepare('INSERT INTO users(id) VALUES (?)').run('u1')
+    const upsert = phone.match(/prepare\(\`(\s*INSERT INTO phone_verification_challenges[\s\S]*?)\`\)/)?.[1]
+    assert.ok(upsert)
+    const challenge = db.prepare(upsert)
+    const digest = 'hmac-sha256:'+'a'.repeat(64)
+    const phoneNumber = '+256700111222'
+    const expiry = '2026-11-25T12:00:00.000Z'
+    challenge.run('u1','c1',phoneNumber,digest,expiry)
+    db.exec("UPDATE phone_verification_challenges SET provider_tracking_code='old-track',delivery_status='DELIVERED',delivery_at='2026-11-25T10:00:00.000Z'")
+    challenge.run('u1','c2',phoneNumber,digest,expiry)
+    const row = db.prepare('SELECT * FROM phone_verification_challenges WHERE user_id=?').get('u1')
+    assert.equal(row.challenge_id, 'c2')
+    assert.equal(row.provider_tracking_code, null)
+    assert.equal(row.delivery_status, 'PENDING')
+    assert.equal(row.delivery_at, null)
+
+    db.exec("UPDATE phone_verification_challenges SET provider_tracking_code='new-track'")
+    db.prepare('INSERT INTO egosms_delivery_receipts (tracking_code,recipient_digest,provider_status) VALUES (?,?,?)')
+      .run('new-track', 'hmac-sha256:'+'b'.repeat(64), 'DELIVERED')
+    const update = phone.match(/prepare\(\`(\s*UPDATE phone_verification_challenges\s+SET delivery_status=\([\s\S]*?)\`\)/)?.[1]
+    assert.ok(update)
+    const updateReceipt = db.prepare(update)
+    assert.equal(updateReceipt.run('new-track',digest,'new-track',digest,'new-track',phoneNumber.slice(1),digest).changes, 0)
+    assert.equal(db.prepare('SELECT delivery_status FROM phone_verification_challenges WHERE user_id=?').get('u1').delivery_status, 'PENDING')
+  } finally { db.close() }
+})
