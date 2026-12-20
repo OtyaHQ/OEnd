@@ -4,6 +4,8 @@
 **Scope:** OEnd, OID (inside OEnd/auth-worker), O, Omy Play, Opoint, OWeb, OHub and Otya Engine.  
 **Purpose:** establish a source-backed view of product maturity, cross-repository dependencies, delivery risks and release acceptance. This is an engineering assessment, not a production security certification.
 
+> **20 December 2026 follow-up:** The production consent schema and Opoint migrations 0012–0013 have been applied and verified since this historical snapshot. See the [mainline consolidation and production release register](../operations/2026-12-20-mainline-consolidation.md) for current evidence, Actions blocker, branch census and retirement gates. The dated audit below is retained as historical evidence.
+
 ## 1. Executive assessment
 
 The Otya ecosystem is active and has substantial engineering foundations. The immediate weakness is not simply missing functionality: it is the coordination of several product boundaries, draft implementation branches and stale operational records. Important work is being developed in parallel, but the main branches and production environments do not yet consistently contain or prove the integrated result.
