@@ -22,9 +22,24 @@ The shared email sender is:
 
 Keep the sender address and display name consistent across OID, OEnd and product-triggered email. Do not create one sending domain, sender address or independent email provider per product merely to change the label. Before advertising `support@otya.site` as a monitored support address, confirm that its Cloudflare Email Routing destination reaches an actively monitored support inbox. The current routing configuration forwards it to a verified Otya destination, but mailbox monitoring coverage and response-time ownership have not yet been verified.
 
-## 2. Platform ownership and target message flow
+## 2. Customer-facing provider boundary
 
-OID/OEnd own the shared communications control plane and provider credentials. Product services own the meaning and authorization of their business events. The diagram below is the target architecture, not a claim that every component has shipped: current Resend sends are primarily synchronous, and the current signed event ingress records minimal idempotent provider metadata rather than maintaining a complete per-message delivery state machine.
+Customer-facing surfaces present the Otya service, not the supplier's implementation. Website pages, sign-in and recovery screens, product settings, support guidance, transactional email, public status messages and ordinary error states must use clear Otya language. Do not expose provider names, repository or project names, worker/runtime labels, internal hostnames, API route names, raw provider errors, deployment terminology, secret/configuration names or infrastructure topology in ordinary customer copy.
+
+Use the customer's task or outcome as the label. For example, say **Security check** rather than naming the anti-abuse supplier; say **We couldn't send your sign-in code. Try again shortly** rather than exposing the mail API or transport error; and say **Account service is temporarily unavailable** rather than blaming a hosting platform. A provider outage should be translated into a plain-language service state and actionable recovery guidance.
+
+This is a presentation rule, not an instruction to conceal data processing or remove necessary attribution:
+
+- Privacy notices must accurately describe data categories, purposes, recipient/provider categories, international processing and user choices. Name a provider where the law, a contract, or a direct customer-connected feature makes that disclosure necessary.
+- Name a third-party service when the customer is deliberately choosing or interacting with that service as part of the product, such as **Continue with Google** or an official public-announcements channel.
+- Provider-owned embedded components may display their own required attribution. Do not tamper with or obscure attribution supplied inside a third-party component; keep Otya's surrounding copy neutral.
+- Engineering documentation, incident records, owner consoles and operational dashboards may use exact provider/product names where needed for diagnosis and accountability. They must remain access-controlled and must not be linked from public marketing/help pages.
+
+Customer-visible failures must be actionable and non-sensitive. Never pass through upstream response bodies, stack traces, internal identifiers, recipient addresses, OTPs, secrets or raw exception text. Where support needs a diagnostic reference, use a short, random correlation ID that has no embedded account, provider or infrastructure details. Log the internal provider and error classification server-side with personal data and credentials redacted.
+
+## 3. Platform ownership and target message flow
+
+OID/OEnd own the shared communications control plane and provider credentials. Product services own the meaning and authorization of their business events. The diagram below is the target architecture, not a claim that every component has shipped: transactional Resend sends currently run synchronously through the server-side adapter, which retries transient network/time-out failures and HTTP 408, 425, 429 and 5xx responses up to three times with the same idempotency key. The signed event ingress validates and deduplicates provider events and records minimal provider metadata; it does not yet maintain a complete per-message delivery state machine or a durable outbox.
 
 ~~~text
 Omy / Opoint / O / OEnd
@@ -52,7 +67,7 @@ receipt, suppression, retry, dead-letter and audit state
 
 Products must not embed provider credentials or send email/SMS by calling providers directly from browsers, APKs or public clients. Product services submit a constrained event or call a private OID/OEnd service binding. OID resolves account email from the verified account record; callers must not supply an arbitrary recipient address for transactional notices.
 
-## 3. Channel policy
+## 4. Channel policy
 
 | Channel | Allowed purpose | Product boundary |
 |---|---|---|
@@ -64,7 +79,7 @@ Products must not embed provider credentials or send email/SMS by calling provid
 
 A channel being available does not authorize a product to use it. Each message category must have an explicit owner, audience, trigger, data classification and delivery policy.
 
-## 4. Message categories, consent and preferences
+## 5. Message categories, consent and preferences
 
 Classify every outbound message before enqueueing it:
 
@@ -89,7 +104,7 @@ The release order for the pending staff/update email path is OID migration and p
 
 The next implementation stage must add these capabilities without storing raw OTPs or unnecessary message bodies in an outbox: durable event identity and recipient reference, category/channel classification, send-time consent/suppression checks, signed unsubscribe tokens, idempotent attempts, bounded retries for safe failures, dead-letter review, and delivery-state reconciliation from verified provider events. Ambiguous provider outcomes must be recorded as unknown rather than blindly resent.
 
-## 5. Opoint-only SMS security contract
+## 6. Opoint-only SMS security contract
 
 Phone SMS verification is an Opoint business-workspace capability. It is not an Omy Play feature, a public Otya ID sign-in method, a password-reset method or a Telegram replacement.
 
@@ -105,7 +120,7 @@ Phone SMS verification is an Opoint business-workspace capability. It is not an 
 
 The generic public OID routes `/v1/auth/phone/request` and `/v1/auth/phone/verify` are retired and must remain unavailable. Omy Play must not add phone/SMS controls, provider dependencies or SMS permissions.
 
-## 6. Templates, content and visual identity
+## 7. Templates, content and visual identity
 
 Use the Otya master artwork and approved product artwork without redrawing or substituting logos. Shared templates must use the same sender display name, consistent footer and verified links. Product context belongs in the message body and subject, not in a new sender account.
 
@@ -120,20 +135,24 @@ Every template needs:
 
 Do not duplicate templates just to create alternate sender labels. Fix the shared template and reuse it through a versioned alias. Keep the published template ID stable when compatibility requires it.
 
-## 7. Reliability, security and observability
+## 8. Reliability, security and observability
 
 - Write the communication intent to a durable outbox in the same transaction as the product event where possible.
 - Use idempotency keys scoped to product, event and recipient/category. A retry must not create duplicate messages.
 - Use bounded retries, processing leases, dead-letter state and operational review. Never blindly retry an ambiguous SMS transport outcome.
+- For email OTPs, retain only a keyed digest with a short expiry. Reuse the same idempotency key for transport retries. If the final transport result is uncertain, keep the challenge usable until expiry or a newer request replaces it; do not invalidate a code that may already be in the recipient's inbox.
+- Represent ambiguous SMS delivery as `UNKNOWN`, keep the short-lived challenge verifiable if it may have been delivered, and do not retry automatically. Show the user that delivery could not be confirmed and advise them to check their phone before requesting another code.
+- New-network sign-in alerts must not include a raw IP address. Use a secret-keyed network fingerprint for deduplication, localize event time for the user, and keep the alert limited to account-security actions.
 - Verify Resend/EgoSMS webhook authenticity, timestamp/replay protections, event IDs and payload limits before updating receipts.
 - Treat provider events as delivery evidence, not proof of the underlying account or financial action.
 - Track accepted, delivered, bounced, complained, suppressed, failed, unknown and dead-letter outcomes.
 - Respect provider suppression lists and user preferences. Do not retry a hard bounce, complaint or unsubscribed marketing recipient.
+- **DNS posture checked 2026-12-15:** Resend reports the `otya.site` sending domain verified with sending enabled, and its DKIM/SPF records verified. Cloudflare DNS also publishes `_dmarc.otya.site` with `p=none` and an aggregate-report destination. This is monitoring-only, not enforcement. Review aggregate reports before considering `p=quarantine` or `p=reject`; do not tighten policy without confirming all legitimate senders are aligned.
 - Keep recipient resolution, provider secrets and routing on the server. Store secrets only in Cloudflare Secrets Store or the approved server secret manager.
 - Redact OTP values, message bodies, phone numbers, email addresses and callback tokens from logs and traces. Query-string callback tokens must be redacted.
 - Do not expose delivery logs or private recipient data in public status pages, OHub, GitHub issues or Telegram broadcasts.
 
-## 8. Required release and acceptance gates
+## 9. Required release and acceptance gates
 
 Before enabling a channel or message category in production, verify:
 

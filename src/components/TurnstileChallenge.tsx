@@ -110,11 +110,11 @@ export function TurnstileChallenge({ onTokenChange, resetKey = 0, className = ''
     <div className="flex items-start gap-3">
       <span className="otya-security-badge" aria-hidden="true">✓</span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-black">Cloudflare protection</p>
+        <p className="text-sm font-black">Security check</p>
         <p className="mt-0.5 text-xs leading-5 otya-muted">Verify you are human before Otya accepts this public authentication request.</p>
       </div>
     </div>
-    <div ref={hostRef} className="mt-3 min-h-[65px] w-full overflow-hidden rounded-xl" aria-label="Cloudflare security verification" />
+    <div ref={hostRef} className="mt-3 min-h-[65px] w-full overflow-hidden rounded-xl" aria-label="Security verification" />
     {status === 'error' && <p className="mt-2 text-xs text-red-300">Security verification could not load. Refresh this page or try again shortly.</p>}
   </div>
 }

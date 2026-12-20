@@ -52,6 +52,10 @@ test('Admin MFA OTPs are format-checked, single-use, and hashed at rest', () => 
   assert.match(source, /timingSafeEqual\(suppliedDigest, storedDigest\)/)
   assert.match(source, /delete\(`admin_mfa_otp:\$\{user\.id\}`\)/)
   assert.doesNotMatch(source, /put\(`admin_mfa_otp:\$\{user\.id\}`, otp,/)
+  const start = source.slice(source.indexOf("url.pathname === '/auth/admin/start'"), source.indexOf("url.pathname === '/auth/admin/verify-otp'"))
+  assert.ok(start.includes("idempotencyKey: 'otya:owner-mfa:'"))
+  assert.ok(start.includes("We could not confirm whether the owner verification message was delivered."))
+  assert.ok(!start.includes("env.AUTH_KV.delete('admin_mfa_otp:' + user.id)"))
 })
 
 test('Admin owner step-up requires email OTP plus enrolled authenticator TOTP', () => {

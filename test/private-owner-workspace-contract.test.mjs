@@ -29,9 +29,24 @@ test('owner AI APIs require sign-in, administrator role and an elevated session'
   assert.match(ownerUi, /Owner verification is required/)
 })
 
-test('public navigation does not advertise an anonymous assistant chat', () => {
-  const site = readFileSync(new URL('../src/app/apps/page.tsx', import.meta.url), 'utf8')
-  assert.match(site, /Private owner workspace/)
-  assert.match(site, /space\.otya\.site\/admin\/ai/)
-  assert.doesNotMatch(site, /href="\/ask"/)
+test('public product pages do not expose private owner tools or the private assistant route', () => {
+  const publicPages = [
+    'src/app/page.tsx',
+    'src/app/apps/page.tsx',
+    'src/app/company/page.tsx',
+    'src/app/help/page.tsx',
+    'src/app/docs/page.tsx',
+    'src/app/official/page.tsx',
+    'src/app/omy-play/page.tsx',
+    'src/app/shop/page.tsx',
+    'src/app/privacy/page.tsx',
+    'src/app/terms/page.tsx',
+    'src/app/delete-account/page.tsx',
+    'src/app/developers/page.tsx',
+    'src/components/SiteFooter.tsx',
+  ].map(path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')).join('\n')
+
+  assert.doesNotMatch(publicPages, /Private owner workspace/)
+  assert.doesNotMatch(publicPages, /space\.otya\.site\/admin\/ai|\/admin\/ai/)
+  assert.doesNotMatch(publicPages, /space\.otya\.site\/ask|href=["'][^"']*\/ask/)
 })

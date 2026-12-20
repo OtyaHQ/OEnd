@@ -39,7 +39,8 @@ function renderParagraph(line: string): string {
 
 function renderEmailHtml(subject: string, text: string): string {
   const body = text.split('\n').map(renderParagraph).join('')
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="X-UA-Compatible" content="IE=edge"></head><body style="margin:0;padding:0;background-color:#F5FAFF;font-family:Arial,Helvetica,sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#F5FAFF" style="background-color:#F5FAFF;padding-top:28px;padding-bottom:28px;padding-left:14px;padding-right:14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;margin-left:auto;margin-right:auto"><tr><td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding-top:24px;padding-bottom:24px;padding-left:26px;padding-right:26px;border-top-left-radius:22px;border-top-right-radius:22px;border-width:1px;border-style:solid;border-color:#D7E8F8;border-bottom-width:0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle"><img src="${OTYA_LOGO_URL}" alt="Otya — One ecosystem. Endless possibilities." width="180" height="67" border="0" style="display:block;width:180px;height:auto;max-width:100%;background-color:#FFFFFF" /></td></tr></table></td></tr><tr><td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding-top:8px;padding-bottom:28px;padding-left:26px;padding-right:26px;border-bottom-left-radius:22px;border-bottom-right-radius:22px;border-width:1px;border-style:solid;border-color:#D7E8F8;border-top-width:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-bottom:20px;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:32px;font-weight:800;color:#0A1020">${escapeHtml(subject)}</td></tr>${body}<tr><td style="padding-top:18px;border-top-width:1px;border-top-style:solid;border-top-color:#D7E8F8;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#60748C">This is an automated Otya account or security message. Never share passwords, verification codes or recovery codes.<br/>Need help? <a href="mailto:${OTYA_SUPPORT_EMAIL}" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#1677FF;text-decoration:underline">${OTYA_SUPPORT_EMAIL}</a></td></tr></table></td></tr></table></td></tr></table></body></html>`
+  const preheader = text.split('\n').map(line => line.trim()).find(Boolean) ?? subject
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="X-UA-Compatible" content="IE=edge"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:0;background-color:#F5FAFF;font-family:Arial,Helvetica,sans-serif"><div style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all">${escapeHtml(preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#F5FAFF" style="background-color:#F5FAFF;padding-top:28px;padding-bottom:28px;padding-left:14px;padding-right:14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;margin-left:auto;margin-right:auto"><tr><td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding-top:24px;padding-bottom:24px;padding-left:26px;padding-right:26px;border-top-left-radius:22px;border-top-right-radius:22px;border-width:1px;border-style:solid;border-color:#D7E8F8;border-bottom-width:0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle"><img src="${OTYA_LOGO_URL}" alt="Otya — One ecosystem. Endless possibilities." width="180" height="67" border="0" style="display:block;width:180px;height:auto;max-width:100%;background-color:#FFFFFF" /></td></tr></table></td></tr><tr><td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding-top:8px;padding-bottom:28px;padding-left:26px;padding-right:26px;border-bottom-left-radius:22px;border-bottom-right-radius:22px;border-width:1px;border-style:solid;border-color:#D7E8F8;border-top-width:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-bottom:20px;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:32px;font-weight:800;color:#0A1020">${escapeHtml(subject)}</td></tr>${body}<tr><td style="padding-top:18px;border-top-width:1px;border-top-style:solid;border-top-color:#D7E8F8;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#60748C">This is an official Otya service message. Never share passwords, verification codes or recovery codes.<br/>Need help? <a href="mailto:${OTYA_SUPPORT_EMAIL}" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#1677FF;text-decoration:underline">${OTYA_SUPPORT_EMAIL}</a></td></tr></table></td></tr></table></td></tr></table></body></html>`
 }
 
 function extractOtp(text: string): string | null { return text.match(/\b[A-Z][0-9]{4}\b/)?.[0] ?? null }
@@ -49,13 +50,13 @@ function extractName(text: string): string { const name=text.match(/\b(?:Hi|Hell
 function selectTemplate(email: ResendEmail): TemplateSelection | null {
   const subject=email.subject.toLowerCase(); const otp=extractOtp(email.text); const name=extractName(email.text)
   // Keep privileged-code instructions and subject intact.
-  if (subject.includes('admin')) return null
+  if (subject.includes('admin') || subject.includes('owner security')) return null
   if(subject.includes('verification code')&&otp)return{id:'otya-verification-code-1',variables:{NAME:name,CODE:otp,MINUTES:extractMinutes(email.text)}}
   if((subject.includes('password')||subject.includes('reset'))&&otp)return{id:'otya-password-reset-1',variables:{NAME:name,CODE:otp,MINUTES:extractMinutes(email.text)}}
   if(subject.includes('welcome'))return{id:'otya-welcome-1',variables:{NAME:name}}
   if(subject.includes('security')||subject.includes('new login')){
-    const ip=email.text.match(/IP address\s*:\s*([^\n]+)/i)?.[1]?.trim(); const time=email.text.match(/Time\s*:\s*([^\n]+)/i)?.[1]?.trim(); const device=email.text.match(/Device\s*:\s*([^\n]+)/i)?.[1]?.trim(); const location=email.text.match(/Location\s*:\s*([^\n]+)/i)?.[1]?.trim(); const message=email.text.split('\n').map(line=>line.trim()).find(line=>/detected|security|login|signed in/i.test(line)&&!/^hi\b/i.test(line))??'We detected security-related activity on your Otya account.'
-    return{id:'otya-security-alert-1',variables:{NAME:name,MESSAGE:message,DEVICE:device||'Otya app or web account',LOCATION:location||(ip?`IP ${ip}`:'Unknown location'),TIME:time||'Not provided'}}
+    const time=email.text.match(/Time\s*:\s*([^\n]+)/i)?.[1]?.trim(); const device=email.text.match(/Device\s*:\s*([^\n]+)/i)?.[1]?.trim(); const location=email.text.match(/Location\s*:\s*([^\n]+)/i)?.[1]?.trim(); const message=email.text.split('\n').map(line=>line.trim()).find(line=>/detected|security|login|signed in/i.test(line)&&!/^hi\b/i.test(line))??'We detected security-related activity on your Otya account.'
+    return{id:'otya-security-alert-1',variables:{NAME:name,MESSAGE:message,DEVICE:device||'Otya app or web account',LOCATION:location||'Not shown for privacy',TIME:time||'Not provided'}}
   }
   if(subject.includes('service')||subject.includes('notice')||subject.includes('maintenance'))return{id:'otya-service-notice-1',variables:{NAME:name,MESSAGE:email.text.trim(),STATUS:subject.includes('maintenance')?'Maintenance':'Information'}}
   return null
@@ -63,43 +64,76 @@ function selectTemplate(email: ResendEmail): TemplateSelection | null {
 
 class ResendDeliveryError extends Error {
   readonly status: number
-  constructor(status: number) {
+  readonly retryAfterMs?: number
+  constructor(status: number, retryAfterMs?: number) {
     super(`Resend email failed (HTTP ${status})`)
     this.status = status
+    this.retryAfterMs = retryAfterMs
   }
 }
 
-async function postEmail(apiKey: string, payload: Record<string, unknown>, idempotencyKey?: string): Promise<ResendResponse> {
-  if (idempotencyKey && (idempotencyKey.length > 256 || !idempotencyKey.trim())) {
+const MAX_RESEND_ATTEMPTS = 3
+const RESEND_REQUEST_TIMEOUT_MS = 10000
+
+function retryAfterMilliseconds(value: string | null): number | undefined {
+  if (!value) return undefined
+  const seconds = Number(value)
+  const delay = Number.isFinite(seconds) && seconds >= 0
+    ? seconds * 1000
+    : Date.parse(value) - Date.now()
+  return Number.isFinite(delay) && delay >= 0 ? Math.min(delay, 5000) : undefined
+}
+
+function isRetryableResendError(error: unknown): boolean {
+  if (error instanceof ResendDeliveryError) {
+    return error.status === 408 || error.status === 425 || error.status === 429 || error.status >= 500
+  }
+  return error instanceof TypeError
+    || (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError'))
+}
+
+async function postEmail(apiKey: string, payload: Record<string, unknown>, idempotencyKey: string): Promise<ResendResponse> {
+  if (idempotencyKey.length > 256 || !idempotencyKey.trim()) {
     throw new Error('Invalid Resend idempotency key')
   }
-  const controller = new AbortController()
-  const deadline = setTimeout(() => controller.abort(), 10000)
-  try {
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
+
+  for (let attempt = 0; attempt < MAX_RESEND_ATTEMPTS; attempt++) {
+    const controller = new AbortController()
+    const deadline = setTimeout(() => controller.abort(), RESEND_REQUEST_TIMEOUT_MS)
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify(payload), signal: controller.signal,
+      })
+      let data: ResendResponse = {}
+      try { data = await response.json() as ResendResponse } catch {}
+      if (!response.ok) throw new ResendDeliveryError(response.status, retryAfterMilliseconds(response.headers.get('retry-after')))
+      if (!data.id) throw new Error('Resend did not confirm delivery acceptance')
+      return data
+    } catch (error) {
+      if (attempt >= MAX_RESEND_ATTEMPTS - 1 || !isRetryableResendError(error)) throw error
+      const backoff = error instanceof ResendDeliveryError && error.retryAfterMs !== undefined
+        ? error.retryAfterMs
+        : Math.min(400 * (2 ** attempt), 1600)
+      await new Promise(resolve => setTimeout(resolve, backoff + Math.floor(Math.random() * 150)))
+    } finally {
+      clearTimeout(deadline)
     }
-    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload), signal: controller.signal,
-    })
-    let data: ResendResponse = {}
-    try { data = await response.json() as ResendResponse } catch {}
-    if (!response.ok) throw new ResendDeliveryError(response.status)
-    if (!data.id) throw new Error('Resend did not confirm delivery acceptance')
-    return data
-  } finally {
-    clearTimeout(deadline)
   }
+  throw new Error('Resend email attempts exhausted')
 }
 
 function fallbackPayload(email:ResendEmail):Record<string,unknown>{return{from:email.from.replaceAll('OTYA','Otya'),to:email.to,subject:email.subject.replaceAll('OTYA','Otya'),text:email.text.replaceAll('OTYA','Otya'),html:renderEmailHtml(email.subject.replaceAll('OTYA','Otya'),email.text.replaceAll('OTYA','Otya')),reply_to:email.replyTo??OTYA_SUPPORT_EMAIL,...(email.headers?{headers:email.headers}:{}),...(email.tags?{tags:email.tags}:{})}}
 
 export async function sendResendEmail(apiKey:string|undefined,email:ResendEmail):Promise<string>{
   if(!apiKey)throw new Error('RESEND_API_KEY is not configured')
+  const requestKey = email.idempotencyKey ?? crypto.randomUUID()
+  if (requestKey.length > 256 || !requestKey.trim()) throw new Error('Invalid Resend idempotency key')
   const template=email.skipTemplate ? null : selectTemplate(email)
   if (template) {
     try {
@@ -110,7 +144,7 @@ export async function sendResendEmail(apiKey:string|undefined,email:ResendEmail)
         ...(email.headers ? { headers: email.headers } : {}),
         ...(email.tags ? { tags: email.tags } : {}),
         reply_to: email.replyTo ?? OTYA_SUPPORT_EMAIL,
-      }, email.idempotencyKey)
+      }, requestKey)
       return data.id!
     } catch (error) {
       // Retry with HTML only after explicit rejection, never ambiguous failure.
@@ -118,6 +152,6 @@ export async function sendResendEmail(apiKey:string|undefined,email:ResendEmail)
       console.warn('[auth/email] template rejected; using branded fallback')
     }
   }
-  const fallbackKey = email.idempotencyKey ? `${email.idempotencyKey}:fallback` : undefined
+  const fallbackKey = `${requestKey}:fallback`
   const data=await postEmail(apiKey,fallbackPayload(email),fallbackKey);return data.id!
 }

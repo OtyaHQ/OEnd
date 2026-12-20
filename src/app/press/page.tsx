@@ -64,11 +64,10 @@ export default function PressPage() {
         <section className="mt-10" aria-labelledby="official-sources">
           <h2 id="official-sources" className="text-2xl font-black">Official source links</h2>
           <p className="mt-3 text-sm leading-7 otya-muted">Use these links when checking identity, product information or official statements.</p>
-          <div className="mt-4 grid sm:grid-cols-2 gap-3">
+          <div className="mt-4 grid gap-3">
             <Link href="/official" className="rounded-[20px] border border-black/[.06] dark:border-white/[.08] bg-white/70 dark:bg-white/[.025] p-4"><strong className="block text-sm">Official identity page</strong><span className="mt-1 block text-xs otya-muted">Website, Telegram and authenticity links</span></Link>
             <Link href="/omy-play" className="rounded-[20px] border border-black/[.06] dark:border-white/[.08] bg-white/70 dark:bg-white/[.025] p-4"><strong className="block text-sm">Omy Play</strong><span className="mt-1 block text-xs otya-muted">Official product page</span></Link>
             <a href={OTYA.telegramChannel} target="_blank" rel="noopener noreferrer" className="rounded-[20px] border border-black/[.06] dark:border-white/[.08] bg-white/70 dark:bg-white/[.025] p-4"><strong className="block text-sm">Telegram channel · @otyaplayer</strong><span className="mt-1 block text-xs otya-muted">Official announcements and community updates</span></a>
-            <a href={OTYA.telegramSupport} target="_blank" rel="noopener noreferrer" className="rounded-[20px] border border-black/[.06] dark:border-white/[.08] bg-white/70 dark:bg-white/[.025] p-4"><strong className="block text-sm">Telegram bot · @OtyaPlayerBot</strong><span className="mt-1 block text-xs otya-muted">Official OTYA bot</span></a>
           </div>
         </section>
 
