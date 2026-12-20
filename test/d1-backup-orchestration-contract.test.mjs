@@ -43,8 +43,8 @@ test("all database snapshots are uploaded privately and verified by read-back", 
   for (const bucket of ["otya-core-backups", "otya-auth-backups", "otyapoint-backups"]) {
     assert.ok(workflow.includes(bucket), "private bucket missing: " + bucket);
   }
-  assert.ok(workflow.includes("wrangler@4.173.1 r2 object put"));
-  assert.ok(workflow.includes("wrangler@4.173.1 r2 object get"));
+  assert.ok(workflow.includes("wrangler@4.175.0 r2 object put"));
+  assert.ok(workflow.includes("wrangler@4.175.0 r2 object get"));
   assert.ok(workflow.includes('ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d'));
   assert.ok(workflow.includes('ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d'));
   assert.ok(workflow.includes('test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"'));
@@ -55,14 +55,14 @@ test("all database snapshots are uploaded privately and verified by read-back", 
 
 
 test("all OEnd Cloudflare workflows and D1 exports use the audited Wrangler baseline", () => {
-  assert.equal(packageJson.devDependencies.wrangler, "4.173.1");
+  assert.equal(packageJson.devDependencies.wrangler, "4.175.0");
   for (const source of [workflow, exporter, deploy, readiness]) {
     assert.equal(source.includes("wrangler@4.159.0"), false);
   }
-  assert.ok(workflow.includes("wrangler@4.173.1"));
-  assert.ok(exporter.includes("wrangler@4.173.1"));
-  assert.ok(deploy.includes("wrangler@4.173.1"));
-  assert.ok(readiness.includes("wrangler@4.173.1"));
+  assert.ok(workflow.includes("wrangler@4.175.0"));
+  assert.ok(exporter.includes("wrangler@4.175.0"));
+  assert.ok(deploy.includes("wrangler@4.175.0"));
+  assert.ok(readiness.includes("wrangler@4.175.0"));
 });
 
 test("operations readiness uses verified read-only checkouts for diagnostics and requires dedicated authority", () => {
@@ -84,8 +84,8 @@ test("operations readiness uses verified read-only checkouts for diagnostics and
 
 test("all manual SQL archive uploads and read-backs use the private OBackup R2 bindings", () => {
   const commands = workflow.split("\n").filter(line =>
-    line.includes("wrangler@4.173.1 r2 object put") ||
-    line.includes("wrangler@4.173.1 r2 object get")
+    line.includes("wrangler@4.175.0 r2 object put") ||
+    line.includes("wrangler@4.175.0 r2 object get")
   );
   assert.ok(commands.length >= 16, "all active and legacy R2 upload/read-back operations must be covered");
   for (const command of commands) {
