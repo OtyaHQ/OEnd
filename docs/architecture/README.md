@@ -27,12 +27,16 @@ This index is the authoritative entry point for Otya architecture documentation.
 | Product and service boundaries; source ownership; Python adoption | [Product boundaries and Python adoption standard](PRODUCT_BOUNDARIES_AND_PYTHON_STANDARD.md) | Product responsibilities, data ownership, runtime boundaries, repository ownership and language migration rules |
 | OWeb browser workspace and customer-owned deployment | [OWeb customer-installed workspace](OWEB_CUSTOMER_INSTALLED_WORKSPACE.md) | Opoint browser client, customer-local session/API boundary, reuse of Flutter Web components and separation from the corporate website |
 | Cloudflare services, hostname routing and Worker topology | [Cloudflare platform map](CLOUDFLARE_PLATFORM_MAP.md) | Host ownership, internal bindings and platform capability choices |
+| Otya ecosystem engineering priorities | [Ecosystem engineering improvement roadmap](ECOSYSTEM_ENGINEERING_ROADMAP.md) | Shared identity, API contracts, branding, reliability, O, MCP, recovery and release gates |
+| Branded apps, shared Otya ID sign-in and product authorization | [Branded apps and shared identity](BRANDED_APPS_AND_SHARED_IDENTITY.md) | First-party app branding, OID sign-in, app registry, PKCE, session boundaries and product-owned permissions |
 | Person identity, product profiles and social channels | [Identity, products and official channels](IDENTITY_PRODUCTS_AND_SOCIAL_CHANNELS.md) | OID, account IDs, product-specific sign-in and Telegram communications-only policy |
 | Current public-safe runtime inventory | [Platform runtime registry](platform-runtime-registry.json) | Names and non-sensitive resource relationships |
 | Operational resource names and migration discipline | [Resource naming and migration](../operations/RESOURCE_NAMING_AND_MIGRATION.md) | Naming, compatibility and cleanup rules |
 | Latest live security evidence | [Production security baseline](../operations/production-security-baseline.md) | Dated assessment of live security and verification findings |
 | Telegram use and production implementation record | [Telegram communications-only policy](../security/TELEGRAM_COMMUNICATIONS_ONLY.md) | Allowed outbound use and prohibited identity/recovery use |
 | Shared email, SMS, push and Telegram identity; consent, templates and delivery controls | [Otya Communications Standard](COMMUNICATIONS_STANDARD.md) | Common sender identity, product channel boundaries, message categories and release gates |
+
+| Cross-repository product status, open integration risks and delivery priorities | [Ecosystem deep audit — 15 December 2026](ECOSYSTEM_DEEP_AUDIT_2026-12-15.md) | Source-backed snapshot across OEnd/OID, O, Omy, Opoint, OWeb, OHub and Otya Engine; not a production-readiness certificate |
 
 A document outside its assigned area may link to a decision but should not define a competing version of that decision. When a document conflicts with this index, update the canonical owner document and then correct stale references.
 

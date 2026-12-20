@@ -1,0 +1,41 @@
+name: Consolidated OWeb verification
+
+on:
+  push:
+    branches: [main, "consolidation/**"]
+    paths: ["apps/oweb/**", ".github/workflows/oweb-verify.yml", "docs/repository-imports.json", "scripts/verify-repository-imports.py"]
+  pull_request:
+    branches: [main]
+    paths: ["apps/oweb/**", ".github/workflows/oweb-verify.yml", "docs/repository-imports.json", "scripts/verify-repository-imports.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/oweb
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Verify source snapshot during consolidation
+        if: startsWith(github.head_ref, 'consolidation/') || startsWith(github.ref_name, 'consolidation/')
+        working-directory: .
+        run: python3 scripts/verify-repository-imports.py
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Run configuration tests
+        run: npm test
+      - name: Build the static website
+        run: npm run build
+      - name: Verify deployment package contents
+        run: test -f dist/index.html && test -f dist/oweb.config.js && test -f dist/src/main.js && test -f dist/_headers && test ! -e dist/.well-known/otya-engine.json
+      - name: Validate production Worker bundle and service binding configuration
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.toml
+      - name: Validate isolated staging Worker configuration (no deployment)
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.staging.toml

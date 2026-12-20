@@ -22,13 +22,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
       - name: Block tracked secret/signing files
         shell: bash
         run: |
           set -euo pipefail
           tracked="$(git ls-files)"
-          if printf '%s\n' "$tracked" | grep -E '(^|/)(\.env($|\.)|\.dev\.vars$|key\.properties$|keystore\.jks$|.*\.(jks|keystore|p12|pfx|pem|key)$|.*firebase-adminsdk.*\.json$|service-account.*\.json$)' | grep -Ev '(^|/)\.env\.example$'; then
+          if printf '%s\n' "$tracked" | grep -E '(^|/)(\.env($|\.)|\.dev\.vars$|key\.properties$|keystore\.jks$|.*\.(jks|keystore|p12|pfx|pem|key)$|.*firebase-adminsdk.*\.json$|service-account.*\.json$)' | grep -Ev '(^|/)\.env\.example$' >/dev/null; then
             echo '::error::Potential secret/signing material is tracked.'
             exit 1
           fi
@@ -36,31 +36,31 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git grep -n -I -E -- '^-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----$'; then
+          if git grep -q -I -E -- '^-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----$'; then
             echo '::error::Private key material is committed.'
             exit 1
           fi
-          if git grep -n -I -E -- '"type"[[:space:]]*:[[:space:]]*"service_account"'; then
+          if git grep -q -I -E -- '"type"[[:space:]]*:[[:space:]]*"service_account"'; then
             echo '::error::A Google/Firebase service-account document is committed.'
             exit 1
           fi
-          if git grep -n -I -E -- '"private_key"[[:space:]]*:[[:space:]]*"-----BEGIN'; then
+          if git grep -q -I -E -- '"private_key"[[:space:]]*:[[:space:]]*"-----BEGIN'; then
             echo '::error::Embedded JSON private-key material is committed.'
             exit 1
           fi
-          if git grep -n -I -E -- '[0-9]{8,12}:[A-Za-z0-9_-]{25,}'; then
+          if git grep -q -I -E -- '[0-9]{8,12}:[A-Za-z0-9_-]{25,}'; then
             echo '::error::Possible Telegram bot token committed to source.'
             exit 1
           fi
-          if git grep -n -I -E -- '\bre_[A-Za-z0-9_-]{20,}\b'; then
+          if git grep -q -I -E -- '\bre_[A-Za-z0-9_-]{20,}\b'; then
             echo '::error::Possible Resend API key committed to source.'
             exit 1
           fi
-          if git grep -n -I -E -- '\b(ghp|github_pat)_[A-Za-z0-9_]{20,}\b'; then
+          if git grep -q -I -E -- '\b(ghp|github_pat)_[A-Za-z0-9_]{20,}\b'; then
             echo '::error::Possible GitHub access token committed to source.'
             exit 1
           fi
-          if git grep -n -I -E -- '\bsk-[A-Za-z0-9_-]{20,}\b'; then
+          if git grep -q -I -E -- '\bsk-[A-Za-z0-9_-]{20,}\b'; then
             echo '::error::Possible AI/provider secret key committed to source.'
             exit 1
           fi
@@ -109,6 +109,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22.23.4'
@@ -162,6 +163,7 @@ jobs:
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with: { fail-on-severity: high }
 
@@ -176,6 +178,7 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with: { languages: javascript-typescript }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -193,7 +196,7 @@ jobs:
           output: codeql-results
           upload: ${{ vars.OTYA_CODEQL_UPLOAD == 'true' && 'always' || 'never' }}
       - name: Retain CodeQL SARIF report for review
-        if: always()
+        if: always() && github.event.repository.private
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codeql-sarif-${{ github.sha }}

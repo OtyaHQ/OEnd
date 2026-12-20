@@ -93,6 +93,7 @@ export default function SpaceHomePage() {
         <div className="mt-6 flex flex-wrap gap-2">
           <PrimaryLink href={accountHref}>Manage account</PrimaryLink>
           <QuietLink href={providersHref}>Sign-in methods</QuietLink>
+          <QuietLink href="/developer-connections">Developer connections</QuietLink>
         </div>
       </div>
     </section>

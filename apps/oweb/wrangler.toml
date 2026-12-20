@@ -1,0 +1,29 @@
+name = "oweb"
+main = "src/worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+keep_vars = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# The Otya ecosystem profile uses private service bindings. A customer-owned
+# installation replaces these service names with its local identity and Opoint
+# Workers; no browser-facing API origin or token is required.
+[[services]]
+binding = "OID"
+service = "oid"
+
+[[services]]
+binding = "OPOINT_API"
+service = "opoint"
+
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 0.2

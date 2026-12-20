@@ -81,7 +81,7 @@ async function getAuthBinding() {
   return (env as Record<string, unknown>).AUTH as AuthBinding | undefined
 }
 
-async function authFetch(auth: AuthBinding, path: string, request: NextRequest, options: { accessToken?: string; body?: ArrayBuffer | string; method?: string } = {}) {
+async function authFetch(auth: AuthBinding, path: string, request: NextRequest, options: { accessToken?: string; body?: ArrayBuffer | string; method?: string; sessionRefreshToken?: string } = {}) {
   const sourceUrl = new URL(request.url)
   const target = new URL(`https://auth/auth/${path}`)
   target.search = sourceUrl.search
@@ -92,6 +92,11 @@ async function authFetch(auth: AuthBinding, path: string, request: NextRequest, 
   headers.set('X-Forwarded-Host', sourceUrl.host)
   headers.set('X-Forwarded-Proto', 'https')
   if (options.accessToken) headers.set('Authorization', `Bearer ${options.accessToken}`)
+  if (path.startsWith('mcp/')) {
+    headers.set('x-otya-service', 'oend')
+    const sessionRefresh = options.sessionRefreshToken ?? request.cookies.get(REFRESH_COOKIE)?.value ?? ''
+    if (sessionRefresh) headers.set('x-otya-session-refresh', sessionRefresh)
+  }
   const method = options.method ?? request.method
   const init: RequestInit = { method, headers, redirect: 'manual' }
   if (method !== 'GET' && method !== 'HEAD' && options.body !== undefined) init.body = options.body
@@ -269,12 +274,20 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
     return response
   }
 
-  let upstream = await authFetch(auth, suffix, request, { accessToken, body: requestBody })
+  let upstream = await authFetch(auth, suffix, request, {
+    accessToken,
+    body: requestBody,
+    sessionRefreshToken: request.cookies.get(REFRESH_COOKIE)?.value ?? '',
+  })
   if (upstream.status === 401 || upstream.status === 403) {
     refreshed = await refreshBrowserSession(auth, request)
     if (refreshed) {
       accessToken = refreshed.accessToken
-      upstream = await authFetch(auth, suffix, request, { accessToken, body: requestBody })
+      upstream = await authFetch(auth, suffix, request, {
+        accessToken,
+        body: requestBody,
+        sessionRefreshToken: refreshed.refreshToken ?? request.cookies.get(REFRESH_COOKIE)?.value ?? '',
+      })
     }
   }
   const data = await decode(upstream)

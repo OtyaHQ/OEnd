@@ -1,0 +1,30 @@
+name = "oweb-staging"
+main = "src/worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+keep_vars = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# Isolated acceptance candidate: both bindings target existing staging Workers.
+# No public route or workers.dev hostname is configured. Deploy only with a
+# reviewed staging identity and access-controlled acceptance hostname.
+[[services]]
+binding = "OID"
+service = "oid-staging"
+
+[[services]]
+binding = "OPOINT_API"
+service = "opoint-api-staging"
+
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 0.2
