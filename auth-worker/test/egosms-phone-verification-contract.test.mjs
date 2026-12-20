@@ -156,7 +156,10 @@ test('shared OID phone routes are retired and only private Opoint service routes
   assert.match(phone, /x-otya-service-token/)
   assert.match(phone, /x-otya-service/)
   assert.match(phone, /expectedSecret.length < 32/)
-  assert.match(phone, /Otya Communications · Opoint/)
+  assert.match(phone, /Otya Opoint: Your verification code/)
+  assert.match(phone, /We could not send the verification message/)
+  assert.match(phone, /We could not confirm whether the message was sent/)
+  assert.doesNotMatch(phone, /SMS provider rejected the verification message|Provider response was inconclusive/)
   assert.match(wrangler, /binding = "OPOINT_PHONE_SERVICE_TOKEN"/)
 })
 

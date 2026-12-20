@@ -18,13 +18,17 @@ test('registration verification uses Resend and an HMAC-only active OTP', () => 
   assert.match(email, /sendResendEmail/)
   assert.match(email, /otya-otp:verify-email:/)
   assert.match(email, /hmac-sha256:/)
-  assert.match(email, /verify_otp:\$\{userId\}/)
-  assert.match(email, /await env\.AUTH_KV\.delete\(key\)/)
+  assert.match(email, /'verify_otp:' \+ userId/)
+  assert.match(email, /AUTH_KV\.put\(key, digest/);
+  assert.doesNotMatch(email, /AUTH_KV\.delete\(key\)/)
   assert.doesNotMatch(email, /env\.EMAIL\s*(?:\.|\?|\[|\()/)
 })
 
 test('new-device alerts use isolated Resend state during legacy cleanup', () => {
-  assert.match(email, /resend_last_login_ip:\$\{userId\}/)
+  assert.match(email, /'resend_last_login_network:' \+ userId/)
+  assert.match(email, /'resend_last_login_ip:' \+ userId/)
+  assert.match(email, /AUTH_KV\.delete\(legacyKey\)/)
+  assert.doesNotMatch(email, /AUTH_KV\.put\(key, (ip|currentIp),/)
   assert.match(email, /subject: 'New login to your Otya account'/)
   assert.match(email, /Otya <noreply@otya\.site>/)
 })
