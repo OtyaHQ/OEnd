@@ -19,11 +19,14 @@ concurrency:
 jobs:
   readiness:
     name: Check production recovery and schema readiness
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     environment: production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22.23.4'
@@ -112,41 +115,36 @@ jobs:
           done
           echo 'Canonical OEnd, OID and O D1 recovery points are available.'
 
-      - name: Check read-only access to private product repositories
+      - name: Check read-only access to fixed product repositories
         id: cross_repo_access
         continue-on-error: true
         env:
-          OTYA_CROSS_REPO_READ_TOKEN: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
-        run: |
-          set -euo pipefail
-          test -n "$OTYA_CROSS_REPO_READ_TOKEN" || {
-            echo "::error::Missing OTYA_CROSS_REPO_READ_TOKEN with Contents: Read access to OtyaHQ/OPoint and OtyaHQ/Omy."
-            exit 1
-          }
+          CROSS_REPO_READ_TOKEN: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+        run: node scripts/check-cross-repo-access.mjs
 
-      - name: Check out private Opoint source
-        if: steps.cross_repo_access.outcome == 'success'
+      - name: Check out verified Opoint source
+        if: steps.cross_repo_access.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OtyaHQ/OPoint
           ref: main
           path: private/OPoint
-          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN || github.token }}
           persist-credentials: false
 
-      - name: Check out private Omy source
-        if: steps.cross_repo_access.outcome == 'success'
+      - name: Check out verified Omy source
+        if: steps.cross_repo_access.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OtyaHQ/Omy
           ref: main
           path: private/Omy
-          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
+          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN || github.token }}
           persist-credentials: false
 
       - name: Verify Opoint and Omy product D1 Time Travel recovery points
         id: product_time_travel
-        if: steps.cross_repo_access.outcome == 'success'
+        if: steps.cross_repo_access.outputs.ready == 'true'
         continue-on-error: true
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -167,7 +165,8 @@ jobs:
           AUTH_MIGRATIONS: ${{ steps.auth_migrations.outcome }}
           OID_CONSENT_SCHEMA: ${{ steps.oid_consent_schema.outcome }}
           TIME_TRAVEL: ${{ steps.time_travel.outcome }}
-          CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outcome }}
+          CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outputs.release_ready }}
+          CROSS_REPO_DIAGNOSTICS: ${{ steps.cross_repo_access.outputs.ready }}
           PRODUCT_TIME_TRAVEL: ${{ steps.product_time_travel.outcome }}
         run: |
           {
@@ -178,10 +177,11 @@ jobs:
             echo "- Auth migration visibility check: ${AUTH_MIGRATIONS}."
             echo "- OID consent tables and migration ledger: ${OID_CONSENT_SCHEMA}."
             echo "- Canonical OEnd/OID/O D1 Time Travel availability: ${TIME_TRAVEL}."
-            echo "- Private Opoint/Omy repository read access: ${CROSS_REPO_ACCESS}."
+            echo "- Opoint/Omy read-only diagnostics available: ${CROSS_REPO_DIAGNOSTICS}."
+            echo "- Dedicated Opoint/Omy repository read credential: ${CROSS_REPO_ACCESS}."
             echo "- Opoint/Omy production D1 Time Travel availability: ${PRODUCT_TIME_TRAVEL}."
             echo '- This workflow is diagnostic only: it never applies migrations or restores a database.'
-            if [ "${CROSS_REPO_ACCESS}" != 'success' ]; then
+            if [ "${CROSS_REPO_ACCESS}" != 'true' ]; then
               echo '- Action required: configure OTYA_CROSS_REPO_READ_TOKEN in the production environment with Contents: Read on OtyaHQ/OPoint and OtyaHQ/Omy.'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
@@ -194,11 +194,16 @@ jobs:
           AUTH_MIGRATIONS: ${{ steps.auth_migrations.outcome }}
           OID_CONSENT_SCHEMA: ${{ steps.oid_consent_schema.outcome }}
           TIME_TRAVEL: ${{ steps.time_travel.outcome }}
-          CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outcome }}
+          CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outputs.release_ready }}
+          CROSS_REPO_DIAGNOSTICS: ${{ steps.cross_repo_access.outputs.ready }}
           PRODUCT_TIME_TRAVEL: ${{ steps.product_time_travel.outcome }}
         run: |
           set -euo pipefail
-          for result in "$MIGRATION_LAYOUT" "$CORE_MIGRATIONS" "$AUTH_MIGRATIONS" "$OID_CONSENT_SCHEMA" "$TIME_TRAVEL" "$CROSS_REPO_ACCESS" "$PRODUCT_TIME_TRAVEL"; do
+          if [ "$CROSS_REPO_ACCESS" != true ] || [ "$CROSS_REPO_DIAGNOSTICS" != true ]; then
+            echo "ERROR: Dedicated read-only cross-repository credential is required for production readiness; diagnostic results do not authorize releases."
+            exit 1
+          fi
+          for result in "$MIGRATION_LAYOUT" "$CORE_MIGRATIONS" "$AUTH_MIGRATIONS" "$OID_CONSENT_SCHEMA" "$TIME_TRAVEL" "$PRODUCT_TIME_TRAVEL"; do
             if [ "$result" != 'success' ]; then
               echo "ERROR: Otya production operations readiness is blocked (migration_layout=$MIGRATION_LAYOUT, core_migrations=$CORE_MIGRATIONS, auth_migrations=$AUTH_MIGRATIONS, oid_consent_schema=$OID_CONSENT_SCHEMA, time_travel=$TIME_TRAVEL, cross_repo_access=$CROSS_REPO_ACCESS, product_time_travel=$PRODUCT_TIME_TRAVEL)."
               exit 1
