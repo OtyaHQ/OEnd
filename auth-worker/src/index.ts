@@ -57,6 +57,8 @@ import {
   type D1Database,
 } from './db'
 
+import { sendResendEmail } from './resend'
+
 import {
   findBackupFile,
   createBackupFile,
@@ -71,6 +73,7 @@ interface Env {
   AUTH_DB:                  D1Database
   AUTH_KV:                  KVNamespace
   EMAIL?:                   { send(msg: EmailMessage): Promise<void> }
+  RESEND_API_KEY?:           string
   AUTH_JWT_SECRET:          string
   GOOGLE_CLIENT_ID?:        string
   PREVERIFIED_GOOGLE_PAYLOAD?: GoogleTokenPayload
@@ -609,7 +612,7 @@ const EMAIL_LOGIN_OTP_MAX_ATTEMPTS = 5
 const EMAIL_LOGIN_OTP_MAX_VERIFY_PER_EMAIL = 10
 const EMAIL_LOGIN_OTP_MAX_VERIFY_PER_IP = 20
 const EMAIL_LOGIN_OTP_CODE_RE = /^[A-Z][0-9]{4}$/
-const EMAIL_LOGIN_OTP_GENERIC_MESSAGE = 'If an Otya account exists for that email, a sign-in code has been sent.'
+const EMAIL_LOGIN_OTP_GENERIC_MESSAGE = 'If an Otya Account matches that address, a sign-in code will be sent. Check your Inbox, Spam or Junk, and Promotions. The code expires after 10 minutes; only the newest code works. If it does not arrive, wait briefly before requesting another.'
 const EMAIL_LOGIN_OTP_INVALID_MESSAGE = 'Invalid or expired sign-in code.'
 
 async function sha256Hex(value: string): Promise<string> {
@@ -692,7 +695,9 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
   }
 
   const user = await getUserByEmail(env.AUTH_DB, email)
-  if (!user?.email || !env.EMAIL) {
+  // Production deliberately disables the legacy EMAIL binding. Use the same
+  // server-side Resend transport as password reset and verification instead.
+  if (!user?.email || (!env.RESEND_API_KEY && !env.EMAIL)) {
     return jsonOk({ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE }, env, 202, req)
   }
 
@@ -709,9 +714,9 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
   ).bind(user.id, challengeId, email, codeDigest, expiresAt).run()
 
   try {
-    await env.EMAIL.send({
-      from: { email: 'noreply@otya.site', name: 'Otya' },
-      to: [{ email: user.email }],
+    const message = {
+      from: 'Otya <noreply@otya.site>',
+      to: [user.email],
       subject: 'Your Otya sign-in code',
       text: [
         'Use this one-time code to sign in to your Otya Account:',
@@ -722,12 +727,28 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
         'If you did not request this code, you can ignore this email.',
         '— Otya',
       ].join('\n'),
-    })
+    }
+    if (env.RESEND_API_KEY) {
+      await sendResendEmail(env.RESEND_API_KEY, {
+        ...message,
+        idempotencyKey: `otya:sign-in-otp:${challengeId}`,
+        tags: [
+          { name: 'category', value: 'account-security' },
+          { name: 'purpose', value: 'sign-in-otp' },
+        ],
+      })
+    } else if (env.EMAIL) {
+      // Retained for local/test environments that still provide the legacy binding.
+      await env.EMAIL.send({
+        from: { email: 'noreply@otya.site', name: 'Otya' },
+        to: [{ email: user.email }],
+        subject: message.subject,
+        text: message.text,
+      })
+    }
   } catch (error) {
-    await env.AUTH_DB.prepare(
-      "UPDATE email_login_challenges SET status='FAILED' WHERE user_id=? AND challenge_id=? AND status='PENDING'",
-    ).bind(user.id, challengeId).run().catch(() => undefined)
-    console.error('[auth/email-otp] Sign-in code delivery failed:', (error as Error)?.name || 'Error')
+    // Keep the ten-minute challenge pending: an uncertain transport outcome may still have delivered it.
+    console.error('[auth/email-otp] Sign-in code delivery failed:', error instanceof Error ? error.name : 'UnknownError')
   }
 
   return jsonOk({ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE }, env, 202, req)

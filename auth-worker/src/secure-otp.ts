@@ -33,7 +33,7 @@ const MAX_SENDS_PER_IP = 12
 const MAX_ATTEMPTS = 8
 const MAX_ATTEMPTS_PER_EMAIL = 16
 const CODE_RE = /^[A-Z][0-9]{4}$/
-const GENERIC_RESET_MESSAGE = 'If that email exists, a verification code has been sent.'
+const GENERIC_RESET_MESSAGE = 'If an Otya Account matches that address, a password-reset code will be sent. Check your Inbox, Spam or Junk, and Promotions. Codes expire after 10 minutes; only the newest code works.'
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -217,7 +217,7 @@ async function revokeRefreshTokens(env: SecureOtpEnv, userId: string): Promise<v
   } while (cursor)
 }
 
-async function sendCode(env: SecureOtpEnv, to: string, subject: string, intro: string, code: string): Promise<void> {
+async function sendCode(env: SecureOtpEnv, to: string, subject: string, intro: string, code: string, idempotencyKey: string): Promise<void> {
   await sendResendEmail(env.RESEND_API_KEY, {
     from: 'Otya <noreply@otya.site>',
     to: [to],
@@ -227,12 +227,15 @@ async function sendCode(env: SecureOtpEnv, to: string, subject: string, intro: s
       '',
       code,
       '',
-      'This code expires in 10 minutes.',
+      'This code expires in 10 minutes and can be used once.',
       'It contains 1 uppercase letter followed by 4 digits.',
+      'Never share this code with anyone, including Otya support.',
       '',
       'If you did not request this, you can ignore this message.',
       '— Otya',
     ].join('\n'),
+    idempotencyKey,
+    tags: [{ name: 'category', value: 'account-security' }, { name: 'purpose', value: subject.toLowerCase().includes('password') ? 'password-reset' : 'email-verification' }],
   })
 }
 
@@ -247,7 +250,7 @@ export async function hardenRegistrationVerification(response: Response, env: Se
     if (!stored || stored.startsWith('hmac-sha256:') || !CODE_RE.test(stored.trim().toUpperCase())) return
     await env.AUTH_KV.put(key, await digestCode(env, 'verify-email', userId, stored), { expirationTtl: OTP_TTL })
   } catch (error) {
-    console.error('[auth/otp] Could not harden registration code:', (error as Error)?.message)
+    console.error('[auth/otp] Could not harden registration code:', error instanceof Error ? error.name : 'UnknownError')
   }
 }
 
@@ -275,13 +278,18 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     if (!user) return json({ ok: true, message: GENERIC_RESET_MESSAGE })
 
     const code = generateOtp()
-    const resetKey = `otp:${email}`
-    await env.AUTH_KV.put(resetKey, await digestCode(env, 'password-reset', email, code), { expirationTtl: OTP_TTL })
+    const resetKey = 'otp:' + email
+    const resetDigest = await digestCode(env, 'password-reset', email, code)
+    await env.AUTH_KV.put(resetKey, resetDigest, { expirationTtl: OTP_TTL })
     try {
-      await sendCode(env, email, 'Your Otya password reset code', 'Use this code to reset your Otya password:', code)
+      await sendCode(
+        env, email, 'Your Otya password reset code',
+        'Use this code to reset your Otya password:', code,
+        'otya:password-reset:' + crypto.randomUUID(),
+      )
     } catch (error) {
-      await env.AUTH_KV.delete(resetKey)
-      console.error('[auth/otp] Password-reset email failed:', (error as Error)?.message)
+      // Keep the short-lived digest: the message may have been accepted before a timeout.
+      console.error('[auth/otp] Password-reset email failed:', error instanceof Error ? error.name : 'UnknownError')
     }
     return json({ ok: true, message: GENERIC_RESET_MESSAGE })
   }
@@ -326,19 +334,24 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
   if (path === '/auth/send-verification') {
     if (!user.email) return json({ error: 'Add an email address to your OTYA Account before verifying email.', code: 'EMAIL_REQUIRED' }, 400)
     if (user.is_verified) return json({ ok: true, message: 'Email already verified.' })
-    if (!env.RESEND_API_KEY) return json({ error: 'Verification email is temporarily unavailable.' }, 503)
+    if (!env.RESEND_API_KEY) return json({ error: 'Email verification is temporarily unavailable. Try again later.' }, 503)
     if (!(await bump(env, `secure_otp_send:verify:${user.id}`, MAX_SENDS, SEND_WINDOW_TTL))) {
       return json({ error: 'Too many verification codes requested. Try again later.' }, 429)
     }
     const code = generateOtp()
-    const verificationKey = `verify_otp:${user.id}`
-    await env.AUTH_KV.put(verificationKey, await digestCode(env, 'verify-email', user.id, code), { expirationTtl: OTP_TTL })
+    const verificationKey = 'verify_otp:' + user.id
+    const verificationDigest = await digestCode(env, 'verify-email', user.id, code)
+    await env.AUTH_KV.put(verificationKey, verificationDigest, { expirationTtl: OTP_TTL })
     try {
-      await sendCode(env, user.email, 'Your Otya verification code', 'Use this code to verify your Otya email address:', code)
+      await sendCode(
+        env, user.email, 'Your Otya verification code',
+        'Use this code to verify your Otya email address:', code,
+        'otya:email-verification:' + user.id + ':' + crypto.randomUUID(),
+      )
     } catch (error) {
-      await env.AUTH_KV.delete(verificationKey)
-      console.error('[auth/otp] Verification email failed:', (error as Error)?.message)
-      return json({ error: 'Verification email is temporarily unavailable.' }, 503)
+      // Keep the short-lived digest: the message may have been accepted before a timeout.
+      console.error('[auth/otp] Verification email failed:', error instanceof Error ? error.name : 'UnknownError')
+      return json({ error: 'We could not confirm whether the verification message was delivered. Check your inbox before requesting another code.' }, 503)
     }
     return json({ ok: true, message: 'Verification code sent.' })
   }

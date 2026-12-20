@@ -145,7 +145,16 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
   }
   if (!env.RESEND_API_KEY) return authError('Email service is unavailable', 503)
 
-  const safeName = displayName || email.split('@')[0] || 'there'
+  const safeName = displayName
+    .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80) || email.split('@')[0] || 'there'
+  const expiryLabel = new Intl.DateTimeFormat('en-UG', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Africa/Kampala',
+  }).format(new Date(expiration)) + ' East Africa Time'
   const tokenDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
   const digestHex = Array.from(tokenDigest).map(byte => byte.toString(16).padStart(2, '0')).join('')
   try {
@@ -165,7 +174,7 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
         '',
         token,
         '',
-        `This invitation expires at ${new Date(expiration).toISOString()}.`,
+        'This invitation expires on ' + expiryLabel + '.',
         'After you accept, the shop owner must activate your membership before you can access shop operations.',
         '',
         'If you were not expecting this invitation, you can ignore this email.',
@@ -694,7 +703,7 @@ export default {
       const response = await authWorker.fetch(request, requestEnv as Parameters<typeof authWorker.fetch>[1])
       if (response.ok) {
         await deliverNewDeviceAlert(request, response, env).catch(error => {
-          console.error('[auth/email] Google new-device alert failed:', (error as Error)?.message)
+          console.error('[auth/email] Google new-device alert failed:', error instanceof Error ? error.name : 'UnknownError')
         })
       }
       const normalized = await normalizeAccountResponse(response, env)
@@ -709,13 +718,13 @@ export default {
       // worker may create temporary legacy state, but no compatibility email is
       // allowed and the Resend pipeline replaces the active code exactly once.
       await deliverRegistrationEmails(response, env).catch(error => {
-        console.error('[auth/email] Registration verification delivery failed:', (error as Error)?.message)
+        console.error('[auth/email] Registration verification delivery failed:', error instanceof Error ? error.name : 'UnknownError')
       })
     }
 
     if (request.method === 'POST' && ['/auth/login', '/auth/login/otp/verify'].includes(url.pathname) && response.ok) {
       await deliverNewDeviceAlert(request, response, env).catch(error => {
-        console.error('[auth/email] Sign-in new-device alert failed:', (error as Error)?.message)
+        console.error('[auth/email] Sign-in new-device alert failed:', error instanceof Error ? error.name : 'UnknownError')
       })
     }
 
