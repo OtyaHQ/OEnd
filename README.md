@@ -8,6 +8,10 @@ OEnd owns the public API gateway at `api.otya.site`, identity/product integratio
 
 **Otya Communications** is the shared user-visible sender identity for official ecosystem email and approved notifications. OID/OEnd centralize provider credentials, templates, consent and delivery orchestration; product services remain responsible for their event meaning and recipient authorization. The canonical rules are in [Otya Communications Standard](docs/architecture/COMMUNICATIONS_STANDARD.md).
 
+## Source consolidation candidate
+
+The source snapshots of O, OWeb and OHub and their independent validation workflows now reside in [`apps/o`](apps/o), [`apps/oweb`](apps/oweb) and [`docs/ohub`](docs/ohub) respectively. This source consolidation does not change runtime ownership, deployed endpoints, data boundaries or active release channels. See the [four-repository migration and cutover gates](docs/architecture/REPOSITORY_CONSOLIDATION.md).
+
 ## Product boundaries
 
 - **Otya OS** — the unified platform and shared experience.

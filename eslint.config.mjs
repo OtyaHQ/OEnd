@@ -30,6 +30,8 @@ export default defineConfig([
     "next-env.d.ts",
     "node_modules/**",
     "src/index.js",
-    "src/queue-worker.mjs"
+    "src/queue-worker.mjs",
+    // Independently validated by the relocated OWeb workflow.
+    "apps/oweb/**"
   ])
 ]);

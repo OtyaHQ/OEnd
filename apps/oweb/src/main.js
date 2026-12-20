@@ -1,0 +1,376 @@
+import { readPublicConfig } from "./config.js";
+
+function element(tag, className = "", text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function createHeader() {
+  const header = element("header", "site-header");
+  const brand = element("a", "brand", "Opoint");
+  brand.href = "#top";
+  brand.setAttribute("aria-label", "Opoint workspace home");
+
+  const nav = element("nav", "site-nav");
+  nav.setAttribute("aria-label", "Workspace navigation");
+  for (const [href, label] of [["#workspace", "Workspace"], ["#security", "Security"]]) {
+    const item = element("a", "", label);
+    item.href = href;
+    nav.append(item);
+  }
+
+  header.append(brand, nav, element("span", "header-note", "Opoint browser workspace"));
+  return header;
+}
+
+function createFooter() {
+  const footer = element("footer", "site-footer");
+  footer.append(
+    element("span", "", "Opoint · Business application"),
+    element("span", "", "OWeb · Browser client"),
+  );
+  return footer;
+}
+
+function pageShell(root) {
+  root.replaceChildren();
+  root.append(createHeader());
+  const main = element("main", "page-shell");
+  main.id = "top";
+  root.append(main, createFooter());
+  return main;
+}
+
+function renderError(root, title, message) {
+  const main = pageShell(root);
+  const panel = element("section", "panel");
+  panel.append(
+    element("p", "eyebrow", "OPoint · CONNECTION STATUS"),
+    element("h1", "", title),
+    element("p", "body-copy", message),
+    element(
+      "p",
+      "helper-copy",
+      "OWeb sends browser requests only to this installation's same-origin server. It never asks you to paste an access token, database credential or provider secret.",
+    ),
+  );
+  main.append(panel);
+}
+
+async function requestJson(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: {
+      accept: "application/json",
+      ...(options.body ? { "content-type": "application/json" } : {}),
+    },
+    ...options,
+  });
+  const body = await response.json().catch(() => ({}));
+  return { response, body };
+}
+
+function friendlyError(error) {
+  const messages = {
+    invalid_or_expired_sign_in_code: "The code is invalid or has expired. Request a new code and try again.",
+    sign_in_rate_limited: "Too many sign-in attempts. Wait a little before requesting another code.",
+    identity_service_unavailable: "The identity service is temporarily unavailable. Your existing session has not been cleared.",
+    company_service_unavailable: "The Opoint business service is temporarily unavailable.",
+    company_membership_response_invalid: "The Opoint business service returned an unexpected response. Your company access could not be checked.",
+    authentication_required: "Your session has expired. Sign in again.",
+    service_bindings_unavailable: "This OWeb installation has not been connected to its private identity and Opoint services.",
+  };
+  return messages[error] || "The request could not be completed. Try again or contact your Opoint administrator.";
+}
+
+function renderSignIn(root, config, initial = {}) {
+  const main = pageShell(root);
+  const profileName = config.deploymentProfile === "customer_owned"
+    ? "CUSTOMER-OWNED INSTALLATION"
+    : "OTYA ECOSYSTEM INSTALLATION";
+  const panel = element("section", "panel");
+  panel.id = "workspace";
+  panel.append(
+    element("p", "eyebrow", profileName),
+    element("h1", "", "Sign in to Opoint"),
+    element(
+      "p",
+      "body-copy",
+      "Use your verified Otya Account email. A one-time code will be sent to the address. Accounts with two-step verification also require an authenticator or recovery code.",
+    ),
+  );
+
+  const status = element("p", "helper-copy", initial.notice || "");
+  status.setAttribute("role", "status");
+  const error = element("p", "error-copy", initial.error || "");
+  error.setAttribute("role", "alert");
+  panel.append(status, error);
+
+  const form = element("form", "auth-form");
+  const emailLabel = element("label", "auth-label", "Email address");
+  emailLabel.htmlFor = "oweb-email";
+  const email = element("input", "auth-input");
+  email.id = "oweb-email";
+  email.type = "email";
+  email.name = "email";
+  email.autocomplete = "email";
+  email.required = true;
+  email.maxLength = 254;
+  email.value = initial.email || "";
+  email.placeholder = "name@example.com";
+  form.append(emailLabel, email);
+
+  let code;
+  let totp;
+  let recovery;
+  if (initial.step === "verify") {
+    email.readOnly = true;
+    code = element("input", "auth-input");
+    code.id = "oweb-code";
+    code.name = "code";
+    code.type = "text";
+    code.inputMode = "text";
+    code.autocomplete = "one-time-code";
+    code.minLength = 5;
+    code.maxLength = 5;
+    code.pattern = "[A-HJ-NP-Z][0-9]{4}";
+    code.required = true;
+    code.placeholder = "A1234";
+
+    const codeLabel = element("label", "auth-label", "Email sign-in code");
+    codeLabel.htmlFor = "oweb-code";
+    form.append(codeLabel, code);
+
+    totp = element("input", "auth-input");
+    totp.id = "oweb-totp";
+    totp.type = "text";
+    totp.inputMode = "numeric";
+    totp.autocomplete = "one-time-code";
+    totp.maxLength = 6;
+    totp.pattern = "[0-9]{6}";
+    totp.placeholder = "6-digit authenticator code";
+
+    const totpLabel = element("label", "auth-label", "Authenticator code (optional)");
+    totpLabel.htmlFor = "oweb-totp";
+    form.append(totpLabel, totp);
+
+    recovery = element("input", "auth-input");
+    recovery.id = "oweb-recovery";
+    recovery.type = "text";
+    recovery.autocomplete = "off";
+    recovery.maxLength = 128;
+    recovery.placeholder = "Recovery code";
+
+    const recoveryLabel = element("label", "auth-label", "Or use a recovery code");
+    recoveryLabel.htmlFor = "oweb-recovery";
+    form.append(recoveryLabel, recovery);
+
+    totp.addEventListener("input", () => {
+      if (totp.value) recovery.value = "";
+    });
+    recovery.addEventListener("input", () => {
+      if (recovery.value) totp.value = "";
+    });
+  }
+
+  const submit = element("button", "primary-button", initial.step === "verify" ? "Verify and continue" : "Send sign-in code");
+  submit.type = "submit";
+  form.append(submit);
+
+  if (initial.step === "verify") {
+    const back = element("button", "secondary-button", "Use a different email");
+    back.type = "button";
+    back.addEventListener("click", () => renderSignIn(root, config));
+    form.append(back);
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    error.textContent = "";
+    submit.disabled = true;
+    submit.textContent = initial.step === "verify" ? "Verifying…" : "Sending…";
+
+    try {
+      if (initial.step !== "verify") {
+        const { response, body } = await requestJson("/api/auth/otp/request", {
+          method: "POST",
+          body: JSON.stringify({ email: email.value.trim() }),
+        });
+        if (!response.ok) {
+          error.textContent = friendlyError(body.error);
+          return;
+        }
+        renderSignIn(root, config, {
+          step: "verify",
+          email: email.value.trim().toLowerCase(),
+          notice: body.message || "Check your email for the sign-in code.",
+        });
+        return;
+      }
+
+      const payload = {
+        email: email.value.trim().toLowerCase(),
+        code: code.value.trim().toUpperCase(),
+      };
+      if (totp.value.trim()) payload.totp_code = totp.value.trim();
+      if (recovery.value.trim()) payload.recovery_code = recovery.value.trim();
+
+      const { response, body } = await requestJson("/api/auth/otp/verify", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        error.textContent = friendlyError(body.error);
+        return;
+      }
+      await loadSession(root, config);
+    } catch {
+      error.textContent = "The OWeb server could not be reached. Check the connection and try again.";
+    } finally {
+      submit.disabled = false;
+      submit.textContent = initial.step === "verify" ? "Verify and continue" : "Send sign-in code";
+    }
+  });
+
+  panel.append(form);
+  panel.append(
+    element(
+      "p",
+      "helper-copy",
+      "Codes are short-lived. Never share an email code, authenticator code or recovery code with another person.",
+    ),
+  );
+  main.append(panel);
+}
+
+function membershipName(membership) {
+  if (typeof membership.company_name === "string" && membership.company_name.trim()) {
+    return membership.company_name.trim();
+  }
+  if (membership.company && typeof membership.company.name === "string") {
+    return membership.company.name;
+  }
+  return "Opoint company";
+}
+
+function renderAuthenticated(root, config, session) {
+  const main = pageShell(root);
+  const hero = element("section", "hero");
+  hero.append(
+    element("span", "eyebrow", "AUTHENTICATED OPOINT WORKSPACE"),
+    element("h1", "", config.productName),
+    element("p", "hero-copy", config.tagline),
+    element("p", "body-copy", "Your identity and company memberships have been verified by the OID and Opoint services for this installation."),
+  );
+
+  const panel = element("section", "panel");
+  panel.id = "workspace";
+  panel.append(
+    element("p", "eyebrow", "SIGNED-IN ACCOUNT"),
+    element("h2", "", session.user.email),
+    element("p", "status-pill", "Verified identity session"),
+  );
+
+  const memberships = Array.isArray(session.memberships) ? session.memberships : [];
+  const heading = element("h3", "", "Company access");
+  panel.append(heading);
+
+  if (memberships.length === 0) {
+    panel.append(element(
+      "p",
+      "body-copy",
+      "No active company membership is available for this account. Ask the company owner to review your Opoint access.",
+    ));
+  } else {
+    const list = element("ul", "membership-list");
+    for (const membership of memberships) {
+      const item = element("li", "membership-item");
+      const name = element("strong", "", membershipName(membership));
+      const role = typeof membership.role_key === "string" && membership.role_key.trim()
+        ? membership.role_key.trim()
+        : typeof membership.role === "string" && membership.role.trim() ? membership.role.trim() : "Member";
+      const status = typeof membership.status === "string" ? membership.status : "Assigned";
+      item.append(name, element("span", "membership-meta", `${role} · ${status}`));
+      list.append(item);
+    }
+    panel.append(list);
+  }
+
+  panel.append(
+    element(
+      "p",
+      "helper-copy",
+      "This release establishes secure sign-in and identity-to-company access. Inventory, sales, finance, workforce operations and provider actions remain in Opoint's approved business screens; this page does not perform transactions.",
+    ),
+  );
+
+  const logout = element("button", "secondary-button", "Sign out");
+  logout.type = "button";
+  logout.addEventListener("click", async () => {
+    logout.disabled = true;
+    logout.textContent = "Signing out…";
+    try {
+      const { response, body } = await requestJson("/api/logout", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      if (!response.ok) {
+        renderError(root, "Could not complete sign out", friendlyError(body.error));
+        return;
+      }
+      renderSignIn(root, config, { notice: "You have signed out." });
+    } catch {
+      renderError(root, "Could not complete sign out", "The identity service could not be reached. Your session could not be confirmed as revoked; retry sign out.");
+    } finally {
+      logout.disabled = false;
+    }
+  });
+  panel.append(logout);
+
+  main.append(hero, panel);
+}
+
+async function loadSession(root, config) {
+  try {
+    const { response, body } = await requestJson("/api/session");
+    if (response.status === 404 || body.error === "route_not_found") {
+      renderError(
+        root,
+        "OWeb server authentication is not configured",
+        "This host is serving static files without the OWeb Worker BFF. Deploy the OWeb Worker with its private OID and Opoint service bindings before accepting sign-in details.",
+      );
+      return;
+    }
+    if (!response.ok) {
+      renderError(root, "Opoint services are unavailable", friendlyError(body.error));
+      return;
+    }
+    if (body.authenticated === true && body.user && typeof body.user.email === "string") {
+      renderAuthenticated(root, config, body);
+      return;
+    }
+    renderSignIn(root, config);
+  } catch {
+    renderError(
+      root,
+      "OWeb server could not be reached",
+      "Sign-in requires this installation's same-origin OWeb Worker. This page will not send credentials to a separate API host.",
+    );
+  }
+}
+
+const root = document.getElementById("app");
+if (!root) throw new Error("OWeb root element was not found.");
+
+try {
+  await loadSession(root, readPublicConfig());
+} catch (error) {
+  renderError(
+    root,
+    "This Opoint installation needs valid configuration",
+    error instanceof Error ? error.message : "The public configuration could not be loaded.",
+  );
+}
