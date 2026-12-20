@@ -24,8 +24,10 @@ test('full OID, O, OEnd, Opoint and Omy Play validation runs before production a
   assert.ok(jobBlock('deploy-omy').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
   assert.ok(workflow.indexOf('  authorize-deploy:\n') > workflow.indexOf('  validate:\n'))
 })
-test('new pushes cannot cancel an in-progress production rollout', () => {
-  assert.ok(workflow.includes('cancel-in-progress: false'))
+test('superseded CI validations cancel but manual production rollouts cannot be canceled by new runs', () => {
+  assert.ok(workflow.includes('group: cloudflare-${{ github.event_name }}-${{ github.ref }}'))
+  assert.ok(workflow.includes("cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}"))
+  assert.match(jobBlock('authorize-deploy'), /github\.event_name == 'workflow_dispatch'/)
 })
 
 test('production authorization is explicit, main-branch-only and exact-token gated', () => {
