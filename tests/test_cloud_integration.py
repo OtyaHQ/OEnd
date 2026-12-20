@@ -1,4 +1,9 @@
+import io
+import os
 import unittest
+from contextlib import redirect_stdout, redirect_stderr
+from unittest.mock import patch
+from scripts import verify_cloud_integration as preflight
 from scripts.verify_cloud_integration import GCP, FIREBASE, TARGETS, VerificationError, verify
 from urllib.parse import quote
 
@@ -46,6 +51,23 @@ class CloudPreflightTest(unittest.TestCase):
         self.responses[self.app_urls[1]]["projectId"] = "otya-player"
         with self.assertRaises(VerificationError):
             verify(self.responses.__getitem__)
+
+
+    def test_ci_never_falls_back_to_operator_credentials(self):
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}, clear=True), \
+                patch.object(preflight.subprocess, "run") as run, redirect_stderr(io.StringIO()):
+            self.assertEqual(preflight.main(), 1)
+            run.assert_not_called()
+
+    def test_ci_prints_count_without_raw_project_metadata(self):
+        output = io.StringIO()
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GCP_PREFLIGHT_ACCESS_TOKEN": "synthetic"}, clear=True), \
+                patch.object(preflight, "get_json", side_effect=lambda url, token: self.responses[url]), \
+                redirect_stdout(output):
+            self.assertEqual(preflight.main(), 0)
+        self.assertIn('"verifiedProjectCount": 4', output.getvalue())
+        self.assertNotIn("verified-opoint", output.getvalue())
+        self.assertNotIn("synthetic", output.getvalue())
 
 
 if __name__ == "__main__":

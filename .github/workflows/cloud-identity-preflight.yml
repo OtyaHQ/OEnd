@@ -1,0 +1,50 @@
+name: Verify federated Google Cloud and Firebase identities
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type VERIFY-READONLY to check project and app identities'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'VERIFY-READONLY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: cloud-identity-readonly
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require the dedicated federation configuration
+        env:
+          PROVIDER: ${{ vars.GCP_IDENTITY_READONLY_PROVIDER }}
+          SERVICE_ACCOUNT: ${{ vars.GCP_IDENTITY_READONLY_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          [[ "$PROVIDER" =~ ^projects/433947905280/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$ ]]
+          [[ "$SERVICE_ACCOUNT" == "otya-ci-identity-reader@otya-hq.iam.gserviceaccount.com" ]]
+      - name: Authenticate without a stored service-account key
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_IDENTITY_READONLY_PROVIDER }}
+          service_account: ${{ vars.GCP_IDENTITY_READONLY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 600s
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform.read-only
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Check exact cloud and Firebase identities (no raw metadata in public CI)
+        env:
+          GCP_PREFLIGHT_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          OTYA_PREFLIGHT_SUMMARY_ONLY: 'true'
+        run: python3 scripts/verify_cloud_integration.py
