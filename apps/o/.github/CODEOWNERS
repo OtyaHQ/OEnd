@@ -1,0 +1,10 @@
+# Otya ecosystem technical ownership
+* @peterkatabira
+
+# Security- and release-sensitive changes
+/.github/workflows/ @peterkatabira
+/android/ @peterkatabira
+/lib/core/auth/ @peterkatabira
+/lib/core/network/ @peterkatabira
+/lib/features/owner/ @peterkatabira
+/ai-worker/wrangler.toml @peterkatabira

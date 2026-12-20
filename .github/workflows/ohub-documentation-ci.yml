@@ -1,0 +1,30 @@
+name: OHub documentation checks
+on:
+  pull_request:
+    branches: [main]
+    paths: ['docs/ohub/**', '.github/workflows/ohub-documentation-ci.yml']
+  push:
+    branches: [main, 'consolidation/**']
+    paths: ['docs/ohub/**', '.github/workflows/ohub-documentation-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify public documentation
+        working-directory: docs/ohub
+        run: |
+          set -euo pipefail
+          test -f SECURITY.md
+          test -f .github/CODEOWNERS
+          grep -Fq 'support@otya.site' SECURITY.md
+          grep -Fq '[Security and vulnerability reporting](SECURITY.md)' README.md
+          python3 -m json.tool postman/Otya-public.postman_collection.json >/dev/null
+      - name: Verify source snapshot during consolidation
+        if: startsWith(github.head_ref, 'consolidation/') || startsWith(github.ref_name, 'consolidation/')
+        run: python3 scripts/verify-repository-imports.py

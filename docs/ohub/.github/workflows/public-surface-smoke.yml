@@ -1,0 +1,121 @@
+name: Verify OHub public surfaces
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-surface-smoke.yml'
+      - '.github/CODEOWNERS'
+      - 'README.md'
+      - 'SECURITY.md'
+      - 'BETA.md'
+      - 'news/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-surface-smoke.yml'
+      - '.github/CODEOWNERS'
+      - 'README.md'
+      - 'SECURITY.md'
+      - 'BETA.md'
+      - 'news/**'
+  schedule:
+    - cron: '17 5 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  public-surfaces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check canonical public URLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          urls=(
+            "https://otya.site"
+            "https://docs.otya.site"
+            "https://status.otya.site"
+            "https://space.otya.site"
+            "https://otya.site/privacy"
+            "https://otya.site/terms"
+            "https://otya.site/download/omy-play"
+          )
+
+          for url in "${urls[@]}"; do
+            echo "Checking $url"
+            curl \
+              --fail \
+              --silent \
+              --show-error \
+              --location \
+              --max-time 15 \
+              --retry 1 \
+              --output /dev/null \
+              "$url"
+          done
+
+      - name: Check current public repository contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f postman/Otya-public.postman_collection.json
+          test -f SECURITY.md
+          test -f .github/CODEOWNERS
+          grep -Fq 'support@otya.site' SECURITY.md
+          grep -Fq '* @peterkatabira' .github/CODEOWNERS
+          grep -Fq '[Security and vulnerability reporting](SECURITY.md)' README.md
+          ! grep -Fq 'petersmartlink.com' README.md
+          ! grep -Fq 'Online Music behavior that is already supported' BETA.md
+
+      - name: Check public JSON contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for url in \
+            "https://otya.site/latest" \
+            "https://otya.site/api/version" \
+            "https://api.otya.site/api/omy-play/health"
+          do
+            echo "Checking $url"
+            curl \
+              --fail \
+              --silent \
+              --show-error \
+              --location \
+              --max-time 15 \
+              --retry 1 \
+              --output /tmp/otya-public.json \
+              "$url"
+            python3 -m json.tool /tmp/otya-public.json >/dev/null
+          done
+
+      - name: Check public authentication protection
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --location \
+            --max-time 15 \
+            --retry 1 \
+            --output /tmp/otya-turnstile.json \
+            "https://otya.site/api/security/turnstile/config"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path('/tmp/otya-turnstile.json').read_text())
+          if data.get('turnstile') is not True:
+              raise SystemExit('Turnstile is not enabled on the public authentication surface')
+          if not str(data.get('siteKey') or '').strip():
+              raise SystemExit('Turnstile public site key is unavailable')
+          print('Turnstile public authentication protection is available')
+          PY

@@ -1,0 +1,96 @@
+name: O CI
+
+on:
+  push:
+    branches: [main, 'production/**']
+  pull_request:
+    branches: [main, 'production/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: o-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          # Flutter + Android toolchains fill the runner disk; avoid duplicating them in a cache archive.
+          cache: false
+
+      - name: Generate Android platform runner
+        run: flutter create --project-name=o_app --org=com.otya --platforms=android .
+
+      - name: Pin generated Android toolchain to supported Flutter 3.50 defaults
+        run: bash scripts/prepare-android-toolchain.sh
+
+      - name: Resolve and refresh dependency lockfile
+        run: flutter pub get
+
+      - name: Verify locked dependency resolution
+        run: flutter pub get --enforce-lockfile
+
+      - name: Verify Dart formatting
+        id: dart_format
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Show Dart formatting diff when validation fails
+        if: failure() && steps.dart_format.outcome == 'failure'
+        run: |
+          dart format lib test
+          git diff -- lib test
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+      - name: Build Android debug APK
+        run: flutter build apk --debug
+
+      - name: Verify APK output
+        run: |
+          set -euo pipefail
+          test -s build/app/outputs/flutter-apk/app-debug.apk
+          sha256sum build/app/outputs/flutter-apk/app-debug.apk
+          du -h build/app/outputs/flutter-apk/app-debug.apk
+
+      # GitHub Actions artifact storage is intentionally best-effort. Normal
+      # pushes validate/build without consuming artifact quota. A manual run can
+      # temporarily expose the APK while the canonical private delivery path is
+      # moved to OTYA/R2.
+      - name: Keep installable O debug APK for manual runs
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: o-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      # Free large Android build-only files before action post-job cache saves.
+      # The APK is verified above and, for manual runs, uploaded before cleanup.
+      - name: Reclaim runner disk before cache cleanup
+        if: always()
+        run: |
+          set -euo pipefail
+          ANDROID_SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          rm -rf build "$ANDROID_SDK_ROOT/ndk" "$ANDROID_SDK_ROOT/cmake" "$HOME/.gradle/caches" "$HOME/.gradle/daemon"
+          df -h "$GITHUB_WORKSPACE" "$HOME"
