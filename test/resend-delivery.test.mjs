@@ -5,13 +5,15 @@ const email = { from: 'Otya <noreply@example.com>', to: ['test@example.com'], su
 async function mocked(responses, run) {
   const original = globalThis.fetch
   const payloads = []
+  const keys = []
   globalThis.fetch = async (_url, init) => {
     payloads.push(JSON.parse(init.body))
+    keys.push(init.headers['Idempotency-Key'])
     const next = responses.shift()
     if (next instanceof Error) throw next
     return next
   }
-  try { await run(payloads) } finally { globalThis.fetch = original }
+  try { await run(payloads, keys) } finally { globalThis.fetch = original }
 }
 test('service notice uses published alias and preserves all message lines', async () => {
   await mocked([Response.json({ id: 'accepted' })], async calls => {
@@ -20,11 +22,21 @@ test('service notice uses published alias and preserves all message lines', asyn
     assert.equal(calls[0].template.variables.MESSAGE, email.text)
   })
 })
-test('ambiguous failures do not send a second email', async () => {
-  for (const response of [new Error('network'), Response.json({}, { status: 429 }), Response.json({}, { status: 503 }), Response.json({})]) {
+test('ambiguous failures never create a distinct second email', async () => {
+  for (const response of [new Error('network'), Response.json({})]) {
     await mocked([response], async calls => {
       await assert.rejects(sendResendEmail('test-key', email))
       assert.equal(calls.length, 1)
+    })
+  }
+  for (const status of [429, 503]) {
+    const responses = Array.from({ length: 3 }, () => new Response(null, { status, headers: { 'Retry-After': '0' } }))
+    await mocked(responses, async (calls, keys) => {
+      await assert.rejects(sendResendEmail('test-key', email))
+      assert.equal(calls.length, 3)
+      assert.ok(keys[0])
+      assert.equal(new Set(keys).size, 1)
+      for (const call of calls) assert.deepEqual(call, calls[0])
     })
   }
 })
