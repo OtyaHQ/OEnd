@@ -52,7 +52,8 @@ test('private OID staging consent routes isolate accounts and block provider act
       },
       exec: async sql => db.exec(sql),
     }
-    const AUTH_KV = { get: async () => null, put: async () => {}, delete: async () => {}, list: async () => ({ keys: [], list_complete: true }) }
+    const kv = new Map()
+    const AUTH_KV = { get: async key => kv.get(key) ?? null, put: async (key, value) => { kv.set(key, value) }, delete: async key => { kv.delete(key) }, list: async () => ({ keys: [], list_complete: true }) }
     const env = { AUTH_DB, AUTH_KV, AUTH_JWT_SECRET: 'x'.repeat(64), OID_STAGING_ACCESS_TOKEN: 'y'.repeat(64), EGOSMS_ENABLED: 'false' }
     const now = Math.floor(Date.now() / 1000)
     const jwt = id => signJwt({ sub: id, email: id + '@example.test', iat: now, exp: now + 600 }, env.AUTH_JWT_SECRET)
@@ -91,6 +92,18 @@ test('private OID staging consent routes isolate accounts and block provider act
     body = await res.json()
     assert.equal(body.consent.marketing_consent, 0)
     assert.ok(body.history.some(x => x.action === 'withdrawn'))
+    await stage.scheduled({}, env)
+    assert.equal(kv.size, 0, 'unarmed scheduled smoke must perform no writes')
+    const nonce = 'a'.repeat(32)
+    db.exec("INSERT INTO users(id,email) VALUES ('oid-fixture-2','fixture-2@example.test'),('oid-fixture-3','fixture-3@example.test')")
+    kv.set('oid-staging:smoke:request', JSON.stringify({nonce,expires:Date.now()+60000}))
+    await stage.scheduled({}, env)
+    const result = JSON.parse(kv.get('oid-staging:smoke:result:' + nonce))
+    assert.equal(result.ok, true, JSON.stringify(result))
+    assert.equal(result.checks.length, 9)
+    const eventCount = db.prepare("SELECT COUNT(*) AS n FROM consent_events WHERE user_id='oid-fixture-2'").get().n
+    await stage.scheduled({}, env)
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM consent_events WHERE user_id='oid-fixture-2'").get().n, eventCount)
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0)
   } finally {
     globalThis.fetch = savedFetch
@@ -98,3 +111,4 @@ test('private OID staging consent routes isolate accounts and block provider act
     rmSync(output, { recursive: true, force: true })
   }
 })
+
