@@ -67,3 +67,54 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  - package-ecosystem: "pub"
+    directory: "/apps/o"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Africa/Kampala"
+    open-pull-requests-limit: 5
+    groups:
+      owner-flutter-safe-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "gradle"
+    directory: "/apps/o/android"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:10"
+      timezone: "Africa/Kampala"
+    open-pull-requests-limit: 5
+    groups:
+      owner-android-safe-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
+    directory: "/services/ug-payment-connector"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:20"
+      timezone: "Africa/Kampala"
+    open-pull-requests-limit: 5
+    groups:
+      payment-connector-safe-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
