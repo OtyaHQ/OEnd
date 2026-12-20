@@ -13,7 +13,7 @@ Preserve the current application IDs, endpoints, cloud resource names, databases
 
 ## Cutover gates
 
-1. Verify every file in the snapshot against its source commit with `python3 scripts/verify-repository-imports.py`. Source history is retained in the legacy repositories; this additive import is not a history rewrite.
+1. Verify the imported snapshot and any explicitly documented consolidation-only patches with `python3 scripts/verify-repository-imports.py`. Source history is retained in the legacy repositories; this additive import is not a history rewrite.
 2. Run parent repository checks and the relocated independent client/documentation workflows. Keep the original nested workflows as inert source evidence; only root GitHub Actions workflows execute.
 3. Reconcile unmerged work and release artifacts. Run authenticated staging journeys, identity revocation, product authorization, rollback and recovery. Repoint source links, CI identities, release automation, package downloads and cloud workload trust to the verified new repositories. Do not alter mobile application IDs or customer hosts.
 4. Keep legacy repositories available and read-only after successful cutover (archive rather than delete), subject to separate owner approval. No legacy repository is retired by this change.

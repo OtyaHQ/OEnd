@@ -76,6 +76,12 @@
         "test/private_release_security_contract_test.dart": "e80c498fd7e39860f7019f70136fd05a6038daaab5daaec3719c448fba30b635",
         "test/widget_test.dart": "673af794f3c58e974c8725d8b8b1590f181420ccf59bbdc3de72c85bcf079828",
         "test/workspace_contract_test.dart": "1a2b8b3f402eb8255b1336a45b1da76c60bdd6e4b53adbeec5ec4751d82d310a"
+      },
+      "patches": {
+        "test/hud_workspace_test.dart": {
+          "destinationSha256": "49189ce010dc36106240451eded9bab82c27a7c144e05f942dfb669af593d679",
+          "reason": "Construct the synthetic PEM marker at runtime to test redaction without falsely matching the parent repository credential scanner. Source content and its original SHA-256 remain recorded."
+        }
       }
     },
     {

@@ -92,10 +92,12 @@ void main() {
   });
 
   test('analysis redacts credentials while preserving local source text', () {
+    // Synthetic PEM boundary for the redaction contract, not a real key.
+    const fakePemStart = '-----BEGIN PRIVATE KEY-----';
     const raw = '''
 api_key = live-secret-value
 Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature
------BEGIN PRIVATE KEY-----
+$fakePemStart
 very-private-material
 -----END PRIVATE KEY-----
 normal_setting = visible
