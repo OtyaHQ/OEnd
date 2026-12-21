@@ -38,7 +38,7 @@ function Brand({ active = false, onClick }: { active?: boolean; onClick?: () => 
       width={190}
       height={71}
       alt="Otya — One ecosystem. Endless possibilities."
-      className="block h-[44px] sm:h-[56px] xl:h-[64px] w-auto max-w-[220px] object-contain"
+      className="block h-[44px] sm:h-[52px] xl:h-[56px] w-auto max-w-[min(36vw,180px)] object-contain"
       fetchPriority="high"
     />
   </Link>
@@ -137,15 +137,15 @@ export function SiteNav() {
       <div className="otya-shell h-16 flex items-center gap-2 sm:gap-3">
         <button ref={menuButton} aria-expanded={menuOpen} aria-controls="otya-mobile-menu" onClick={() => { setAccountOpen(false); setMenuOpen(true) }} aria-label="Open menu" className="xl:hidden shrink-0 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-black/[.05] dark:hover:bg-white/[.06]"><MenuGlyph/></button>
         <Brand active={pathname === '/'} />
-        <nav className="hidden xl:flex ml-4 items-center gap-0.5 whitespace-nowrap" aria-label="Main navigation">{publicLinks.map(([label, href]) => {
+        <nav className="hidden xl:flex ml-2 items-center gap-0.5 whitespace-nowrap" aria-label="Main navigation">{publicLinks.map(([label, href]) => {
           const active = pathname === href || pathname.startsWith(`${href}/`)
           return <Link key={href} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} aria-current={active ? 'page' : undefined} className={`min-h-10 inline-flex items-center rounded-full px-2.5 text-[13px] font-extrabold otya-muted hover:bg-black/[.045] dark:hover:bg-white/[.06] ${active ? 'bg-black/[.05] text-[color:var(--cosmos-text-primary)] dark:bg-white/[.07]' : ''}`}>{label}</Link>
         })}</nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <a href="https://otya.site/docs" className="hidden md:inline-flex min-h-10 items-center rounded-full px-3.5 text-xs font-black otya-muted hover:bg-black/[.04] dark:hover:bg-white/[.05]">Docs</a>
+          <a href="https://otya.site/docs" className="hidden xl:inline-flex min-h-10 items-center rounded-full px-2 text-xs font-black otya-muted hover:bg-black/[.04] dark:hover:bg-white/[.05]">Docs</a>
           <ThemeControl compact />
-          {signedIn ? <a href="https://space.otya.site" className="hidden sm:inline-flex min-h-10 items-center gap-2 rounded-full border border-black/[.08] dark:border-white/[.10] px-3.5 text-xs font-black hover:bg-black/[.04] dark:hover:bg-white/[.05]" aria-label="Open Space"><SpaceGlyph/>Space</a> : <a href="https://space.otya.site/sign-in" className="hidden sm:inline-flex min-h-10 items-center rounded-full px-3.5 text-xs font-black">Sign in</a>}
-          <div ref={accountWrap} className="relative">
+          {signedIn ? <a href="https://space.otya.site" className="hidden sm:inline-flex min-h-10 items-center gap-2 rounded-full border border-black/[.08] dark:border-white/[.10] px-3.5 text-xs font-black hover:bg-black/[.04] dark:hover:bg-white/[.05]" aria-label="Open Space"><SpaceGlyph/>Space</a> : <a href="https://space.otya.site/sign-in" className="hidden sm:inline-flex min-h-11 items-center rounded-full px-4 text-sm font-black cosmos-button">Sign in</a>}
+          <div ref={accountWrap} className={`relative ${signedIn ? '' : 'sm:hidden'}`}>
             <button onClick={() => signedIn ? setAccountOpen(value => !value) : window.location.assign('https://space.otya.site/sign-in')} aria-label={signedIn ? 'Account menu' : 'Sign in'} aria-expanded={signedIn ? accountOpen : undefined} aria-controls={signedIn && accountOpen ? 'otya-account-menu' : undefined} className="inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-black/[.08] dark:border-white/[.10] bg-black/[.025] dark:bg-white/[.04]">
               {!signedIn ? <AccountGlyph/> : avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer"/> : <span className="text-xs font-black">{initials(user ?? undefined)}</span>}
             </button>
@@ -164,10 +164,10 @@ export function SiteNav() {
         <div className="h-16 shrink-0 flex items-center px-4 border-b border-black/[.06] dark:border-white/[.08]"><Brand onClick={() => setMenuOpen(false)}/><button ref={closeMenuButton} onClick={() => setMenuOpen(false)} aria-label="Close menu" className="ml-auto h-11 w-11 shrink-0 grid place-items-center rounded-full"><CloseGlyph/></button></div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-sm">
           {signedIn && <a href="https://space.otya.site" onClick={() => setMenuOpen(false)} className="mb-4 flex items-center gap-3 rounded-2xl px-3 py-3 font-black bg-black/[.035] dark:bg-white/[.05]"><SpaceGlyph/>Open Space</a>}
-          <div className="space-y-1">{publicLinks.map(([label, href]) => {
+          {[{ title: 'Explore', links: publicLinks.slice(0, 3) }, { title: 'Company & support', links: publicLinks.slice(3) }].map(group => <nav key={group.title} aria-label={group.title} className="mb-4"><h2 className="px-3 pb-1 text-xs font-bold otya-muted">{group.title}</h2><div className="space-y-1">{group.links.map(([label, href]) => {
             const active = pathname === href || pathname.startsWith(`${href}/`)
             return <Link key={href} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} aria-current={active ? 'page' : undefined} onClick={() => setMenuOpen(false)} className={`block rounded-2xl px-3 py-3 font-bold hover:bg-black/[.045] dark:hover:bg-white/[.06] ${active ? 'bg-black/[.05] text-[color:var(--cosmos-text-primary)] dark:bg-white/[.07]' : ''}`}>{label}</Link>
-          })}</div>
+          })}</div></nav>)}
           <div className="mt-4 pt-4 border-t border-black/[.06] dark:border-white/[.08] space-y-1"><a href="https://otya.site/docs" className="block rounded-2xl px-3 py-3 font-bold">Documentation</a><a href="https://otya.site/status" className="block rounded-2xl px-3 py-3 font-bold">Service status</a></div>
           {signedIn ? <button onClick={() => void signOut()} disabled={isSigningOut} className="mt-4 w-full text-left rounded-2xl px-3 py-3 text-red-500 disabled:opacity-60">{isSigningOut ? 'Signing out…' : 'Sign out'}</button> : <a href="https://space.otya.site/sign-in" onClick={() => setMenuOpen(false)} className="cosmos-button mt-4 flex min-h-11 items-center justify-center rounded-full px-4 font-black">Sign in</a>}
         </div>
