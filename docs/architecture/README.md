@@ -82,6 +82,8 @@ Keep identity credentials in OID; company/financial ledgers in Opoint; Omy conne
 
 ## 6. Current state and open gates
 
+For the latest read-only Cloudflare and browser-client comparison, see the [21 December web surface consolidation review](WEB_SURFACE_CONSOLIDATION_REVIEW_2026-12-21.md). It is a recommendation, not approval to move routes or merge public and private origins. The earlier evidence below is retained as a historical snapshot.
+
 As last checked on 2026-11-25:
 
 - Six Workers are deployed; no OWeb Worker is deployed yet.
