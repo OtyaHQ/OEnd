@@ -408,3 +408,54 @@ test('MCP route is mounted only on the canonical OEnd API host and exact /mcp pa
   assert.match(productionRouter, /host === API_HOST && url\.pathname === '\/\.well-known\/oauth-protected-resource\/mcp'[\s\S]*handleOtyaMcpMetadataRequest\(request, env\)/)
   assert.match(productionRouter, /host === API_HOST && url\.pathname === '\/mcp'[\s\S]*handleOtyaMcpRequest\(request, env\)/)
 })
+
+test('public MCP rejects an over-quota request before consuming its body or calling OID', async () => {
+  const { env } = createEnv()
+  const keys = []
+  let calls = 0
+  env.RATE_LIMITER.limit = async ({ key }) => { keys.push(key); return { success: false } }
+  env.AUTH.fetch = async () => { calls++; throw new Error('unexpected') }
+  const request = makeRequest('tools/list', {}, { 'CF-Connecting-IP': '192.0.2.1', Origin: 'https://otya.site' })
+  const response = await handleOtyaMcpRequest(request, env)
+  assert.equal(response.status, 429)
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://otya.site')
+  assert.equal(request.bodyUsed, false)
+  assert.deepEqual(keys, ['mcp-ip:192.0.2.1'])
+  assert.equal(calls, 0)
+})
+
+test('public MCP rejects malformed UTF-8 and never reflects a malformed JSON-RPC ID', async () => {
+  const { env } = createEnv()
+  const template = makeRequest('tools/list', {}, { Origin: 'https://otya.site' })
+  const malformed = new Request(template.url, { method: 'POST', headers: template.headers, body: new Uint8Array([0xc3, 0x28]) })
+  const parsed = await handleOtyaMcpRequest(malformed, env)
+  assert.equal(parsed.status, 400)
+  assert.equal(parsed.headers.get('access-control-allow-origin'), 'https://otya.site')
+  assert.equal((await parsed.json()).error.code, -32700)
+  const invalid = await handleOtyaMcpRequest(makeRequest('tools/list', {}, {}, { private: 'not-a-valid-id' }), env)
+  assert.equal((await invalid.json()).id, null)
+})
+
+test('public MCP audit rows store fixed method and tool identifiers, never rejected caller text', async () => {
+  const { env, auditRows } = createEnv()
+  const callerText = 'unapproved-credential-like-text'
+  const unknown = await handleOtyaMcpRequest(makeRequest(callerText, {}), env)
+  assert.equal(unknown.status, 404)
+  const tool = await handleOtyaMcpRequest(makeRequest('tools/call', { name: callerText, arguments: {} }), env)
+  assert.equal(tool.status, 400)
+  assert.equal(auditRows.length, 2)
+  assert.equal(auditRows[0].values[4], 'unsupported')
+  assert.equal(auditRows[1].values[5], null)
+  assert.equal(JSON.stringify(auditRows).includes(callerText), false)
+})
+
+test('OID bearer verifier forbids redirects and rejects an oversized assertion', async () => {
+  const { env, auditRows } = createEnv()
+  env.AUTH.fetch = async request => {
+    assert.equal(request.redirect, 'manual')
+    return new Response(JSON.stringify({ extra: 'x'.repeat(17 * 1024) }), { headers: { 'Content-Type': 'application/json' } })
+  }
+  const response = await handleOtyaMcpRequest(makeRequest('tools/list', {}), env)
+  assert.equal(response.status, 401)
+  assert.equal(auditRows.length, 0)
+})

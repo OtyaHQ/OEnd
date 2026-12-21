@@ -11,7 +11,7 @@ test("private MCP client uses the OEnd service binding and its dedicated service
         captured = request;
         return new Response(JSON.stringify({
           jsonrpc: "2.0",
-          id: "test",
+          id: (await request.clone().json()).id,
           result: {
             resultType: "complete",
             structuredContent: {
@@ -61,7 +61,7 @@ test("private MCP client passes only allowlisted GitHub repository arguments", a
         captured = request;
         return new Response(JSON.stringify({
           jsonrpc: "2.0",
-          id: "test",
+          id: (await request.clone().json()).id,
           result: {
             resultType: "complete",
             structuredContent: { provider: "github", repository: "OtyaHQ/OEnd", status: "connected" },
@@ -115,4 +115,52 @@ test("private MCP client rejects malformed or failed protocol responses", async 
     callOtyaInternalMcpTool(env, "otya_firebase_remote_config_summary"),
     /internal_mcp_protocol_error/,
   );
+});
+
+test("private MCP rejects a mismatched response ID and tool error result", async () => {
+  for (const fault of ["id", "error", "type"]) {
+    const env = {
+      OTYA_AI_CORE_SERVICE_TOKEN: "private-service-token-longer-than-32-characters",
+      CORE: { async fetch(request) {
+        const body = await request.json();
+        return Response.json({
+          jsonrpc: "2.0",
+          id: fault === "id" ? "different-request" : body.id,
+          result: {
+            resultType: fault === "type" ? "incomplete" : "complete",
+            isError: fault === "error",
+            structuredContent: { status: "connected" },
+          },
+        });
+      } },
+    };
+    await assert.rejects(callOtyaInternalMcpTool(env, "otya_cloudflare_workers_summary"), /internal_mcp_protocol_error/);
+  }
+});
+
+test("private MCP caps response bytes and never exposes a binding exception", async () => {
+  const token = "private-service-token-longer-than-32-characters";
+  const large = {
+    OTYA_AI_CORE_SERVICE_TOKEN: token,
+    CORE: { async fetch(request) {
+      const body = await request.json();
+      return Response.json({ jsonrpc: "2.0", id: body.id, result: { resultType: "complete", structuredContent: { value: "x".repeat(129 * 1024) } } });
+    } },
+  };
+  await assert.rejects(callOtyaInternalMcpTool(large, "otya_cloudflare_workers_summary"), /internal_mcp_protocol_error/);
+  const broken = { OTYA_AI_CORE_SERVICE_TOKEN: token, CORE: { async fetch() { throw new Error("unexpected private provider credential " + token); } } };
+  await assert.rejects(callOtyaInternalMcpTool(broken, "otya_cloudflare_workers_summary"), error => {
+    assert.equal(error.message, "internal_mcp_service_unavailable");
+    assert.equal(error.message.includes(token), false);
+    return true;
+  });
+});
+
+test("private MCP rejects null and non-record tool arguments before the binding call", async () => {
+  let calls = 0;
+  const env = { OTYA_AI_CORE_SERVICE_TOKEN: "private-service-token-longer-than-32-characters", CORE: { async fetch() { calls++; } } };
+  for (const args of [null, [], new Date()]) {
+    await assert.rejects(callOtyaInternalMcpTool(env, "otya_cloudflare_workers_summary", args), /internal_mcp_arguments_not_allowed/);
+  }
+  assert.equal(calls, 0);
 });

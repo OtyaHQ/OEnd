@@ -81,3 +81,31 @@ Do not delete audit tables during rollback. Do not roll back a database migratio
 From an approved client, verify OAuth discovery, protected-resource metadata, token acquisition, tool listing, one read-only tool call, audit correlation, quota enforcement and revocation. Also verify unauthenticated, expired, wrong-resource and insufficient-scope calls fail. Confirm the public documentation reflects the deployed protocol and tool catalogue exactly.
 
 Record the commit, environment, migration version, feature flag, verification results and approvers. Report source, CI, development and production status independently.
+
+## Transport and activation readiness
+
+The public OEnd MCP handler, private OEnd MCP handler and O's private client
+share bounded, strict UTF-8 stream decoding. Public MCP applies its IP quota
+before parsing, keeps the 64 KiB request cap and limits OID metadata/assertions
+to 16 KiB. Private MCP keeps the 32 KiB request cap; the O client accepts at
+most 128 KiB of response bytes and requires the request's exact JSON-RPC ID
+and a complete non-error result. Rejected method/tool names are not persisted
+as arbitrary audit text. O and OEnd share one fixed private tool/repository
+argument policy. These changes do not add a public or private tool.
+
+On 21 December 2026, a read-only production inspection found the OEnd MCP
+audit table and the six OID MCP OAuth tables present. OEnd's public and
+internal MCP flags and OID's OAuth flag were false. O-to-OEnd service binding
+and dedicated service-identity secret references existed. The dedicated
+Firebase Remote Config, Google Cloud, Cloudflare and GitHub read-only
+provider credential bindings were not present in the deployed OEnd settings.
+A binding reference is not proof that a secret is valid or scoped correctly.
+
+Keep the public/OID flags disabled pending an isolated development OAuth
+flow (discovery, authorization, consent, token/resource/scope, refresh replay
+and revocation), audit/rate-limit checks, and an authorized release. Keep
+internal MCP disabled pending provisioning of independently approved,
+least-privilege provider credentials and isolated verification of each
+existing read-only tool. Do not substitute a deployment token, elevate
+permissions, expose the private endpoint publicly, or enable all MCP flags
+together simply to make an availability check green.

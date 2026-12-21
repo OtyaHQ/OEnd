@@ -1,3 +1,6 @@
+import { McpBodyTooLargeError, readBoundedUtf8, validRpcRequest, validClientMeta, correlationId } from "./mcp/transport.mjs";
+import { INTERNAL_GITHUB_REPOSITORIES, internalMcpArguments } from "./mcp/internal-operations-policy.mjs";
+
 function response(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
     status,
@@ -124,16 +127,6 @@ const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const GOOGLE_TIMEOUT_MS = 8000;
 const FIREBASE_REMOTE_CONFIG_SCOPE = "https://www.googleapis.com/auth/firebase.remoteconfig";
 const GCP_READONLY_SCOPE = "https://www.googleapis.com/auth/cloudplatformprojects.readonly";
-
-const INTERNAL_GITHUB_REPOSITORIES = Object.freeze([
-  "OtyaHQ/OEnd",
-  "OtyaHQ/O",
-  "OtyaHQ/Omy",
-  "OtyaHQ/OPoint",
-  "OtyaHQ/OHub",
-  "OtyaHQ/OWeb",
-  "OtyaHQ/.github",
-]);
 
 const INTERNAL_MCP_TOOLS = [
   {
@@ -612,38 +605,6 @@ async function githubRepositorySummary(env, args) {
 }
 
 
-async function readInternalMcpBody(request, maxBytes = INTERNAL_MCP_BODY_LIMIT) {
-  const declaredLength = Number(request.headers.get("content-length") || 0);
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-    throw new RangeError("request_body_too_large");
-  }
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel();
-        throw new RangeError("request_body_too_large");
-      }
-      chunks.push(value);
-    }
-  } finally {
-    try { reader.releaseLock(); } catch {}
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-}
-
 async function handleInternalMcp(request, env, requestId) {
   if (env.MCP_INTERNAL_ENABLED !== "true") return response({ error: "not_found" }, 404);
   if (request.method !== "POST") return response({ error: "method_not_allowed" }, 405);
@@ -656,8 +617,8 @@ async function handleInternalMcp(request, env, requestId) {
   }
 
   let bodyText = "";
-  try { bodyText = await readInternalMcpBody(request); } catch (error) {
-    if (error instanceof RangeError) return response({ error: "request_body_too_large" }, 413);
+  try { bodyText = await readBoundedUtf8(request, INTERNAL_MCP_BODY_LIMIT); } catch (error) {
+    if (error instanceof McpBodyTooLargeError) return response({ error: "request_body_too_large" }, 413);
     return internalMcpError(null, -32700, "Parse error", 400);
   }
 
@@ -665,16 +626,12 @@ async function handleInternalMcp(request, env, requestId) {
   try { body = JSON.parse(bodyText); } catch {
     return internalMcpError(null, -32700, "Parse error", 400);
   }
-  if (!body || typeof body !== "object" || Array.isArray(body)
-    || body.jsonrpc !== "2.0" || typeof body.method !== "string"
-    || !(typeof body.id === "string" || (typeof body.id === "number" && Number.isFinite(body.id)))) {
+  if (!validRpcRequest(body)) {
     return internalMcpError(null, -32600, "Invalid Request", 400);
   }
 
-  const meta = body.params && typeof body.params === "object" ? body.params._meta : null;
-  if (!meta || meta["io.modelcontextprotocol/protocolVersion"] !== INTERNAL_MCP_PROTOCOL_VERSION
-    || !meta["io.modelcontextprotocol/clientCapabilities"]
-    || typeof meta["io.modelcontextprotocol/clientCapabilities"] !== "object"
+  if (!validClientMeta(body.params)
+    || body.params._meta["io.modelcontextprotocol/protocolVersion"] !== INTERNAL_MCP_PROTOCOL_VERSION
     || request.headers.get("mcp-protocol-version") !== INTERNAL_MCP_PROTOCOL_VERSION) {
     return internalMcpError(body.id, -32020, "MCP request metadata or protocol header is invalid", 400);
   }
@@ -726,17 +683,12 @@ async function handleInternalMcp(request, env, requestId) {
   }
 
   const name = body.params?.name;
-  const args = body.params?.arguments ?? {};
+  const args = body.params.arguments === undefined ? {} : body.params.arguments;
   if (!INTERNAL_MCP_TOOLS.some(tool => tool.name === name)) {
     return internalMcpError(body.id, -32602, "Unknown internal tool");
   }
-  const validArguments = name === "otya_github_repository_summary"
-    ? args && typeof args === "object" && !Array.isArray(args)
-      && Object.keys(args).length === 1
-      && typeof args.repository === "string"
-      && INTERNAL_GITHUB_REPOSITORIES.includes(args.repository)
-    : args && typeof args === "object" && !Array.isArray(args) && Object.keys(args).length === 0;
-  if (!validArguments) {
+  const safeArgs = internalMcpArguments(name, args);
+  if (!safeArgs) {
     return internalMcpJson({
       jsonrpc: "2.0",
       id: body.id,
@@ -754,7 +706,7 @@ async function handleInternalMcp(request, env, requestId) {
       ? await googleCloudProjectSummary(env)
       : name === "otya_cloudflare_workers_summary"
         ? await cloudflareWorkersSummary(env)
-        : await githubRepositorySummary(env, args);
+        : await githubRepositorySummary(env, safeArgs);
 
   console.log(JSON.stringify({
     event: "otya_internal_mcp_tool_call",
@@ -796,7 +748,7 @@ export async function handleAiInternalRequest(request, env) {
     } catch {
       return response({ error: "rate_limiter_unavailable" }, 503);
     }
-    return handleInternalMcp(request, env, request.headers.get("cf-ray") || crypto.randomUUID());
+    return handleInternalMcp(request, env, correlationId(request));
   }
   if (!env?.DB) return response({ error: "core_database_unavailable" }, 503);
 
