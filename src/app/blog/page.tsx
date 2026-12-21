@@ -6,7 +6,7 @@ import { SiteNav } from '@/components/SiteNav'
 export const metadata: Metadata = {
   title: 'Otya Journal — Product news and practical guides',
   description: 'Updates, practical guides and release information from Otya.',
-  alternates: { canonical: 'https://otya.site/blog' },
+  alternates: { canonical: 'https://otya.site/blog/' },
 }
 
 export default function BlogPage() {
@@ -23,3 +23,4 @@ export default function BlogPage() {
     <SiteFooter />
   </div>
 }
+

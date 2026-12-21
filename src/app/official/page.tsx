@@ -8,10 +8,10 @@ import { OTYA } from '@/lib/constants'
 export const metadata: Metadata = {
   title: 'Official Otya links',
   description: 'Authoritative Otya page for official Otya web, Telegram, support and product links.',
-  alternates: { canonical: 'https://otya.site/official' },
+  alternates: { canonical: 'https://otya.site/official/' },
   openGraph: {
     type: 'website',
-    url: 'https://otya.site/official',
+    url: 'https://otya.site/official/',
     title: 'Official Otya links',
     description: 'Authoritative links for Otya products and official Telegram properties operated by Otya.',
   },
@@ -76,3 +76,4 @@ export default function OfficialLinksPage() {
     <SiteFooter />
   </div>
 }
+

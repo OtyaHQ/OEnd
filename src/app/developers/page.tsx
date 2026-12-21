@@ -7,7 +7,7 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 export const metadata: Metadata = {
   title: 'OHub | Developers | Otya',
   description: 'OHub is the Otya developer community for builders, partners and integrators.',
-  alternates: { canonical: 'https://otya.site/developers' },
+  alternates: { canonical: 'https://otya.site/developers/' },
 }
 
 const resources = [
@@ -49,3 +49,4 @@ export default function DevelopersPage() {
     <SiteFooter />
   </div>
 }
+

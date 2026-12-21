@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: 'Otya Status',
   description: 'Live public availability information for Otya services.',
   robots: { index: true, follow: true },
-  alternates: { canonical: 'https://otya.site/status' },
+  alternates: { canonical: 'https://otya.site/status/' },
 }
 
 export default function StatusPage() {
@@ -56,3 +56,4 @@ export default function StatusPage() {
     </main>
   )
 }
+

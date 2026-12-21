@@ -7,7 +7,7 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 export const metadata: Metadata = {
   title: 'Otya products and services',
   description: 'Explore Otya digital products, account services and the Opoint shop.',
-  alternates: { canonical: 'https://otya.site/apps' },
+  alternates: { canonical: 'https://otya.site/apps/' },
 }
 
 export default function ProductsPage() {
@@ -55,4 +55,5 @@ export default function ProductsPage() {
     <SiteFooter />
   </div>
 }
+
 

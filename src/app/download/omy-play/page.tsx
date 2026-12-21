@@ -13,10 +13,10 @@ export const metadata: Metadata = {
     'offline video player Android',
     'Omy Play',
   ],
-  alternates: { canonical: 'https://otya.site/download/omy-play' },
+  alternates: { canonical: 'https://otya.site/download/omy-play/' },
   openGraph: {
     type: 'website',
-    url: 'https://otya.site/download/omy-play',
+    url: 'https://otya.site/download/omy-play/',
     title: 'Download Omy Play for Android',
     description:
       'Official Android download for Omy Play by Otya — local music and video, offline playback, nearby Transfer and Private media.',
@@ -40,3 +40,4 @@ export const metadata: Metadata = {
 export default function DownloadOmyPlayPage() {
   return <DownloadPageClient />
 }
+

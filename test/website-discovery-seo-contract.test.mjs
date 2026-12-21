@@ -17,5 +17,6 @@ test('sitemap includes public discovery pages and excludes the contact redirect'
 
 test('Otya Journal declares a canonical URL', () => {
   const blog = read('src/app/blog/page.tsx')
-  assert.match(blog, /canonical: 'https:\/\/otya\.site\/blog'/)
+  assert.match(blog, /canonical: 'https:\/\/otya\.site\/blog\/'/)
 })
+

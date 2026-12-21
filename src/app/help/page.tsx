@@ -8,7 +8,7 @@ import { SITE_CONFIG } from '@/lib/constants'
 export const metadata: Metadata = {
   title: 'Help | Omy Play',
   description: 'Quick help for Omy Play accounts, local music and video, Send, Private and Android playback.',
-  alternates: { canonical: 'https://otya.site/help' },
+  alternates: { canonical: 'https://otya.site/help/' },
 }
 
 const quickHelp = [
@@ -85,3 +85,4 @@ export default function HelpPage() {
     <SiteFooter />
   </div>
 }
+

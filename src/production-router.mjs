@@ -4,6 +4,7 @@ import { handleTogetherControl } from './together-control.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
 import { handleOtyaMcpAuthorizationServerMetadataRequest, handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
 import { isSensitiveArtifactProbePath } from './lib/sensitive-artifact-probe.mjs'
+import { applyPrivateWebPolicy, privateSpaceRobotsResponse } from './lib/private-web-policy.mjs'
 export { OtyaReleaseWorkflow } from './telegram-entrypoint.mjs'
 
 const APP_HOST = 'otya.site'
@@ -235,6 +236,9 @@ async function routeOtyaRequest(request, env, ctx) {
     }
 
     if (host === SPACE_HOST) {
+      if (url.pathname === '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+        return privateSpaceRobotsResponse(request.method)
+      }
       const consoleRoute = matchSpaceConsoleRoute(url.pathname)
       if (consoleRoute) {
         if (consoleRoute.unknown && (request.method === 'GET' || request.method === 'HEAD')) {
@@ -275,7 +279,8 @@ function requestCorrelationId(request) {
   return crypto.randomUUID()
 }
 
-function withRequestSecurityHeaders(response, requestId, pathname) {
+function withRequestSecurityHeaders(response, requestId, url) {
+  const pathname = url.pathname
   const headers = new Headers(response.headers)
   headers.set('X-Otya-Request-Id', requestId)
   headers.set('X-Content-Type-Options', 'nosniff')
@@ -295,6 +300,8 @@ function withRequestSecurityHeaders(response, requestId, pathname) {
     headers.set('Vary', [...vary].join(', '))
   }
 
+  applyPrivateWebPolicy(headers, url, SPACE_HOST)
+
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -306,10 +313,10 @@ export default {
   ...backendWorker,
   async fetch(request, env, ctx) {
     const requestId = requestCorrelationId(request)
-    const pathname = new URL(request.url).pathname
+    const url = new URL(request.url)
     try {
       const response = await routeOtyaRequest(request, env, ctx)
-      return withRequestSecurityHeaders(response, requestId, pathname)
+      return withRequestSecurityHeaders(response, requestId, url)
     } catch (error) {
       // Deliberately do not log request bodies, credentials, query strings or
       // provider payloads. The request ID is the safe correlation handle.
@@ -319,7 +326,8 @@ export default {
         errorType: error instanceof Error ? error.name : 'UnknownError',
       }))
       const response = json({ error: 'internal_error', requestId }, 500)
-      return withRequestSecurityHeaders(response, requestId, pathname)
+      return withRequestSecurityHeaders(response, requestId, url)
     }
   },
 }
+

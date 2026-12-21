@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next'
+import { PRIVATE_WEB_PATHS } from '@/lib/private-web-policy.mjs'
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -7,13 +8,8 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: '*',
         allow: '/',
         disallow: [
-          '/api/',
-          '/admin',
-          '/account',
-          '/my-account',
-          '/sign-in',
+          ...PRIVATE_WEB_PATHS,
           '/telegram',
-          '/auth/',
           '/apk/',
           '/apps/played',
           '/apps/otya-player/changelog',
@@ -23,3 +19,4 @@ export default function robots(): MetadataRoute.Robots {
     sitemap: 'https://otya.site/sitemap.xml',
   }
 }
+
