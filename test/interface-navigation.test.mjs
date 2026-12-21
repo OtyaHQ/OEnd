@@ -40,3 +40,18 @@ test('hero accent cannot reintroduce a background gradient behind the headline',
   assert.match(accent, /color:\s*var\(--cosmos-primary\)/)
   assert.doesNotMatch(accent, /background-image|linear-gradient/)
 })
+
+test('public catalog retains the three entry points and only uses the illustrative preview on the dedicated product page', () => {
+  const home = read('src/app/page.tsx')
+  const directory = read('src/app/apps/page.tsx')
+  const product = read('src/app/omy-play/page.tsx')
+  const start = read('src/components/HomeStart.tsx')
+  assert.match(home, /otya-welcome-panel/)
+  assert.match(home, /<HomeStart\s*\/>/)
+  for (const href of ['/omy-play', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(href))
+  assert.match(directory, /Products and services/)
+  assert.doesNotMatch(home + directory, /otya-app-preview\.svg/)
+  assert.match(product, /otya-app-preview\.svg/)
+  assert.match(product, /Illustrative interface preview/)
+  assert.doesNotMatch(home + directory, /opoint\.otya\.site|\/admin\/ai/)
+})

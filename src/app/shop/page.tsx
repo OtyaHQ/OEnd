@@ -38,19 +38,16 @@ const businessSchema = {
 
 const services = [
   {
-    number: '01',
     title: 'Phones & accessories',
     description: 'Visit the shop to ask about available phones, accessories and compatible items.',
     detail: 'Availability is confirmed in person or by enquiry.',
   },
   {
-    number: '02',
     title: 'Electronics',
     description: 'Explore the electronics currently available at the physical shop.',
     detail: 'Ask about a specific item before travelling.',
   },
   {
-    number: '03',
     title: 'Mobile-money agency',
     description: 'Access agency services at the shop in person.',
     detail: 'Transactions are handled at the physical location, not through this website.',
@@ -65,12 +62,11 @@ export default function OtyaPage() {
 
       <section data-otya-enter className="relative overflow-hidden border-b border-black/[.05] dark:border-white/[.07]">
         <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_10%_12%,rgba(0,189,235,.12),transparent_30%),radial-gradient(circle_at_90%_18%,rgba(22,119,255,.12),transparent_32%)]" />
-        <div className="otya-shell relative py-14 sm:py-20 lg:py-24">
+        <div className="otya-shell relative py-10 sm:py-14">
           <div className="max-w-[900px]">
             <div className="inline-flex items-center gap-2 rounded-full border border-black/[.07] dark:border-white/[.10] bg-[color:var(--cosmos-surface)] px-4 py-2 text-xs font-black tracking-[.08em] uppercase otya-muted"><OtyaBrandMark product="opoint" size={26}/>Opoint · Physical shop</div>
-            <div className="mt-3 text-xs font-black tracking-wide otya-muted">Shop. Pay. More.</div>
-            <h1 className="mt-7 max-w-[850px] text-[clamp(42px,7vw,82px)] font-black tracking-[-.065em] leading-[.98]">Everyday technology.<br/><span className="otya-muted">A real place to visit.</span></h1>
-            <p className="mt-6 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Visit Opoint in the Old Market area of Mbirizi, Lwengo. Find phones and accessories, electronics, and mobile-money agency services at our physical shop.</p>
+            <h1 className="mt-4 max-w-[850px] otya-catalog-title">Visit our shop in Mbirizi</h1>
+            <p className="mt-6 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Find phones, accessories, electronics and mobile-money agency services in the Old Market area of Mbirizi, Lwengo.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href={MAP_URL} target="_blank" rel="noopener noreferrer" className="cosmos-button inline-flex min-h-12 items-center rounded-full px-6 text-sm font-black">Find the shop area</a>
               <a href={ENQUIRY_URL} className="inline-flex min-h-12 items-center rounded-full border border-black/[.10] dark:border-white/[.12] bg-[color:var(--cosmos-surface)] px-5 text-sm font-black">Ask about availability</a>
@@ -89,9 +85,8 @@ export default function OtyaPage() {
           <p className="max-w-[460px] text-sm sm:text-base leading-7 otya-muted">Visit the shop or contact us first to check current availability. We publish only the service categories currently offered here.</p>
         </div>
         <div className="mt-8 grid md:grid-cols-3 gap-4">
-          {services.map(service => <article key={service.number} className="rounded-[26px] border border-black/[.07] dark:border-white/[.09] bg-[color:var(--cosmos-surface)] p-6 sm:p-7">
-            <div className="text-xs font-black tracking-[.14em] otya-muted">{service.number}</div>
-            <h3 className="mt-6 text-xl sm:text-2xl font-black tracking-[-.04em]">{service.title}</h3>
+          {services.map(service => <article key={service.title} className="otya-catalog-card">
+            <h3 className="text-xl sm:text-2xl font-bold tracking-[-.04em]">{service.title}</h3>
             <p className="mt-3 text-sm leading-7 otya-muted">{service.description}</p>
             <p className="mt-5 border-t border-black/[.06] dark:border-white/[.08] pt-4 text-xs leading-6 otya-muted">{service.detail}</p>
           </article>)}
