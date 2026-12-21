@@ -28,3 +28,12 @@ test('workspace groups are conditioned on verified access without private links 
   assert.ok(workspace.includes('aria-labelledby="personal-apps-heading"'))
   assert.doesNotMatch(workspace, /opoint\.otya\.site|\/admin\/ai/)
 })
+
+test('hero accent cannot reintroduce a background gradient behind the headline', () => {
+  const css = read('src/app/globals.css')
+  const accent = css.match(/\.otya-home-hero \.cosmos-gradient-text\s*\{([^}]+)\}/)?.[1]
+  assert.ok(accent)
+  assert.match(accent, /background:\s*none/)
+  assert.match(accent, /color:\s*var\(--cosmos-primary\)/)
+  assert.doesNotMatch(accent, /background-image|linear-gradient/)
+})
