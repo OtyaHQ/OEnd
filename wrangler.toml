@@ -137,7 +137,7 @@ class_name = "OtyaReleaseWorkflow"
 [triggers]
 crons = ["*/5 * * * *", "0 * * * *"]
 # Release note: Next.js 16.4.6 + OpenNext Cloudflare 1.20.16 were validated in PR #266.
-# This comment-only commit triggers the existing guarded [DEPLOY-ALL] release workflow; it does not alter runtime configuration.
+# Production releases use the canonical manual workflow with explicit DEPLOY confirmation.
 # 2026-11-22: owner-authorized full runtime rollout after email, webhook and OTP security changes.
 
 # Product-owned APIs remain private and are accessed only through OEnd gateways.
