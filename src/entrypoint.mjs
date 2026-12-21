@@ -1,6 +1,7 @@
 import worker from './queue-worker.mjs'
 import { recordRuntimeOperationalEvent } from './lib/operational-events.mjs'
 import { handleAiInternalRequest } from './lib/ai-internal-api.mjs'
+import { dispatchLegacyPublicAuth } from './lib/public-auth-policy.mjs'
 export { OtyaReleaseWorkflow } from './release-workflow.mjs'
 
 const HEALTH_CHECK_CRON = '*/5 * * * *'
@@ -200,9 +201,10 @@ export default {
     else{const id=url.searchParams.get('id');if(!id)response=json({error:'id is required'},400);else{try{const instance=await runtimeEnv.OTYA_RELEASE_WORKFLOW.get(id);response=json({ok:true,instanceId:id,workflow:await instance.status()})}catch{response=json({error:'Workflow instance not found'},404)}}}
     writeRequestAnalytics(runtimeEnv,request,response,startedAt);return response
   }
-  if(url.pathname==='/auth'||url.pathname.startsWith('/auth/')){response=await serviceFetch(runtimeEnv.AUTH,request,'Authentication service unavailable');writeRequestAnalytics(runtimeEnv,request,response,startedAt);return response}
+  if(url.pathname==='/auth'||url.pathname.startsWith('/auth/')){response=await dispatchLegacyPublicAuth(request,runtimeEnv.AUTH,serviceFetch);writeRequestAnalytics(runtimeEnv,request,response,startedAt);return response}
   response=await worker.fetch(request,runtimeEnv,ctx);writeRequestAnalytics(runtimeEnv,request,response,startedAt);return response
  },
  async queue(batch,env,ctx){return worker.queue(batch,withProductionAdapters(env),ctx)},
  async scheduled(event,env,ctx){const runtimeEnv=withProductionAdapters(env);if(event.cron===HEALTH_CHECK_CRON)return runProductionHealthCheck(runtimeEnv,ctx);return worker.scheduled(event,runtimeEnv,ctx)}
 }
+

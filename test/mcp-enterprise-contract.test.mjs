@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { resolveVersionedApiRoute } from '../src/lib/api-gateway.mjs'
+import { restrictedPublicAuthPath } from '../src/lib/public-auth-policy.mjs'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const handler = read('src/lib/mcp/otya-mcp.mjs')
@@ -63,11 +65,11 @@ test('the metadata proxy also uses the private OEnd service binding identity', (
   assert.match(handler, /OID_AUTHORIZATION_METADATA_PATH/)
   assert.match(handler, /'x-otya-service': 'oend'/)
   assert.match(handler, /metadata\.client_id_metadata_document_supported !== true/)
-  const apiGateway = read('src/lib/api-gateway.mjs')
-  assert.match(apiGateway, /PRIVATE_OID_MCP_PATHS/)
-  assert.match(apiGateway, /\/v1\/auth\/mcp\/verify/)
-  assert.match(apiGateway, /\/v1\/auth\/mcp\/consent\/context/)
-  assert.match(apiGateway, /\/v1\/auth\/mcp\/consent\/respond/)
+  for (const path of ['/auth/mcp/verify', '/auth/mcp/consent/context', '/auth/mcp/consent/respond']) {
+    assert.equal(restrictedPublicAuthPath(path), true)
+    assert.equal(resolveVersionedApiRoute('/v1' + path), null)
+  }
+  assert.match(read('src/entrypoint.mjs'), /dispatchLegacyPublicAuth\(request,runtimeEnv\.AUTH,serviceFetch\)/)
 })
 
 
@@ -89,3 +91,4 @@ test('OID app-management and consent requests carry the private active-session p
   assert.match(consentBff, /'x-otya-session-refresh': tokens\.refreshToken/)
   assert.match(consentBff, /existingRefresh && await accountSessionIsValid/)
 })
+
