@@ -595,6 +595,7 @@ async function handleLogin(req: Request, env: Env): Promise<Response> {
 /** POST /auth/refresh */
 const EMAIL_LOGIN_OTP_TTL_SECS = 10 * 60
 const EMAIL_LOGIN_OTP_SEND_TTL_SECS = 60 * 60
+const EMAIL_LOGIN_OTP_RESEND_COOLDOWN_SECS = 60
 const EMAIL_LOGIN_OTP_ATTEMPT_TTL_SECS = 15 * 60
 const EMAIL_LOGIN_OTP_MAX_SENDS = 3
 const EMAIL_LOGIN_OTP_MAX_SENDS_PER_IP = 12
@@ -602,7 +603,7 @@ const EMAIL_LOGIN_OTP_MAX_ATTEMPTS = 5
 const EMAIL_LOGIN_OTP_MAX_VERIFY_PER_EMAIL = 10
 const EMAIL_LOGIN_OTP_MAX_VERIFY_PER_IP = 20
 const EMAIL_LOGIN_OTP_CODE_RE = /^[A-Z][0-9]{4}$/
-const EMAIL_LOGIN_OTP_GENERIC_MESSAGE = 'If an Otya Account matches that address, a sign-in code will be sent. Check your Inbox, Spam or Junk, and Promotions. The code expires after 10 minutes; only the newest code works. If it does not arrive, wait briefly before requesting another.'
+const EMAIL_LOGIN_OTP_GENERIC_MESSAGE = 'If an Otya Account matches that address, a sign-in code will be sent. Check your Inbox, Spam or Junk, and Promotions. The code expires after 10 minutes; only the newest code works. If it does not arrive, wait at least one minute before requesting another.'
 const EMAIL_LOGIN_OTP_INVALID_MESSAGE = 'Invalid or expired sign-in code.'
 
 async function sha256Hex(value: string): Promise<string> {
@@ -699,9 +700,15 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
   // One row per account makes a reissued code supersede the previous one.
   // Verification consumes it with a single conditional D1 UPDATE, so concurrent
   // requests cannot redeem the same challenge twice.
-  await env.AUTH_DB.prepare(
-    "INSERT INTO email_login_challenges (user_id,challenge_id,email_normalized,code_digest,attempt_count,expires_at,status,created_at,consumed_at) VALUES (?,?,?,?,0,?,'PENDING',datetime('now'),NULL) ON CONFLICT(user_id) DO UPDATE SET challenge_id=excluded.challenge_id,email_normalized=excluded.email_normalized,code_digest=excluded.code_digest,attempt_count=0,expires_at=excluded.expires_at,status='PENDING',created_at=datetime('now'),consumed_at=NULL",
-  ).bind(user.id, challengeId, email, codeDigest, expiresAt).run()
+  // Only the request that wins the database cooldown may send an email.
+  // Concurrent tabs or retries cannot replace a just-issued code, even when
+  // the distributed KV rate counters have not observed each other's writes.
+  const issued = await env.AUTH_DB.prepare(
+    "INSERT INTO email_login_challenges (user_id,challenge_id,email_normalized,code_digest,attempt_count,expires_at,status,created_at,consumed_at) VALUES (?,?,?,?,0,?,'PENDING',datetime('now'),NULL) ON CONFLICT(user_id) DO UPDATE SET challenge_id=excluded.challenge_id,email_normalized=excluded.email_normalized,code_digest=excluded.code_digest,attempt_count=0,expires_at=excluded.expires_at,status='PENDING',created_at=datetime('now'),consumed_at=NULL WHERE datetime(email_login_challenges.created_at) <= datetime('now',?)",
+  ).bind(user.id, challengeId, email, codeDigest, expiresAt, `-${EMAIL_LOGIN_OTP_RESEND_COOLDOWN_SECS} seconds`).run()
+  if (issued.meta.changes !== 1) {
+    return jsonOk({ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE }, env, 202, req)
+  }
 
   try {
     const message = {
@@ -826,14 +833,28 @@ async function handleVerifyEmailLoginOtp(req: Request, env: Env): Promise<Respon
   // Only a correct, unexpired email code may reveal the account's MFA requirement.
   // Keep the challenge pending until both factors are accepted; the conditional
   // consume below still makes a successful challenge single-use under concurrency.
+  const totp = typeof body.totp_code === 'string' ? body.totp_code.trim() || undefined : undefined
+  const recovery = typeof body.recovery_code === 'string' ? body.recovery_code.trim() || undefined : undefined
+  let factorReserved = false
   if (codeIsWellFormed && suppliedDigest === challenge.code_digest) {
-    const result = await verifySecondFactor(
-      env as unknown as TwoFactorEnv,
-      challenge.user_id,
-      typeof body.totp_code === 'string' ? body.totp_code : undefined,
-      typeof body.recovery_code === 'string' ? body.recovery_code : undefined,
-    )
+    // Claim one attempt before checking an actual second-factor submission.
+    // D1, rather than eventually consistent KV, is the authority for the
+    // combined email-code/second-factor attempt budget. Missing a factor is
+    // a normal first step and must not use an attempt.
+    if (totp || recovery) {
+      const claimed = await env.AUTH_DB.prepare(
+        "UPDATE email_login_challenges SET attempt_count=attempt_count+1 WHERE user_id=? AND challenge_id=? AND email_normalized=? AND code_digest=? AND status='PENDING' AND attempt_count < ? AND datetime(expires_at) > datetime('now')",
+      ).bind(challenge.user_id, challenge.challenge_id, email, suppliedDigest, EMAIL_LOGIN_OTP_MAX_ATTEMPTS).run()
+      if (claimed.meta.changes !== 1) return jsonErr(EMAIL_LOGIN_OTP_INVALID_MESSAGE, env, 401, req)
+      factorReserved = true
+    }
+    const result = await verifySecondFactor(env as unknown as TwoFactorEnv, challenge.user_id, totp, recovery)
     if (result !== 'not-enabled' && result !== 'valid') {
+      if (factorReserved) {
+        await env.AUTH_DB.prepare(
+          "UPDATE email_login_challenges SET status='LOCKED' WHERE user_id=? AND challenge_id=? AND status='PENDING' AND attempt_count >= ?",
+        ).bind(challenge.user_id, challenge.challenge_id, EMAIL_LOGIN_OTP_MAX_ATTEMPTS).run()
+      }
       const code = result === 'required' ? 'TWO_FACTOR_REQUIRED' : result === 'invalid' ? 'TWO_FACTOR_INVALID' : 'TWO_FACTOR_UNAVAILABLE'
       const error = result === 'required' ? 'Enter your authenticator or recovery code.' : result === 'invalid' ? 'The authenticator or recovery code is invalid.' : 'Two-step verification is temporarily unavailable.'
       return jsonOk({ error, code }, env, result === 'unavailable' ? 503 : 401, req)
@@ -847,7 +868,8 @@ async function handleVerifyEmailLoginOtp(req: Request, env: Env): Promise<Respon
     challenge.challenge_id,
     email,
     suppliedDigest,
-    EMAIL_LOGIN_OTP_MAX_ATTEMPTS,
+    // A successfully reserved fifth attempt may consume the challenge.
+    EMAIL_LOGIN_OTP_MAX_ATTEMPTS + (factorReserved ? 1 : 0),
   ).run()
 
   if (consumed.meta.changes !== 1) return jsonErr(EMAIL_LOGIN_OTP_INVALID_MESSAGE, env, 401, req)
