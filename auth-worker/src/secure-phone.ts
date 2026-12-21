@@ -14,6 +14,7 @@ export interface SecurePhoneEnv extends EgoSmsEnv {
 }
 
 const OTP_TTL_SECONDS = 10 * 60
+const RESEND_COOLDOWN_SECONDS = 60
 const MAX_SENDS_PER_USER = 3
 const MAX_SENDS_PER_PHONE = 3
 const MAX_SENDS_PER_IP = 12
@@ -219,6 +220,12 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
     const existing = await env.AUTH_DB.prepare('SELECT id FROM users WHERE phone_number=? AND id<>? LIMIT 1')
       .bind(phone, user.id).first<{ id: string }>()
     if (existing) return json({ error: 'This phone number cannot be used for this account.' }, 409)
+
+    // Reserve a resend window before counting hourly sends or replacing the current code.
+    // The database counter is atomic across Worker isolates.
+    if (!(await bump(env, `phone-send-cooldown:${user.id}`, 1, RESEND_COOLDOWN_SECONDS))) {
+      return json({ error: 'Please wait before requesting another code. Your current code may still arrive.', code: 'PHONE_RESEND_COOLDOWN', retry_after: RESEND_COOLDOWN_SECONDS }, 429)
+    }
 
     const [byUser, byPhone, byIp] = await Promise.all([
       bump(env, `phone-send-user:${user.id}`, MAX_SENDS_PER_USER, 3600),
