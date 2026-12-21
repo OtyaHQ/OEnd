@@ -28,9 +28,10 @@ const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'
 const ALLOWED_HEADERS = new Set(['accept', 'authorization', 'content-type', 'x-request-id'])
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store, max-age=0','x-content-type-options':'nosniff','x-otya-api-version':'1'}})
 function vary(headers, value) {
-  const values = new Set((headers.get('vary') || '').split(',').map(x => x.trim()).filter(Boolean))
-  values.add(value)
-  headers.set('vary', [...values].join(', '))
+  const values = (headers.get('vary') || '').split(',').map(x => x.trim()).filter(Boolean)
+  if (values.includes('*')) return
+  if (!values.some(existing => existing.toLowerCase() === value.toLowerCase())) values.push(value)
+  headers.set('vary', values.join(', '))
 }
 const RETIRED_SHARED_PHONE_PATHS = new Set(['/v1/auth/phone/request', '/v1/auth/phone/verify'])
 const PRIVATE_OID_MCP_PATHS = new Set([
@@ -79,8 +80,16 @@ function applyGatewayHeaders(response, origin = '') {
   headers.set('x-otya-api-version', '1')
   headers.set('cache-control', 'private, no-store, max-age=0')
   headers.set('x-content-type-options', 'nosniff')
+  // The public gateway is the sole CORS authority. Do not inherit an upstream
+  // service's broader policy or allow an internal response to set browser cookies.
+  for (const name of [...headers.keys()]) {
+    if (name.startsWith('access-control-') || name === 'set-cookie' || name === 'set-cookie2') headers.delete(name)
+  }
+  vary(headers, 'Origin')
   if (origin) {
-    for (const [name, value] of corsHeaders(origin)) headers.set(name, value)
+    for (const [name, value] of corsHeaders(origin)) {
+      if (name !== 'vary') headers.set(name, value)
+    }
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
