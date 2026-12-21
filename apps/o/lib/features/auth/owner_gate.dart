@@ -367,9 +367,11 @@ class _OwnerGateState extends State<OwnerGate> {
           const SelectableText('https://space.otya.site/account/security/'),
           TextButton.icon(
             onPressed: () async {
-              await Clipboard.setData(const ClipboardData(
-                text: 'https://space.otya.site/account/security/',
-              ));
+              await Clipboard.setData(
+                const ClipboardData(
+                  text: 'https://space.otya.site/account/security/',
+                ),
+              );
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Security page link copied')),
@@ -384,7 +386,13 @@ class _OwnerGateState extends State<OwnerGate> {
         FilledButton.icon(
           onPressed: _busy ? null : _startOwnerUnlock,
           icon: const Icon(Icons.phonelink_lock_rounded),
-          label: Text(_busy ? 'Checking…' : _ownerAuthenticatorSetup ? 'I finished setup — trust this phone' : 'Trust this phone'),
+          label: Text(
+            _busy
+                ? 'Checking…'
+                : _ownerAuthenticatorSetup
+                ? 'I finished setup — trust this phone'
+                : 'Trust this phone',
+          ),
         ),
         const SizedBox(height: 8),
         TextButton(
