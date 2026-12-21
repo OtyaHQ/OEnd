@@ -294,7 +294,10 @@ function createBusinessWorkspace(root, config, memberships) {
   const controls = element("div", "workspace-controls");
   const results = element("div", "workspace-results");
   results.setAttribute("aria-live", "polite");
-  section.append(companyLabel, company, note, controls, results);
+  // Otya is already provisioned. Only show a picker if more than one verified
+  // membership is returned; the scoped server request still includes companyId.
+  if (memberships.length > 1) section.append(companyLabel, company);
+  section.append(note, controls, results);
   let generation = 0;
 
   async function load(view, button) {
@@ -362,7 +365,7 @@ function createBusinessWorkspace(root, config, memberships) {
     results.replaceChildren(element("p", "helper-copy", "Choose a business view."));
     const member = memberships.find(entry => entry.company_id === company.value);
     note.textContent = member?.company_status === "SETUP"
-      ? "Company setup is incomplete. Operational writes are not enabled."
+      ? "Operational readiness review is pending. Ask the Otya owner about enabled operations."
       : "Select a view to see current business records.";
     for (const view of businessViews) {
       if (view.managementOnly && !["OWNER", "ADMIN"].includes(member?.role_key)) continue;
