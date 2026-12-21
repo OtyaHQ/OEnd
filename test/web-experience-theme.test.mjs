@@ -87,3 +87,16 @@ test('public operator attribution matches existing legal disclosures without add
   assert.match(read('src/components/SiteFooter.tsx'), /company#operator/)
   assert.doesNotMatch(read('src/components/SiteFooter.tsx'), /otya-company-footer.webp/)
 })
+
+test('primary action uses an accessible deeper Otya blue instead of bright blue on white', () => {
+  const brand = read('src/app/brand-overrides.css')
+  assert.match(brand,/--otya-blue: #1677FF/)
+  const [,hex] = brand.match(/--otya-action-blue: #([A-Fa-f0-9]{6})/)
+  const rgb = hex.match(/../g).map(channel => parseInt(channel,16)/255)
+  const linear = rgb.map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+  const luminance = linear[0]*.2126 + linear[1]*.7152 + linear[2]*.0722
+  assert.ok(1.05/(luminance+.05) >= 4.5)
+  const footer = read('src/components/SiteFooter.tsx')
+  assert.match(footer,/\['Delete account', '\/delete-account'\]/)
+  assert.match(footer,/LEGAL_LINKS.map/)
+})

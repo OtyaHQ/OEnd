@@ -1,6 +1,7 @@
 :root {
   --otya-cyan: #00BDEB;
   --otya-blue: #1677FF;
+  --otya-action-blue: #0758CF;
   --otya-deep-blue: #08265C;
   --otya-near-black: #050812;
   --otya-surface: #0A1020;
@@ -76,7 +77,7 @@ a { transition: color .16s ease, border-color .16s ease, background-color .16s e
 .bg-violet-500,
 .bg-violet-600,
 .otya-accent-button {
-  background: #0758CF !important;
+  background: var(--otya-action-blue) !important;
   color: #FFFFFF !important;
   border-color: transparent !important;
   border-radius: 999px !important;

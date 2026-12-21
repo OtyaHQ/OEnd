@@ -7,6 +7,7 @@ const GROUPS = [
   { title: 'Company', links: [['All products', '/apps'], ['About Otya', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
   { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog']] },
 ] as const
+const LEGAL_LINKS = [['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete account', '/delete-account']] as const
 
 export function SiteFooter() {
   return <footer className="otya-public-footer mt-16 border-t border-black/[.06] dark:border-white/[.08]">
@@ -34,9 +35,7 @@ export function SiteFooter() {
         <a href="https://x.com/otyahq" target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-[color:var(--cosmos-primary)]">X</a>
       </nav>
       <nav className="mt-5 flex flex-wrap justify-center gap-4 text-xs otya-muted" aria-label="Legal information">
-        <Link href={`${OTYA.website}/privacy`}>Privacy</Link>
-        <Link href={`${OTYA.website}/terms`}>Terms</Link>
-        <Link href={`${OTYA.website}/delete-account`}>Delete account</Link>
+        {LEGAL_LINKS.map(([label, href]) => <Link key={href} href={`${OTYA.website}${href}`}>{label}</Link>)}
       </nav>
       <div className="mt-6 flex flex-col gap-1 border-t border-black/[.05] pt-4 text-xs otya-muted sm:flex-row sm:items-center sm:justify-between dark:border-white/[.06]">
         <span>© {new Date().getFullYear()} Otya</span>
