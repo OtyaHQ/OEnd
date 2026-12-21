@@ -244,7 +244,9 @@ class OOwnerApi {
     Map<String, dynamic>? action;
     try {
       final response = await _dio.post<dynamic>(
-        approve ? '/api/owner/ai/action/approve' : '/api/owner/ai/action/cancel',
+        approve
+            ? '/api/owner/ai/action/approve'
+            : '/api/owner/ai/action/cancel',
         data: {'id': id, if (approve) 'approval_token': token},
         options: Options(headers: await _auth.ownerHeaders()),
       );
@@ -279,10 +281,10 @@ class OOwnerApi {
     final answer = status == 'unconfirmed' || status == 'executing'
         ? 'The outcome of $summary is not confirmed. Check the provider before preparing another action.'
         : status == 'completed'
-              ? 'Done. $summary was executed and verified.'
-              : status == 'cancelled'
-                    ? 'Cancelled. $summary will not be executed.'
-                    : '$summary returned status ${status.isEmpty ? 'unknown' : status}.';
+        ? 'Done. $summary was executed and verified.'
+        : status == 'cancelled'
+        ? 'Cancelled. $summary will not be executed.'
+        : '$summary returned status ${status.isEmpty ? 'unknown' : status}.';
 
     return OChatReply(
       answer: answer,
