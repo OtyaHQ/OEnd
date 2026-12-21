@@ -24,11 +24,12 @@ test('consumer surfaces do not expose owner assistant entry points', () => {
   assert.match(admin,/What should O handle\?/)
 })
 
-test('product directory promotes only the public media app and uses the local brand preview', () => {
+test('product directory promotes only the public media app and uses the local approved brand icon', () => {
   const directory = read('src/app/apps/page.tsx')
   assert.match(directory, /public media app for people around the world/)
   assert.match(directory, /nearby Send/)
-  assert.match(directory, /src="\/brand\/otya-app-preview\.svg"/)
+  assert.match(directory, /src="\/otya-product-omy-play\.webp"/)
+  assert.doesNotMatch(directory, /otya-app-preview\.svg/)
   assert.doesNotMatch(directory, /nearby Transfer|space\.otya\.site\/admin\/ai|href="\/ask"/)
   assert.match(directory, /href="\/shop"/)
   assert.match(directory, /href="https:\/\/space\.otya\.site"/)

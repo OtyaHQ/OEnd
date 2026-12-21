@@ -28,7 +28,7 @@ export default function HomePage() {
             <div className="otya-welcome-copy">
               <p className="otya-welcome-eyebrow">Built in Uganda</p>
               <h1>One ecosystem.<br/><span className="cosmos-gradient-text">Endless possibilities.</span></h1>
-              <p className="otya-welcome-summary">Enjoy your media, manage your Otya account, or visit our local shop. Omy Play is made for the world.</p>
+              <p className="otya-welcome-summary">Meet Otya, a connected product and services ecosystem built in Uganda. Enjoy your media, manage your account or visit our local shop.</p>
               <div className="flex flex-wrap gap-3 mt-7">
                 <Link href="/apps" className="otya-welcome-primary">Explore products</Link>
                 <Link href="/download/omy-play" className="otya-welcome-secondary">Download Omy Play</Link>

@@ -17,7 +17,7 @@ export default function ProductsPage() {
       <section className="otya-shell py-10 sm:py-14">
         <div data-otya-enter className="max-w-[820px]">
           <h1 className="otya-catalog-title">Products and services</h1>
-          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">Explore Omy Play, manage your Otya account, or find our physical shop in Uganda.</p>
+          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">Omy Play is our public media app for people around the world. Manage your Otya account in Space or find our shop in Uganda.</p>
         </div>
       </section>
 
