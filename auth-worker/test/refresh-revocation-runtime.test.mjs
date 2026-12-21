@@ -6,7 +6,7 @@ import { stripTypeScriptTypes } from 'node:module'
 const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8')
 const moduleUrl = raw => 'data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(raw, { mode:'transform' })).toString('base64')
 const storeUrl = moduleUrl(source('refresh-token-store.ts'))
-const { createRefreshSafeKv, refreshTokenDigest, refreshTokenSessionId, revokeAllRefreshSessions } = await import(storeUrl)
+const { createRefreshSafeKv, refreshTokenDigest, revokeAllRefreshSessions } = await import(storeUrl)
 const sessionsUrl = moduleUrl(source('session-manager.ts')
   .replace("'./refresh-token-store'", JSON.stringify(storeUrl))
   .replace("import { verifyJwt } from './crypto'", "const verifyJwt = async token => token === 'fixture-auth' ? { sub:'u1' } : null"))
