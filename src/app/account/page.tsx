@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { WorkspaceDirectory } from '@/components/WorkspaceDirectory'
 import { FormEvent, useEffect, useState } from 'react'
 
 const API = '/api/account-session'
@@ -88,7 +89,7 @@ export default function AccountPage() {
     <header className="mb-7">
       <div className="text-[11px] font-black uppercase tracking-[.16em] otya-muted">Otya Space · Account</div>
       <h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-[-.045em]">Account overview</h1>
-      <p className="mt-2 text-sm sm:text-base otya-muted">Your identity and profile only. Security, devices, providers and preferences now have their own pages.</p>
+      <p className="mt-2 text-sm sm:text-base otya-muted">Manage your profile, applications, security and account preferences.</p>
     </header>
 
     {error && <div className="mb-5 rounded-2xl border border-red-500/25 px-4 py-3 text-sm text-red-700 dark:text-red-200">{error}</div>}
@@ -114,10 +115,12 @@ export default function AccountPage() {
         </form>
       </section>
 
+      {user && <WorkspaceDirectory />}
+
       <section className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <SectionLink href={`${base}/security`} title="Security" text="Email verification, two-step verification and recovery." />
         <SectionLink href={`${base}/devices`} title="Devices & sessions" text="Review and revoke active sessions." />
-        <SectionLink href={`${base}/providers`} title="Sign-in methods" text="Email, Google and Telegram for this same OID." />
+        <SectionLink href={`${base}/providers`} title="Sign-in methods" text="Email and Google for this same OID." />
         <SectionLink href={`${base}/settings`} title="Preferences" text="Locale, timezone and account preferences." />
         <SectionLink href={`${base}/activity`} title="Activity" text="Review recent account session activity." />
         <SectionLink href={`${base}/storage`} title="Data & recovery" text="Understand device-first data and supported backups." />

@@ -53,11 +53,11 @@ export function AccountNotices({ compact = false }: { compact?: boolean }) {
   const recent = [...sessions].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, compact ? 2 : 10)
   return <div className="space-y-5 text-base leading-7">
     <section>
-      <h2 className="font-bold">Latest release</h2>
+      <h2 className="font-bold">Omy Play release</h2>
       {releaseError ? <p className="otya-muted">Release information could not be loaded.</p> : release?.published === false ? <p className="otya-muted">No public release is available yet.</p> : release && <>
-        <p>Otya {release.version}</p>
+        <p>Omy Play {release.version}</p>
         {!compact && typeof release.changelog === 'string' && <p className="mt-2 whitespace-pre-wrap otya-muted">{release.changelog}</p>}
-        <a href="https://otya.site/download/otya-player" className="inline-flex min-h-11 items-center underline">View release</a>
+        <a href="https://otya.site/download/omy-play" className="inline-flex min-h-11 items-center underline">View release</a>
       </>}
     </section>
     <section>

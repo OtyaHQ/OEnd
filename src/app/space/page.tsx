@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { WorkspaceDirectory } from '@/components/WorkspaceDirectory'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 
@@ -88,10 +89,11 @@ export default function SpaceHomePage() {
       <div className="max-w-3xl">
         <div className="flex items-center gap-3"><OtyaBrandMark product="oid" size={42}/><div><div className="text-[11px] font-black uppercase tracking-[.18em] otya-muted">OID</div><div className="mt-1 text-xl font-black">Otya Space</div><div className="mt-1 text-xs font-bold otya-muted">Secure Always.</div></div></div>
         <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.05em]">Welcome, {displayName}</h1>
-        <p className="mt-4 text-sm sm:text-base leading-7 otya-muted">Your local Otya account space. Manage your identity, security, connected sign-in methods and supported recovery services.</p>
+        <p className="mt-4 text-sm sm:text-base leading-7 otya-muted">Your local Otya account space. Open your applications, manage your identity and review account security.</p>
         {user?.otya_id && <div className="mt-4 inline-flex rounded-xl border px-3 py-2 font-mono text-xs font-bold" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>OID · {user.otya_id}</div>}
         <div className="mt-6 flex flex-wrap gap-2">
           <PrimaryLink href={accountHref}>Manage account</PrimaryLink>
+          <QuietLink href="#applications">Your applications</QuietLink>
           <QuietLink href={providersHref}>Sign-in methods</QuietLink>
           <QuietLink href="/developer-connections">Developer connections</QuietLink>
         </div>
@@ -100,11 +102,13 @@ export default function SpaceHomePage() {
 
     {error && <div className="mt-5 rounded-2xl border border-red-500/25 px-4 py-3 text-sm text-red-700 dark:text-red-200">{error}</div>}
 
+    <WorkspaceDirectory />
+
     <section className="mt-7 grid md:grid-cols-2 xl:grid-cols-3 gap-4">
       <SpaceCard title="Account & security" eyebrow="Identity" action={<Link href={securityHref} className="text-xs font-black otya-muted">Open</Link>}>
         {loading ? <LoadingLine /> : <>
           <StatusRow label="Primary email" value={!user?.email ? 'Not added' : user.is_verified ? 'Verified' : 'Needs verification'} />
-          <StatusRow label="Two-step verification" value={twoFactor.enabled ? 'On' : 'Off'} />
+          <StatusRow label="Two-step verification" value={twoFactor.enabled === undefined ? 'Unavailable' : twoFactor.enabled ? 'On' : 'Off'} />
           <StatusRow label="Active sessions" value={String(sessions.length)} />
         </>}
       </SpaceCard>
@@ -124,12 +128,12 @@ export default function SpaceHomePage() {
         <p className="mt-2 text-sm otya-muted">Review recorded sign-ins and revoke sessions you no longer trust.</p>
       </SpaceCard>
 
-      <SpaceCard title="Playlist recovery" eyebrow="Google Drive" action={<Link href={storageHref} className="text-xs font-black otya-muted">Details</Link>}>
+      <SpaceCard title="Omy Play · Playlist recovery" eyebrow="Google Drive" action={<Link href={storageHref} className="text-xs font-black otya-muted">Details</Link>}>
         <div className="text-lg font-black">Available in the Android app</div>
         <p className="mt-2 text-sm leading-6 otya-muted">Otya can back up playlist names and saved media references to your private Google Drive app folder. Media files and Private files stay on your device.</p>
       </SpaceCard>
 
-      <SpaceCard title="Your Otya data" eyebrow="Device-first" action={<Link href={storageHref} className="text-xs font-black otya-muted">Review</Link>}>
+      <SpaceCard title="Omy Play · Media data" eyebrow="Device-first" action={<Link href={storageHref} className="text-xs font-black otya-muted">Review</Link>}>
         <StatusRow label="Playlists" value="Recovery supported" />
         <StatusRow label="Favorites" value="Device-first in v1" />
         <StatusRow label="History" value="Device-first in v1" />
@@ -142,9 +146,9 @@ export default function SpaceHomePage() {
         <p className="mt-2 text-sm leading-6 otya-muted">Follow Otya for product announcements, release posts and event notifications. Telegram is not connected to your account and cannot sign you in or verify your identity.</p>
       </SpaceCard>
 
-      <SpaceCard title="Otya products" eyebrow="Account history">
+      <SpaceCard title="Product activity" eyebrow="Account history">
         <div className="text-4xl font-black">{products.length}</div>
-        <p className="mt-1 text-sm otya-muted">product record{products.length === 1 ? '' : 's'} associated with this Otya account</p>
+        <p className="mt-1 text-sm otya-muted">product record{products.length === 1 ? '' : 's'} associated with this Otya account. Activity is not a list of applications you can access.</p>
       </SpaceCard>
 
       <SpaceCard title="Privacy & help" eyebrow="Control">

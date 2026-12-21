@@ -134,7 +134,7 @@ Keep the existing public `otya.site/opoint` redirect to `/shop`; it is a physica
 
 ### OPoint company identity and hosting
 
-OPoint is B2B/multi-tenant. Anyone may create or hold an Otya ID, but this does not grant OPoint company access. A user reaches the workspace at `opoint.otya.site`, signs in with OID, and then OPoint checks active company membership and branch/role permissions. A user with no active membership must see a controlled onboarding/invitation state, never another company's data.
+OPoint is a private, single-company installation for Otya. A public Otya ID (including for Omy Play) does not grant OPoint company access. Only the provisioned owner and explicitly enrolled staff may access the company; no public tenant registration. When the planned browser ingress is released, a user reaches the workspace at `opoint.otya.site`, signs in with OID, and then OPoint checks active company membership and branch/role permissions. A user with no active membership must see a controlled onboarding/invitation state, never another company's data.
 
 Do not put Cloudflare Access in front of the normal OPoint staff portal: OPoint serves external customers' staff who are not members of the Otya Cloudflare account. Use OID plus OPoint's own server-side tenant authorization. Cloudflare WAF/rate controls may protect the edge, but must not replace product authorization or accidentally block legitimate provider callbacks/mobile clients.
 

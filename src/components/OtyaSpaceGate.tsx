@@ -49,7 +49,7 @@ function canonicalizeSpaceLocation(publicId: string) {
 
   const section = sectionForLegacyPath(pathname, hash)
   if (!section) return false
-  window.location.replace(`/u/${canonicalId}/${section}${search}`)
+  window.location.replace(`/u/${canonicalId}/${section}${search}${hash}`)
   return true
 }
 
@@ -67,7 +67,7 @@ export function OtyaSpaceGate({ children }: { children: ReactNode }) {
       const session = await response.json().catch(() => ({})) as SessionState
       if (cancelled) return
       if (!response.ok || session.authenticated !== true) {
-        window.location.replace('/sign-in')
+        window.location.replace('/sign-in?next=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash))
         return
       }
 
@@ -76,7 +76,7 @@ export function OtyaSpaceGate({ children }: { children: ReactNode }) {
       if (publicId && canonicalizeSpaceLocation(publicId)) return
       setUser(verifiedUser)
     }).catch(() => {
-      if (!cancelled) window.location.replace('/sign-in')
+      if (!cancelled) window.location.replace('/sign-in?next=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash))
     })
 
     return () => { cancelled = true }
