@@ -1,4 +1,7 @@
 import { restrictedPublicAuthPath, externalServiceHeaders } from './public-auth-policy.mjs'
+import { fetchServiceHeaders, safeUpstreamErrorKind } from './upstream-request.mjs'
+
+const UPSTREAM_HEADER_TIMEOUT_MS = 30000
 
 const OMY_SERVICE = Object.freeze({ binding: 'OMY_API', origin: 'https://omy.internal' })
 const ROUTES = Object.freeze([
@@ -107,18 +110,19 @@ export async function dispatchVersionedApiRequest(request, env) {
   headers.set('x-forwarded-host', incoming.hostname)
   headers.set('x-forwarded-proto', 'https')
   headers.set('x-otya-gateway-version', '1')
-  const init = { method: request.method, headers, redirect: 'manual' }
+  const init = { method: request.method, headers, redirect: 'manual', signal: request.signal }
   if (request.method !== 'GET' && request.method !== 'HEAD' && request.body) {
     init.body = request.body
     init.duplex = 'half'
   }
   try {
-    const response = await binding.fetch(new Request(upstream, init))
+    const response = await fetchServiceHeaders(binding, new Request(upstream, init), UPSTREAM_HEADER_TIMEOUT_MS)
     return applyGatewayHeaders(response, origin)
   } catch (error) {
-    console.error('[otya-api-gateway]', route.binding, error instanceof Error ? error.name : 'UnknownError')
+    console.error('[otya-api-gateway]', route.binding, safeUpstreamErrorKind(error))
     const response = json({ error: 'upstream_unavailable' }, 503)
     return origin ? applyGatewayHeaders(response, origin) : response
   }
 }
+
 

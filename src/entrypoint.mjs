@@ -2,6 +2,7 @@ import worker from './queue-worker.mjs'
 import { recordRuntimeOperationalEvent } from './lib/operational-events.mjs'
 import { handleAiInternalRequest } from './lib/ai-internal-api.mjs'
 import { dispatchLegacyPublicAuth } from './lib/public-auth-policy.mjs'
+import { safeUpstreamErrorKind } from './lib/upstream-request.mjs'
 export { OtyaReleaseWorkflow } from './release-workflow.mjs'
 
 const HEALTH_CHECK_CRON = '*/5 * * * *'
@@ -23,7 +24,7 @@ function timedRequest(request,timeoutMs=UPSTREAM_TIMEOUT_MS){return new Request(
 async function serviceFetch(binding,request,errorMessage){
   if(!binding?.fetch)return json({error:errorMessage},503)
   try{return await binding.fetch(timedRequest(request))}
-  catch(error){console.error('[upstream]',errorMessage,error?.message??error);return json({error:errorMessage},503)}
+  catch(error){console.error('[upstream]',errorMessage,safeUpstreamErrorKind(error));return json({error:errorMessage},503)}
 }
 
 async function authenticateUser(request,env){
@@ -71,7 +72,7 @@ function writeRequestAnalytics(env,request,response,startedAt){if(!env.OTYA_ANAL
 async function readHealthIncident(env){try{return await env.KV?.get?.(HEALTH_INCIDENT_KEY)??null}catch{return null}}
 async function writeHealthIncident(env,value){try{await env.KV?.put?.(HEALTH_INCIDENT_KEY,value,{expirationTtl:86400})}catch{}}
 async function clearHealthIncident(env){try{await env.KV?.delete?.(HEALTH_INCIDENT_KEY)}catch{}}
-async function sendHealthEmail(env,subject,text){try{await env.EMAIL.send({from:{email:OTYA_NOREPLY_EMAIL,name:'OTYA Backend'},to:[{email:env.ADMIN_REPORT_EMAIL||'otyahq@gmail.com'}],subject,text})}catch(error){console.error('[health] Could not send Resend health notification:',error?.message??error)}}
+async function sendHealthEmail(env,subject,text){try{await env.EMAIL.send({from:{email:OTYA_NOREPLY_EMAIL,name:'OTYA Backend'},to:[{email:env.ADMIN_REPORT_EMAIL||'otyahq@gmail.com'}],subject,text})}catch(error){console.error('[health] Could not send Resend health notification:',safeUpstreamErrorKind(error))}}
 
 async function checkPrivateService(name,binding,request,healthyStatuses){
   const startedAt=Date.now()
@@ -82,7 +83,7 @@ async function checkPrivateService(name,binding,request,healthyStatuses){
     try{await response.body?.cancel?.()}catch{}
     return{path:`service:${name}`,status:response.status,latency:Date.now()-startedAt,ok}
   }catch(error){
-    return{path:`service:${name}`,status:0,latency:Date.now()-startedAt,ok:false,error:error?.message??'service request failed'}
+    return{path:`service:${name}`,status:0,latency:Date.now()-startedAt,ok:false,error:safeUpstreamErrorKind(error)}
   }
 }
 
@@ -98,7 +99,7 @@ async function runProductionHealthCheck(env,ctx){
       results.push({path,status:response.status,latency:Date.now()-startedAt,ok})
       try{await response.body?.cancel?.()}catch{}
     }catch(error){
-      results.push({path,status:0,latency:Date.now()-startedAt,ok:false,error:error?.message??'request failed'})
+      results.push({path,status:0,latency:Date.now()-startedAt,ok:false,error:safeUpstreamErrorKind(error)})
     }
   }
 
@@ -207,4 +208,5 @@ export default {
  async queue(batch,env,ctx){return worker.queue(batch,withProductionAdapters(env),ctx)},
  async scheduled(event,env,ctx){const runtimeEnv=withProductionAdapters(env);if(event.cron===HEALTH_CHECK_CRON)return runProductionHealthCheck(runtimeEnv,ctx);return worker.scheduled(event,runtimeEnv,ctx)}
 }
+
 
