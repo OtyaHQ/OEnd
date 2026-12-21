@@ -54,3 +54,16 @@ test('corporate homepage reflects the approved Otya brand and gives equal access
   assert.match(css, /\.otya-start-card/)
 })
 
+test('mobile navigation uses the same breakpoint for dismissal and visibility and keeps all links scrollable', () => {
+  const nav = read('src/components/SiteNav.tsx')
+  assert.match(nav, /matchMedia\('\(min-width: 1280px\)'\)/)
+  assert.match(nav, /hidden xl:flex/)
+  assert.equal((nav.match(/xl:hidden/g) || []).length, 2)
+  assert.match(nav, /min-h-0 flex-1 overflow-y-auto overscroll-contain/)
+  assert.match(nav, /closeMenuButton\.current\?\.focus\(\)/)
+  assert.match(nav, /tabIndex=\{-1\} aria-hidden="true"/)
+  assert.match(nav, /aria-expanded=\{signedIn \? accountOpen : undefined\}/)
+  assert.match(nav, /getClientRects\(\)\.length/)
+  assert.match(nav, /disabled=\{isSigningOut\}/)
+})
+

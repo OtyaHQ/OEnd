@@ -26,9 +26,4 @@
 .otya-operator-card { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 16px; align-items: start; border: 1px solid var(--cosmos-divider); border-radius: 24px; background: var(--cosmos-surface); padding: clamp(20px,3vw,32px); }
 .otya-operator-initials { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; font-size: 18px; font-weight: 800; background: color-mix(in srgb,var(--cosmos-primary) 12%,var(--cosmos-card)); color: var(--cosmos-primary); }
 .otya-public-footer { background: var(--cosmos-surface); }
-/* Avoid adding width to the pre-consolidation tablet navigation row. The
-   appearance selector also lives in the footer on every public page. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  header:has(nav[aria-label="Main navigation"]) .otya-theme-compact { display: none; }
-}
 .otya-auth-page .otya-turnstile-shell { border-color: var(--cosmos-divider); }

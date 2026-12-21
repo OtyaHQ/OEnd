@@ -3,27 +3,15 @@
 import Link from 'next/link'
 import { WorkspaceDirectory } from '@/components/WorkspaceDirectory'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
-import { ReactNode, useEffect, useMemo, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
+import { loadSpaceSummary, type SpaceSummary } from '@/lib/space-summary.mjs'
 
-type SpaceUser = {
-  id?: string
-  otya_id?: string | null
-  email?: string | null
-  name?: string | null
-  is_verified?: boolean | number
-}
-
-type Identity = { provider: string; provider_username?: string | null }
-type Session = { id: string; last_used_at: string }
-type Product = { product_id?: string; status?: string }
-type AccountPayload = { user?: SpaceUser; identities?: Identity[]; products?: Product[] }
-type TwoFactor = { enabled?: boolean }
-
-async function accountFetch(path: string) {
+async function accountFetch(path: string, signal: AbortSignal) {
   return fetch(`/api/account-session/${path}`, {
     cache: 'no-store',
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
+    signal,
   })
 }
 
@@ -33,49 +21,46 @@ function spaceHref(publicId: string | null | undefined, section: string, fallbac
 }
 
 export default function SpaceHomePage() {
-  const [user, setUser] = useState<SpaceUser | null>(null)
-  const [identities, setIdentities] = useState<Identity[]>([])
-  const [products, setProducts] = useState<Product[]>([])
-  const [sessions, setSessions] = useState<Session[]>([])
-  const [twoFactor, setTwoFactor] = useState<TwoFactor>({})
+  const [summary, setSummary] = useState<SpaceSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    let cancelled = false
-
-    void Promise.all([
-      accountFetch('account'),
-      accountFetch('sessions').catch(() => null),
-      accountFetch('2fa/status').catch(() => null),
-    ]).then(async ([accountResponse, sessionsResponse, twoFactorResponse]) => {
-      if (!accountResponse.ok) throw new Error('account')
-      const account = await accountResponse.json().catch(() => ({})) as AccountPayload
-      const sessionData = sessionsResponse?.ok
-        ? await sessionsResponse.json().catch(() => ({})) as { sessions?: Session[] }
-        : {}
-      const twoFactorData = twoFactorResponse?.ok
-        ? await twoFactorResponse.json().catch(() => ({})) as TwoFactor
-        : {}
-      if (cancelled) return
-      setUser(account.user ?? null)
-      setIdentities(Array.isArray(account.identities) ? account.identities : [])
-      setProducts(Array.isArray(account.products) ? account.products : [])
-      setSessions(Array.isArray(sessionData.sessions) ? sessionData.sessions : [])
-      setTwoFactor(twoFactorData)
-    }).catch(() => {
-      if (!cancelled) setError('Otya Space could not load your account summary. Your account has not been changed.')
-    }).finally(() => {
-      if (!cancelled) setLoading(false)
-    })
-
-    return () => { cancelled = true }
+    let active = true
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 12000)
+    void loadSpaceSummary(path => accountFetch(path, controller.signal))
+      .then(result => { if (active) setSummary(result) })
+      .catch(() => {
+        if (active) setError('Otya Space could not load your account summary. Your account has not been changed.')
+      })
+      .finally(() => {
+        clearTimeout(timeout)
+        if (active) setLoading(false)
+      })
+    return () => { active = false; clearTimeout(timeout); controller.abort() }
   }, [])
 
-  const google = identities.find(identity => identity.provider === 'google')
-  const connectedCount = [Boolean(user?.email), Boolean(google)].filter(Boolean).length
+  const user = summary?.user ?? null
+  const identities = summary?.identities ?? null
+  const products = summary?.products ?? null
+  const sessions = summary?.sessions ?? null
+  const emailConnected = user === null ? null : Boolean(user.email)
+  const googleConnected = identities === null ? null : identities.some(identity => identity.provider === 'google')
+  const connectedCount = emailConnected === null || googleConnected === null
+    ? null
+    : Number(emailConnected) + Number(googleConnected)
   const displayName = user?.name?.trim() || user?.email?.split('@')[0] || user?.otya_id || 'Otya user'
-  const lastActivity = useMemo(() => sessions[0]?.last_used_at ? formatDate(sessions[0].last_used_at) : 'No recent session activity', [sessions])
+  const lastActivity = sessions === null
+    ? 'Session activity unavailable'
+    : sessions[0]?.last_used_at
+      ? formatDate(sessions[0].last_used_at)
+      : sessions.length === 0 ? 'No recent session activity' : 'Recent activity timestamp unavailable'
+  const emailStatus = user === null ? 'Unavailable'
+    : !user.email ? 'Not added'
+      : user.is_verified === true || user.is_verified === 1 ? 'Verified'
+        : user.is_verified === false || user.is_verified === 0 ? 'Needs verification' : 'Unavailable'
+  const twoFactorEnabled = summary?.twoFactorEnabled ?? null
 
   const accountHref = spaceHref(user?.otya_id, 'account', '/account/')
   const providersHref = spaceHref(user?.otya_id, 'providers', '/account/sign-in-methods/')
@@ -100,31 +85,32 @@ export default function SpaceHomePage() {
       </div>
     </section>
 
-    {error && <div className="mt-5 rounded-2xl border border-red-500/25 px-4 py-3 text-sm text-red-700 dark:text-red-200">{error}</div>}
+    {error && <div role="alert" className="mt-5 rounded-2xl border border-red-500/25 px-4 py-3 text-sm text-red-700 dark:text-red-200">{error}</div>}
 
     <WorkspaceDirectory />
 
     <section className="mt-7 grid md:grid-cols-2 xl:grid-cols-3 gap-4">
       <SpaceCard title="Account & security" eyebrow="Identity" action={<Link href={securityHref} className="text-xs font-black otya-muted">Open</Link>}>
         {loading ? <LoadingLine /> : <>
-          <StatusRow label="Primary email" value={!user?.email ? 'Not added' : user.is_verified ? 'Verified' : 'Needs verification'} />
-          <StatusRow label="Two-step verification" value={twoFactor.enabled === undefined ? 'Unavailable' : twoFactor.enabled ? 'On' : 'Off'} />
-          <StatusRow label="Active sessions" value={String(sessions.length)} />
+          <StatusRow label="Primary email" value={emailStatus} />
+          <StatusRow label="Two-step verification" value={twoFactorEnabled === null ? 'Unavailable' : twoFactorEnabled ? 'On' : 'Off'} />
+          <StatusRow label="Active sessions" value={sessions === null ? 'Unavailable' : String(sessions.length)} />
         </>}
       </SpaceCard>
 
       <SpaceCard title="Sign-in methods" eyebrow="One OID" action={<Link href={providersHref} className="text-xs font-black otya-muted">Manage</Link>}>
         {loading ? <LoadingLine /> : <>
-          <div className="text-4xl font-black">{connectedCount}</div>
-          <p className="mt-1 text-sm otya-muted">connected way{connectedCount === 1 ? '' : 's'} to access this same account</p>
+          {connectedCount === null
+            ? <p className="text-sm font-bold">Connected methods could not be fully checked.</p>
+            : <><div className="text-4xl font-black">{connectedCount}</div><p className="mt-1 text-sm otya-muted">connected way{connectedCount === 1 ? '' : 's'} to access this same account</p></>}
           <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold">
-            <Badge on={Boolean(user?.email)}>Email</Badge><Badge on={Boolean(google)}>Google</Badge>
+            <Badge on={emailConnected}>Email</Badge><Badge on={googleConnected}>Google</Badge>
           </div>
         </>}
       </SpaceCard>
 
       <SpaceCard title="Devices & activity" eyebrow="Sessions" action={<Link href={devicesHref} className="text-xs font-black otya-muted">Review</Link>}>
-        <div className="text-sm font-bold">{lastActivity}</div>
+        {loading ? <LoadingLine /> : <div className="text-sm font-bold">{lastActivity}</div>}
         <p className="mt-2 text-sm otya-muted">Review recorded sign-ins and revoke sessions you no longer trust.</p>
       </SpaceCard>
 
@@ -147,8 +133,9 @@ export default function SpaceHomePage() {
       </SpaceCard>
 
       <SpaceCard title="Product activity" eyebrow="Account history">
-        <div className="text-4xl font-black">{products.length}</div>
-        <p className="mt-1 text-sm otya-muted">product record{products.length === 1 ? '' : 's'} associated with this Otya account. Activity is not a list of applications you can access.</p>
+        {loading ? <LoadingLine /> : products === null
+          ? <p className="text-sm font-bold">Product activity unavailable.</p>
+          : <><div className="text-4xl font-black">{products.length}</div><p className="mt-1 text-sm otya-muted">product record{products.length === 1 ? '' : 's'} associated with this Otya account. Activity is not a list of applications you can access.</p></>}
       </SpaceCard>
 
       <SpaceCard title="Privacy & help" eyebrow="Control">
@@ -174,8 +161,8 @@ function StatusRow({ label, value }: { label: string; value: string }) {
   return <div className="flex items-center justify-between gap-4 border-t first:border-t-0 py-2.5 text-sm" style={{ borderColor: 'var(--cosmos-divider)' }}><span className="otya-muted">{label}</span><span className="font-black text-right">{value}</span></div>
 }
 
-function Badge({ on, children }: { on: boolean; children: ReactNode }) {
-  return <span className="rounded-full border px-2.5 py-1" style={{ borderColor: 'var(--cosmos-divider)', opacity: on ? 1 : .48 }}>{children} · {on ? 'connected' : 'not set'}</span>
+function Badge({ on, children }: { on: boolean | null; children: ReactNode }) {
+  return <span className="rounded-full border px-2.5 py-1" style={{ borderColor: 'var(--cosmos-divider)', opacity: on ? 1 : .48 }}>{children} · {on === null ? 'unavailable' : on ? 'connected' : 'not set'}</span>
 }
 
 function PrimaryLink({ href, children }: { href: string; children: ReactNode }) {
