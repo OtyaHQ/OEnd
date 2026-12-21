@@ -93,7 +93,7 @@ async function notifyStoreDeletion(
 
 async function deleteAuthDbChildIfPresent(
   db: D1Database,
-  table: 'user_consents' | 'account_two_factor',
+  table: 'user_consents' | 'account_two_factor' | 'account_email_otp_challenges',
   userId: string,
 ): Promise<void> {
   const found = await db.prepare(
@@ -102,11 +102,14 @@ async function deleteAuthDbChildIfPresent(
   if (found?.name) await db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId).run()
 }
 
-async function purgeDirectAuthState(env: SecureAccountEnv, userId: string): Promise<void> {
+async function purgeDirectAuthState(env: SecureAccountEnv, userId: string, email?: string | null): Promise<void> {
   const keys = [
     `drive_file:${userId}`,
     `drive_backup_at:${userId}`,
     `last_login_ip:${userId}`,
+    `resend_last_login_ip:${userId}`,
+    `resend_last_login_network:${userId}`,
+    ...(email ? [`otp:${email.trim().toLowerCase()}`] : []),
     `verify_otp:${userId}`,
     `2fa_pending:${userId}`,
     `phone_verify_pending:${userId}`,
@@ -156,9 +159,10 @@ export async function handleSecureAccountRoute(
     // KV wrapper returns both legacy and digest-backed indexes through this
     // compatibility prefix, so account deletion covers the migration window.
     await revokeEveryRefreshSession(env, payload.sub)
-    await purgeDirectAuthState(env, payload.sub)
+    await purgeDirectAuthState(env, payload.sub, user.email)
     await deleteAuthDbChildIfPresent(env.AUTH_DB, 'user_consents', payload.sub)
     await deleteAuthDbChildIfPresent(env.AUTH_DB, 'account_two_factor', payload.sub)
+    await deleteAuthDbChildIfPresent(env.AUTH_DB, 'account_email_otp_challenges', payload.sub)
     await deleteUser(env.AUTH_DB, payload.sub)
   } catch (error) {
     console.error('[auth/delete-account] Auth cleanup failed:', (error as Error)?.message)
