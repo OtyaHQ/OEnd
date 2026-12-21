@@ -306,7 +306,7 @@ export default function SignInPage() {
       const response = await authFetch('send-verification', { method: 'POST' })
       const data = await response.json().catch(() => ({})) as Json
       if (!response.ok) throw new Error(data.error || 'Could not send a new verification code.')
-      setNotice('A new verification code was sent. Only the newest code will work.')
+      setNotice(data.message || 'Check your email for the latest verification code.')
     } catch (cause) { setError((cause as Error).message) }
     finally { actionInFlight.current = false; setBusy(false) }
   }
