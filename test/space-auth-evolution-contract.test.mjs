@@ -82,7 +82,8 @@ test('Space gate reuses its verified user instead of chrome fetching the session
 test('Account overview is focused and points to real sections', () => {
   const account = read('src/app/account/page.tsx')
   assert.match(account, /Account overview/)
-  assert.match(account, /Security, devices, providers and preferences now have their own pages/)
+  assert.match(account, /Manage your profile, applications, security and account preferences/)
+  assert.match(account, /<WorkspaceDirectory/ )
   assert.doesNotMatch(account, /startTwoFactor|revokeSession|revokeAll|regenerateRecoveryCodes/)
   for (const section of ['security', 'devices', 'providers', 'settings', 'activity', 'storage']) {
     assert.match(account, new RegExp(`\\$\\{base\\}/${section}`))

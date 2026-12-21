@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 
+import { resolveWorkspaceAccess } from '@/lib/workspace-access.mjs'
+import { adminEmails } from '@/lib/admin_auth'
 import { verifyTurnstileToken } from '@/lib/turnstile'
 import { isAllowedSameOriginBrowserRequest } from '@/lib/browser-origin-policy.mjs'
 
@@ -192,8 +194,10 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
   const publicAction = ['forgot-password', 'reset-password'].includes(first) || suffix === 'login/otp/request'
   const isLogout = first === 'logout'
   const isSessionProbe = first === 'session'
+  const isWorkspaceProbe = suffix === 'workspace-access'
+  if (isWorkspaceProbe && request.method !== 'GET') return sessionJson({ error: 'Method not allowed' }, { status: 405, headers: { 'Cache-Control': 'no-store' } })
 
-  if (isSessionProbe) {
+  if (isSessionProbe || isWorkspaceProbe) {
     let accessToken = request.cookies.get(ACCESS_COOKIE)?.value ?? ''
     let refreshed: { accessToken: string; refreshToken?: string } | null = null
     if (!accessToken) {
@@ -221,6 +225,19 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
       return sessionJson({ ok: false, error: data.error || 'Could not verify OTYA account session' }, { status: upstream.status })
     }
     const data = await decode(upstream)
+    if (isWorkspaceProbe) {
+      const { env } = await getCloudflareContext({ async: true })
+      const bindings = env as Record<string, unknown>
+      const workspace = await resolveWorkspaceAccess({
+        user: data.user,
+        ownerEmails: adminEmails(bindings),
+        point: bindings.OPOINT_API as AuthBinding | undefined,
+        accessToken,
+      })
+      const response = sessionJson({ ok: true, authenticated: true, workspace }, { headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
+      setSessionCookies(response, accessToken, refreshed?.refreshToken)
+      return response
+    }
     const response = sessionJson({ ok: true, authenticated: true, ...data })
     setSessionCookies(response, accessToken, refreshed?.refreshToken)
     return response
