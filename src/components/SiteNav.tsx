@@ -20,6 +20,10 @@ const publicLinks = [
   ['Support', '/help'],
 ] as const
 
+// Primary product and support destinations stay visible; documentation and
+// less-frequent company resources remain available in the mobile menu and footer.
+const primaryLinks = publicLinks.filter(([label]) => !['Developers', 'Journal'].includes(label))
+
 function initials(user?: User) {
   const name = user?.name?.trim()
   if (name) return name.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('')
@@ -32,15 +36,9 @@ function AccountGlyph() { return <svg viewBox="0 0 24 24" className="h-5 w-5" fi
 function SpaceGlyph() { return <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-6h5v6"/></svg> }
 
 function Brand({ active = false, onClick }: { active?: boolean; onClick?: () => void }) {
-  return <Link href={OTYA.website} onClick={onClick} className="inline-flex items-center shrink-0" aria-label="Otya home — One ecosystem. Endless possibilities." aria-current={active ? 'page' : undefined}>
-    <img
-      src="/otya-master-lockup.webp"
-      width={190}
-      height={71}
-      alt="Otya — One ecosystem. Endless possibilities."
-      className="block h-[44px] sm:h-[52px] xl:h-[56px] w-auto max-w-[min(36vw,180px)] object-contain"
-      fetchPriority="high"
-    />
+  return <Link href={OTYA.website} onClick={onClick} className="inline-flex items-center gap-2 shrink-0" aria-label="Otya home — One ecosystem. Endless possibilities." aria-current={active ? 'page' : undefined}>
+    <img src="/otya-app-icon-192.webp" width={36} height={36} alt="" className="block h-9 w-9 shrink-0 rounded-xl object-contain" fetchPriority="high" />
+    <span className="text-[23px] font-extrabold tracking-[-.045em] leading-none text-[color:var(--cosmos-text-primary)]">Otya</span>
   </Link>
 }
 
@@ -137,12 +135,11 @@ export function SiteNav() {
       <div className="otya-shell h-16 flex items-center gap-2 sm:gap-3">
         <button ref={menuButton} aria-expanded={menuOpen} aria-controls="otya-mobile-menu" onClick={() => { setAccountOpen(false); setMenuOpen(true) }} aria-label="Open menu" className="xl:hidden shrink-0 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-black/[.05] dark:hover:bg-white/[.06]"><MenuGlyph/></button>
         <Brand active={pathname === '/'} />
-        <nav className="hidden xl:flex ml-2 items-center gap-0.5 whitespace-nowrap" aria-label="Main navigation">{publicLinks.map(([label, href]) => {
+        <nav className="hidden xl:flex ml-2 items-center gap-0.5 whitespace-nowrap" aria-label="Main navigation">{primaryLinks.map(([label, href]) => {
           const active = pathname === href || pathname.startsWith(`${href}/`)
           return <Link key={href} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} aria-current={active ? 'page' : undefined} className={`min-h-10 inline-flex items-center rounded-full px-2.5 text-[13px] font-extrabold otya-muted hover:bg-black/[.045] dark:hover:bg-white/[.06] ${active ? 'bg-black/[.05] text-[color:var(--cosmos-text-primary)] dark:bg-white/[.07]' : ''}`}>{label}</Link>
         })}</nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <a href="https://otya.site/docs" className="hidden xl:inline-flex min-h-10 items-center rounded-full px-2 text-xs font-black otya-muted hover:bg-black/[.04] dark:hover:bg-white/[.05]">Docs</a>
           <ThemeControl compact />
           {signedIn ? <a href="https://space.otya.site" className="hidden sm:inline-flex min-h-10 items-center gap-2 rounded-full border border-black/[.08] dark:border-white/[.10] px-3.5 text-xs font-black hover:bg-black/[.04] dark:hover:bg-white/[.05]" aria-label="Open Space"><SpaceGlyph/>Space</a> : <a href="https://space.otya.site/sign-in" className="hidden sm:inline-flex min-h-11 items-center rounded-full px-4 text-sm font-black cosmos-button">Sign in</a>}
           <div ref={accountWrap} className={`relative ${signedIn ? '' : 'sm:hidden'}`}>
@@ -175,5 +172,3 @@ export function SiteNav() {
     </div>
   </>
 }
-
-
