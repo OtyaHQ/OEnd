@@ -477,8 +477,8 @@ async function handleRegister(req: Request, env: Env): Promise<Response> {
   const accessToken  = await issueAccessToken(userId, normalizedEmail, env.AUTH_JWT_SECRET)
   const refreshToken = await issueRefreshToken(env.AUTH_KV, userId)
 
-  // Send welcome email (non-fatal)
-  if (env.EMAIL) {
+  // Production registration sends only its verification message, even when a legacy email adapter is present.
+  if (env.EMAIL && !env.PRODUCTION_EMAIL_OTP) {
     try {
       await env.EMAIL.send({
         from:    { email: 'noreply@otya.site', name: 'Otya' },
