@@ -29,8 +29,8 @@ test('the build creates exact local artwork before rendering the public website'
     assert.doesNotMatch(source, /https:\/\/assets\.otya\.site\/brand\/otya\/v4/)
   }
   assert.match(mark, /\/otya-product-opoint\.webp/)
-  assert.match(nav, /src="\/otya-master-lockup\.webp"/)
-  assert.match(footer, /src="\/otya-master-lockup\.webp"/)
+  assert.match(nav, /src="\/otya-app-icon-192\.webp"/)
+  assert.match(footer, /src="\/otya-app-icon-192\.webp"/)
   // The large duplicate corporate artwork stays in the approved asset inventory, not the visible footer.
   assert.doesNotMatch(footer, /src="\/otya-company-footer\.webp"/)
 })
@@ -67,4 +67,3 @@ test('static and dynamic asset responses use the same-site resource policy', () 
   assert.match(headers, /Cross-Origin-Resource-Policy: same-site/)
   assert.match(config, /Cross-Origin-Resource-Policy[\s\S]{0,100}same-site/)
 })
-
