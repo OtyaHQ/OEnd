@@ -133,7 +133,9 @@ Do not put these values in GitHub, GitHub Actions, Wrangler `[vars]`, source cod
 
 The OID Worker binds those secret names from Secrets Store. The production code is already set to the live endpoint. The SMS enable switch remains false until all three secret values exist, the D1 migration has been applied, and the live configuration has been verified.
 
-Configure the **Forward Message URL** in EgoSMS Settings → API Settings as:
+Choose the funded, owner-approved personal account until formal company-account migration is complete. Do not substitute the separate Otya channel credentials solely because that channel is available. Confirm the Local wallet balance using the selected account’s API credentials before enabling sends.
+
+Configure the **Delivery Report URL** in EgoSMS Settings → API Settings (not the inbound SMS forwarding field) as:
 
 ```text
 https://api.otya.site/v1/webhooks/egosms?token=YOUR_64_CHARACTER_TOKEN
@@ -141,7 +143,7 @@ https://api.otya.site/v1/webhooks/egosms?token=YOUR_64_CHARACTER_TOKEN
 
 Replace the placeholder with the exact value stored as `EGOSMS_WEBHOOK_PATH_TOKEN`. Do not publish or share the completed URL. Otya checks the token in constant time, limits the callback body, stores a privacy-minimal receipt, and acknowledges a valid callback with HTTP 200. The callback body is matched using `MsgFollowUpUniqueCode` and a keyed digest of the recipient. It does not accept callback data as proof of account identity.
 
-The OID and OEnd Worker observability settings must redact query strings. Do not enable callback delivery until the redaction setting is confirmed on both Workers. The callback token is a separate secret; it is not the EgoSMS API password.
+The OID and OEnd Worker observability settings must redact query strings. Do not enable callback delivery until the redaction setting is confirmed on both Workers. The callback token is a separate secret; it is not the EgoSMS API password. A legacy 48-character token is not accepted by OID; replace it in both Secrets Store and the provider callback without exposing it. SMS transport refuses to send when the bound callback token is absent or malformed. This check does not by itself verify that the provider URL holds the same token; complete authenticated staging acceptance first.
 
 ### Private Opoint service-binding API
 
