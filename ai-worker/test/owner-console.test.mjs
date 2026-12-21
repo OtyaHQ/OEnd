@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { handleOwnerConsole } from '../src/owner-console.mjs'
+import { handleOwnerActions } from '../src/owner-actions.mjs'
 import { MemoryD1 } from './memory-d1.mjs'
 
 class MemoryKv {
@@ -22,7 +23,7 @@ function chat(message) {
   })
 }
 
-test('natural Telegram request prepares first and explicit go-ahead executes once', async () => {
+test('natural Telegram request prepares first; unbound chat never executes; exact approval executes once', async () => {
   const originalFetch = globalThis.fetch
   let externalWrites = 0
   globalThis.fetch = async (url, init) => {
@@ -70,7 +71,14 @@ test('natural Telegram request prepares first and explicit go-ahead executes onc
     assert.equal(prepared.action.status, 'pending')
     assert.equal(externalWrites, 0)
 
-    const approvedResponse = await handleOwnerConsole(chat('go ahead'), env)
+    for (const phrase of ['go ahead', 'approve', 'cancel it']) {
+      const response = await handleOwnerConsole(chat(phrase), env)
+      assert.match((await response.json()).answer, /No action was changed/)
+      assert.equal(externalWrites, 0)
+    }
+    const approvedResponse = await handleOwnerActions(new Request('https://otya.internal/api/admin/ai/actions/approve', {
+      method: 'POST', headers, body: JSON.stringify({ id: prepared.action.id, approval_token: prepared.action.approval_token }),
+    }), env)
     const approved = await approvedResponse.json()
     assert.equal(approvedResponse.status, 200)
     assert.equal(approved.action.status, 'completed')
@@ -80,7 +88,7 @@ test('natural Telegram request prepares first and explicit go-ahead executes onc
     const repeatedResponse = await handleOwnerConsole(chat('go ahead'), env)
     const repeated = await repeatedResponse.json()
     assert.equal(repeatedResponse.status, 200)
-    assert.match(repeated.answer, /no pending owner action/i)
+    assert.match(repeated.answer, /No action was changed/i)
     assert.equal(externalWrites, 1)
   } finally {
     globalThis.fetch = originalFetch

@@ -64,7 +64,7 @@ export async function POST(request: NextRequest, context: Context) {
   }
 
   const { operation } = await context.params
-  if (operation !== 'approve' && operation !== 'cancel') {
+  if (operation !== 'approve' && operation !== 'cancel' && operation !== 'status') {
     return json({ error: 'Unsupported owner action operation.' }, 404)
   }
 
@@ -81,10 +81,11 @@ export async function POST(request: NextRequest, context: Context) {
     : { id }
 
   try {
+    const statusOnly = operation === 'status'
     const upstream = await recordEnv.AI_SUPPORT.fetch(new Request(
-      `https://o/api/admin/ai/actions/${operation}`,
+      `https://o/api/admin/ai/actions/${operation}${statusOnly ? '?id=' + encodeURIComponent(id) : ''}`,
       {
-        method: 'POST',
+        method: statusOnly ? 'GET' : 'POST',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest, context: Context) {
           'X-OTYA-Admin-Email': owner.email ?? String(recordEnv.ADMIN_EMAIL ?? 'admin'),
           'X-OTYA-Channel': 'next-android',
         },
-        body: JSON.stringify(upstreamBody),
+        body: statusOnly ? undefined : JSON.stringify(upstreamBody),
         signal: AbortSignal.timeout(ACTION_TIMEOUT_MS),
       },
     ))

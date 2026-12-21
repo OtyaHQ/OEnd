@@ -186,3 +186,104 @@ test('support reply preparation exposes exact text but performs no send', async 
   assert.equal(prepared.action.payload.text, exactReply)
   assert.equal(prepared.action.payload.recipient, 'customer@example.com')
 })
+
+async function prepareTelegram(env, text = 'Reviewed announcement') {
+  const response = await handleOwnerActions(request('/api/admin/ai/actions/prepare', {
+    type: 'telegram_post', payload: { text },
+  }), env)
+  assert.equal(response.status, 201)
+  return (await response.json()).action
+}
+const approveAction = (env, action) => handleOwnerActions(request('/api/admin/ai/actions/approve', {
+  id: action.id, approval_token: action.approval_token,
+}), env)
+const cancelAction = (env, action) => handleOwnerActions(request('/api/admin/ai/actions/cancel', {
+  id: action.id,
+}), env)
+const readAction = async (env, id) => (await (await handleOwnerActions(
+  new Request(`https://internal.example/api/admin/ai/actions/status?id=${id}`, { headers: authHeaders }), env,
+)).json()).action
+
+test('D1 cancellation remains authoritative even when a stale KV replica still shows pending', async () => {
+  const env = { INTERNAL_SECRET: 'owner-secret', DB: new MemoryD1(), KV: new MemoryKv() }
+  const action = await prepareTelegram(env)
+  const key = `owner-action:${action.id}`
+  const stale = await env.KV.get(key)
+  assert.equal((await (await cancelAction(env, action)).json()).action.status, 'cancelled')
+  await env.KV.put(key, stale)
+  assert.equal((await approveAction(env, action)).status, 400)
+  assert.equal((await readAction(env, action.id)).status, 'cancelled')
+  assert.equal(Object.hasOwn(await readAction(env, action.id), 'approval_token'), false)
+})
+
+test('cancellation creates a durable decision when the pending KV replica has not caught up', async () => {
+  const env = { INTERNAL_SECRET: 'owner-secret', DB: new MemoryD1(), KV: new MemoryKv() }
+  const action = await prepareTelegram(env)
+  const key = `owner-action:${action.id}`
+  const stale = await env.KV.get(key)
+  env.KV.rows.delete(key)
+  assert.equal((await (await cancelAction(env, action)).json()).action.status, 'cancelled')
+  await env.KV.put(key, stale)
+  assert.equal((await approveAction(env, action)).status, 400)
+})
+
+test('a cancellation during execution never falsely reports that the action was cancelled', async () => {
+  const originalFetch = globalThis.fetch
+  const env = { INTERNAL_SECRET: 'owner-secret', DB: new MemoryD1(), KV: new MemoryKv() }
+  const action = await prepareTelegram(env)
+  let started
+  let finish
+  const startedPromise = new Promise(resolve => { started = resolve })
+  const providerWait = new Promise(resolve => { finish = resolve })
+  globalThis.fetch = async () => { started(); await providerWait; return Response.json({ok:true,message_id:12}) }
+  try {
+    const approving = approveAction(env, action)
+    await startedPromise
+    assert.equal((await (await cancelAction(env, action)).json()).action.status, 'executing')
+    finish()
+    assert.equal((await (await approving).json()).action.status, 'completed')
+    assert.equal((await (await cancelAction(env, action)).json()).action.status, 'completed')
+  } finally { finish(); globalThis.fetch = originalFetch }
+})
+
+test('expired cached approvals cannot execute even when the KV TTL has not removed them', async () => {
+  const env = { INTERNAL_SECRET: 'owner-secret', DB: new MemoryD1(), KV: new MemoryKv() }
+  const action = await prepareTelegram(env)
+  const key = `owner-action:${action.id}`
+  const cached = JSON.parse(await env.KV.get(key))
+  cached.expires_at = new Date(Date.now() - 1).toISOString()
+  await env.KV.put(key, JSON.stringify(cached))
+  assert.equal((await approveAction(env, action)).status, 400)
+  assert.equal(env.DB.rows.size, 0)
+})
+
+test('provider acceptance wins over a presentation-cache outage; repeat approval never sends again', async () => {
+  const originalFetch = globalThis.fetch
+  let sends = 0
+  const env = { INTERNAL_SECRET: 'owner-secret', DB: new MemoryD1(), KV: new MemoryKv() }
+  const action = await prepareTelegram(env)
+  env.KV.put = async () => { throw new Error('KV unavailable') }
+  globalThis.fetch = async () => { sends++; return Response.json({ok:true,message_id:53}) }
+  try {
+    assert.equal((await (await approveAction(env, action)).json()).action.status, 'completed')
+    assert.equal((await readAction(env, action.id)).status, 'completed')
+    assert.equal((await approveAction(env, action)).status, 400)
+    assert.equal(sends, 1)
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('ambiguous provider outcome is not reported as success or retried', async () => {
+  const originalFetch = globalThis.fetch
+  const env = { INTERNAL_SECRET: 'owner-secret', DB: new MemoryD1(), KV: new MemoryKv() }
+  const action = await prepareTelegram(env)
+  let sends = 0
+  globalThis.fetch = async () => { sends++; throw new Error('network connection lost after send') }
+  try {
+    const record = (await (await approveAction(env, action)).json()).action
+    assert.equal(record.status, 'unconfirmed')
+    assert.match(record.error, /Check the provider/)
+    assert.equal((await readAction(env, action.id)).status, 'unconfirmed')
+    assert.equal((await approveAction(env, action)).status, 400)
+    assert.equal(sends, 1)
+  } finally { globalThis.fetch = originalFetch }
+})

@@ -241,27 +241,50 @@ class OOwnerApi {
       );
     }
 
-    final response = await _dio.post<dynamic>(
-      approve ? '/api/owner/ai/action/approve' : '/api/owner/ai/action/cancel',
-      data: {'id': id, if (approve) 'approval_token': token},
-      options: Options(headers: await _auth.ownerHeaders()),
-    );
-    final data = _requireMap(response);
-    final action = _actionMap(data['action']);
-    if (action != null) _clearMatchingPending(action);
+    Map<String, dynamic>? action;
+    try {
+      final response = await _dio.post<dynamic>(
+        approve
+            ? '/api/owner/ai/action/approve'
+            : '/api/owner/ai/action/cancel',
+        data: {'id': id, if (approve) 'approval_token': token},
+        options: Options(headers: await _auth.ownerHeaders()),
+      );
+      action = _actionMap(_requireMap(response)['action']);
+    } on OwnerAccessExpired {
+      rethrow;
+    } catch (_) {
+      // A lost response is not evidence of a failed write. Query the exact
+      // durable decision once; never automatically resubmit approval.
+      action = await _resolveActionStatus(id);
+    }
+
+    if (action == null || action['id'] != id) {
+      action = {'id': id, 'status': 'unconfirmed'};
+    }
+    if (action['status'] == 'pending') {
+      return OChatReply(
+        answer: 'The action is still pending. Review it again before choosing approval or cancellation.',
+        conversationId: conversationId,
+        tool: 'owner_action_status',
+        approvalRequired: true,
+        action: pending,
+      );
+    }
+    _clearMatchingPending(action);
 
     final summary =
-        (action?['summary'] ?? pending['summary'] ?? 'The owner action')
+        (action['summary'] ?? pending['summary'] ?? 'The owner action')
             .toString()
             .trim();
-    final status = action?['status']?.toString().trim() ?? '';
-    final answer = approve
-        ? status == 'completed'
-              ? 'Done. $summary was executed and verified.'
-              : '$summary returned status ${status.isEmpty ? 'unknown' : status}.'
-        : status == 'cancelled' || status == 'not_found'
+    final status = action['status']?.toString().trim() ?? '';
+    final answer = status == 'unconfirmed' || status == 'executing'
+        ? 'The outcome of $summary is not confirmed. Check the provider before preparing another action.'
+        : status == 'completed'
+        ? 'Done. $summary was executed and verified.'
+        : status == 'cancelled'
         ? 'Cancelled. $summary will not be executed.'
-        : 'The cancellation returned status ${status.isEmpty ? 'unknown' : status}.';
+        : '$summary returned status ${status.isEmpty ? 'unknown' : status}.';
 
     return OChatReply(
       answer: answer,
@@ -269,6 +292,21 @@ class OOwnerApi {
       tool: approve ? 'owner_action_approve' : 'owner_action_cancel',
       action: action,
     );
+  }
+
+  Future<Map<String, dynamic>?> _resolveActionStatus(String id) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        '/api/owner/ai/action/status',
+        data: {'id': id},
+        options: Options(headers: await _auth.ownerHeaders()),
+      );
+      return _actionMap(_requireMap(response)['action']);
+    } on OwnerAccessExpired {
+      rethrow;
+    } catch (_) {
+      return null;
+    }
   }
 
   Map<String, dynamic>? _actionMap(dynamic raw) {
@@ -282,6 +320,8 @@ class OOwnerApi {
     return status == 'completed' ||
         status == 'cancelled' ||
         status == 'failed' ||
+        status == 'unconfirmed' ||
+        status == 'executing' ||
         status == 'not_found';
   }
 

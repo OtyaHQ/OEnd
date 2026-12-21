@@ -1,5 +1,5 @@
 import { handleConsoleAdmin } from './console-tools.mjs'
-import { handleOwnerActions, latestPendingOwnerAction } from './owner-actions.mjs'
+import { handleOwnerActions } from './owner-actions.mjs'
 import { handleSupportEmailAdmin } from './support-email.mjs'
 import { analyzeOwnerWorkspaceImage, isOwnerImageContext } from './owner-vision.mjs'
 
@@ -173,51 +173,6 @@ Never claim anything has been sent. Never select a support recipient yourself. K
   }
 }
 
-async function approveLatest(request, env) {
-  const pending = await latestPendingOwnerAction(env)
-  if (!pending) {
-    return json({
-      ok: true,
-      answer: 'There is no pending owner action to approve. Tell me what you want to send, post or reply to first.',
-      action: null,
-    })
-  }
-
-  const response = await handleOwnerActions(
-    await actionRequest(request, '/api/admin/ai/actions/approve', {
-      id: pending.id,
-      approval_token: pending.approval_token,
-    }),
-    env,
-  )
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) return json(data, response.status)
-  return json({
-    ok: true,
-    answer: `Done. ${data.action?.summary || 'The approved owner action'} was executed and verified by the provider response.`,
-    action: data.action,
-  })
-}
-
-async function cancelLatest(request, env) {
-  const pending = await latestPendingOwnerAction(env)
-  if (!pending) {
-    return json({ ok: true, answer: 'There is no pending owner action to cancel.', action: null })
-  }
-  const response = await handleOwnerActions(
-    await actionRequest(request, '/api/admin/ai/actions/cancel', { id: pending.id }),
-    env,
-  )
-  const data = await response.json().catch(() => ({}))
-  return json({
-    ok: response.ok,
-    answer: response.ok
-      ? `Cancelled. ${pending.summary} will not be executed.`
-      : 'I could not cancel that pending action.',
-    action: data.action || null,
-  }, response.status)
-}
-
 async function prepareAction(request, env, type, payload) {
   const response = await handleOwnerActions(
     await actionRequest(request, '/api/admin/ai/actions/prepare', { type, payload }),
@@ -234,7 +189,7 @@ async function prepareFromChat(request, env, routed) {
   const action = prepared.action
   return json({
     ok: true,
-    answer: `I prepared this action but have not executed it yet. ${action.summary}. Review the exact content on Next, then approve it to execute.`,
+    answer: `I prepared this action but have not executed it yet. ${action.summary}. Review the exact content in O, then approve it to execute.`,
     approval_required: true,
     action,
   })
@@ -326,7 +281,7 @@ async function prepareSupportReply(request, env, routed, originalMessage) {
   const action = prepared.action
   return json({
     ok: true,
-    answer: `I drafted a ${clean(draftData.draft.risk, 30) || 'reviewed'}-risk reply to ${clean(resolved.email.from, 180)} about “${clean(resolved.email.subject, 180)}”. Nothing has been sent. Review the exact reply on Next and approve it to send.`,
+    answer: `I drafted a ${clean(draftData.draft.risk, 30) || 'reviewed'}-risk reply to ${clean(resolved.email.from, 180)} about “${clean(resolved.email.subject, 180)}”. Nothing has been sent. Review the exact reply in O and approve it to send.`,
     approval_required: true,
     action,
   })
@@ -341,8 +296,16 @@ export async function handleOwnerConsole(request, env) {
   const message = clean(body?.message, 4000)
   if (!message) return json({ error: 'message is required' }, 400)
 
-  if (approvalIntent(message)) return approveLatest(request, env)
-  if (cancellationIntent(message)) return cancelLatest(request, env)
+  if (approvalIntent(message) || cancellationIntent(message)) {
+    // An unbound phrase must never select the latest action across devices.
+    // Current native O clients use the exact ID/token owner action endpoint.
+    return json({
+      ok: true,
+      answer: 'No action was changed. Open the exact pending action in O and use its approval or cancellation control.',
+      action: null,
+      tool: 'owner_action_guard',
+    })
+  }
 
   // Write routing intentionally sees only the owner's spoken/typed request.
   // Embedded pages/files/images are handled only after this point so untrusted
