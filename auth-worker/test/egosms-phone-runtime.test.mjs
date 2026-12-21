@@ -61,7 +61,8 @@ async function fixture() {
   const now = Math.floor(Date.now() / 1000)
   const jwt = await cryptoModule.signJwt({ sub: 'synthetic-user', email: null, iat: now, exp: now + 600 }, env.AUTH_JWT_SECRET)
   const recipient = '+256700000001'
-  let sent = [], code
+  const sent = []
+  let code
   const originalFetch = globalThis.fetch
   globalThis.fetch = async (url, options) => {
     assert.equal(url, 'https://comms.egosms.co/api/v1/json/')
