@@ -58,6 +58,7 @@ import {
 } from './db'
 
 import { sendResendEmail } from './resend'
+import { revokeAllRefreshSessions as revokeAllRefreshTokens } from './refresh-token-store'
 import { verifySecondFactor, type TwoFactorEnv } from './two-factor'
 
 import {
@@ -209,21 +210,6 @@ async function revokeRefreshToken(kv: KVNamespace, token: string): Promise<void>
   if (userId) {
     await kv.delete(`rt_user:${userId}:${token}`)
   }
-}
-
-async function revokeAllRefreshTokens(kv: KVNamespace, userId: string): Promise<void> {
-  // List all tokens for this user using the rt_user: prefix — O(user_tokens)
-  let cursor: string | undefined
-  do {
-    const result = await kv.list({ prefix: `rt_user:${userId}:`, limit: 1000 })
-    for (const key of result.keys) {
-      // key.name = "rt_user:{userId}:{token}"
-      const token = key.name.slice(`rt_user:${userId}:`.length)
-      await kv.delete(key.name)
-      await kv.delete(`rt:${token}`)
-    }
-    cursor = result.list_complete ? undefined : result.cursor
-  } while (cursor)
 }
 
 // ── Registration / OTP rate limiting helpers (Task 2) ────────────────────────

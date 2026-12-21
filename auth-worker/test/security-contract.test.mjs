@@ -58,6 +58,7 @@ test('JWT verification is fail-closed for metadata, identity and expiry', () => 
 test('password reset stays generic, single-use, expiring and revokes existing sessions', () => {
   const auth = read('src/index.ts')
   const hardenedOtp = read('src/secure-otp.ts')
+  const revocation = read('src/refresh-token-store.ts')
 
   assert.match(auth, /If that email exists, an OTP has been sent\./)
   assert.match(auth, /otp:\$\{normalizedEmail\}/)
@@ -67,10 +68,11 @@ test('password reset stays generic, single-use, expiring and revokes existing se
   assert.match(auth, /await revokeAllRefreshTokens\(env\.AUTH_KV, user\.id\)/)
   assert.match(auth, /Password updated successfully\. Please sign in again\./)
 
-  assert.match(hardenedOtp, /list\(\{ prefix: `rt_user:\$\{userId\}:`, limit: 1000, cursor \}\)/)
-  assert.match(hardenedOtp, /auth_session:\$\{userId\}:\$\{sessionId\}/)
-  assert.match(hardenedOtp, /auth_session_token:\$\{sessionId\}/)
-  assert.match(hardenedOtp, /cursor = page\.list_complete \? undefined : page\.cursor/)
+  assert.match(hardenedOtp, /revokeAllRefreshSessions\(env\.AUTH_KV, userId\)/)
+  assert.match(revocation, /list\(\{ prefix, limit: 1000, cursor \}\)/)
+  assert.match(revocation, /auth_session:\$\{userId\}:\$\{sessionId\}/)
+  assert.match(revocation, /auth_session_token:\$\{sessionId\}/)
+  assert.match(revocation, /cursor = page\.list_complete \? undefined : page\.cursor/)
 })
 
 test('server credentials are never configured as source values', () => {

@@ -42,7 +42,8 @@ test('session metadata no longer persists the bearer refresh token', () => {
 test('account-wide revocation understands v2 synthetic indexes and cleans session metadata', () => {
   const account = read('auth-worker/src/secure-account.ts')
   const store = read('auth-worker/src/refresh-token-store.ts')
-  assert.match(account, /sessionIdForRefreshIndexSuffix/)
+  assert.match(account, /revokeAllRefreshSessions\(env\.AUTH_KV, userId\)/)
+  assert.match(store, /sessionIdForRefreshIndexSuffix\(suffix\)/)
   assert.match(store, /SYNTHETIC_V2_SUFFIX = 'v2\.'/)
   assert.match(store, /removeSessionMetadata/)
   assert.match(store, /auth_session:\$\{userId\}:\$\{sessionId\}/)

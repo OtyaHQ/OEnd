@@ -52,16 +52,20 @@ export async function sessionIdForRefreshIndexSuffix(suffix: string): Promise<st
 async function listAll(kv: RefreshTokenKv, prefix: string): Promise<{ name: string }[]> {
   const keys: { name: string }[] = []
   let cursor: string | undefined
+  const seenCursors = new Set<string>()
+  let pages = 0
   do {
+    if (++pages > MAX_USER_REFRESH_INDEXES + 1) throw new Error('Refresh-token KV pagination limit exceeded')
     const page = await kv.list({ prefix, limit: 1000, cursor })
     keys.push(...page.keys)
     if (keys.length > MAX_USER_REFRESH_INDEXES) {
       throw new Error('Refresh-token index limit exceeded during account-wide revocation')
     }
     cursor = page.list_complete ? undefined : page.cursor
-    if (!page.list_complete && !cursor) {
-      throw new Error('Refresh-token KV pagination ended without a cursor')
+    if (!page.list_complete && (!cursor || seenCursors.has(cursor))) {
+      throw new Error('Refresh-token KV pagination did not advance')
     }
+    if (cursor) seenCursors.add(cursor)
   } while (cursor)
   return keys
 }
@@ -213,4 +217,63 @@ export async function revokeRefreshTokenByDigest(
       kv.delete(`${LEGACY_TOKEN_PREFIX}${token}`),
     ])
   }
+}
+
+/**
+ * Shared account-wide revocation for password reset, MFA, logout-all and
+ * account deletion. Snapshot every logical index before deleting anything so
+ * pagination cannot skip keys when the underlying collection shrinks.
+ * The production wrapper exposes legacy and v2 digest indexes together.
+ */
+export async function revokeAllRefreshSessions(kv: RefreshTokenKv, userId: string): Promise<number> {
+  const prefix = `${LEGACY_USER_PREFIX}${userId}:`
+  const sessionPrefix = `auth_session:${userId}:`
+  const [indexes, metadata] = await Promise.all([
+    listAll(kv, prefix),
+    listAll(kv, sessionPrefix),
+  ])
+  const sessions = new Set<string>()
+  for (const entry of indexes) {
+    const suffix = entry.name.slice(prefix.length)
+    if (!entry.name.startsWith(prefix) || !suffix) throw new Error('Invalid refresh-token index')
+    const sessionId = await sessionIdForRefreshIndexSuffix(suffix)
+    // Delete the credential first: an interrupted cleanup must not orphan a
+    // still-valid token by removing the only user index before its credential.
+    await kv.delete(`rt:${suffix}`)
+    await kv.delete(entry.name)
+    await Promise.all([
+      kv.delete(`auth_session:${userId}:${sessionId}`),
+      kv.delete(`auth_session_token:${sessionId}`),
+    ])
+    sessions.add(sessionId)
+  }
+  // A partial session write may have left metadata without a user index.
+  // Revoke its digest directly; legacy raw metadata is also handled without
+  // exposing the token. Do not treat corrupt metadata as a valid credential.
+  for (const entry of metadata) {
+    const sessionId = entry.name.slice(sessionPrefix.length)
+    if (!entry.name.startsWith(sessionPrefix) || !/^[a-f0-9]{32}$/.test(sessionId) || sessions.has(sessionId)) continue
+    const raw = await kv.get(entry.name)
+    if (!raw) continue
+    let record: { id?: string; userId?: string; tokenDigest?: string; refreshToken?: string } | null = null
+    try { record = JSON.parse(raw) } catch {}
+    let credentialIdentified = false
+    if (record?.id === sessionId && record.userId === userId) {
+      if (typeof record.refreshToken === 'string' && await refreshTokenSessionId(record.refreshToken) === sessionId) {
+        credentialIdentified = true
+        await kv.delete(`rt:${record.refreshToken}`)
+        await kv.delete(`${prefix}${record.refreshToken}`)
+      }
+      if (typeof record.tokenDigest === 'string' && /^[a-f0-9]{64}$/.test(record.tokenDigest) && record.tokenDigest.slice(0, 32) === sessionId) {
+        credentialIdentified = true
+        await Promise.all([
+          kv.delete(`${CURRENT_TOKEN_PREFIX}${record.tokenDigest}`),
+          kv.delete(`${CURRENT_USER_PREFIX}${userId}:${record.tokenDigest}`),
+        ])
+      }
+    }
+    await Promise.all([kv.delete(entry.name), kv.delete(`auth_session_token:${sessionId}`)])
+    if (credentialIdentified) sessions.add(sessionId)
+  }
+  return sessions.size
 }

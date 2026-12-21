@@ -1,3 +1,4 @@
+import { revokeAllRefreshSessions } from './refresh-token-store'
 import { verifyJwt } from './crypto'
 import { consumeRecoveryCode, hashRecoveryCode } from './recovery-codes'
 import type { D1Database } from './db'
@@ -216,18 +217,7 @@ async function getRow(db: D1Database, userId: string): Promise<TwoFactorRow | nu
 }
 
 async function revokeAllUserRefreshTokens(env: TwoFactorEnv, userId: string): Promise<void> {
-  let cursor: string | undefined
-  do {
-    const page = await env.AUTH_KV.list({ prefix: `rt_user:${userId}:`, limit: 1000, cursor })
-    for (const key of page.keys) {
-      const token = key.name.slice(`rt_user:${userId}:`.length)
-      await Promise.all([
-        env.AUTH_KV.delete(key.name),
-        env.AUTH_KV.delete(`rt:${token}`),
-      ])
-    }
-    cursor = page.list_complete ? undefined : page.cursor
-  } while (cursor)
+  await revokeAllRefreshSessions(env.AUTH_KV, userId)
 }
 
 async function resolveEncryptionKey(env: TwoFactorEnv): Promise<string> {

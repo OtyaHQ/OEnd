@@ -3,6 +3,7 @@ import {
   refreshTokenDigest,
   refreshTokenSessionId,
   revokeRefreshTokenByDigest,
+  revokeAllRefreshSessions,
   type RefreshTokenKv,
 } from './refresh-token-store'
 
@@ -36,8 +37,15 @@ type StoredSessionRecord = Partial<SessionRecord> & {
 }
 
 const SESSION_TTL = 30 * 24 * 60 * 60
-const SESSION_RENEW_AFTER = 7 * 24 * 60 * 60 * 1000
 const DIGEST_RE = /^[a-f0-9]{64}$/
+const SESSION_ID_RE = /^[a-f0-9]{32}$/
+
+// Keep metadata within the original credential lifetime. Cloudflare KV
+// requires at least 60 seconds of expirationTtl.
+function remainingSessionTtl(tokenRenewedAt: string, now = Date.now()): number {
+  const issuedAt = Date.parse(tokenRenewedAt)
+  return Number.isFinite(issuedAt) ? Math.min(SESSION_TTL, Math.floor((issuedAt + SESSION_TTL * 1000 - now) / 1000)) : 0
+}
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -82,10 +90,12 @@ async function readSession(kv: KVNamespaceLike, userId: string, id: string): Pro
   } catch {
     return null
   }
-  if (parsed.id !== id || parsed.userId !== userId || !parsed.createdAt || !parsed.lastUsedAt) return null
+  if (!parsed || typeof parsed !== 'object' || parsed.id !== id || parsed.userId !== userId || !parsed.createdAt || !parsed.lastUsedAt) return null
 
   const tokenRenewedAt = parsed.tokenRenewedAt || parsed.createdAt
-  if (typeof parsed.tokenDigest === 'string' && DIGEST_RE.test(parsed.tokenDigest)) {
+  const remainingTtl = remainingSessionTtl(tokenRenewedAt)
+  if (remainingTtl <= 0) return null
+  if (typeof parsed.tokenDigest === 'string' && DIGEST_RE.test(parsed.tokenDigest) && parsed.tokenDigest.slice(0, 32) === id) {
     return {
       id,
       userId,
@@ -103,6 +113,7 @@ async function readSession(kv: KVNamespaceLike, userId: string, id: string): Pro
   // overwrite the session record so future KV reads no longer expose it.
   if (typeof parsed.refreshToken === 'string' && parsed.refreshToken) {
     const tokenDigest = await refreshTokenDigest(parsed.refreshToken)
+    if (tokenDigest.slice(0, 32) !== id) return null
     const upgraded: SessionRecord = {
       id,
       userId,
@@ -113,7 +124,7 @@ async function readSession(kv: KVNamespaceLike, userId: string, id: string): Pro
       ip: parsed.ip,
       userAgent: parsed.userAgent,
     }
-    await kv.put(key, JSON.stringify(upgraded), { expirationTtl: SESSION_TTL })
+    if (remainingTtl >= 60) await kv.put(key, JSON.stringify(upgraded), { expirationTtl: remainingTtl })
     return upgraded
   }
 
@@ -179,30 +190,19 @@ export async function touchSessionFromRefresh(
     if (!session) return
 
     const now = new Date()
-    const renewedAt = new Date(session.tokenRenewedAt).getTime()
-    const shouldRenewToken = !Number.isFinite(renewedAt)
-      || now.getTime() - renewedAt >= SESSION_RENEW_AFTER
+    const remainingTtl = remainingSessionTtl(session.tokenRenewedAt, now.getTime())
+    if (remainingTtl < 60) return
 
+    // Refresh is metadata-only: KV reads can be stale across locations, so
+    // a concurrent logout/reset must never be followed by a credential write.
+    // The originally issued refresh token has a fixed 30-day lifetime.
     session.lastUsedAt = now.toISOString()
     session.ip = clientIp(request) ?? session.ip
     session.userAgent = request.headers.get('User-Agent')?.slice(0, 240) || session.userAgent
-
-    if (shouldRenewToken) {
-      // Sliding sign-in: an actively used session remains valid until logout,
-      // password/security revocation or explicit session removal. The safe KV
-      // wrapper hashes these keys, so the bearer token is not persisted raw.
-      await Promise.all([
-        env.AUTH_KV.put(`rt:${refreshToken}`, session.userId, { expirationTtl: SESSION_TTL }),
-        env.AUTH_KV.put(`rt_user:${session.userId}:${refreshToken}`, '1', { expirationTtl: SESSION_TTL }),
-        env.AUTH_KV.put(tokenIndexKeyById(session.id), JSON.stringify({ userId: session.userId, id: session.id }), { expirationTtl: SESSION_TTL }),
-      ])
-      session.tokenRenewedAt = now.toISOString()
-    }
-
     await env.AUTH_KV.put(
       `auth_session:${session.userId}:${session.id}`,
       JSON.stringify(session),
-      { expirationTtl: SESSION_TTL },
+      { expirationTtl: remainingTtl },
     )
   } catch (error) {
     console.error('[auth/session] Could not touch session:', (error as Error)?.message)
@@ -225,7 +225,10 @@ export async function removeSessionFromLogout(refreshToken: string, env: Session
 async function listUserSessions(kv: KVNamespaceLike, userId: string): Promise<SessionRecord[]> {
   const rows: SessionRecord[] = []
   let cursor: string | undefined
+  const seenCursors = new Set<string>()
+  let pages = 0
   do {
+    if (++pages > 5001) throw new Error('Session KV pagination limit exceeded')
     const page = await kv.list({ prefix: `auth_session:${userId}:`, limit: 1000, cursor })
     for (const key of page.keys) {
       const id = key.name.slice(`auth_session:${userId}:`.length)
@@ -234,6 +237,9 @@ async function listUserSessions(kv: KVNamespaceLike, userId: string): Promise<Se
       if (row) rows.push(row)
     }
     cursor = page.list_complete ? undefined : page.cursor
+    if (!page.list_complete && (!cursor || seenCursors.has(cursor))) throw new Error('Session KV pagination did not advance')
+    if (cursor) seenCursors.add(cursor)
+    if (rows.length > 5000) throw new Error('Session list limit exceeded')
   } while (cursor)
   rows.sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt))
   return rows
@@ -266,7 +272,7 @@ export async function handleSessionRoute(request: Request, env: SessionEnv): Pro
     } catch {
       return json({ error: 'Invalid JSON body' }, 400)
     }
-    if (!body.session_id) return json({ error: 'session_id is required' }, 400)
+    if (!body || typeof body.session_id !== 'string' || !SESSION_ID_RE.test(body.session_id)) return json({ error: 'Valid session_id is required' }, 400)
     const session = await readSession(env.AUTH_KV, userId, body.session_id)
     if (!session) return json({ error: 'Session not found' }, 404)
     await deleteSessionRecord(env.AUTH_KV, session)
@@ -274,9 +280,8 @@ export async function handleSessionRoute(request: Request, env: SessionEnv): Pro
   }
 
   if (request.method === 'POST' && url.pathname === '/auth/sessions/revoke-all') {
-    const sessions = await listUserSessions(env.AUTH_KV, userId)
-    for (const session of sessions) await deleteSessionRecord(env.AUTH_KV, session)
-    return json({ ok: true, revoked: sessions.length })
+    const revoked = await revokeAllRefreshSessions(env.AUTH_KV, userId)
+    return json({ ok: true, revoked })
   }
 
   return json({ error: 'Method not allowed' }, 405)
