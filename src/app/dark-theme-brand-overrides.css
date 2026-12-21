@@ -1,7 +1,6 @@
 /* Canonical Otya dark palette.
-   Explicit dark mode always wins; system mode follows the device preference.
-   The system selector is deliberately inside the media query so a device
-   using the default light theme is not accidentally forced into dark mode. */
+   The synchronous preference resolver sets data-theme for both explicit and
+   device-following choices. No independent media rule can override it. */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --cosmos-primary: var(--otya-cyan);
@@ -23,25 +22,3 @@
   --nav-bg: rgba(5,8,18,.90);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-    --cosmos-primary: var(--otya-cyan);
-    --cosmos-secondary: var(--otya-blue);
-    --cosmos-accent: var(--otya-deep-blue);
-    --cosmos-cyan: var(--otya-cyan);
-    --cosmos-error: #FF5A61;
-    --cosmos-scaffold: var(--otya-near-black);
-    --cosmos-surface: var(--otya-surface);
-    --cosmos-surface-elevated: var(--otya-surface-elevated);
-    --cosmos-card: var(--otya-surface-elevated);
-    --cosmos-app-bar: rgba(5,8,18,.88);
-    --cosmos-text-primary: var(--otya-text);
-    --cosmos-text-secondary: var(--otya-text-secondary);
-    --cosmos-divider: var(--otya-border);
-    --cosmos-nav-selected: #FFFFFF;
-    --cosmos-icon-tint: var(--otya-cyan);
-    --text-muted: var(--otya-text-muted);
-    --nav-bg: rgba(5,8,18,.90);
-  }
-}

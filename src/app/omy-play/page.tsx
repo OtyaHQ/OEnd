@@ -66,7 +66,7 @@ export default async function OmyPlayPage() {
   return <div className="min-h-screen flex flex-col otya-ambient" style={{ color: 'var(--cosmos-text-primary)' }}>
     <SiteNav />
     <main className="flex-1 pb-24 md:pb-0">
-      <section className="otya-shell py-11 sm:py-18 grid lg:grid-cols-[.9fr_1.1fr] gap-9 lg:gap-14 items-center">
+      <section data-otya-enter className="otya-shell py-11 sm:py-18 grid lg:grid-cols-[.9fr_1.1fr] gap-9 lg:gap-14 items-center">
         <div>
           <div className="otya-kicker mb-4">Omy Play · Android · v{appVersion} · Otya</div>
           <div className="otya-kicker mb-3">Watch. Enjoy.</div>
@@ -109,3 +109,4 @@ export default async function OmyPlayPage() {
 function CoreCard({ title, text }: { title: string; text: string }) {
   return <div className="modern-card p-5"><h3 className="text-xl font-extrabold">{title}</h3><p className="mt-2 text-sm leading-relaxed otya-muted">{text}</p></div>
 }
+

@@ -50,7 +50,7 @@ test('corporate homepage reflects the approved Otya brand and gives equal access
   assert.match(home, /Endless possibilities\./)
   assert.match(start, /md:grid-cols-3/)
   for (const route of ['/download/omy-play', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(route), route)
-  for (const token of ['#08265C', '#0758CF', '#087F8C', '#081321']) assert.ok(css.includes(token), token)
+  for (const token of ['#08265C', '#0758CF', '#087F8C', '#F6F9FD']) assert.ok(css.includes(token), token)
   assert.match(css, /\.otya-start-card/)
 })
 
@@ -66,3 +66,4 @@ test('mobile navigation uses the same breakpoint for dismissal and visibility an
   assert.match(nav, /getClientRects\(\)\.length/)
   assert.match(nav, /disabled=\{isSigningOut\}/)
 })
+

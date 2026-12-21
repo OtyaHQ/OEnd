@@ -4,9 +4,10 @@ import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 import { OTYA } from '@/lib/constants'
+import { PUBLIC_OPERATOR } from '@/lib/public-operator'
 
 export const metadata: Metadata = {
-  title: 'Press & Media | Otya',
+  title: 'Press & Media',
   description: 'Factual background, official links and media contact information for the Otya ecosystem.',
   alternates: { canonical: 'https://otya.site/press' },
   openGraph: {
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 const facts = [
   ['Public brand', 'Otya'],
   ['Intended parent entity', 'Otya Holdings Limited (URSB registration in progress)'],
-  ['Product family', 'Otya'],
+  ['Current individual operator', PUBLIC_OPERATOR.name],
   ['Current featured product', 'Omy Play for Android'],
   ['Base', 'Uganda'],
   ['Design approach', 'Local-first media playback with connected services where useful'],
@@ -39,7 +40,7 @@ export default function PressPage() {
     <SiteNav />
     <main className="flex-1">
       <section className="otya-reading py-12 sm:py-16">
-        <header className="mb-10">
+        <header data-otya-enter className="mb-10">
           <div className="inline-flex items-center gap-2"><OtyaBrandMark size={36}/><span className="text-[11px] font-black uppercase tracking-[.15em] otya-muted">Otya · Press & Media</span></div>
           <h1 className="mt-5 text-4xl sm:text-6xl font-black tracking-[-.06em]">Facts first.</h1>
           <p className="mt-4 max-w-[760px] text-sm sm:text-base leading-7 otya-muted">This page gives journalists, reviewers and researchers a concise factual reference for the Otya ecosystem. It does not replace independent reporting.</p>
@@ -51,6 +52,7 @@ export default function PressPage() {
           <div className="mt-5 overflow-hidden rounded-[22px] border border-black/[.06] dark:border-white/[.08] bg-white/70 dark:bg-white/[.025]">
             {facts.map(([label, value]) => <div key={label} className="grid sm:grid-cols-[190px_1fr] gap-1 sm:gap-5 px-5 py-4 border-b border-black/[.05] dark:border-white/[.07] last:border-b-0"><span className="text-xs font-black uppercase tracking-[.1em] otya-muted">{label}</span><span className="text-sm font-bold">{value}</span></div>)}
           </div>
+          <Link href="/company#operator" className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-[color:var(--cosmos-primary)]">About Peter Katabira and Otya →</Link>
         </section>
 
         <section className="mt-10" aria-labelledby="about-otya">
@@ -82,3 +84,4 @@ export default function PressPage() {
     <SiteFooter />
   </div>
 }
+

@@ -75,7 +75,7 @@ test('website brand tokens match the approved Otya cyan and blue identity', () =
   for (const color of ['#00BDEB', '#1677FF', '#08265C', '#050812', '#0A1020', '#10182A', '#213454', '#F7FAFF']) {
     assert.match(css, new RegExp(color.replace('#', '\\#'), 'i'), `${color} must remain in the canonical website palette`)
   }
-  assert.match(css, /\.cosmos-button,[\s\S]*?background: var\(--otya-blue\) !important/)
+  assert.match(css, /\.cosmos-button,[\s\S]*?background: var\(--otya-action-blue\) !important/)
   assert.doesNotMatch(css, /--otya-red:/)
   assert.doesNotMatch(css, /--otya-yellow:/)
   assert.doesNotMatch(css, /#2979FF/i)
@@ -116,9 +116,12 @@ test('public Omy Play downloads do not load or require Turnstile', () => {
   assert.doesNotMatch(download, /api\/download\/verify/)
 })
 
-test('the public website does not render an appearance switcher', () => {
+test('appearance control stays in existing website and Space chrome, outside the auth security logic', () => {
   const layout = read('src/app/layout.tsx')
-
-  assert.doesNotMatch(layout, /import ThemeControl/)
+  const navigation = read('src/components/SiteNav.tsx')
+  const space = read('src/components/OtyaSpaceChrome.tsx')
+  const signIn = read('src/app/sign-in/page.tsx')
   assert.doesNotMatch(layout, /<ThemeControl/)
+  for (const shell of [navigation, space, signIn]) assert.match(shell, /<ThemeControl compact/)
+  assert.match(signIn, /<TurnstileChallenge/)
 })

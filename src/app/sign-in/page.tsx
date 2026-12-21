@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import ThemeControl from '@/app/ThemeControl'
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 import { TurnstileChallenge } from '@/components/TurnstileChallenge'
@@ -417,18 +418,19 @@ export default function SignInPage() {
 
   return <main className="otya-auth-page min-h-screen text-[color:var(--cosmos-text-primary)] grid place-items-center px-4 py-8 sm:py-12">
     <section className="w-full max-w-[460px]">
+      <div className="flex items-center justify-between gap-3 mb-5"><ThemeControl compact /><Link href="https://otya.site/help" className="text-sm font-bold otya-muted">Help</Link></div>
       <Link href="https://otya.site" aria-label="Otya home" className="inline-flex items-center gap-2.5 mb-8"><OtyaBrandMark size={40} /><span><span className="block font-black text-[15px] tracking-[-.03em]">Otya</span><span className="block text-[11px] otya-muted">Otya Space</span></span></Link>
       <div className="otya-auth-card rounded-[30px] border p-5 sm:p-7">
         <div className="mb-5 text-xs font-bold otya-muted">{ownerMode ? (mode === 'owner-otp' ? 'Owner verification · 1 of 2' : mode === 'owner-totp' ? 'Owner verification · 2 of 2' : 'Private company access') : 'Otya Account'}</div>
         <h1 className="text-3xl sm:text-4xl font-black tracking-[-.05em]">{title}</h1>
         <p className="mt-2 mb-6 text-sm leading-6 otya-muted">{subtitle}</p>
-        {error && <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/[.07] px-4 py-3 mb-4 text-sm text-red-200">{error}</div>}
-        {notice && <div role="status" className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.07] px-4 py-3 mb-4 text-sm text-emerald-200">{notice}</div>}
+        {error && <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/[.07] px-4 py-3 mb-4 text-sm text-[color:var(--cosmos-error)]">{error}</div>}
+        {notice && <div role="status" className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.07] px-4 py-3 mb-4 text-sm text-emerald-700 dark:text-emerald-200">{notice}</div>}
         {ownerTotpSetupRequired && <Link href="/account/security" className="mb-4 block rounded-2xl border px-4 py-3 text-sm font-bold underline">Set up an authenticator in Account Security</Link>}
 
         {mode === 'owner' ? <div className="space-y-3">
           {ownerEligible && <button type="button" disabled={busy} onClick={() => void beginOwnerVerification()} className="cosmos-button w-full rounded-full min-h-12 px-5 font-black disabled:opacity-55">{busy ? 'Checking…' : ownerTotpSetupRequired ? 'I set up my authenticator — verify owner access' : 'Verify owner access'}</button>}
-          <button type="button" onClick={() => window.location.replace(DEFAULT_AFTER_AUTH)} className="w-full rounded-full min-h-12 px-5 font-black border border-white/[.10]">Open Space</button>
+          <button type="button" onClick={() => window.location.replace(DEFAULT_AFTER_AUTH)} className="w-full rounded-full min-h-12 px-5 font-black border border-[color:var(--cosmos-divider)]">Open Space</button>
           </div> : <form onSubmit={submit} className="space-y-3">
           {registration && <Field value={name} onChange={setName} placeholder="Name" autoComplete="name" />}
           {!ownerMode && <Field value={email} onChange={setEmail} placeholder="Email" type="email" autoComplete="email" disabled={mode === 'twofactor' || mode === 'reset' || mode === 'verify' || mode === 'email-otp'} />}
@@ -448,7 +450,7 @@ export default function SignInPage() {
           {mode === 'email-otp' && <><button type="button" disabled={busy} onClick={() => void requestEmailLoginOtp(true)}>Send a new sign-in code</button><button type="button" onClick={() => switchMode('signin')}>Back to sign in</button></>}
           {(mode === 'forgot' || mode === 'reset' || mode === 'twofactor') && <button type="button" onClick={() => switchMode('signin')}>Back to sign in</button>}
         </div>}
-        {providerMode && <div className="mt-7 border-t border-white/[.08] pt-5">
+        {providerMode && <div className="mt-7 border-t border-[color:var(--cosmos-divider)] pt-5">
           <p className="mb-2 text-center text-[11px] font-bold tracking-wide otya-muted">OTHER WAYS TO CONTINUE</p>
           <p className="mx-auto mb-4 max-w-sm text-center text-xs leading-5 otya-muted">Use your Otya email and password, or continue with Google if this account is connected to Google. </p>
           <div className={`space-y-3 ${busy || !turnstileToken ? 'pointer-events-none opacity-55' : ''}`}>
@@ -461,5 +463,6 @@ export default function SignInPage() {
   </main>
 }
 
-function Field({ value, onChange, placeholder, type = 'text', autoComplete, disabled, autoFocus }: { value: string; onChange: (value: string) => void; placeholder: string; type?: string; autoComplete?: string; disabled?: boolean; autoFocus?: boolean }) { return <input value={value} onChange={event => onChange(event.target.value)} type={type} aria-label={placeholder} placeholder={placeholder} autoComplete={autoComplete} disabled={disabled} autoFocus={autoFocus} className="w-full min-h-12 rounded-2xl border border-white/[.10] px-4 outline-none bg-[color:var(--cosmos-surface-elevated)] placeholder:text-white/35 disabled:opacity-50 focus:border-[color:var(--cosmos-primary)] focus:shadow-[0_0_0_3px_rgba(0,189,235,.10)]" /> }
+function Field({ value, onChange, placeholder, type = 'text', autoComplete, disabled, autoFocus }: { value: string; onChange: (value: string) => void; placeholder: string; type?: string; autoComplete?: string; disabled?: boolean; autoFocus?: boolean }) { return <input value={value} onChange={event => onChange(event.target.value)} type={type} aria-label={placeholder} placeholder={placeholder} autoComplete={autoComplete} disabled={disabled} autoFocus={autoFocus} className="w-full min-h-12 rounded-2xl border border-[color:var(--cosmos-divider)] px-4 outline-none bg-[color:var(--cosmos-surface-elevated)] placeholder:text-[color:var(--cosmos-text-secondary)] disabled:opacity-50 focus:border-[color:var(--cosmos-primary)] focus:shadow-[0_0_0_3px_rgba(0,189,235,.10)]" /> }
 function Check({ checked, onChange, children }: { checked: boolean; onChange: (value: boolean) => void; children: React.ReactNode }) { return <label className="flex gap-3 items-start"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} className="mt-1 accent-[color:var(--cosmos-primary)]"/><span>{children}</span></label> }
+

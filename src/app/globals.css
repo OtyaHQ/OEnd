@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 * { box-sizing: border-box; padding: 0; margin: 0; }
-html { scroll-behavior: smooth; color-scheme: light dark; }
+html { scroll-behavior: smooth; color-scheme: light; }
 
 :root {
   --cosmos-primary: #0758CF;
@@ -26,46 +26,6 @@ html { scroll-behavior: smooth; color-scheme: light dark; }
   --reading-max: 760px;
   --text-muted: #52617A;
   --nav-bg: rgba(246,249,253,.94);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --cosmos-primary: #70AEFF;
-    --cosmos-secondary: #86C3FF;
-    --cosmos-accent: #52E1D4;
-    --cosmos-cyan: #58D6F5;
-    --cosmos-error: #FF7080;
-    --cosmos-scaffold: #081321;
-    --cosmos-surface: #102139;
-    --cosmos-card: #13243A;
-    --cosmos-app-bar: rgba(8,19,33,.94);
-    --cosmos-text-primary: #F3F8FF;
-    --cosmos-text-secondary: #B3C2D5;
-    --cosmos-divider: #2B405A;
-    --cosmos-nav-selected: #FFFFFF;
-    --cosmos-icon-tint: #70AEFF;
-    --text-muted: #B3C2D5;
-    --nav-bg: rgba(8,19,33,.94);
-  }
-}
-
-:root[data-theme='dark'] {
-  --cosmos-primary: #70AEFF;
-  --cosmos-secondary: #86C3FF;
-  --cosmos-accent: #52E1D4;
-  --cosmos-cyan: #58D6F5;
-  --cosmos-error: #FF7080;
-  --cosmos-scaffold: #081321;
-  --cosmos-surface: #102139;
-  --cosmos-card: #13243A;
-  --cosmos-app-bar: rgba(8,19,33,.94);
-  --cosmos-text-primary: #F3F8FF;
-  --cosmos-text-secondary: #B3C2D5;
-  --cosmos-divider: #2B405A;
-  --cosmos-nav-selected: #FFFFFF;
-  --cosmos-icon-tint: #70AEFF;
-  --text-muted: #B3C2D5;
-  --nav-bg: rgba(8,19,33,.94);
 }
 
 :root[data-theme='light'] { color-scheme: light; }
@@ -240,3 +200,4 @@ body:has(nav[aria-label='Account sections']) #connected > div + div { border-top
   body:has(nav[aria-label='Account sections']) #connected,
   body:has(nav[aria-label='Account sections']) #privacy { padding:18px !important; border-radius:20px !important; }
 }
+

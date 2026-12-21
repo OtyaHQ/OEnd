@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import ThemeControl from '@/app/ThemeControl'
 import { AccountNotices } from '@/components/AccountNotices'
 import { signOutBrowser } from '@/lib/browser-sign-out.mjs'
 import { ReactNode, useEffect, useRef, useState } from 'react'
@@ -87,6 +88,7 @@ export function OtyaSpaceChrome({ children, initialUser }: { children: ReactNode
         <button type="button" aria-label="Open Space menu" onClick={() => setMobileNavOpen(true)} className="lg:hidden h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"><Icon><path d="M4 7h16M4 12h16M4 17h16"/></Icon></button>
         <Link href={homeHref} className="flex items-center gap-2.5 min-w-0" aria-label="Otya Space home"><OtyaBrandMark size={36} /><div className="hidden sm:block leading-tight"><div className="font-black tracking-[-.025em]">Otya</div><div className="text-sm otya-muted">Space</div></div></Link>
         <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+          <ThemeControl compact />
           <div className="relative" ref={notificationRef}>
             <button type="button" aria-label="Notifications" title="Notifications" onClick={() => { setNotificationsOpen(value => !value); setProfileOpen(false) }} className="relative h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5">{icons.bell}</button>
             {notificationsOpen && <FloatingPanel><div className="font-bold px-2 py-1">Notices</div><div className="mt-2 max-h-[65vh] overflow-y-auto px-2"><AccountNotices compact /></div><Link href={consoleHref(user.otya_id, 'notifications', '/account/notifications/')} className="mt-3 inline-flex min-h-11 items-center px-2 text-sm font-bold">View notices</Link></FloatingPanel>}
@@ -146,3 +148,4 @@ function NavLink({ item, publicId, onNavigate, strong = false }: { item: NavItem
 function FloatingPanel({ children }: { children: ReactNode }) { return <div className="absolute right-0 top-12 w-[min(360px,calc(100vw-24px))] max-h-[56vh] overflow-auto rounded-2xl border p-3 shadow-2xl" style={{ background: 'var(--cosmos-surface)', borderColor: 'var(--cosmos-divider)' }}>{children}</div> }
 function Divider() { return <div className="my-2 border-t" style={{ borderColor: 'var(--cosmos-divider)' }} /> }
 function PanelLink({ href, children, onClick }: { href: string; children: ReactNode; onClick?: () => void }) { return <Link href={href} onClick={onClick} className="block rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5">{children}</Link> }
+

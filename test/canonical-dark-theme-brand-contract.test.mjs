@@ -25,10 +25,14 @@ test('explicit dark mode always uses Otya colours', () => {
   ]) assert.ok(dark.includes(token), token)
 })
 
-test('system dark follows OS preference without overriding the explicit light theme', () => {
-  const mediaStart = dark.indexOf('@media (prefers-color-scheme: dark)')
-  const systemSelector = dark.indexOf(":root:not([data-theme='light'])")
-  assert.ok(mediaStart >= 0 && systemSelector > mediaStart)
-  assert.equal(dark.slice(0, mediaStart).includes(":root:not([data-theme='light'])"), false)
-  assert.ok(dark.includes("--cosmos-primary: var(--otya-cyan)"))
+test('device mode is resolved into the same explicit attribute as Tailwind utilities and palette tokens', () => {
+  const theme = read('src/lib/theme-preference.mjs')
+  const brand = read('src/app/brand-overrides.css')
+  const tailwind = read('tailwind.config.ts')
+  assert.doesNotMatch(dark, /@media \(prefers-color-scheme: dark\)/)
+  assert.match(brand, /:root, :root\[data-theme='light'\]/)
+  assert.match(brand, /--cosmos-scaffold: #F5FAFF/)
+  assert.match(theme, /media.matches \? 'dark' : 'light'/)
+  assert.match(theme, /root.setAttribute\('data-theme', resolved\)/)
+  assert.match(tailwind, /darkMode: \['selector', '\[data-theme="dark"\]'\]/)
 })
