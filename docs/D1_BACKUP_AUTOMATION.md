@@ -156,3 +156,17 @@ The manually dispatched `.github/workflows/backup-core-auth-d1.yml` is prepared 
 Each SQL file is capped at 512 MiB, uploaded to its designated private R2 bucket and read back for exact byte-count and SHA-256 comparison. The private source checkouts require a separate read-only `OTYA_CROSS_REPO_READ_TOKEN`; the D1 export and R2 operation require the separately approved `OTYA_D1_BACKUP_API_TOKEN`.
 
 This path is implemented but has **not been executed**. No SQL archive has been produced by the workflow, no restore has been certified and all eight production Time Travel manifests remain `restoreCertified: false`. A successful R2 read-back is not a restore test. The owner must provision the approved credentials, dispatch the workflow deliberately, inspect archived files and complete isolated import/restore plus application-level integrity checks for each database before changing restore certification.
+
+### Shared Worker manifest integrity
+
+The native bookmark and optional portable SQL Worker paths use the same manifest
+writer. Both require matching upload and HEAD sizes/ETags, a conditional GET with
+the expected ETag, and exact UTF-8 JSON content/SHA-256 read-back before reporting
+success. The portable Worker continues streaming the SQL archive with a declared
+length; the new digest covers its JSON manifest only, not the SQL archive. The
+manual archive runner's separate SQL-content SHA-256 verification is unchanged.
+
+An automated synthetic SQLite rehearsal checks an isolated in-memory import,
+database integrity, foreign-key consistency and expected row counts. This is a
+regression test with fictional rows, not a Cloudflare D1 restore or certification
+of any production archive. Production restore certification remains false.
