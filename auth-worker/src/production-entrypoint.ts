@@ -1,5 +1,5 @@
 import authWorker from './entrypoint'
-import { assertSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } from './db'
+import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } from './db'
 import { handleAdminMfa, type AdminMfaEnv } from './admin-mfa'
 import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
@@ -44,6 +44,7 @@ type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & Secu
 
 let identitySchemaReady: Promise<void> | null = null
 let emailLoginOtpSchemaReady: Promise<void> | null = null
+let accountEmailOtpSchemaReady: Promise<void> | null = null
 const GOOGLE_VERIFY_TIMEOUT_MS = 8000
 
 function configuredGoogleAudiences(env: ProductionEnv): Set<string> {
@@ -501,6 +502,22 @@ async function ensureIdentitySchema(env: ProductionEnv): Promise<Response | null
   }
 }
 
+async function ensureAccountEmailOtpSchema(env: ProductionEnv): Promise<Response | null> {
+  try {
+    if (!accountEmailOtpSchemaReady) {
+      accountEmailOtpSchemaReady = assertAccountEmailOtpSchemaReady(env.AUTH_DB).catch(error => {
+        accountEmailOtpSchemaReady = null
+        throw error
+      })
+    }
+    await accountEmailOtpSchemaReady
+    return null
+  } catch (error) {
+    console.error('[auth] Account OTP schema unavailable:', (error as Error)?.name)
+    return authError('Account verification is temporarily unavailable. Please try again shortly.', 503, 'ACCOUNT_OTP_SCHEMA_UNAVAILABLE')
+  }
+}
+
 async function ensureEmailLoginOtpSchema(env: ProductionEnv): Promise<Response | null> {
   try {
     if (!emailLoginOtpSchemaReady) {
@@ -685,8 +702,8 @@ export default {
       if (otpSchemaError) return audited(request, otpSchemaError, env)
     }
 
-    if (request.method === 'POST' && ['/auth/forgot-password', '/auth/reset-password', '/auth/send-verification', '/auth/verify-email'].includes(url.pathname)) {
-      const schemaError = await ensureIdentitySchema(env)
+    if (request.method === 'POST' && ['/auth/register', '/auth/forgot-password', '/auth/reset-password', '/auth/send-verification', '/auth/verify-email'].includes(url.pathname)) {
+      const schemaError = await ensureIdentitySchema(env) ?? await ensureAccountEmailOtpSchema(env)
       if (schemaError) return audited(request, schemaError, env)
     }
     const secureOtpResponse = await handleSecureOtpRoute(request, env)

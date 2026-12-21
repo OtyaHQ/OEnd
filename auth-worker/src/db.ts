@@ -242,7 +242,6 @@ const REQUIRED_SCHEMA_READS = [
    FROM linked_identities LIMIT 0`,
   `SELECT bucket_key, window_started_at, request_count, updated_at
    FROM auth_otp_rate_limits LIMIT 0`,
-  `SELECT user_id, purpose, code_digest, expires_at FROM account_email_otp_challenges LIMIT 0`,
 ] as const
 
 /** Read-only runtime readiness; DDL belongs to deployment repair. */
@@ -250,6 +249,10 @@ export async function assertSchemaReady(db: D1Database): Promise<void> {
   for (const query of REQUIRED_SCHEMA_READS) {
     await db.prepare(query).all()
   }
+}
+/** Account verification/recovery schema gate; existing sign-in does not depend on it. */
+export async function assertAccountEmailOtpSchemaReady(db: D1Database): Promise<void> {
+  await db.prepare('SELECT user_id, purpose, code_digest, expires_at FROM account_email_otp_challenges LIMIT 0').all()
 }
 /** Read-only OTP schema readiness gate; legacy login routes do not depend on it. */
 export async function assertEmailLoginOtpSchemaReady(db: D1Database): Promise<void> {
