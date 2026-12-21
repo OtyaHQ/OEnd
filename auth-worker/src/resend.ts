@@ -74,6 +74,57 @@ class ResendDeliveryError extends Error {
 
 const MAX_RESEND_ATTEMPTS = 3
 const RESEND_REQUEST_TIMEOUT_MS = 10000
+const MAX_RESEND_RESPONSE_BYTES = 64 * 1024
+
+/** A successful HTTP response without an acceptance ID is ambiguous; never resend. */
+class ResendAcceptanceUnknownError extends Error {
+  constructor() {
+    super('Resend did not confirm delivery acceptance')
+    this.name = 'ResendAcceptanceUnknownError'
+  }
+}
+
+async function readAcceptance(response: Response, signal: AbortSignal): Promise<ResendResponse> {
+  const length = response.headers.get('content-length')
+  if (!response.body || (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_RESEND_RESPONSE_BYTES))) {
+    void response.body?.cancel().catch(() => {})
+    throw new ResendAcceptanceUnknownError()
+  }
+  const reader = response.body.getReader()
+  const cancel = () => { void reader.cancel().catch(() => {}) }
+  signal.addEventListener('abort', cancel, { once: true })
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (true) {
+      if (signal.aborted) throw new ResendAcceptanceUnknownError()
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > MAX_RESEND_RESPONSE_BYTES) throw new ResendAcceptanceUnknownError()
+      chunks.push(value)
+    }
+    if (signal.aborted) throw new ResendAcceptanceUnknownError()
+    const bytes = new Uint8Array(size)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    const data: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new ResendAcceptanceUnknownError()
+    const id = (data as ResendResponse).id
+    if (typeof id !== 'string' || !id.trim() || id.length > 256) throw new ResendAcceptanceUnknownError()
+    return { id }
+  } catch {
+    cancel()
+    if (signal.aborted) throw new DOMException('Resend request deadline exceeded', 'TimeoutError')
+    throw new ResendAcceptanceUnknownError()
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    reader.releaseLock()
+  }
+}
 
 function retryAfterMilliseconds(value: string | null): number | undefined {
   if (!value) return undefined
@@ -100,22 +151,37 @@ async function postEmail(apiKey: string, payload: Record<string, unknown>, idemp
   let earlierRetryableError: unknown
   for (let attempt = 0; attempt < MAX_RESEND_ATTEMPTS; attempt++) {
     const controller = new AbortController()
-    const deadline = setTimeout(() => controller.abort(), RESEND_REQUEST_TIMEOUT_MS)
+    let deadline: ReturnType<typeof setTimeout> | undefined
+    let retryDelay: number | undefined
     try {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': idempotencyKey,
-        },
-        body: JSON.stringify(payload), signal: controller.signal,
-      })
-      let data: ResendResponse = {}
-      try { data = await response.json() as ResendResponse } catch {}
-      if (!response.ok) throw new ResendDeliveryError(response.status, retryAfterMilliseconds(response.headers.get('retry-after')))
-      if (!data.id) throw new Error('Resend did not confirm delivery acceptance')
-      return data
+      return await Promise.race([
+        (async () => {
+          const response = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              'Content-Type': 'application/json',
+              'Idempotency-Key': idempotencyKey,
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+            redirect: 'error',
+            cache: 'no-store',
+          })
+          // A non-success response's body is not needed and must not block classification.
+          if (!response.ok) {
+            void response.body?.cancel().catch(() => {})
+            throw new ResendDeliveryError(response.status, retryAfterMilliseconds(response.headers.get('retry-after')))
+          }
+          return await readAcceptance(response, controller.signal)
+        })(),
+        new Promise<never>((_, reject) => {
+          deadline = setTimeout(() => {
+            reject(new DOMException('Resend request deadline exceeded', 'TimeoutError'))
+            controller.abort()
+          }, RESEND_REQUEST_TIMEOUT_MS)
+        }),
+      ])
     } catch (error) {
       if (attempt >= MAX_RESEND_ATTEMPTS - 1 || !isRetryableResendError(error)) {
         // An earlier ambiguous submission must never trigger a new fallback send.
@@ -125,10 +191,12 @@ async function postEmail(apiKey: string, payload: Record<string, unknown>, idemp
       const backoff = error instanceof ResendDeliveryError && error.retryAfterMs !== undefined
         ? error.retryAfterMs
         : Math.min(400 * (2 ** attempt), 1600)
-      await new Promise(resolve => setTimeout(resolve, backoff + Math.floor(Math.random() * 150)))
+      retryDelay = backoff + Math.floor(Math.random() * 150)
     } finally {
-      clearTimeout(deadline)
+      if (deadline !== undefined) clearTimeout(deadline)
+      controller.abort()
     }
+    if (retryDelay !== undefined) await new Promise(resolve => setTimeout(resolve, retryDelay))
   }
   throw new Error('Resend email attempts exhausted')
 }

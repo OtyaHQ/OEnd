@@ -77,3 +77,26 @@ test('deadline covers stalled response-body consumption', async t => {
   t.mock.timers.tick(10001)
   await rejected
 })
+
+test('HTTP gateway failure with provider Failed text is still an unknown send outcome', async t => {
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return Response.json({ Status: 'Failed' }, { status: 503 })
+  })
+  await assert.rejects(sendEgoSms(env, phone, 'Fixture'), EgoSmsOutcomeUnknownError)
+  assert.equal(calls, 1)
+})
+
+test('negative or nonfinite cost does not invalidate an accepted delivery but is never recorded', async t => {
+  const costs = [-1, '-5', 'Infinity', '0']
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    Status: 'OK', MsgFollowUpUniqueCode: 'fixture-tracking', Cost: costs[calls++],
+  }))
+  for (let i = 0; i < 3; i++) {
+    assert.deepEqual(await sendEgoSms(env, phone, 'Fixture'), { trackingCode: 'fixture-tracking' })
+  }
+  assert.deepEqual(await sendEgoSms(env, phone, 'Fixture'), { trackingCode: 'fixture-tracking', cost: 0 })
+  assert.equal(calls, 4)
+})

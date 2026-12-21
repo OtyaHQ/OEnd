@@ -127,9 +127,12 @@ async function callEgoSms(
         }, PROVIDER_DEADLINE_MS);
       }),
     ]);
-    // EgoSMS can return HTTP 200 for an API-level failure. Status is authoritative.
+    // An HTTP failure (especially a gateway/server error) cannot establish
+    // whether a send was processed. Only an explicit failure in a successful
+    // HTTP response is a conclusive provider rejection.
+    if (!response.ok) throw new EgoSmsOutcomeUnknownError();
     if (payload?.Status === "Failed") throw new EgoSmsRejectedError();
-    if (!response.ok || payload?.Status !== "OK") throw new EgoSmsOutcomeUnknownError();
+    if (payload?.Status !== "OK") throw new EgoSmsOutcomeUnknownError();
     return payload;
   } catch (error) {
     if (
@@ -184,7 +187,7 @@ export async function sendEgoSms(
       : undefined;
   return {
     trackingCode,
-    ...(cost !== undefined && Number.isFinite(cost) ? { cost } : {}),
+    ...(cost !== undefined && Number.isFinite(cost) && cost >= 0 ? { cost } : {}),
   };
 }
 
