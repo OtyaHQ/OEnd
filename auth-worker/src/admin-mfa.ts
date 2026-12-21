@@ -200,6 +200,10 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
   if (!user) return json({ error: 'Additional verification is required.' }, 403)
 
   if (url.pathname === '/auth/admin/start') {
+    // Confirm enrollment before spending an email or creating a challenge.
+    const factorState = await verifySecondFactor(env as unknown as TwoFactorEnv, user.id)
+    if (factorState === 'not-enabled') return json({ error: 'Set up an authenticator at https://space.otya.site/account/security/ on this same Otya account, then return to owner verification.', code: 'ADMIN_TOTP_SETUP_REQUIRED' }, 403)
+    if (factorState !== 'required') return json({ error: 'Authenticator verification is temporarily unavailable.', code: 'ADMIN_TOTP_UNAVAILABLE' }, 503)
     if (!env.RESEND_API_KEY) return json({ error: 'Admin verification email is unavailable.' }, 503)
     if (!(await bump(env, `admin_mfa_send:${user.id}`, OTP_MAX_SENDS, OTP_WINDOW_TTL))) {
       return json({ error: 'Too many verification requests. Try again later.' }, 429)

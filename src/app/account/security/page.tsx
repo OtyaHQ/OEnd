@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const API = '/api/account-session'
 
@@ -16,6 +16,8 @@ async function accountFetch(path: string, init: RequestInit = {}) {
 }
 
 export default function SecurityPage() {
+  const actionInFlight = useRef(false)
+  const [signInAgain, setSignInAgain] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [twoFactor, setTwoFactor] = useState<TwoFactor | null>(null)
   const [setup, setSetup] = useState<Setup | null>(null)
@@ -26,7 +28,7 @@ export default function SecurityPage() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
-  useEffect(() => { void load() }, [])
+  useEffect(() => { void load().catch(cause => setError((cause as Error).message)) }, [])
 
   async function load() {
     const [accountResponse, factorResponse] = await Promise.all([
@@ -36,13 +38,15 @@ export default function SecurityPage() {
     const account = await accountResponse.json().catch(() => ({})) as { user?: User; error?: string }
     if (!accountResponse.ok || !account.user) throw new Error(account.error || 'Could not load security settings.')
     setUser(account.user)
-    if (factorResponse?.ok) setTwoFactor(await factorResponse.json().catch(() => null) as TwoFactor | null)
+    if (!factorResponse?.ok) throw new Error('Authenticator status is temporarily unavailable. Reload before changing security settings.')
+    setTwoFactor(await factorResponse.json().catch(() => null) as TwoFactor | null)
   }
 
   async function run(task: () => Promise<string>) {
-    if (busy) return
+    if (actionInFlight.current) return
+    actionInFlight.current = true
     setBusy(true); setError(''); setNotice('')
-    try { setNotice(await task()) } catch (cause) { setError((cause as Error).message) } finally { setBusy(false) }
+    try { setNotice(await task()) } catch (cause) { setError((cause as Error).message) } finally { actionInFlight.current = false; setBusy(false) }
   }
 
   function errorFrom(data: Json, fallback: string) {
@@ -90,8 +94,18 @@ export default function SecurityPage() {
       if (!response.ok) throw new Error(errorFrom(data, 'Could not enable two-step verification.'))
       setRecoveryCodes(Array.isArray(data.recovery_codes) ? data.recovery_codes.map(String) : [])
       setSetup(null); setAuthCode('')
-      await load()
-      return 'Two-step verification is on. Save your recovery codes now.'
+      setSignInAgain(data.sign_in_again === true)
+      setTwoFactor({ enabled: true, available: true, recovery_codes_remaining: Array.isArray(data.recovery_codes) ? data.recovery_codes.length : 0 })
+      return 'Two-step verification is on. Save your recovery codes, then sign in again on your devices.'
+    })
+  }
+
+  async function signInAfterEnrollment() {
+    await run(async () => {
+      const response = await accountFetch('logout', { method: 'POST' })
+      if (!response.ok) throw new Error('Could not sign out. Please try again.')
+      window.location.replace('/sign-in?next=%2Faccount%2Fsecurity')
+      return 'Signing in again…'
     })
   }
 
@@ -108,7 +122,7 @@ export default function SecurityPage() {
   }
 
   return <main className="px-4 sm:px-7 lg:px-10 py-7 sm:py-9 max-w-[920px]">
-    <Header title="Security" text="Email verification and two-step verification have their own focused page." />
+    <Header title="Security" text="Manage your verified email and authenticator for the same Otya account." />
     {error && <Message tone="error">{error}</Message>}
     {notice && <Message tone="ok">{notice}</Message>}
 
@@ -117,11 +131,12 @@ export default function SecurityPage() {
         {user?.is_verified ? <Status text="Verified" good /> : user?.email ? <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"><label className="grid gap-1.5"><span className="text-xs font-black otya-muted">Verification code</span><input value={emailCode} onChange={event => setEmailCode(event.target.value.toUpperCase())} autoComplete="one-time-code" inputMode="text" maxLength={5} className="min-h-12 rounded-xl border bg-transparent px-3.5 outline-none font-mono tracking-[.18em]" style={{ borderColor: 'var(--cosmos-divider)' }} placeholder="A1234" /></label><button disabled={busy} onClick={() => void verifyEmail()} className="cosmos-button min-h-12 rounded-xl px-4 text-sm font-black disabled:opacity-60">Verify</button><button disabled={busy} onClick={() => void resendVerification()} className="otya-quiet-button min-h-12 rounded-xl px-4 text-sm font-black disabled:opacity-60">Resend</button></div> : <Status text="Add a primary email from Account first" />}
       </Card>
 
-      <Card title="Two-step verification" detail={twoFactor?.enabled ? 'On' : 'Off'}>
-        {!twoFactor?.enabled && !setup && <button disabled={busy || twoFactor?.available === false} onClick={() => void startTwoFactor()} className="cosmos-button min-h-11 rounded-xl px-4 text-sm font-black disabled:opacity-60">Set up authenticator</button>}
+      <Card title="Two-step verification" detail={twoFactor === null ? 'Status unavailable' : twoFactor.enabled ? 'On' : 'Off'}>
+        {twoFactor?.enabled === false && !setup && <button disabled={busy || twoFactor?.available === false} onClick={() => void startTwoFactor()} className="cosmos-button min-h-11 rounded-xl px-4 text-sm font-black disabled:opacity-60">Set up authenticator</button>}
         {setup && <div className="grid gap-3"><div className="rounded-xl border p-3 text-sm" style={{ borderColor: 'var(--cosmos-divider)' }}><div className="text-xs font-black otya-muted">Authenticator secret</div><div className="mt-1 font-mono break-all">{setup.secret}</div></div><CodeField value={authCode} onChange={setAuthCode}/><button disabled={busy} onClick={() => void enableTwoFactor()} className="cosmos-button min-h-11 rounded-xl px-4 text-sm font-black disabled:opacity-60">Turn on two-step verification</button></div>}
-        {twoFactor?.enabled && <div className="grid gap-3"><Status text={`${twoFactor.recovery_codes_remaining} recovery code${twoFactor.recovery_codes_remaining === 1 ? '' : 's'} remaining`} good/><CodeField value={authCode} onChange={setAuthCode}/><button disabled={busy} onClick={() => void disableTwoFactor()} className="otya-quiet-button min-h-11 rounded-xl px-4 text-sm font-black disabled:opacity-60">Turn off</button></div>}
+        {twoFactor?.enabled && !signInAgain && <div className="grid gap-3"><Status text={`${twoFactor.recovery_codes_remaining} recovery code${twoFactor.recovery_codes_remaining === 1 ? '' : 's'} remaining`} good/><CodeField value={authCode} onChange={setAuthCode}/><button disabled={busy} onClick={() => void disableTwoFactor()} className="otya-quiet-button min-h-11 rounded-xl px-4 text-sm font-black disabled:opacity-60">Turn off</button></div>}
         {recoveryCodes.length > 0 && <div className="mt-4 rounded-2xl border p-4" style={{ borderColor: 'var(--cosmos-divider)' }}><div className="font-black">Save these recovery codes now</div><div className="mt-3 grid grid-cols-2 gap-2 font-mono text-sm">{recoveryCodes.map(code => <div key={code}>{code}</div>)}</div></div>}
+        {signInAgain && <div className="mt-4 space-y-2 text-sm"><p>Recovery codes are shown only here. After saving them, sign out and sign in again using this same account. Return to the O owner app to trust your phone.</p><button type="button" disabled={busy} onClick={() => void signInAfterEnrollment()} className="cosmos-button min-h-11 rounded-xl px-4 font-black disabled:opacity-60">I saved my codes — sign in again</button></div>}
       </Card>
     </section>
   </main>

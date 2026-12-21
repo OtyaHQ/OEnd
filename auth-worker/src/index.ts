@@ -58,6 +58,7 @@ import {
 } from './db'
 
 import { sendResendEmail } from './resend'
+import { verifySecondFactor, type TwoFactorEnv } from './two-factor'
 
 import {
   findBackupFile,
@@ -820,17 +821,7 @@ async function handleVerifyEmailLoginOtp(req: Request, env: Env): Promise<Respon
     ? await emailLoginOtpDigest(env, challenge.user_id, challenge.challenge_id, email, code)
     : ''
 
-  const consumed = await env.AUTH_DB.prepare(
-    "UPDATE email_login_challenges SET status='CONSUMED',consumed_at=CURRENT_TIMESTAMP WHERE user_id=? AND challenge_id=? AND email_normalized=? AND code_digest=? AND status='PENDING' AND attempt_count < ? AND datetime(expires_at) > datetime('now')",
-  ).bind(
-    challenge.user_id,
-    challenge.challenge_id,
-    email,
-    suppliedDigest,
-    EMAIL_LOGIN_OTP_MAX_ATTEMPTS,
-  ).run()
-
-  if (consumed.meta.changes !== 1) {
+  if (!codeIsWellFormed || suppliedDigest !== challenge.code_digest) {
     await env.AUTH_DB.prepare(
       "UPDATE email_login_challenges SET attempt_count=attempt_count+1,status=CASE WHEN attempt_count+1 >= ? THEN 'LOCKED' ELSE status END WHERE user_id=? AND challenge_id=? AND status='PENDING' AND attempt_count < ? AND datetime(expires_at) > datetime('now') AND code_digest <> ?",
     ).bind(
@@ -842,6 +833,35 @@ async function handleVerifyEmailLoginOtp(req: Request, env: Env): Promise<Respon
     ).run()
     return jsonErr(EMAIL_LOGIN_OTP_INVALID_MESSAGE, env, 401, req)
   }
+
+  // Only a correct, unexpired email code may reveal the account's MFA requirement.
+  // Keep the challenge pending until both factors are accepted; the conditional
+  // consume below still makes a successful challenge single-use under concurrency.
+  if (codeIsWellFormed && suppliedDigest === challenge.code_digest) {
+    const result = await verifySecondFactor(
+      env as unknown as TwoFactorEnv,
+      challenge.user_id,
+      typeof body.totp_code === 'string' ? body.totp_code : undefined,
+      typeof body.recovery_code === 'string' ? body.recovery_code : undefined,
+    )
+    if (result !== 'not-enabled' && result !== 'valid') {
+      const code = result === 'required' ? 'TWO_FACTOR_REQUIRED' : result === 'invalid' ? 'TWO_FACTOR_INVALID' : 'TWO_FACTOR_UNAVAILABLE'
+      const error = result === 'required' ? 'Enter your authenticator or recovery code.' : result === 'invalid' ? 'The authenticator or recovery code is invalid.' : 'Two-step verification is temporarily unavailable.'
+      return jsonOk({ error, code }, env, result === 'unavailable' ? 503 : 401, req)
+    }
+  }
+
+  const consumed = await env.AUTH_DB.prepare(
+    "UPDATE email_login_challenges SET status='CONSUMED',consumed_at=CURRENT_TIMESTAMP WHERE user_id=? AND challenge_id=? AND email_normalized=? AND code_digest=? AND status='PENDING' AND attempt_count < ? AND datetime(expires_at) > datetime('now')",
+  ).bind(
+    challenge.user_id,
+    challenge.challenge_id,
+    email,
+    suppliedDigest,
+    EMAIL_LOGIN_OTP_MAX_ATTEMPTS,
+  ).run()
+
+  if (consumed.meta.changes !== 1) return jsonErr(EMAIL_LOGIN_OTP_INVALID_MESSAGE, env, 401, req)
 
   const verified = await env.AUTH_DB.prepare(
     "UPDATE users SET is_verified=1,updated_at=datetime('now') WHERE id=? AND lower(trim(COALESCE(email,'')))=?",
