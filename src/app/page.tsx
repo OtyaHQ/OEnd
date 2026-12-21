@@ -29,7 +29,7 @@ export default function HomePage() {
           <div>
             <p className="otya-kicker">Built in Uganda</p>
             <h1 className="mt-4 max-w-[680px] text-[clamp(40px,5.7vw,74px)] font-bold tracking-[-.055em] leading-[1.06]">One ecosystem.<br/><span className="cosmos-gradient-text">Endless possibilities.</span></h1>
-            <p className="mt-5 max-w-[540px] text-base sm:text-lg leading-7 otya-muted">Digital products, secure account services and real-world shop services — all connected by Otya.</p>
+            <p className="mt-5 max-w-[540px] text-base sm:text-lg leading-7 otya-muted">Meet Otya, a connected product and services ecosystem built in Uganda. Digital products, secure account services and real-world shop services.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/apps" className="cosmos-button inline-flex min-h-12 items-center rounded-full px-6 text-sm font-black">Explore products</Link>
               <Link href="/shop" className="otya-quiet-button inline-flex min-h-12 items-center rounded-full px-5 text-sm font-bold">Visit Opoint</Link>
