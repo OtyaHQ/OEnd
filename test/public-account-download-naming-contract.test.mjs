@@ -8,7 +8,7 @@ test('public Otya surfaces and Omy Play Android download naming stay canonical',
   assert.match(apk,/Otya-arm32\.apk/)
   assert.doesNotMatch(apk,/OtyaPlayer/)
   assert.match(page,/title: 'Download Omy Play for Android'/)
-  assert.match(page,/canonical: 'https:\/\/otya\.site\/download\/omy-play'/)
+  assert.match(page,/canonical: 'https:\/\/otya\.site\/download\/omy-play\/'/)
   assert.match(client,/Choose your Android build/)
   assert.match(client,/Omy Play/)
   assert.match(router,/url\.pathname === '\/download\/otya-player'/)

@@ -6,7 +6,7 @@ import { SiteFooter } from '@/components/SiteFooter'
 export const metadata: Metadata = {
   title: 'Delete your Otya account | Otya',
   description: 'How to request deletion of your Otya account and associated server-side data.',
-  alternates: { canonical: 'https://otya.site/delete-account' },
+  alternates: { canonical: 'https://otya.site/delete-account/' },
 }
 
 const deletionEmail = 'mailto:support@otya.site?subject=Otya%20account%20deletion%20request'
@@ -54,3 +54,4 @@ export default function DeleteAccountPage() {
     <SiteFooter />
   </div>
 }
+

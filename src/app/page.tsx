@@ -9,10 +9,10 @@ export const metadata: Metadata = {
   title: 'Otya — Digital products and real-world services',
   description: 'Discover Otya digital products, secure account services and Opoint in-person shop services in Uganda.',
   keywords: ['Otya', 'Opoint', 'Omy Play', 'Otya ecosystem', 'Mbirizi electronics shop', 'mobile money agency Mbirizi', 'Uganda technology'],
-  alternates: { canonical: 'https://otya.site' },
+  alternates: { canonical: 'https://otya.site/' },
   openGraph: {
     type: 'website',
-    url: 'https://otya.site',
+    url: 'https://otya.site/',
     title: 'Otya — Digital products and real-world services',
     description: 'Discover Otya products, account services and the Opoint shop in Mbirizi, Uganda.',
     images: [{ url: '/otya-release-card.jpg', width: 1200, height: 630, alt: 'Otya ecosystem' }],
@@ -59,5 +59,6 @@ export default function HomePage() {
     <SiteFooter />
   </div>
 }
+
 
 

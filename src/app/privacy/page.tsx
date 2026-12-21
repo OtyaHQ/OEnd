@@ -6,7 +6,7 @@ import { SiteFooter } from '@/components/SiteFooter'
 export const metadata: Metadata = {
   title: 'Privacy | Otya',
   description: 'How Otya handles accounts, local media, Next and connected services.',
-  alternates: { canonical: 'https://otya.site/privacy' },
+  alternates: { canonical: 'https://otya.site/privacy/' },
 }
 
 const SECTIONS = [
@@ -43,3 +43,4 @@ export default function PrivacyPage() {
     <SiteFooter />
   </div>
 }
+

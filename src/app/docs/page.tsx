@@ -6,7 +6,7 @@ import { SiteFooter } from '@/components/SiteFooter'
 export const metadata: Metadata = {
   title: 'Documentation | Otya',
   description: 'Official documentation for Omy Play, Otya accounts, Space, security and supported Otya services.',
-  alternates: { canonical: 'https://otya.site/docs' },
+  alternates: { canonical: 'https://otya.site/docs/' },
 }
 
 const sections = [
@@ -62,3 +62,4 @@ export default function DocumentationPage() {
     <SiteFooter />
   </div>
 }
+

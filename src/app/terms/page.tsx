@@ -6,7 +6,7 @@ import { SiteFooter } from '@/components/SiteFooter'
 export const metadata: Metadata = {
   title: 'Terms | Otya',
   description: 'Terms for using Otya Account, Omy Play, Opoint and connected services.',
-  alternates: { canonical: 'https://otya.site/terms' },
+  alternates: { canonical: 'https://otya.site/terms/' },
 }
 
 const SECTIONS = [
@@ -45,3 +45,4 @@ export default function TermsPage() {
     <SiteFooter />
   </div>
 }
+

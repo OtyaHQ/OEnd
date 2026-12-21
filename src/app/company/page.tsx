@@ -8,7 +8,7 @@ import { PUBLIC_OPERATOR } from '@/lib/public-operator'
 export const metadata: Metadata = {
   title: 'Company and ecosystem',
   description: 'Learn about Otya, its current individual operator Peter Katabira, Omy Play and our physical shop in Uganda.',
-  alternates: { canonical: 'https://otya.site/company' },
+  alternates: { canonical: 'https://otya.site/company/' },
 }
 
 const products = [
@@ -101,4 +101,5 @@ export default function CompanyPage() {
     <SiteFooter />
   </div>
 }
+
 

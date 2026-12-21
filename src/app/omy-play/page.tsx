@@ -21,10 +21,10 @@ export const metadata: Metadata = {
     'Android media player Uganda',
     'Omy Play',
   ],
-  alternates: { canonical: 'https://otya.site/omy-play' },
+  alternates: { canonical: 'https://otya.site/omy-play/' },
   openGraph: {
     type: 'website',
-    url: 'https://otya.site/omy-play',
+    url: 'https://otya.site/omy-play/',
     title: 'Omy Play — Offline Music & Video for Android',
     description:
       'Play local music and video offline, send supported media nearby, protect Private media and use practical media tools with Omy Play.',
@@ -109,4 +109,5 @@ export default async function OmyPlayPage() {
 function CoreCard({ title, text }: { title: string; text: string }) {
   return <div className="modern-card p-5"><h3 className="text-xl font-extrabold">{title}</h3><p className="mt-2 text-sm leading-relaxed otya-muted">{text}</p></div>
 }
+
 

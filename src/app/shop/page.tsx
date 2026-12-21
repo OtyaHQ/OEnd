@@ -12,10 +12,10 @@ export const metadata: Metadata = {
   title: 'Opoint | Physical shop in Mbirizi, Lwengo',
   description: 'Visit Opoint in the Old Market area of Mbirizi, Lwengo, Uganda for phones and accessories, electronics, and mobile-money agency services.',
   keywords: ['Otya', 'phones and accessories Mbirizi', 'electronics Mbirizi', 'mobile money agent Mbirizi', 'Old Market Mbirizi', 'Lwengo Uganda'],
-  alternates: { canonical: `${SITE_URL}/shop` },
+  alternates: { canonical: `${SITE_URL}/shop/` },
   openGraph: {
     type: 'website',
-    url: `${SITE_URL}/shop`,
+    url: `${SITE_URL}/shop/`,
     title: 'Opoint | Visit our physical shop',
     description: 'Phones and accessories, electronics, and mobile-money agency services in Mbirizi, Lwengo, Uganda.',
   },
@@ -26,7 +26,7 @@ const businessSchema = {
   '@type': 'RetailStore',
   '@id': `${SITE_URL}/shop#store`,
   name: 'Opoint',
-  url: `${SITE_URL}/shop`,
+  url: `${SITE_URL}/shop/`,
   description: 'Opoint physical retail shop offering phones and accessories, electronics, and mobile-money agency services.',
   address: {
     '@type': 'PostalAddress',
@@ -135,4 +135,5 @@ export default function OtyaPage() {
     <SiteFooter />
   </div>
 }
+
 
