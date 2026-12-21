@@ -8,7 +8,7 @@ const implementation = readFileSync(new URL('../src/consent.ts', import.meta.url
 test('OID consent migration materializes the same additive schema used by the consent route', () => {
   for (const table of ['user_consents', 'consent_events']) {
     assert.match(migration, new RegExp('CREATE TABLE IF NOT EXISTS ' + table))
-    assert.match(implementation, new RegExp('CREATE TABLE IF NOT EXISTS ' + table))
+    assert.match(implementation, new RegExp(table))
   }
 
   assert.match(migration, /marketing_consent INTEGER NOT NULL DEFAULT 0 CHECK \(marketing_consent IN \(0, 1\)\)/)
@@ -17,7 +17,8 @@ test('OID consent migration materializes the same additive schema used by the co
   assert.match(migration, /action TEXT NOT NULL CHECK \(action IN \('accepted', 'declined', 'withdrawn'\)\)/)
   assert.match(migration, /source TEXT NOT NULL CHECK \(source IN \('registration', 'account'\)\)/)
   assert.match(migration, /CREATE INDEX IF NOT EXISTS idx_consent_events_user_date/)
-  assert.match(implementation, /marketing_consent INTEGER NOT NULL DEFAULT 0 CHECK \(marketing_consent IN \(0, 1\)\)/)
+  assert.doesNotMatch(implementation, /CREATE TABLE|CREATE INDEX|ALTER TABLE/)
+  assert.match(implementation, /db\.batch\(statements\)/)
 })
 
 test('OID consent migration is additive and does not change existing account records', () => {

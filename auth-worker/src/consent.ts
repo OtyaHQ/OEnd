@@ -9,7 +9,7 @@ interface D1Statement {
 
 interface D1Database {
   prepare(query: string): D1Statement
-  exec(query: string): Promise<unknown>
+  batch?(statements: D1Statement[]): Promise<unknown>
 }
 
 interface Env {
@@ -20,36 +20,10 @@ interface Env {
 export const TERMS_VERSION = '2026-11-24'
 export const PRIVACY_VERSION = '2026-11-24'
 
-async function ensureConsentSchema(db: D1Database): Promise<void> {
-  await db.exec(`
-    CREATE TABLE IF NOT EXISTS user_consents (
-      user_id TEXT PRIMARY KEY,
-      terms_accepted INTEGER NOT NULL DEFAULT 0,
-      terms_version TEXT,
-      terms_accepted_at TEXT,
-      privacy_accepted INTEGER NOT NULL DEFAULT 0,
-      privacy_version TEXT,
-      privacy_accepted_at TEXT,
-      marketing_consent INTEGER NOT NULL DEFAULT 0 CHECK (marketing_consent IN (0, 1)),
-      marketing_updated_at TEXT,
-      updated_at TEXT DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS consent_events (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      policy_type TEXT NOT NULL CHECK (policy_type IN ('terms', 'privacy', 'marketing')),
-      policy_version TEXT,
-      action TEXT NOT NULL CHECK (action IN ('accepted', 'declined', 'withdrawn')),
-      source TEXT NOT NULL CHECK (source IN ('registration', 'account')),
-      occurred_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_consent_events_user_date
-      ON consent_events (user_id, occurred_at DESC);
-  `)
+// Schema ownership: migrations/20261126_user_consent.sql. No runtime DDL.
+async function commitConsentChanges(db: D1Database, statements: D1Statement[]): Promise<void> {
+  if (!db.batch) throw new Error('Atomic consent storage unavailable')
+  await db.batch(statements)
 }
 
 async function userIdFromRequest(request: Request, env: Env): Promise<string | null> {
@@ -70,19 +44,19 @@ function json(data: unknown, status = 200): Response {
   })
 }
 
-async function recordConsentEvent(
+function recordConsentEvent(
   db: D1Database,
   userId: string,
   policyType: 'terms' | 'privacy' | 'marketing',
   policyVersion: string | null,
   action: 'accepted' | 'declined' | 'withdrawn',
   source: 'registration' | 'account',
-): Promise<void> {
-  await db.prepare(`
+): D1Statement {
+  return db.prepare(`
     INSERT INTO consent_events (
       id, user_id, policy_type, policy_version, action, source, occurred_at
     ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-  `).bind(crypto.randomUUID(), userId, policyType, policyVersion, action, source).run()
+  `).bind(crypto.randomUUID(), userId, policyType, policyVersion, action, source)
 }
 
 async function readConsentHistory(db: D1Database, userId: string): Promise<Record<string, unknown>[]> {
@@ -90,7 +64,7 @@ async function readConsentHistory(db: D1Database, userId: string): Promise<Recor
     SELECT policy_type, policy_version, action, source, occurred_at
     FROM consent_events
     WHERE user_id = ?
-    ORDER BY occurred_at DESC, id DESC
+    ORDER BY occurred_at DESC, rowid DESC
     LIMIT 100
   `).bind(userId).all<Record<string, unknown>>()
   return result.results
@@ -100,8 +74,7 @@ export async function recordRegistrationConsent(
   userId: string,
   marketingConsent: boolean,
 ): Promise<void> {
-  await ensureConsentSchema(env.AUTH_DB)
-  await env.AUTH_DB.prepare(`
+  const registration = env.AUTH_DB.prepare(`
     INSERT INTO user_consents (
       user_id, terms_accepted, terms_version, terms_accepted_at,
       privacy_accepted, privacy_version, privacy_accepted_at,
@@ -117,9 +90,9 @@ export async function recordRegistrationConsent(
       marketing_consent = excluded.marketing_consent,
       marketing_updated_at = datetime('now'),
       updated_at = datetime('now')
-  `).bind(userId, TERMS_VERSION, PRIVACY_VERSION, marketingConsent ? 1 : 0).run()
+  `).bind(userId, TERMS_VERSION, PRIVACY_VERSION, marketingConsent ? 1 : 0)
 
-  await Promise.all([
+  await commitConsentChanges(env.AUTH_DB, [registration,
     recordConsentEvent(env.AUTH_DB, userId, 'terms', TERMS_VERSION, 'accepted', 'registration'),
     recordConsentEvent(env.AUTH_DB, userId, 'privacy', PRIVACY_VERSION, 'accepted', 'registration'),
     recordConsentEvent(
@@ -135,7 +108,6 @@ export async function handleConsentRoute(request: Request, env: Env): Promise<Re
 
   const userId = await userIdFromRequest(request, env)
   if (!userId) return json({ error: 'Authorization required' }, 401)
-  await ensureConsentSchema(env.AUTH_DB)
 
   if (request.method === 'GET') {
     const row = await env.AUTH_DB.prepare(
@@ -160,6 +132,7 @@ export async function handleConsentRoute(request: Request, env: Env): Promise<Re
     let body: Record<string, unknown>
     try { body = await request.json() as Record<string, unknown> }
     catch { return json({ error: 'Invalid JSON body' }, 400) }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Invalid JSON body' }, 400)
 
     const hasTerms = body.terms_accepted !== undefined
     const hasPrivacy = body.privacy_accepted !== undefined
@@ -184,63 +157,51 @@ export async function handleConsentRoute(request: Request, env: Env): Promise<Re
       return json({ error: 'Current Privacy Policy must be accepted', privacy_version: PRIVACY_VERSION }, 409)
     }
 
-    const priorConsent = await env.AUTH_DB.prepare(
-      'SELECT marketing_consent FROM user_consents WHERE user_id = ?'
-    ).bind(userId).first<{ marketing_consent?: number }>()
-    const previouslyEnabledMarketing = Number(priorConsent?.marketing_consent ?? 0) === 1
-
-    await env.AUTH_DB.prepare(`
+    const db = env.AUTH_DB
+    const statements: D1Statement[] = [db.prepare(`
       INSERT INTO user_consents (user_id, updated_at)
       VALUES (?, datetime('now'))
       ON CONFLICT(user_id) DO NOTHING
-    `).bind(userId).run()
+    `).bind(userId)]
 
     if (hasTerms) {
-      await env.AUTH_DB.prepare(`
-        UPDATE user_consents SET
-          terms_accepted = 1,
-          terms_version = ?,
-          terms_accepted_at = datetime('now'),
-          updated_at = datetime('now')
-        WHERE user_id = ?
-      `).bind(TERMS_VERSION, userId).run()
+      statements.push(
+        db.prepare(`
+          UPDATE user_consents SET terms_accepted = 1, terms_version = ?,
+            terms_accepted_at = datetime('now'), updated_at = datetime('now')
+          WHERE user_id = ?
+        `).bind(TERMS_VERSION, userId),
+        recordConsentEvent(db, userId, 'terms', TERMS_VERSION, 'accepted', 'account'),
+      )
     }
-
     if (hasPrivacy) {
-      await env.AUTH_DB.prepare(`
-        UPDATE user_consents SET
-          privacy_accepted = 1,
-          privacy_version = ?,
-          privacy_accepted_at = datetime('now'),
-          updated_at = datetime('now')
-        WHERE user_id = ?
-      `).bind(PRIVACY_VERSION, userId).run()
+      statements.push(
+        db.prepare(`
+          UPDATE user_consents SET privacy_accepted = 1, privacy_version = ?,
+            privacy_accepted_at = datetime('now'), updated_at = datetime('now')
+          WHERE user_id = ?
+        `).bind(PRIVACY_VERSION, userId),
+        recordConsentEvent(db, userId, 'privacy', PRIVACY_VERSION, 'accepted', 'account'),
+      )
     }
-
     if (hasMarketing) {
-      await env.AUTH_DB.prepare(`
-        UPDATE user_consents SET
-          marketing_consent = ?,
-          marketing_updated_at = datetime('now'),
-          updated_at = datetime('now')
-        WHERE user_id = ?
-      `).bind(body.marketing_consent ? 1 : 0, userId).run()
+      const requested = body.marketing_consent ? 1 : 0
+      // Record only a real preference transition, using the row inside the same
+      // serialized batch rather than an earlier, race-prone snapshot.
+      statements.push(
+        db.prepare(`
+          INSERT INTO consent_events (id, user_id, policy_type, policy_version, action, source, occurred_at)
+          SELECT ?, user_id, 'marketing', NULL, ?, 'account', datetime('now')
+          FROM user_consents WHERE user_id = ? AND marketing_consent <> ?
+        `).bind(crypto.randomUUID(), body.marketing_consent ? 'accepted' : 'withdrawn', userId, requested),
+        db.prepare(`
+          UPDATE user_consents SET marketing_consent = ?,
+            marketing_updated_at = datetime('now'), updated_at = datetime('now')
+          WHERE user_id = ?
+        `).bind(requested, userId),
+      )
     }
-
-    const events: Promise<void>[] = []
-    if (hasTerms) {
-      events.push(recordConsentEvent(env.AUTH_DB, userId, 'terms', TERMS_VERSION, 'accepted', 'account'))
-    }
-    if (hasPrivacy) {
-      events.push(recordConsentEvent(env.AUTH_DB, userId, 'privacy', PRIVACY_VERSION, 'accepted', 'account'))
-    }
-    if (hasMarketing && Boolean(body.marketing_consent) !== previouslyEnabledMarketing) {
-      events.push(recordConsentEvent(
-        env.AUTH_DB, userId, 'marketing', null,
-        body.marketing_consent ? 'accepted' : 'withdrawn', 'account',
-      ))
-    }
-    await Promise.all(events)
+    await commitConsentChanges(db, statements)
 
     const row = await env.AUTH_DB.prepare(
       'SELECT * FROM user_consents WHERE user_id = ?'

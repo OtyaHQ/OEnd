@@ -51,6 +51,14 @@ test('private OID staging consent routes isolate accounts and block provider act
         return bind()
       },
       exec: async sql => db.exec(sql),
+      async batch(statements) {
+        db.exec('BEGIN')
+        try {
+          const results = await Promise.all(statements.map(statement => statement.run()))
+          db.exec('COMMIT')
+          return results
+        } catch (error) { db.exec('ROLLBACK'); throw error }
+      },
     }
     const kv = new Map()
     const AUTH_KV = { get: async key => kv.get(key) ?? null, put: async (key, value) => { kv.set(key, value) }, delete: async key => { kv.delete(key) }, list: async () => ({ keys: [], list_complete: true }) }
