@@ -89,7 +89,7 @@ The first authenticated browser/BFF milestone is implemented on the review branc
 - allowlisted read-only BFF routes for branches, products, staff and personal assignments;
 - mock-service security tests and a Wrangler dry-run build check.
 
-The current UI confirms identity and memberships only. It does not yet provide complete inventory, sales, finance, reports or workforce operations, and it does not issue business writes.
+The current UI confirms identity and memberships and provides scoped read-only views for branches, product catalog, staff directory and personal assignments. It does not yet provide complete inventory, sales, finance, reports or workforce operations, and it does not issue business writes.
 
 Standalone customer installs still need their own OID-compatible identity/OIDC adapter, local service bindings, provisioning and isolation acceptance. Signed packages, upgrade/rollback, backup/restore and production custom-domain routing are also unfinished. No production Worker route or deployment is configured by this code change.
 

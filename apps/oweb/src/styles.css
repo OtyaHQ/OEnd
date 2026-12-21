@@ -358,3 +358,15 @@ h1 {
     flex-direction: column;
   }
 }
+
+.business-workspace { border-top: 1px solid #dfe6f0; margin: 1.5rem 0; padding-top: 1rem; }
+.business-workspace .auth-input { max-width: 32rem; margin-top: .4rem; display: block; }
+.workspace-controls { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.workspace-controls [aria-pressed="true"] { background: #1f4775; color: white; }
+.workspace-results { min-height: 4rem; }
+.workspace-table-scroll { overflow-x: auto; border: 1px solid #dfe6f0; border-radius: .75rem; }
+.workspace-table { border-collapse: collapse; width: 100%; text-align: left; font-size: .93rem; }
+.workspace-table th, .workspace-table td { padding: .85rem; border-bottom: 1px solid #dfe6f0; overflow-wrap: anywhere; }
+.workspace-table th { background: #edf1f6; color: #42536b; }
+.workspace-table tbody tr:last-child td { border-bottom: 0; }
+button:focus-visible, select:focus-visible, .workspace-table-scroll:focus-visible { outline: 3px solid #315f91; outline-offset: 2px; }
