@@ -1,6 +1,6 @@
 # OWeb browser workspace architecture
 
-**Status:** first authenticated browser/BFF milestone implemented and under review. Full business screens, write workflows, customer-owned identity adapters and production deployment are not complete.
+**Status:** first authenticated browser/BFF milestone implemented and under review. Full business screens, write workflows, production deployment are not complete.
 
 ## Product role
 
@@ -8,19 +8,9 @@ OWeb is the browser client for Opoint. Opoint remains the system of record and a
 
 OWeb is not the public Otya corporate website, a website builder or a shared multi-customer SaaS. The public Otya corporate website stays on the existing OEnd asset route. OHub remains the public developer and partner documentation surface. Native desktop applications are separate deliverables.
 
-## Deployment profiles
+## Single company-only deployment profile
 
-### Existing Otya ecosystem profile (`otya_ecosystem`)
-
-The current Otya-operated Opoint environment uses Cloudflare Workers/D1 with OID identity and Opoint business services. The initial OWeb Worker configuration binds privately to the `oid` and `opoint` Workers. It uses Workers service bindings; the browser has no direct OID/Opoint origin.
-
-Do not rename, re-home or migrate production Workers, databases, domains or identity dependencies as part of the OWeb implementation.
-
-### Customer-owned standalone profile (`customer_owned`)
-
-Each standalone customer company installs its own Opoint and OWeb distribution in infrastructure and data services it controls. It owns the host, domain, database, identity issuer, provider accounts, secrets, backups and billing. The standard boundary is one isolated Opoint installation per customer company with that company's branches inside it. There is no shared cross-customer Opoint database.
-
-The current BFF protocol expects an OID-compatible identity service and an Opoint API service. A standalone customer must replace the service names in its private Wrangler deployment configuration with its own identity and Opoint services. A customer-local identity adapter/OIDC federation path, provisioning workflow and installation-specific integration tests are still release gates; selecting `customer_owned` in public display configuration alone does not complete that setup.
+`otya_ecosystem` is the only supported target. The current Otya-operated Opoint environment uses Cloudflare Workers/D1, OID identity and private Opoint service bindings. The retired `customer_owned` profile is explicitly rejected. Do not rename, re-home or migrate production resources as part of this workspace implementation.
 
 ## Authentication and session boundary
 
@@ -59,7 +49,6 @@ Not implemented yet:
 - business write operations and complete end-to-end user journeys;
 - cross-company and cross-branch denial tests for every read/write workflow;
 - a reviewed refresh-token rotation policy;
-- standalone customer identity/OIDC adapter and isolated customer installation acceptance;
 - signed release packages, upgrade/rollback lifecycle and backup/restore rehearsal;
 - production custom-domain routing and staging rollout.
 
@@ -81,6 +70,6 @@ The authenticated screen currently confirms identity and memberships only. It do
 
 ## Release gates
 
-Before OWeb handles live users, complete and verify the business screens and write APIs; branch/company isolation tests; Opoint API compatibility negotiation; customer-owned identity integration; refresh-token rotation policy; accessibility and user-journey tests; signed packages and rollback; and a disposable customer-owned deployment with backup/restore rehearsal.
+Before OWeb handles live users, complete and verify the business screens and write APIs; branch/company isolation tests; Opoint API compatibility negotiation; refresh-token rotation policy; accessibility and user-journey tests; signed packages and rollback; and a company-only staging deployment with backup/restore rehearsal.
 
 A green static or Worker dry-run CI result does not make OWeb a production-ready business workspace. Production custom-domain routing and deployment require separate authorization and validation.
