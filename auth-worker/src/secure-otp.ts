@@ -1,6 +1,7 @@
 import { generateOtp, hashPassword, verifyJwt } from './crypto'
 import { getUserByEmail, getUserById, type D1Database } from './db'
 import { sendResendEmail } from './resend'
+import { revokeAllRefreshSessions } from './refresh-token-store'
 import { ACCOUNT_EMAIL_OTP_CODE, accountEmailOtpText, consumeAccountEmailOtp, issueAccountEmailOtp } from './account-email-otp'
 
 interface RateLimitBinding {
@@ -155,27 +156,8 @@ async function requireUser(request: Request, env: SecureOtpEnv) {
   return getUserById(env.AUTH_DB, payload.sub)
 }
 
-async function sessionIdForToken(refreshToken: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(refreshToken))
-  return toHex(new Uint8Array(digest).slice(0, 16))
-}
-
 async function revokeRefreshTokens(env: SecureOtpEnv, userId: string): Promise<void> {
-  let cursor: string | undefined
-  do {
-    const page = await env.AUTH_KV.list({ prefix: `rt_user:${userId}:`, limit: 1000, cursor })
-    for (const key of page.keys) {
-      const token = key.name.slice(`rt_user:${userId}:`.length)
-      const sessionId = await sessionIdForToken(token)
-      await Promise.all([
-        env.AUTH_KV.delete(key.name),
-        env.AUTH_KV.delete(`rt:${token}`),
-        env.AUTH_KV.delete(`auth_session:${userId}:${sessionId}`),
-        env.AUTH_KV.delete(`auth_session_token:${sessionId}`),
-      ])
-    }
-    cursor = page.list_complete ? undefined : page.cursor
-  } while (cursor)
+  await revokeAllRefreshSessions(env.AUTH_KV, userId)
 }
 
 async function sendCode(env: SecureOtpEnv, to: string, subject: string, purpose: 'password-reset' | 'verify-email', code: string, idempotencyKey: string): Promise<void> {

@@ -7,12 +7,14 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 test('production account deletion uses hardened paginated session and fail-closed data cleanup', () => {
   const entry = read('src/production-entrypoint.ts')
   const account = read('src/secure-account.ts')
+  const revocation = read('src/refresh-token-store.ts')
 
   assert.match(entry, /handleSecureAccountRoute\(request, env\)/)
-  assert.match(account, /cursor\?: string/)
-  assert.match(account, /limit: 1000,\s*cursor/)
-  assert.match(account, /auth_session:\$\{userId\}:\$\{sessionId\}/)
-  assert.match(account, /auth_session_token:\$\{sessionId\}/)
+  assert.match(account, /revokeAllRefreshSessions\(env\.AUTH_KV, userId\)/)
+  assert.match(revocation, /limit: 1000, cursor/)
+  assert.match(revocation, /auth_session:\$\{userId\}:\$\{sessionId\}/)
+  assert.match(revocation, /auth_session_token:\$\{sessionId\}/)
+  assert.match(revocation, /pagination did not advance/)
   assert.match(account, /drive_file:\$\{userId\}/)
   assert.match(account, /drive_backup_at:\$\{userId\}/)
   assert.match(account, /await notifyStoreDeletion\(env, payload\.sub, user\.email\?\.toLowerCase\(\) \?\? null\)/)

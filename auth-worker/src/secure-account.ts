@@ -1,6 +1,6 @@
 import { verifyJwt } from './crypto'
 import { deleteUser, getUserById, type D1Database } from './db'
-import { sessionIdForRefreshIndexSuffix } from './refresh-token-store'
+import { revokeAllRefreshSessions } from './refresh-token-store'
 
 interface KVNamespaceLike {
   get(key: string): Promise<string | null>
@@ -33,36 +33,7 @@ function json(data: unknown, status = 200): Response {
 }
 
 async function revokeEveryRefreshSession(env: SecureAccountEnv, userId: string): Promise<number> {
-  let cursor: string | undefined
-  let revoked = 0
-
-  do {
-    const page = await env.AUTH_KV.list({
-      prefix: `rt_user:${userId}:`,
-      limit: 1000,
-      cursor,
-    })
-
-    for (const key of page.keys) {
-      const suffix = key.name.slice(`rt_user:${userId}:`.length)
-      if (!suffix) continue
-      const sessionId = await sessionIdForRefreshIndexSuffix(suffix)
-      await Promise.all([
-        env.AUTH_KV.delete(key.name),
-        env.AUTH_KV.delete(`rt:${suffix}`),
-        env.AUTH_KV.delete(`auth_session:${userId}:${sessionId}`),
-        env.AUTH_KV.delete(`auth_session_token:${sessionId}`),
-      ])
-      revoked++
-    }
-
-    cursor = page.list_complete ? undefined : page.cursor
-    if (!page.list_complete && !cursor) {
-      throw new Error('AUTH_KV pagination ended without a cursor')
-    }
-  } while (cursor)
-
-  return revoked
+  return revokeAllRefreshSessions(env.AUTH_KV, userId)
 }
 
 async function notifyStoreDeletion(
