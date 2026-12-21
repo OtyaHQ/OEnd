@@ -76,7 +76,7 @@ const MAX_RESEND_ATTEMPTS = 3
 const RESEND_REQUEST_TIMEOUT_MS = 10000
 const MAX_RESEND_RESPONSE_BYTES = 64 * 1024
 
-/** No conclusive acceptance: retry only the identical request/key. */
+/** A successful HTTP response without an acceptance ID is ambiguous; never resend. */
 class ResendAcceptanceUnknownError extends Error {
   constructor() {
     super('Resend did not confirm delivery acceptance')
@@ -118,6 +118,7 @@ async function readAcceptance(response: Response, signal: AbortSignal): Promise<
     return { id }
   } catch {
     cancel()
+    if (signal.aborted) throw new DOMException('Resend request deadline exceeded', 'TimeoutError')
     throw new ResendAcceptanceUnknownError()
   } finally {
     signal.removeEventListener('abort', cancel)
@@ -138,7 +139,7 @@ function isRetryableResendError(error: unknown): boolean {
   if (error instanceof ResendDeliveryError) {
     return error.status === 408 || error.status === 425 || error.status === 429 || error.status >= 500
   }
-  return error instanceof ResendAcceptanceUnknownError || error instanceof TypeError
+  return error instanceof TypeError
     || (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError'))
 }
 
@@ -176,8 +177,8 @@ async function postEmail(apiKey: string, payload: Record<string, unknown>, idemp
         })(),
         new Promise<never>((_, reject) => {
           deadline = setTimeout(() => {
+            reject(new DOMException('Resend request deadline exceeded', 'TimeoutError'))
             controller.abort()
-            reject(new ResendAcceptanceUnknownError())
           }, RESEND_REQUEST_TIMEOUT_MS)
         }),
       ])

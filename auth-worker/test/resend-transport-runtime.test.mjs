@@ -47,12 +47,12 @@ test('unauthorized mail is never retried', async t => {
   assert.equal(calls, 1)
 })
 
-test('malformed or oversized success retries the same key, with no fallback submission', async t => {
+test('malformed or oversized success is ambiguous and never resubmitted or sent as fallback', async t => {
   const requests = []
   const fixtures = [
     () => Response.json({ id: 42 }),
     () => new Response('x'.repeat(65537)),
-    () => Response.json({ id: 'valid-id' }),
+    () => Response.json({ id: '' }),
   ]
   t.mock.method(globalThis, 'fetch', async (_url, init) => {
     assert.equal(init.redirect, 'error')
@@ -60,19 +60,12 @@ test('malformed or oversized success retries the same key, with no fallback subm
     requests.push({ body: init.body, key: init.headers['Idempotency-Key'] })
     return fixtures[requests.length - 1]()
   })
-  assert.equal(await sendResendEmail('fixture-key', message), 'valid-id')
-  assert.equal(requests.length, 3)
-  assert.ok(requests.every(request => request.key === 'fixture-notification' && request.body === requests[0].body))
-})
-
-test('ambiguous success then explicit rejection cannot send a separate fallback', async t => {
-  const keys = []
-  t.mock.method(globalThis, 'fetch', async (_url, init) => {
-    keys.push(init.headers['Idempotency-Key'])
-    return keys.length === 1 ? Response.json({ id: '' }) : new Response(null, { status: 422 })
-  })
-  await assert.rejects(sendResendEmail('fixture-key', message), /did not confirm delivery acceptance/)
-  assert.deepEqual(keys, ['fixture-notification', 'fixture-notification'])
+  for (let i = 0; i < fixtures.length; i++) {
+    const before = requests.length
+    await assert.rejects(sendResendEmail('fixture-key', message), /did not confirm delivery acceptance/)
+    assert.equal(requests.length, before + 1)
+  }
+  assert.ok(requests.every(request => request.key === 'fixture-notification'))
 })
 
 test('HTTP rejection is classified without waiting for an unbounded error body', async t => {
