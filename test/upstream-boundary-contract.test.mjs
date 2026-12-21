@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const entrypoint = read('src/entrypoint.mjs')
 const telegram = read('src/telegram-entrypoint.mjs')
+const authPolicy = read('src/lib/public-auth-policy.mjs')
 
 test('core auth verification is bounded by an upstream timeout', () => {
   assert.match(entrypoint, /const UPSTREAM_TIMEOUT_MS = 8000/)
@@ -15,7 +16,8 @@ test('core auth verification is bounded by an upstream timeout', () => {
 test('core service binding failures become controlled 503 responses', () => {
   assert.match(entrypoint, /async function serviceFetch\(binding,request,errorMessage\)/)
   assert.match(entrypoint, /return json\(\{error:errorMessage\},503\)/)
-  assert.match(entrypoint, /serviceFetch\(runtimeEnv\.AUTH,request,'Authentication service unavailable'\)/)
+  assert.match(entrypoint, /dispatchLegacyPublicAuth\(request,runtimeEnv\.AUTH,serviceFetch\)/)
+  assert.match(authPolicy, /return forward\(binding, new Request\(request, \{ headers: externalServiceHeaders\(request\.headers\) \}\), 'Authentication service unavailable'\)/)
   // Public AI chat is intentionally retired; only the private O workspace and elevated admin APIs remain.
   assert.doesNotMatch(entrypoint, /forwardClientAi/)
   assert.match(entrypoint, /owner_only/)
