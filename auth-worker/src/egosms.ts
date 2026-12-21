@@ -153,6 +153,10 @@ export async function sendEgoSms(
 ): Promise<EgoSmsAccepted> {
   const enabled = env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === "true";
   if (!enabled) throw new EgoSmsConfigurationError();
+  // A send with an unusable callback credential would spend wallet credit
+  // without a trustworthy delivery receipt. Keep this preflight fail-closed.
+  const callbackToken = await resolveEgoSmsSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN);
+  if (!/^[a-f0-9]{64}$/.test(callbackToken)) throw new EgoSmsConfigurationError();
   if (!UGANDA_E164_PHONE_RE.test(recipientE164) || !message.trim() || message.length > 800) {
     throw new Error("Invalid Otya SMS request");
   }
