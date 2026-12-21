@@ -1,3 +1,5 @@
+import { writeVerifiedBackupManifest } from "./manifest.mjs";
+
 const DEFAULT_RECOVERY_WINDOW_DAYS = 7;
 
 function normalizeBookmark(value) {
@@ -67,53 +69,31 @@ export async function captureTimeTravelBookmark({
     restoreCertified: false,
     certificationNote: "Bookmark metadata is stored in R2; D1 recovery remains subject to Cloudflare Time Travel retention. An isolated restore rehearsal is still required.",
   };
-  const body = JSON.stringify(manifest);
-  const bodyBytes = new TextEncoder().encode(body);
-  const expectedBytes = bodyBytes.byteLength;
-  const manifestSha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bodyBytes)),
-    byte => byte.toString(16).padStart(2, "0")).join("");
-  const uploaded = await bucket.put(objectKey, body, {
-    httpMetadata: { contentType: "application/json; charset=utf-8" },
+  const verified = await writeVerifiedBackupManifest({
+    bucket,
+    key: objectKey,
+    manifest,
     customMetadata: {
       database: target.name,
       product: target.product,
       backupMode: manifest.backupMode,
       bookmark,
       capturedAt,
-      manifestSha256,
     },
   });
-
-  if (!uploaded || uploaded.size !== expectedBytes) {
-    throw new Error("Time Travel bookmark manifest upload size check failed for " + target.name + ".");
-  }
-  const stored = await bucket.head(objectKey);
-  if (!stored || stored.size !== expectedBytes || stored.etag !== uploaded.etag) {
-    throw new Error("Time Travel bookmark manifest read-after-write verification failed for " + target.name + ".");
-  }
-  const readBack = await bucket.get(objectKey);
-  if (!readBack || typeof readBack.text !== "function") {
-    throw new Error("Time Travel bookmark manifest could not be read back for " + target.name + ".");
-  }
-  const readBackBody = await readBack.text();
-  const readBackBytes = new TextEncoder().encode(readBackBody);
-  const readBackSha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", readBackBytes)),
-    byte => byte.toString(16).padStart(2, "0")).join("");
-  if (readBackBody !== body || readBackSha256 !== manifestSha256) {
-    throw new Error("Time Travel bookmark manifest SHA-256 read-back verification failed for " + target.name + ".");
-  }
 
   return {
     database: target.name,
     product: target.product,
     backupMode: manifest.backupMode,
     objectKey,
-    bytes: expectedBytes,
-    etag: stored.etag,
-    sha256: manifestSha256,
+    bytes: verified.bytes,
+    etag: verified.etag,
+    sha256: verified.sha256,
     bookmark,
     recoveryExpiresAt: expiresAt,
     legacyDatabase: target.legacy === true,
     restoreCertified: false,
   };
 }
+

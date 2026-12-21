@@ -1,5 +1,6 @@
 import { WorkflowEntrypoint } from "cloudflare:workers";
 import { captureTimeTravelBookmark } from "./time-travel.mjs";
+import { writeVerifiedBackupManifest } from "./manifest.mjs";
 import {
   MAX_BACKUP_BYTES,
   buildBackupObjectKey,
@@ -158,8 +159,11 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     restoreCertified: false,
   };
 
-  await bucket.put(`${objectKey}.manifest.json`, JSON.stringify(manifest), {
-    httpMetadata: { contentType: "application/json; charset=utf-8" },
+  const verifiedManifest = await writeVerifiedBackupManifest({
+    bucket,
+    key: `${objectKey}.manifest.json`,
+    manifest,
+    customMetadata: { database: target.name, product: target.product },
   });
 
   return {
@@ -168,7 +172,9 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     objectKey,
     bytes: expectedBytes,
     etag: stored.etag,
+    manifestSha256: verifiedManifest.sha256,
     legacyDatabase: target.legacy === true,
+    restoreCertified: false,
   };
 }
 
@@ -333,3 +339,4 @@ export default {
     return new Response("Not Found", { status: 404 });
   },
 };
+
