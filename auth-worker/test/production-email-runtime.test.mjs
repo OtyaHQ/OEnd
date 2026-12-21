@@ -5,12 +5,14 @@ import { stripTypeScriptTypes } from 'node:module'
 
 const source = readFileSync(new URL('../src/production-email.ts', import.meta.url), 'utf8')
   .replace("import { generateOtp } from './crypto'", "const generateOtp = () => 'A1234'")
+  .replace("import { accountEmailOtpText, issueAccountEmailOtp, type AccountEmailOtpEnv } from './account-email-otp'", "interface AccountEmailOtpEnv { AUTH_JWT_SECRET: string }; const accountEmailOtpText = (_purpose, code) => code; const issueAccountEmailOtp = async (_env, ...args) => { globalThis.__testChallenges.push(args) }")
   .replace("import { sendResendEmail } from './resend'", "const sendResendEmail = async (key, email) => { globalThis.__testMail.push(email); if (key === 'reject') throw new Error('mock provider rejection'); return 'fixture-id' }")
 const { deliverNewDeviceAlert, deliverRegistrationEmails } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source, { mode: 'transform' })).toString('base64'))
 
 function fixture(t, values = new Map()) {
   globalThis.__testMail = []
-  t.after(() => { delete globalThis.__testMail })
+  globalThis.__testChallenges = []
+  t.after(() => { delete globalThis.__testMail; delete globalThis.__testChallenges })
   const env = {
     AUTH_JWT_SECRET: 'fixture-secret-'.repeat(4),
     RESEND_API_KEY: 'reject',
@@ -25,8 +27,9 @@ test('a failed registration send retains a keyed and expiring challenge', async 
   const writes = []
   env.AUTH_KV.put = async (key, value, options) => { writes.push(options); values.set(key, value) }
   await deliverRegistrationEmails(response(), env)
-  assert.match(values.get('verify_otp:fixture'), /^hmac-sha256:[a-f0-9]{64}$/)
-  assert.deepEqual(writes, [{ expirationTtl: 600 }])
+  assert.deepEqual(globalThis.__testChallenges, [['verify-email', 'fixture', 'test@example.test', 'A1234']])
+  assert.deepEqual(writes, [])
+  assert.equal(globalThis.__testMail[0].skipTemplate, true)
   assert.match(globalThis.__testMail[0].idempotencyKey, /^otya:registration-verification:/)
 })
 

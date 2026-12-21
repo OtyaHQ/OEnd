@@ -3,6 +3,7 @@ import { assertSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } fr
 import { handleAdminMfa, type AdminMfaEnv } from './admin-mfa'
 import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
+import { cleanupAccountEmailOtps } from './account-email-otp'
 import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
@@ -628,6 +629,7 @@ export default {
     context.waitUntil(Promise.all([
       cleanupExpiredMcpOauth(env),
       cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }),
+      cleanupAccountEmailOtps(env),
       cleanupExpiredPhoneVerificationChallenges({ AUTH_DB: env.AUTH_DB }),
     ]).then(() => undefined))
   },
@@ -683,6 +685,10 @@ export default {
       if (otpSchemaError) return audited(request, otpSchemaError, env)
     }
 
+    if (request.method === 'POST' && ['/auth/forgot-password', '/auth/reset-password', '/auth/send-verification', '/auth/verify-email'].includes(url.pathname)) {
+      const schemaError = await ensureIdentitySchema(env)
+      if (schemaError) return audited(request, schemaError, env)
+    }
     const secureOtpResponse = await handleSecureOtpRoute(request, env)
     if (secureOtpResponse) return audited(request, secureOtpResponse, env)
 
@@ -710,13 +716,12 @@ export default {
       return audited(request, normalized, env)
     }
 
-    const compatibilityEnv = { ...env, EMAIL: undefined }
+    const compatibilityEnv = { ...env, EMAIL: undefined, PRODUCTION_EMAIL_OTP: true }
     const response = await authWorker.fetch(request, compatibilityEnv as Parameters<typeof authWorker.fetch>[1])
 
     if (request.method === 'POST' && url.pathname === '/auth/register' && response.ok) {
       // Production registration owns the verification code. The compatibility
-      // worker may create temporary legacy state, but no compatibility email is
-      // allowed and the Resend pipeline replaces the active code exactly once.
+      // worker skips its legacy KV code and email; the Resend pipeline owns the challenge.
       await deliverRegistrationEmails(response, env).catch(error => {
         console.error('[auth/email] Registration verification delivery failed:', error instanceof Error ? error.name : 'UnknownError')
       })

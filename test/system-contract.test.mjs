@@ -79,8 +79,12 @@ test('Production account OTPs are purpose-bound, protected at rest, and single-u
 
   assert.match(source, /HMAC/)
   assert.match(source, /hmac-sha256:/)
-  assert.match(source, /otya-otp:\$\{purpose\}:\$\{subject\}:\$\{normalized\}/)
-  assert.match(source, /\^\[A-Z\]\[0-9\]\{4\}\$/)
+  const challenge = read('auth-worker/src/account-email-otp.ts')
+  assert.match(challenge, /otya-account-email-otp-v1/)
+  assert.match(challenge, /\^\[A-Z\]\[0-9\]\{4\}\$/)
+  assert.match(challenge, /DELETE FROM account_email_otp_challenges/)
+  assert.match(challenge, /RETURNING user_id/)
+  assert.match(source, /consumeAccountEmailOtp/)
   assert.match(source, /delete\(`otp:\$\{email\}`\)/)
   assert.match(source, /delete\(`verify_otp:\$\{user\.id\}`\)/)
   assert.match(source, /revokeRefreshTokens\(env, user\.id\)/)
@@ -88,7 +92,7 @@ test('Production account OTPs are purpose-bound, protected at rest, and single-u
   assert.match(entry, /deliverRegistrationEmails\(response, env\)/)
   assert.doesNotMatch(entry, /hardenRegistrationVerification/)
   assert.match(email, /Registration owns exactly one automatic email/)
-  assert.match(email, /Only the newest verification code will work/)
+  assert.match(challenge, /Only the newest verification code will work/)
   assert.doesNotMatch(email, /subject: 'Welcome to Otya'/)
 })
 

@@ -22,12 +22,11 @@ test('password-reset verification is bounded across distributed IPs', () => {
 })
 
 test('uncertain password-reset delivery preserves the short-lived reset code', () => {
-  const start = source.indexOf("const resetDigest")
+  const start = source.indexOf("await issueAccountEmailOtp(env, 'password-reset'")
   const end = source.indexOf("return json({ ok: true, message: GENERIC_RESET_MESSAGE })", start)
   const sendBlock = source.slice(start, end)
 
-  assert.ok(source.includes("const resetKey = 'otp:' + email"))
-  assert.ok(sendBlock.includes('env.AUTH_KV.put(resetKey, resetDigest'))
+  assert.ok(sendBlock.includes("issueAccountEmailOtp(env, 'password-reset', user.id, email, code)"))
   assert.ok(sendBlock.includes('Password-reset email failed'))
   assert.ok(!sendBlock.includes('AUTH_KV.delete(resetKey)'))
 })
@@ -44,19 +43,18 @@ test('uncertain password-reset delivery still keeps the account response generic
 })
 
 test('uncertain verification delivery preserves its short-lived email code', () => {
-  const start = source.indexOf("const verificationDigest")
+  const start = source.indexOf("await issueAccountEmailOtp(env, 'verify-email'")
   const end = source.indexOf("return json({ ok: true, message: 'Verification code sent.' })", start)
   const sendBlock = source.slice(start, end)
 
-  assert.ok(source.includes("const verificationKey = 'verify_otp:' + user.id"))
-  assert.ok(sendBlock.includes('env.AUTH_KV.put(verificationKey, verificationDigest'))
+  assert.ok(sendBlock.includes("issueAccountEmailOtp(env, 'verify-email', user.id, user.email, code)"))
   assert.ok(sendBlock.includes('Verification email failed'))
   assert.ok(!sendBlock.includes('AUTH_KV.delete(verificationKey)'))
   assert.ok(sendBlock.includes('could not confirm whether the verification message was delivered'))
 })
 
 
-test('OTP endpoints add a per-IP Cloudflare edge burst limit while preserving KV windows', () => {
+test('OTP endpoints add a per-IP Cloudflare edge burst limit while preserving atomic D1 windows', () => {
   assert.match(source, /AUTH_EDGE_RATE_LIMITER/)
   assert.match(source, /secure-otp-edge:\$\{path\}:\$\{clientIp\(request\)\}/)
   assert.match(source, /if \(!\(await edgeBurstAllowed\(request, env, path\)\)\) return rateLimited\(\)/)

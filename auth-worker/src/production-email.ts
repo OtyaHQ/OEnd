@@ -1,5 +1,6 @@
 import { generateOtp } from './crypto'
 import { sendResendEmail } from './resend'
+import { accountEmailOtpText, issueAccountEmailOtp, type AccountEmailOtpEnv } from './account-email-otp'
 
 interface KVLike {
   get(key: string): Promise<string | null>
@@ -7,33 +8,16 @@ interface KVLike {
   delete(key: string): Promise<void>
 }
 
-export interface ProductionEmailEnv {
+export interface ProductionEmailEnv extends AccountEmailOtpEnv {
   AUTH_KV: KVLike
   AUTH_JWT_SECRET: string
   RESEND_API_KEY?: string
 }
 
-const VERIFY_TTL = 10 * 60
 const LAST_LOGIN_NETWORK_TTL = 90 * 24 * 60 * 60
 
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes).map(byte => byte.toString(16).padStart(2, '0')).join('')
-}
-
-async function verificationDigest(env: ProductionEmailEnv, userId: string, code: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(env.AUTH_JWT_SECRET),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  )
-  const signature = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    new TextEncoder().encode('otya-otp:verify-email:' + userId + ':' + code.trim().toUpperCase()),
-  )
-  return 'hmac-sha256:' + toHex(new Uint8Array(signature))
 }
 
 function userFromResponse(response: Response): Promise<{ id?: string; email?: string | null; name?: string | null } | null> {
@@ -60,28 +44,15 @@ export async function deliverRegistrationEmails(response: Response, env: Product
     .trim()
     .slice(0, 80) || 'there'
   const code = generateOtp()
-  const key = 'verify_otp:' + userId
-  const digest = await verificationDigest(env, userId, code)
-  await env.AUTH_KV.put(key, digest, { expirationTtl: VERIFY_TTL })
+  await issueAccountEmailOtp(env, 'verify-email', userId, email, code)
 
   try {
     await sendResendEmail(env.RESEND_API_KEY, {
       from: 'Otya <noreply@otya.site>',
       to: [email],
       subject: 'Your Otya verification code',
-      text: [
-        'Hi ' + name + ',',
-        '',
-        'Use this code to verify your Otya email address:',
-        '',
-        code,
-        '',
-        'This code expires in 10 minutes.',
-        'Only the newest verification code will work.',
-        '',
-        'If you did not create this Otya account, you can ignore this message.',
-        '— Otya',
-      ].join('\n'),
+      text: accountEmailOtpText('verify-email', code, name),
+      skipTemplate: true,
       idempotencyKey: 'otya:registration-verification:' + userId + ':' + crypto.randomUUID(),
       tags: [
         { name: 'category', value: 'account-security' },
