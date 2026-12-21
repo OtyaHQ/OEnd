@@ -162,7 +162,34 @@ const INTERNAL_MCP_TOOLS = [
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: "otya_egosms_readiness",
+    title: "EgoSMS readiness",
+    description: "Read-only SMS provider and wallet readiness categories. Does not send SMS, expose exact balances, credentials, recipients or messages, or establish callback delivery.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ];
+
+async function egoSmsReadiness(env) {
+  const base = { provider: "egosms", readOnly: true, callbackDeliveryVerified: false };
+  const token = await resolveSecretStoreValue(env.EGOSMS_READINESS_SERVICE_TOKEN);
+  if (!/^[a-f0-9]{64}$/.test(token) || typeof env.AUTH?.fetch !== "function") return { ...base, status: "setup_required" };
+  try {
+    const upstream = await env.AUTH.fetch(new Request("https://oid/internal/communications/egosms-readiness", {
+      headers: { "x-otya-readiness-token": token, Accept: "application/json" },
+      signal: AbortSignal.timeout(11000),
+      redirect: "error",
+    }));
+    if (!upstream.ok) return { ...base, status: "unavailable" };
+    const data = await readBoundedJson(upstream, 4096);
+    if (data.status === "disabled") return { ...base, status: "disabled" };
+    if (data.status !== "checked" || !["available", "rejected", "unavailable"].includes(data.provider)
+      || !["funded", "low", "empty", "unknown"].includes(data.wallet)
+      || !["valid", "invalid"].includes(data.callbackFormat) || typeof data.sendingEnabled !== "boolean") return { ...base, status: "unavailable" };
+    return { ...base, status: data.provider, wallet: data.wallet, callbackFormat: data.callbackFormat, sendingEnabled: data.sendingEnabled };
+  } catch { return { ...base, status: "unavailable" }; }
+}
 
 function internalMcpJson(body, status = 200) {
   return response(body, status);
@@ -658,7 +685,7 @@ async function handleInternalMcp(request, env, requestId) {
           version: "0.1.0",
           description: "Private read-only Otya infrastructure integrations",
         } },
-        instructions: "Private Otya internal interface. Only four fixed read-only tools are exposed: Firebase Remote Config metadata, one Google Cloud project summary, Cloudflare Worker inventory metadata, and allowlisted GitHub repository/Actions summaries. No IAM, secrets, source code, logs, artifacts, deployments, writes, or arbitrary API requests are exposed.",
+        instructions: "Private Otya internal interface. Only five fixed read-only tools are exposed: Firebase Remote Config metadata, one Google Cloud project summary, Cloudflare Worker inventory metadata, allowlisted GitHub repository/Actions summaries, and EgoSMS readiness categories. No IAM, secrets, source code, logs, artifacts, deployments, writes, or arbitrary API requests are exposed.",
         ttlMs: 15000,
         cacheScope: "private",
       },
@@ -706,7 +733,9 @@ async function handleInternalMcp(request, env, requestId) {
       ? await googleCloudProjectSummary(env)
       : name === "otya_cloudflare_workers_summary"
         ? await cloudflareWorkersSummary(env)
-        : await githubRepositorySummary(env, safeArgs);
+        : name === "otya_egosms_readiness"
+          ? await egoSmsReadiness(env)
+          : await githubRepositorySummary(env, safeArgs);
 
   console.log(JSON.stringify({
     event: "otya_internal_mcp_tool_call",

@@ -17,6 +17,7 @@ export const INTERNAL_MCP_TOOL_NAMES = Object.freeze([
   'otya_google_cloud_project_summary',
   'otya_cloudflare_workers_summary',
   'otya_github_repository_summary',
+  'otya_egosms_readiness',
 ])
 
 export function internalMcpArguments(name, args) {

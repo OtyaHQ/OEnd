@@ -12,6 +12,7 @@ export interface EgoSmsEnv {
   EGOSMS_SENDER_ID?: string;
   EGOSMS_ENABLED?: string | boolean;
   EGOSMS_MONITOR_ENABLED?: string | boolean;
+  EGOSMS_READINESS_SERVICE_TOKEN?: EgoSmsSecret;
 }
 
 const EGOSMS_LIVE_ENDPOINT = "https://comms.egosms.co/api/v1/json/";
@@ -222,4 +223,22 @@ export async function inspectEgoSmsReadiness(env: EgoSmsEnv): Promise<{
     const provider = error instanceof EgoSmsRejectedError ? "rejected" : "unavailable";
     return { provider, wallet: "unknown", callbackFormat, sendingEnabled };
   }
+}
+
+/** Private, read-only readiness. Provider credentials stay inside OID. */
+export async function handleEgoSmsReadinessRequest(request: Request, env: EgoSmsEnv): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (url.pathname !== "/internal/communications/egosms-readiness") return null;
+  const reply = (body: object, status: number) => Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  if (request.method !== "GET" || url.search) return reply({ error: "invalid_request" }, 405);
+  const expected = await resolveEgoSmsSecret(env.EGOSMS_READINESS_SERVICE_TOKEN);
+  const provided = request.headers.get("x-otya-readiness-token") || "";
+  if (!/^[a-f0-9]{64}$/.test(expected) || !/^[a-f0-9]{64}$/.test(provided)) return reply({ error: "unauthorized" }, 403);
+  const [a, b] = await Promise.all([expected, provided].map(v => crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)).then(x => new Uint8Array(x))));
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  if (diff !== 0) return reply({ error: "unauthorized" }, 403);
+  const readiness = await inspectEgoSmsReadiness(env);
+  if (!readiness) return reply({ status: "disabled" }, 200);
+  return reply({ status: "checked", ...readiness }, 200);
 }

@@ -62,6 +62,11 @@ store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "TELEGRAM_BOT_TOKEN"
 
 [[secrets_store_secrets]]
+binding = "EGOSMS_READINESS_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "EGOSMS_READINESS_SERVICE_TOKEN"
+
+[[secrets_store_secrets]]
 binding = "TELEGRAM_WEBHOOK_SECRET"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "TELEGRAM_WEBHOOK_SECRET"

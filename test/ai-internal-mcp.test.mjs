@@ -108,7 +108,7 @@ test("internal MCP discovery describes the complete private read-only tool bound
   assert.match(body.result.instructions, /No IAM, secrets, source code, logs, artifacts, deployments, writes/);
 });
 
-test("internal MCP exposes only the four approved read-only provider tools", async () => {
+test("internal MCP exposes only the five approved read-only provider tools", async () => {
   const response = await handleAiInternalRequest(rpcRequest("tools/list"), makeEnv());
   const body = await json(response);
   assert.equal(response.status, 200);
@@ -119,6 +119,7 @@ test("internal MCP exposes only the four approved read-only provider tools", asy
     "otya_google_cloud_project_summary",
     "otya_cloudflare_workers_summary",
     "otya_github_repository_summary",
+    "otya_egosms_readiness",
   ]);
   for (const tool of body.result.tools) {
     assert.equal(tool.annotations.readOnlyHint, true);
@@ -582,4 +583,21 @@ test("private MCP rejects null arguments using the shared client policy", async 
   const result = await handleAiInternalRequest(rpcRequest("tools/call", { name: "otya_cloudflare_workers_summary", arguments: null }), makeEnv());
   assert.equal(result.status, 200);
   assert.equal((await json(result)).result.isError, true);
+});
+
+test("EgoSMS MCP is read-only, calls OID only, and withholds all unexpected fields", async () => {
+  let calls = 0;
+  const env = makeEnv({ EGOSMS_READINESS_SERVICE_TOKEN: "b".repeat(64), AUTH: { fetch: async request => {
+    calls++;
+    assert.equal(request.method, "GET");
+    assert.equal(new URL(request.url).pathname, "/internal/communications/egosms-readiness");
+    assert.equal(request.headers.get("x-otya-readiness-token"), "b".repeat(64));
+    return Response.json({ status: "checked", provider: "available", wallet: "low", callbackFormat: "valid", sendingEnabled: false, secret: "not-returned" });
+  } } });
+  const bad = await handleAiInternalRequest(rpcRequest("tools/call", { name: "otya_egosms_readiness", arguments: { number: "caller-controlled" } }), env);
+  assert.equal((await bad.json()).result.isError, true);
+  assert.equal(calls, 0);
+  const result = await handleAiInternalRequest(rpcRequest("tools/call", { name: "otya_egosms_readiness", arguments: {} }), env);
+  assert.deepEqual((await result.json()).result.structuredContent, { provider: "egosms", readOnly: true, callbackDeliveryVerified: false, status: "available", wallet: "low", callbackFormat: "valid", sendingEnabled: false });
+  assert.equal(calls, 1);
 });
