@@ -11,6 +11,7 @@ export interface EgoSmsEnv {
   EGOSMS_WEBHOOK_PATH_TOKEN?: EgoSmsSecret;
   EGOSMS_SENDER_ID?: string;
   EGOSMS_ENABLED?: string | boolean;
+  EGOSMS_MONITOR_ENABLED?: string | boolean;
 }
 
 const EGOSMS_LIVE_ENDPOINT = "https://comms.egosms.co/api/v1/json/";
@@ -198,4 +199,27 @@ export async function getEgoSmsLocalBalance(env: EgoSmsEnv): Promise<number> {
   const balance = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : Number.NaN;
   if (!Number.isFinite(balance) || balance < 0) throw new EgoSmsOutcomeUnknownError();
   return balance;
+}
+
+/** Operational signal only: check the funded local wallet without sending SMS.
+ * Never return a balance, token, provider body, or user-specific identifier.
+ * Callback format is not evidence that the provider URL matches the secret.
+ */
+export async function inspectEgoSmsReadiness(env: EgoSmsEnv): Promise<{
+  provider: "available" | "rejected" | "unavailable";
+  wallet: "funded" | "low" | "empty" | "unknown";
+  callbackFormat: "valid" | "invalid";
+  sendingEnabled: boolean;
+} | null> {
+  if (!(env.EGOSMS_MONITOR_ENABLED === true || env.EGOSMS_MONITOR_ENABLED === "true")) return null;
+  const callbackFormat = /^[a-f0-9]{64}$/.test(await resolveEgoSmsSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN)) ? "valid" : "invalid";
+  const sendingEnabled = env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === "true";
+  try {
+    const balance = await getEgoSmsLocalBalance(env);
+    const wallet = balance === 0 ? "empty" : balance < 2000 ? "low" : "funded";
+    return { provider: "available", wallet, callbackFormat, sendingEnabled };
+  } catch (error) {
+    const provider = error instanceof EgoSmsRejectedError ? "rejected" : "unavailable";
+    return { provider, wallet: "unknown", callbackFormat, sendingEnabled };
+  }
 }
