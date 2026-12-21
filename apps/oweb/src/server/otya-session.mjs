@@ -324,11 +324,18 @@ export async function getOtyaSession(request, env) {
 
     const membershipBody = await readJson(membershipResponse);
     const responseData = membershipBody.data;
-    if (!isRecord(responseData) || !Array.isArray(responseData.memberships)
-      || !responseData.memberships.every(isRecord)) {
+    if (!isRecord(responseData) || responseData.userId !== userId || !Array.isArray(responseData.memberships)
+      || !responseData.memberships.every(member => isRecord(member)
+        && typeof member.company_id === "string" && member.company_id.length > 0
+        && typeof member.role_key === "string" && typeof member.status === "string"
+        && typeof member.company_status === "string")) {
       return { error: "company_membership_response_invalid", status: 502, cookieHeaders };
     }
-    const memberships = responseData.memberships;
+    const memberships = responseData.memberships
+      .filter(member => member.status === "ACTIVE" && ["ACTIVE", "SETUP"].includes(member.company_status))
+      .map(({ company_id, company_name, company_status, role_key, status, branch_id, branch_name }) => ({
+        company_id, company_name, company_status, role_key, status, branch_id, branch_name,
+      }));
 
     return {
       authenticated: true,

@@ -79,9 +79,11 @@ function createEnvironment(options = {}) {
         if (options.membershipResponse) return options.membershipResponse;
         return jsonResponse({
           data: {
+            userId: "user-100",
             memberships: [{
               company_id: "company-1",
               company_name: "Example Company",
+              company_status: "ACTIVE",
               role_key: "OWNER",
               status: "ACTIVE",
             }],
@@ -94,7 +96,7 @@ function createEnvironment(options = {}) {
           company_id: "company-1",
           branch_id: "branch-1",
           work_area: "RETAIL",
-        }] });
+        }, { id: "other", company_id: "company-2" }] });
       }
       if (url.pathname === "/v1/products") {
         if (options.opointProductsResponse) return options.opointProductsResponse;
@@ -272,7 +274,7 @@ test("logout revokes the OID refresh token before clearing both cookies", async 
 
 test("Opoint BFF exposes only allowlisted read routes and adds the bearer token server-side", async () => {
   const { env, calls } = createEnvironment();
-  const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/products?limit=5`, {
+  const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/products?companyId=company-1&q=test`, {
     headers: { cookie: `${ACCESS_COOKIE}=access-valid; ${REFRESH_COOKIE}=refresh-valid` },
   }), env);
 
@@ -280,7 +282,7 @@ test("Opoint BFF exposes only allowlisted read routes and adds the bearer token 
   assert.equal((await response.json()).data[0].name, "Test product");
   const productCall = calls.find(call => call.service === "opoint" && call.url === "/v1/products");
   assert.equal(productCall.authorization, "Bearer access-valid");
-  assert.equal(productCall.search, "?limit=5");
+  assert.equal(productCall.search, "?companyId=company-1&q=test");
 
   const arbitrary = await worker.fetch(new Request(`${ORIGIN}/api/opoint/admin/secrets`), env);
   assert.equal(arbitrary.status, 404);
@@ -289,13 +291,14 @@ test("Opoint BFF exposes only allowlisted read routes and adds the bearer token 
 
 test("workforce my-assignments BFF route uses Opoint's canonical self-service endpoint", async () => {
   const { env, calls } = createEnvironment();
-  const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/workforce/my-assignments`, {
+  const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/workforce/my-assignments?companyId=company-1`, {
     headers: { cookie: `${ACCESS_COOKIE}=access-valid; ${REFRESH_COOKIE}=refresh-valid` },
   }), env);
 
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.data[0].id, "assignment-1");
+  assert.equal(body.data.length, 1);
   assert.ok(calls.some(call => call.service === "opoint" && call.url === "/v1/me/work-assignments"));
   assert.equal(calls.some(call => call.service === "opoint" && call.url === "/v1/workforce/my-assignments"), false);
 });
@@ -317,7 +320,7 @@ test("Opoint BFF cancels oversized upstream responses before buffering them", as
     headers: { "content-type": "application/json" },
   });
   const { env } = createEnvironment({ opointProductsResponse: upstream });
-  const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/products`, {
+  const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/products?companyId=company-1`, {
     headers: { cookie: `${ACCESS_COOKIE}=access-valid; ${REFRESH_COOKIE}=refresh-valid` },
   }), env);
 
@@ -332,7 +335,7 @@ test("Opoint BFF cancels oversized upstream responses before buffering them", as
 
 test("unauthenticated business requests are rejected before reaching Opoint", async () => {
   const { env, calls } = createEnvironment();
-  const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/products`), env);
+  const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/products?companyId=company-1`), env);
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error, "authentication_required");
   assert.equal(calls.some(call => call.service === "opoint" && call.url === "/v1/products"), false);
@@ -370,7 +373,7 @@ test("malformed successful membership responses fail closed instead of reporting
   for (const data of [{}, { memberships: [{} , null] }]) {
     const { env, calls } = createEnvironment({ membershipResponse: jsonResponse({ data }) });
     const response = await worker.fetch(
-      new Request(`${ORIGIN}/api/opoint/products`, {
+      new Request(`${ORIGIN}/api/opoint/products?companyId=company-1`, {
         headers: { cookie: `${ACCESS_COOKIE}=access-valid; ${REFRESH_COOKIE}=refresh-valid` },
       }), env,
     );
@@ -381,10 +384,50 @@ test("malformed successful membership responses fail closed instead of reporting
 });
 
 test("an explicit empty membership list is still a valid identity session", async () => {
-  const { env } = createEnvironment({ membershipResponse: jsonResponse({ data: { memberships: [] } }) });
+  const { env } = createEnvironment({ membershipResponse: jsonResponse({ data: { userId: "user-100", memberships: [] } }) });
   const response = await worker.fetch(
     sessionRequest(`${ACCESS_COOKIE}=access-valid`), env,
   );
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).memberships, []);
+});
+
+test("business reads fail closed for another identity, inactive memberships, and unselected companies", async () => {
+  const member = { company_id: "company-1", role_key: "OWNER", status: "ACTIVE", company_status: "ACTIVE" };
+  for (const [data, expected] of [
+    [{ userId: "another-user", memberships: [member] }, 502],
+    [{ userId: "user-100", memberships: [{ ...member, status: "REVOKED" }] }, 403],
+    [{ userId: "user-100", memberships: [{ ...member, company_status: "SUSPENDED" }] }, 403],
+    [{ userId: "user-100", memberships: [] }, 403],
+  ]) {
+    const { env, calls } = createEnvironment({ membershipResponse: jsonResponse({ data }) });
+    const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/products?companyId=company-1`, {
+      headers: { cookie: `${ACCESS_COOKIE}=access-valid` },
+    }), env);
+    assert.equal(response.status, expected);
+    assert.ok(!calls.some(call => call.url === "/v1/products"));
+  }
+});
+
+test("company reads require an explicit authorized company and reject duplicate or unknown parameters", async () => {
+  for (const [query, status] of [["",403], ["?companyId=other",403], ["?companyId=company-1&companyId=other",400], ["?companyId=company-1&unknown=1",400]]) {
+    const { env, calls } = createEnvironment();
+    const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/products${query}`, {
+      headers: { cookie: `${ACCESS_COOKIE}=access-valid` },
+    }), env);
+    assert.equal(response.status, status);
+    assert.ok(!calls.some(call => call.url === "/v1/products"));
+  }
+});
+
+test("staff directory is denied before proxying for a non-management member", async () => {
+  const { env, calls } = createEnvironment({ membershipResponse: jsonResponse({ data: {
+    userId: "user-100",
+    memberships: [{ company_id: "company-1", role_key: "CASHIER", status: "ACTIVE", company_status: "ACTIVE" }],
+  } }) });
+  const response = await worker.fetch(new Request(`${ORIGIN}/api/opoint/staff?companyId=company-1`, {
+    headers: { cookie: `${ACCESS_COOKIE}=access-valid` },
+  }), env);
+  assert.equal(response.status, 403);
+  assert.ok(!calls.some(call => call.url === "/v1/staff"));
 });

@@ -40,7 +40,7 @@ The first authenticated BFF milestone now includes:
 - restricted read-only Opoint routes for branches, products, staff and personal assignments;
 - mock-service tests for Origin enforcement, token non-exposure, transient refresh behavior and API route allowlisting.
 
-The current UI confirms identity and company membership only. It does not yet provide full inventory, sales, finance or workforce screens, and it does not issue business writes.
+The current UI confirms identity and company membership and provides scoped read-only views for branches, product catalog, staff directory and personal assignments. It does not yet provide full inventory, sales, finance or workforce screens, and it does not issue business writes.
 
 The `customer_owned` public display profile does not by itself configure a standalone identity provider. A customer install must replace the Wrangler service-binding targets with that customer's own identity and Opoint services. A local identity adapter/OIDC integration and an isolated customer installation test are still required.
 

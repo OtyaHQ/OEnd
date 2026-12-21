@@ -49,7 +49,7 @@ Implemented in this milestone:
 - access-token verification and refresh handling;
 - logout with server-side refresh-token revocation;
 - identity and company-membership session response;
-- restricted read-only API routes for branches, products, staff and the user's assignments;
+- restricted read-only API routes and browser views for branches, products, staff and the user's assignments; each request requires the selected active company and rechecks the verified identity;
 - mock-service tests for Origin enforcement, token non-exposure, transient refresh behavior, logout and route allowlisting;
 - CI checks for syntax, tests, static assets and a Wrangler Worker dry run.
 

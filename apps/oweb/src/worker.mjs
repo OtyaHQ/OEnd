@@ -208,8 +208,25 @@ async function proxyOpointGet(request, env, targetPath) {
     return jsonResponse({ ok: false, error: "company_service_unavailable" }, 503, session.session.cookieHeaders);
   }
 
+  const params = new URL(request.url).searchParams;
+  const cookieHeaders = session.session.cookieHeaders;
+  const allowed = new Set(["companyId", ...(targetPath === "/v1/products" ? ["branchId", "q"] : targetPath === "/v1/staff" ? ["branchId"] : [])]);
+  for (const key of params.keys()) {
+    if (!allowed.has(key) || params.getAll(key).length !== 1 || params.get(key).length > 80) {
+      return jsonResponse({ ok: false, error: "invalid_company_query" }, 400, cookieHeaders);
+    }
+  }
+  const companyId = params.get("companyId");
+  const membership = session.session.memberships.find(member => member.company_id === companyId);
+  if (!membership) {
+    return jsonResponse({ ok: false, error: "company_access_denied" }, 403, cookieHeaders);
+  }
+  if (targetPath === "/v1/staff" && !["OWNER", "ADMIN"].includes(membership.role_key)) {
+    return jsonResponse({ ok: false, error: "staff_directory_forbidden" }, 403, cookieHeaders);
+  }
   const target = new URL(`https://opoint${targetPath}`);
-  target.search = new URL(request.url).search;
+  const assignments = targetPath === "/v1/me/work-assignments";
+  if (!assignments) target.search = params.toString();
   try {
     const upstream = await env.OPOINT_API.fetch(new Request(target, {
       method: "GET",
@@ -237,6 +254,16 @@ async function proxyOpointGet(request, env, targetPath) {
         502,
         session.session.cookieHeaders,
       );
+    }
+    // The self-service endpoint returns all companies for the subject. Limit
+    // results to the selected, currently active company before browser exposure.
+    if (assignments && upstream.ok) {
+      let payload;
+      try { payload = JSON.parse(body); } catch {}
+      if (!Array.isArray(payload?.data) || !payload.data.every(row => row && typeof row.company_id === "string")) {
+        return jsonResponse({ ok: false, error: "company_response_invalid" }, 502, cookieHeaders);
+      }
+      return jsonResponse({ data: payload.data.filter(row => row.company_id === companyId) }, 200, cookieHeaders);
     }
     const headers = new Headers(session.session.cookieHeaders);
     headers.set("cache-control", "private, no-store, max-age=0");

@@ -9,9 +9,9 @@ function element(tag, className = "", text) {
 
 function createHeader() {
   const header = element("header", "site-header");
-  const brand = element("a", "brand", "Opoint");
+  const brand = element("a", "brand", "OPoint");
   brand.href = "#top";
-  brand.setAttribute("aria-label", "Opoint workspace home");
+  brand.setAttribute("aria-label", "OPoint workspace home");
 
   const nav = element("nav", "site-nav");
   nav.setAttribute("aria-label", "Workspace navigation");
@@ -21,14 +21,14 @@ function createHeader() {
     nav.append(item);
   }
 
-  header.append(brand, nav, element("span", "header-note", "Opoint browser workspace"));
+  header.append(brand, nav, element("span", "header-note", "OPoint browser workspace"));
   return header;
 }
 
 function createFooter() {
   const footer = element("footer", "site-footer");
   footer.append(
-    element("span", "", "Opoint · Business application"),
+    element("span", "", "OPoint · Business application"),
     element("span", "", "OWeb · Browser client"),
   );
   return footer;
@@ -56,6 +56,9 @@ function renderError(root, title, message) {
       "OWeb sends browser requests only to this installation's same-origin server. It never asks you to paste an access token, database credential or provider secret.",
     ),
   );
+  const retry = element("button", "secondary-button", "Retry");
+  retry.addEventListener("click", () => location.reload());
+  panel.append(retry);
   main.append(panel);
 }
 
@@ -63,6 +66,7 @@ async function requestJson(path, options = {}) {
   const response = await fetch(path, {
     credentials: "same-origin",
     cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
     headers: {
       accept: "application/json",
       ...(options.body ? { "content-type": "application/json" } : {}),
@@ -78,12 +82,13 @@ function friendlyError(error) {
     invalid_or_expired_sign_in_code: "The code is invalid or has expired. Request a new code and try again.",
     sign_in_rate_limited: "Too many sign-in attempts. Wait a little before requesting another code.",
     identity_service_unavailable: "The identity service is temporarily unavailable. Your existing session has not been cleared.",
-    company_service_unavailable: "The Opoint business service is temporarily unavailable.",
-    company_membership_response_invalid: "The Opoint business service returned an unexpected response. Your company access could not be checked.",
+    company_service_unavailable: "The OPoint business service is temporarily unavailable.",
+    company_membership_response_invalid: "The OPoint business service returned an unexpected response. Your company access could not be checked.",
+    company_access_denied: "Your company access is no longer available. Refresh your account or contact the Otya owner.",
     authentication_required: "Your session has expired. Sign in again.",
     service_bindings_unavailable: "This OWeb installation has not been connected to its private identity and Opoint services.",
   };
-  return messages[error] || "The request could not be completed. Try again or contact your Opoint administrator.";
+  return messages[error] || "The request could not be completed. Try again or contact your OPoint administrator.";
 }
 
 function renderSignIn(root, config, initial = {}) {
@@ -95,7 +100,7 @@ function renderSignIn(root, config, initial = {}) {
   panel.id = "workspace";
   panel.append(
     element("p", "eyebrow", profileName),
-    element("h1", "", "Sign in to Opoint"),
+    element("h1", "", "Sign in to OPoint"),
     element(
       "p",
       "body-copy",
@@ -136,7 +141,7 @@ function renderSignIn(root, config, initial = {}) {
     code.autocomplete = "one-time-code";
     code.minLength = 5;
     code.maxLength = 5;
-    code.pattern = "[A-HJ-NP-Z][0-9]{4}";
+    code.pattern = "[A-Za-z][0-9]{4}";
     code.required = true;
     code.placeholder = "A1234";
 
@@ -253,7 +258,114 @@ function membershipName(membership) {
   if (membership.company && typeof membership.company.name === "string") {
     return membership.company.name;
   }
-  return "Opoint company";
+  return "OPoint company";
+}
+
+const businessViews = [
+  { label: "Branches", path: "branches", fields: [["Branch", "name"], ["Code", "branch_code"], ["District", "district"], ["Status", "status"]], limit: 100 },
+  { label: "Product catalog", path: "products", fields: [["Product", "name"], ["SKU", "sku"], ["Unit", "unit_of_measure"], ["Status", "status"]], limit: 100 },
+  { label: "My assignments", path: "workforce/my-assignments", fields: [["Branch", "branch_name"], ["Work area", "work_area"], ["Duty", "duty_role"], ["Status", "status"]], limit: 100 },
+  { label: "Staff directory", path: "staff", fields: [["Name", "display_name"], ["Role", "role_key"], ["Branch", "branch_name"], ["Status", "membership_status"]], limit: 250, managementOnly: true },
+];
+
+function createBusinessWorkspace(root, config, memberships) {
+  const section = element("section", "business-workspace");
+  section.append(element("h3", "", "Business workspace"));
+  const companyLabel = element("label", "auth-label", "Company");
+  companyLabel.htmlFor = "company-select";
+  const company = element("select", "auth-input");
+  company.id = "company-select";
+  for (const member of memberships) {
+    const option = element("option", "", membershipName(member));
+    option.value = member.company_id;
+    company.append(option);
+  }
+  const note = element("p", "helper-copy");
+  const controls = element("div", "workspace-controls");
+  const results = element("div", "workspace-results");
+  results.setAttribute("aria-live", "polite");
+  section.append(companyLabel, company, note, controls, results);
+  let generation = 0;
+
+  async function load(view, button) {
+    const selected = company.value;
+    const version = ++generation;
+    for (const control of controls.children) control.setAttribute("aria-pressed", String(control === button));
+    results.replaceChildren(element("p", "helper-copy", `Loading ${view.label.toLowerCase()}…`));
+    try {
+      const query = new URLSearchParams({ companyId: selected });
+      const { response, body } = await requestJson(`/api/opoint/${view.path}?${query}`);
+      if (version !== generation || !section.isConnected) return;
+      if (response.status === 401 && body.error === "authentication_required") {
+        renderSignIn(root, config, { error: friendlyError(body.error) });
+        return;
+      }
+      if (!response.ok) {
+        results.replaceChildren(element("p", "error-copy", response.status === 403
+          ? "This view is not available with your current company permissions."
+          : friendlyError(body.error)));
+        return;
+      }
+      if (!Array.isArray(body.data) || !body.data.every(row => row && typeof row === "object" && !Array.isArray(row))) {
+        throw new Error("invalid_company_response");
+      }
+      results.replaceChildren(element("h4", "", view.label));
+      if (!body.data.length) {
+        results.append(element("p", "helper-copy", "No records are available for this view."));
+        return;
+      }
+      const scroll = element("div", "workspace-table-scroll");
+      scroll.tabIndex = 0;
+      scroll.setAttribute("role", "region");
+      scroll.setAttribute("aria-label", view.label);
+      const table = element("table", "workspace-table");
+      const head = element("thead");
+      const headers = element("tr");
+      for (const [label] of view.fields) {
+        const th = element("th", "", label);
+        th.scope = "col";
+        headers.append(th);
+      }
+      head.append(headers);
+      const tbody = element("tbody");
+      for (const row of body.data) {
+        const tr = element("tr");
+        for (const [, field] of view.fields) {
+          const value = row[field];
+          tr.append(element("td", "", typeof value === "string" || typeof value === "number" ? String(value) : "—"));
+        }
+        tbody.append(tr);
+      }
+      table.append(head, tbody);
+      scroll.append(table);
+      results.append(scroll, element("p", "helper-copy", `${body.data.length} records shown.${body.data.length >= view.limit ? " This view may be limited to the first " + view.limit + " records." : ""}`));
+    } catch {
+      if (version === generation && section.isConnected) {
+        results.replaceChildren(element("p", "error-copy", "Could not load this view. Select it again to retry."));
+      }
+    }
+  }
+
+  function resetViews() {
+    generation++;
+    controls.replaceChildren();
+    results.replaceChildren(element("p", "helper-copy", "Choose a business view."));
+    const member = memberships.find(entry => entry.company_id === company.value);
+    note.textContent = member?.company_status === "SETUP"
+      ? "Company setup is incomplete. Operational writes are not enabled."
+      : "Select a view to see current business records.";
+    for (const view of businessViews) {
+      if (view.managementOnly && !["OWNER", "ADMIN"].includes(member?.role_key)) continue;
+      const button = element("button", "secondary-button", view.label);
+      button.type = "button";
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => load(view, button));
+      controls.append(button);
+    }
+  }
+  company.addEventListener("change", resetViews);
+  resetViews();
+  return section;
 }
 
 function renderAuthenticated(root, config, session) {
@@ -263,7 +375,7 @@ function renderAuthenticated(root, config, session) {
     element("span", "eyebrow", "AUTHENTICATED OPOINT WORKSPACE"),
     element("h1", "", config.productName),
     element("p", "hero-copy", config.tagline),
-    element("p", "body-copy", "Your identity and company memberships have been verified by the OID and Opoint services for this installation."),
+    element("p", "body-copy", "Your identity and company memberships have been verified by the OID and OPoint services for this installation."),
   );
 
   const panel = element("section", "panel");
@@ -282,7 +394,7 @@ function renderAuthenticated(root, config, session) {
     panel.append(element(
       "p",
       "body-copy",
-      "No active company membership is available for this account. Ask the company owner to review your Opoint access.",
+      "No active company membership is available for this account. Ask the company owner to review your OPoint access.",
     ));
   } else {
     const list = element("ul", "membership-list");
@@ -299,15 +411,11 @@ function renderAuthenticated(root, config, session) {
     panel.append(list);
   }
 
-  panel.append(
-    element(
-      "p",
-      "helper-copy",
-      "This release establishes secure sign-in and identity-to-company access. Inventory, sales, finance, workforce operations and provider actions remain in Opoint's approved business screens; this page does not perform transactions.",
-    ),
-  );
+  if (memberships.length) panel.append(createBusinessWorkspace(root, config, memberships));
+  panel.append(element("p", "helper-copy", "Read-only workspace. Stock movements, sales, payments and staff changes remain in the approved OPoint application."));
 
   const logout = element("button", "secondary-button", "Sign out");
+  logout.id = "security";
   logout.type = "button";
   logout.addEventListener("click", async () => {
     logout.disabled = true;
@@ -345,7 +453,7 @@ async function loadSession(root, config) {
       return;
     }
     if (!response.ok) {
-      renderError(root, "Opoint services are unavailable", friendlyError(body.error));
+      renderError(root, "OPoint services are unavailable", friendlyError(body.error));
       return;
     }
     if (body.authenticated === true && body.user && typeof body.user.email === "string") {
@@ -370,7 +478,7 @@ try {
 } catch (error) {
   renderError(
     root,
-    "This Opoint installation needs valid configuration",
+    "This OPoint installation needs valid configuration",
     error instanceof Error ? error.message : "The public configuration could not be loaded.",
   );
 }
