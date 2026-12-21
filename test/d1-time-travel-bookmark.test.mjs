@@ -48,10 +48,11 @@ function fakeBucket({ wrongSize = false, wrongEtag = false } = {}) {
         etag: wrongEtag ? "different-etag" : object.etag,
       };
     },
-    async get(key) {
+    async get(key, options) {
       const object = objects.get(key);
       if (!object) return null;
-      return { text: async () => object.body };
+      assert.equal(options?.onlyIf?.etagMatches, object.etag);
+      return { size: object.size, etag: object.etag, text: async () => object.body };
     },
   };
 }
@@ -124,7 +125,7 @@ test("bookmark capture fails if R2 size or ETag read-after-write does not match"
         dateUtc: "2026-11-23",
         instanceId: "workflow_123",
       }),
-      /read-after-write verification failed|upload size check failed/,
+      options.wrongSize ? /upload size or ETag verification failed/ : /HEAD verification failed/,
     );
   }
 });
