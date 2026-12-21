@@ -1,0 +1,147 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { stripTypeScriptTypes } from 'node:module'
+
+// Execute the actual TypeScript modules, changing only the file extensions of
+// their local imports so Node can resolve them. No live provider or database.
+const dir = mkdtempSync(join(tmpdir(), 'otya-otp-runtime-'))
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+let phone, cryptoModule
+try {
+  for (const name of ['crypto', 'db', 'egosms', 'secure-phone']) {
+    const code = stripTypeScriptTypes(read(`src/${name}.ts`))
+      .replace(/from (['"])\.\/(crypto|db|egosms)\1/g, (_, q, p) => `from ${q}./${p}.mjs${q}`)
+    writeFileSync(join(dir, name + '.mjs'), code)
+  }
+  phone = await import(pathToFileURL(join(dir, 'secure-phone.mjs')).href)
+  cryptoModule = await import(pathToFileURL(join(dir, 'crypto.mjs')).href)
+} finally { rmSync(dir, { recursive: true, force: true }) }
+
+function database() {
+  const sql = new DatabaseSync(':memory:')
+  sql.exec('PRAGMA foreign_keys = ON; CREATE TABLE users (id TEXT PRIMARY KEY, phone_number TEXT, phone_verified_at TEXT, phone_verification_method TEXT, updated_at TEXT); INSERT INTO users(id) VALUES (\'synthetic-user\');')
+  sql.exec(read('migrations/20261125_phone_verification_challenges.sql'))
+  const db = {
+    prepare(query) {
+      let args = []
+      return {
+        bind(...values) { args = values; return this },
+        async first() { return sql.prepare(query).get(...args) ?? null },
+        async run() { return this.execute() },
+        execute() { return { meta: { changes: Number(sql.prepare(query).run(...args).changes) } } },
+      }
+    },
+    async batch(stmts) {
+      sql.exec('BEGIN')
+      try {
+        const results = stmts.map(s => s.execute())
+        sql.exec('COMMIT')
+        return results
+      } catch (error) { sql.exec('ROLLBACK'); throw error }
+    },
+  }
+  return { db, sql }
+}
+
+async function fixture() {
+  const { db, sql } = database()
+  const env = {
+    AUTH_DB: db, AUTH_JWT_SECRET: 'synthetic-only-test-jwt-secret',
+    OPOINT_PHONE_SERVICE_TOKEN: 'synthetic-test-service-token-not-production',
+    EGOSMS_USERNAME: { get: async () => 'synthetic-provider-user' },
+    EGOSMS_PASSWORD: { get: async () => 'synthetic-provider-password' },
+    EGOSMS_WEBHOOK_PATH_TOKEN: 'a'.repeat(64), EGOSMS_ENABLED: 'true',
+    AUTH_EDGE_RATE_LIMITER: { limit: async () => ({ success: true }) },
+  }
+  const now = Math.floor(Date.now() / 1000)
+  const jwt = await cryptoModule.signJwt({ sub: 'synthetic-user', email: null, iat: now, exp: now + 600 }, env.AUTH_JWT_SECRET)
+  const recipient = '+256700000001'
+  const sent = []
+  let code
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'https://comms.egosms.co/api/v1/json/')
+    assert.equal(options.redirect, 'error')
+    const payload = JSON.parse(options.body)
+    assert.equal(payload.method, 'SendSms')
+    assert.equal(payload.msgdata[0].number, recipient.slice(1))
+    code = payload.msgdata[0].message.match(/\b[A-Z][0-9]{4}\b/)[0]
+    sent.push({ code, count: payload.msgdata.length })
+    return Response.json({ Status: 'OK', MsgFollowUpUniqueCode: 'synthetic-tracking', Cost: 35 })
+  }
+  function request(path, body, headers = {}) {
+    return phone.handleSecurePhoneRoute(new Request('https://synthetic.invalid' + path, {
+      method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + jwt,
+        'x-otya-service': 'opoint', 'x-otya-service-token': env.OPOINT_PHONE_SERVICE_TOKEN, ...headers },
+      body: JSON.stringify(body),
+    }), env)
+  }
+  function delivery(status, token = env.EGOSMS_WEBHOOK_PATH_TOKEN, number = recipient.slice(1)) {
+    return phone.handleEgoSmsDeliveryWebhook(new Request('https://synthetic.invalid/internal/webhooks/egosms?token=' + token, {
+      method: 'POST', body: JSON.stringify({ MsgFollowUpUniqueCode: 'synthetic-tracking', number, Status: status, deliveryDate: '2026-12-01T10:00:00Z' }),
+    }), env)
+  }
+  return { env, sql, recipient, sent, request, delivery, code: () => code,
+    close() { globalThis.fetch = originalFetch; sql.close() } }
+}
+
+test('private OPoint OTP request, delivery and verification execute end to end against synthetic EgoSMS and SQLite', async () => {
+  const f = await fixture()
+  try {
+    assert.equal((await f.request('/auth/phone/request', { phone_number: f.recipient })).status, 404)
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient }, { 'x-otya-service-token': 'invalid' })).status, 403)
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient }, { Authorization: 'Bearer invalid' })).status, 401)
+    assert.equal(f.sent.length, 0)
+
+    const response = await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })
+    assert.equal(response.status, 202)
+    assert.equal((await response.json()).status, 'accepted')
+    assert.equal(f.sent.length, 1)
+    const row = f.sql.prepare('SELECT * FROM phone_verification_challenges').get()
+    assert.equal(row.provider_status, 'ACCEPTED')
+    assert.equal(row.status, 'PENDING')
+    assert.match(row.code_digest, /^hmac-sha256:[0-9a-f]{64}$/)
+    assert.notEqual(row.code_digest, f.code())
+
+    assert.equal((await f.delivery('Delivered', 'bad-token')).status, 401)
+    assert.equal((await f.delivery('Delivered')).status, 200)
+    assert.equal((await f.delivery('Failed')).status, 200)
+    assert.equal((await f.delivery('Delivered', undefined, '256700000002')).status, 200)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS count FROM egosms_delivery_receipts').get().count, 1)
+    assert.equal(f.sql.prepare('SELECT delivery_status FROM phone_verification_challenges').get().delivery_status, 'DELIVERED')
+
+    const wrong = f.code() === 'A0000' ? 'A0001' : 'A0000'
+    assert.equal((await f.request('/internal/opoint/phone/verify', { otp: wrong })).status, 401)
+    assert.equal(f.sql.prepare('SELECT attempt_count FROM phone_verification_challenges').get().attempt_count, 1)
+
+    const verified = await f.request('/internal/opoint/phone/verify', { otp: f.code() })
+    assert.equal(verified.status, 200)
+    assert.equal((await verified.json()).status, 'verified')
+    const user = f.sql.prepare('SELECT * FROM users').get()
+    assert.equal(user.phone_number, f.recipient)
+    assert.equal(user.phone_verification_method, 'egosms')
+    assert.ok(user.phone_verified_at)
+    assert.equal(f.sql.prepare('SELECT status FROM phone_verification_challenges').get().status, 'CONSUMED')
+    assert.equal((await f.request('/internal/opoint/phone/verify', { otp: f.code() })).status, 401)
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 200)
+    assert.equal(f.sent.length, 1)
+  } finally { f.close() }
+})
+
+test('disabled transport fails closed and send limit prevents excess provider usage', async () => {
+  const f = await fixture()
+  try {
+    f.env.EGOSMS_ENABLED = 'false'
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 503)
+    assert.equal(f.sent.length, 0)
+    f.env.EGOSMS_ENABLED = 'true'
+    for (let i = 0; i < 3; i++) assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 202)
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 429)
+    assert.equal(f.sent.length, 3)
+  } finally { f.close() }
+})
