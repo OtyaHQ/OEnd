@@ -5,7 +5,7 @@ import { stripTypeScriptTypes } from 'node:module'
 
 const source = readFileSync(new URL('../src/production-email.ts', import.meta.url), 'utf8')
   .replace("import { generateOtp } from './crypto'", "const generateOtp = () => 'A1234'")
-  .replace("import { accountEmailOtpText, issueAccountEmailOtp, type AccountEmailOtpEnv } from './account-email-otp'", "interface AccountEmailOtpEnv { AUTH_JWT_SECRET: string }; const accountEmailOtpText = (_purpose, code) => code; const issueAccountEmailOtp = async (_env, ...args) => { globalThis.__testChallenges.push(args) }")
+  .replace("import { accountEmailOtpText, issueAccountEmailOtp, type AccountEmailOtpEnv } from './account-email-otp'", "interface AccountEmailOtpEnv { AUTH_JWT_SECRET: string }; const accountEmailOtpText = (_purpose, code) => code; const issueAccountEmailOtp = async (_env, ...args) => { globalThis.__testChallenges.push(args); return _env.allowChallenge !== false }")
   .replace("import { sendResendEmail } from './resend'", "const sendResendEmail = async (key, email) => { globalThis.__testMail.push(email); if (key === 'reject') throw new Error('mock provider rejection'); return 'fixture-id' }")
 const { deliverNewDeviceAlert, deliverRegistrationEmails } = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source, { mode: 'transform' })).toString('base64'))
 
@@ -49,4 +49,12 @@ test('failed new-network alert preserves prior state; success migrates to a priv
   assert.doesNotMatch(email.text, /192\.0\.2\.2/)
   await deliverNewDeviceAlert(request, response(), env)
   assert.equal(globalThis.__testMail.length, 2)
+})
+
+test('registration never sends a duplicate when the account challenge is already reserved', async t => {
+  const { env } = fixture(t)
+  env.allowChallenge = false
+  await deliverRegistrationEmails(response(), env)
+  assert.equal(globalThis.__testChallenges.length, 1)
+  assert.equal(globalThis.__testMail.length, 0)
 })

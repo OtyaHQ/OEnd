@@ -13,7 +13,7 @@ function fixture(t) {
   t.after(() => db.close())
   const env = { AUTH_JWT_SECRET: 'test-only-key'.repeat(4), AUTH_DB: { prepare(sql) {
     const stmt = db.prepare(sql)
-    return { bind(...args) { return { run: async () => stmt.run(...args), first: async () => stmt.get(...args) ?? null } } }
+    return { bind(...args) { return { run: async () => ({ meta: { changes: Number(stmt.run(...args).changes) } }), first: async () => stmt.get(...args) ?? null } } }
   } } }
   return { env, db }
 }
@@ -32,7 +32,8 @@ test('only one simultaneous submission consumes a challenge; no raw email or cod
 test('resend replaces old code and purpose, identity, email and expiry remain bound', async t => {
   const { env, db } = fixture(t)
   await issueAccountEmailOtp(env, 'verify-email', 'u1', 'a@example.test', 'A1234')
-  await issueAccountEmailOtp(env, 'verify-email', 'u1', 'a@example.test', 'B5678')
+  db.exec('UPDATE account_email_otp_challenges SET expires_at = expires_at - 61')
+  assert.equal(await issueAccountEmailOtp(env, 'verify-email', 'u1', 'a@example.test', 'B5678'), true)
   assert.equal(await consumeAccountEmailOtp(env, 'verify-email', 'u1', 'a@example.test', 'A1234'), false)
   assert.equal(await consumeAccountEmailOtp(env, 'password-reset', 'u1', 'a@example.test', 'B5678'), false)
   assert.equal(await consumeAccountEmailOtp(env, 'verify-email', 'u2', 'b@example.test', 'B5678'), false)
@@ -55,4 +56,18 @@ test('verification, registration and recovery copy use one TTL and anti-phishing
     assert.match(text, /Only the newest verification code will work/)
     assert.match(text, /\nA1234\n/)
   }
+})
+
+test('concurrent registration and resend requests admit just one verification send', async t => {
+  const { env, db } = fixture(t)
+  const codes = Array.from({ length: 12 }, (_, index) => 'A' + String(index).padStart(4, '0'))
+  const accepted = await Promise.all(codes.map(code => issueAccountEmailOtp(env, 'verify-email', 'u1', 'a@example.test', code)))
+  assert.equal(accepted.filter(Boolean).length, 1)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM account_email_otp_challenges').get().n, 1)
+  const winningCode = codes[accepted.indexOf(true)]
+  assert.equal(await issueAccountEmailOtp(env, 'verify-email', 'u1', 'a@example.test', 'B9999'), false)
+  assert.equal(await consumeAccountEmailOtp(env, 'verify-email', 'u1', 'a@example.test', winningCode), true)
+  // Different purposes remain independent.
+  assert.equal(await issueAccountEmailOtp(env, 'password-reset', 'u1', 'a@example.test', 'C1234'), true)
+  assert.equal(await issueAccountEmailOtp(env, 'password-reset', 'u1', 'a@example.test', 'C4321'), false)
 })

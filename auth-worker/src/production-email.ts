@@ -44,7 +44,7 @@ export async function deliverRegistrationEmails(response: Response, env: Product
     .trim()
     .slice(0, 80) || 'there'
   const code = generateOtp()
-  await issueAccountEmailOtp(env, 'verify-email', userId, email, code)
+  if (!(await issueAccountEmailOtp(env, 'verify-email', userId, email, code))) return
 
   try {
     await sendResendEmail(env.RESEND_API_KEY, {

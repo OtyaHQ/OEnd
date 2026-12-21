@@ -23,7 +23,7 @@ test('password-reset verification is bounded across distributed IPs', () => {
 
 test('uncertain password-reset delivery preserves the short-lived reset code', () => {
   const start = source.indexOf("await issueAccountEmailOtp(env, 'password-reset'")
-  const end = source.indexOf("return json({ ok: true, message: GENERIC_RESET_MESSAGE })", start)
+  const end = source.indexOf("if (path === '/auth/reset-password')", start)
   const sendBlock = source.slice(start, end)
 
   assert.ok(sendBlock.includes("issueAccountEmailOtp(env, 'password-reset', user.id, email, code)"))
@@ -94,4 +94,14 @@ test('OID schedules expiry cleanup for privacy-minimal OTP quota buckets', () =>
   assert.match(config, /crons = \["0 \* \* \* \*"\]/)
   assert.match(entry, /async scheduled\(/)
   assert.match(entry, /cleanupOtpRateLimits/)
+})
+
+test('registration and explicit account OTP sends require an atomic challenge reservation', () => {
+  const registration = readFileSync(new URL('../src/production-email.ts', import.meta.url), 'utf8')
+  const account = readFileSync(new URL('../src/account-email-otp.ts', import.meta.url), 'utf8')
+  assert.match(account, /WHERE account_email_otp_challenges\.expires_at <= excluded\.expires_at - \?/)
+  assert.match(account, /return issued\.meta\.changes === 1/)
+  assert.match(registration, /if \(!\(await issueAccountEmailOtp\(env, 'verify-email'/)
+  assert.match(source, /if \(!\(await issueAccountEmailOtp\(env, 'password-reset'/)
+  assert.match(source, /if \(!\(await issueAccountEmailOtp\(env, 'verify-email'/)
 })
