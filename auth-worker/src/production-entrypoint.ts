@@ -7,6 +7,7 @@ import { cleanupAccountEmailOtps } from './account-email-otp'
 import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
+import { inspectEgoSmsReadiness } from './egosms'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
@@ -648,6 +649,9 @@ export default {
       cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }),
       cleanupAccountEmailOtps(env),
       cleanupExpiredPhoneVerificationChallenges({ AUTH_DB: env.AUTH_DB }),
+      inspectEgoSmsReadiness(env).then(status => {
+        if (status) console.info(JSON.stringify({ event: 'egosms-readiness', ...status }))
+      }).catch(() => { console.warn('[auth/egosms] readiness check unavailable') }),
     ]).then(() => undefined))
   },
 

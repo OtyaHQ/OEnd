@@ -90,6 +90,8 @@ FIREBASE_PROJECT_ID = "otya-player"
 APP_NAME = "OID"
 ADMIN_EMAILS = "otyahq@gmail.com"
 EGOSMS_ENABLED = "false"
+# Read-only hourly balance check; does not authorize SMS sends.
+EGOSMS_MONITOR_ENABLED = "true"
 EGOSMS_SENDER_ID = ""
 RESEND_WEBHOOK_ID = "ed1c9372-22ec-4f85-931d-14826a07b3cb"
 OTYA_MCP_OAUTH_ENABLED = "false"

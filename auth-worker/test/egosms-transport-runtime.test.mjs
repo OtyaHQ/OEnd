@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 
 const source = readFileSync(new URL('../src/egosms.ts', import.meta.url), 'utf8')
-const { sendEgoSms, getEgoSmsLocalBalance, EgoSmsConfigurationError, EgoSmsOutcomeUnknownError, EgoSmsRejectedError } =
+const { sendEgoSms, getEgoSmsLocalBalance, inspectEgoSmsReadiness, EgoSmsConfigurationError, EgoSmsOutcomeUnknownError, EgoSmsRejectedError } =
   await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source, { mode: 'transform' })).toString('base64'))
 const env = { EGOSMS_ENABLED: 'true', EGOSMS_WEBHOOK_PATH_TOKEN: { async get() { return 'a'.repeat(64) } }, EGOSMS_USERNAME: { async get() { return 'fixture-user' } }, EGOSMS_PASSWORD: { async get() { return 'fixture-pass' } } }
 const phone = '+256700111222'
@@ -99,4 +99,32 @@ test('negative or nonfinite cost does not invalidate an accepted delivery but is
   }
   assert.deepEqual(await sendEgoSms(env, phone, 'Fixture'), { trackingCode: 'fixture-tracking', cost: 0 })
   assert.equal(calls, 4)
+})
+
+
+test('readiness monitor is opt-in, does not send, and reports only privacy-minimal categories', async t => {
+  let calls = 0
+  const balances = [0, 100, '2000', 'invalid']
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    assert.equal(JSON.parse(init.body).method, 'Balance')
+    return Response.json({ Status: 'OK', Balance: balances[calls++] })
+  })
+  assert.equal(await inspectEgoSmsReadiness(env), null)
+  assert.equal(calls, 0)
+  const probe = { ...env, EGOSMS_ENABLED: 'false', EGOSMS_MONITOR_ENABLED: 'true', EGOSMS_WEBHOOK_PATH_TOKEN: 'a'.repeat(48) }
+  for (const wallet of ['empty', 'low', 'funded']) {
+    assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'available', wallet, callbackFormat: 'invalid', sendingEnabled: false })
+  }
+  assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'unavailable', wallet: 'unknown', callbackFormat: 'invalid', sendingEnabled: false })
+  assert.equal(calls, 4)
+})
+
+test('readiness monitor distinguishes provider rejection without disclosing a response', async t => {
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    assert.equal(JSON.parse(init.body).method, 'Balance')
+    return Response.json({ Status: 'Failed', Message: 'fixture-sensitive-provider-response' })
+  })
+  assert.deepEqual(await inspectEgoSmsReadiness({ ...env, EGOSMS_MONITOR_ENABLED: true }), {
+    provider: 'rejected', wallet: 'unknown', callbackFormat: 'valid', sendingEnabled: true,
+  })
 })
