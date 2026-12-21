@@ -28,7 +28,7 @@ export default function HomePage() {
         <div className="otya-shell relative py-10 sm:py-16 lg:py-20 grid lg:grid-cols-[1fr_1fr] gap-8 lg:gap-14 items-center">
           <div>
             <p className="otya-kicker">Built in Uganda</p>
-            <h1 className="mt-4 max-w-[680px] text-[clamp(40px,5.7vw,74px)] font-bold tracking-[-.055em] leading-[1.06]">One ecosystem.<br/><span className="cosmos-gradient-text">Endless possibilities.</span></h1>
+            <h1 className="mt-4 max-w-[680px] text-[clamp(32px,5.7vw,74px)] font-bold tracking-[-.055em] leading-[1.06]">One ecosystem.<br/><span className="cosmos-gradient-text">Endless possibilities.</span></h1>
             <p className="mt-5 max-w-[540px] text-base sm:text-lg leading-7 otya-muted">Meet Otya, a connected product and services ecosystem built in Uganda. Digital products, secure account services and real-world shop services.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/apps" className="cosmos-button inline-flex min-h-12 items-center rounded-full px-6 text-sm font-black">Explore products</Link>
