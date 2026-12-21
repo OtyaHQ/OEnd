@@ -46,8 +46,8 @@
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^3.4.4",
     "typescript": "5.9.3",
-    "wrangler": "4.175.0",
-    "minimatch": "11.0.15",
+    "wrangler": "4.176.0",
+    "minimatch": "11.0.17",
     "eslint-plugin-react-hooks": "7.1.1"
   },
   "overrides": {
@@ -58,7 +58,7 @@
     "glob": "14.0.8",
     "terser": "5.51.4",
     "cross-spawn": "7.1.2",
-    "minimatch": "11.0.15",
+    "minimatch": "11.0.17",
     "minimatch@^10.2.2": "11.0.12",
     "minimatch@^10.2.4": "11.0.12",
     "minimatch@^10.2.6": "11.0.12",
