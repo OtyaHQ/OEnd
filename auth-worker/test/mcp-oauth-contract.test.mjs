@@ -28,8 +28,8 @@ test('OID metadata advertises canonical endpoints, S256 and Client ID Metadata D
 })
 
 test('developer client registration is owner-scoped and development-only', () => {
-  assert.match(source, /WHERE owner_user_id=\? AND registration_kind="pre_registered"/)
-  assert.match(source, /"development","pre_registered","active"/)
+  assert.match(source, /WHERE owner_user_id=\? AND registration_kind='pre_registered'/)
+  assert.match(source, /'development','pre_registered','active'/)
   assert.match(source, /is_verified/)
   assert.match(source, /validRedirectUri/)
 })
@@ -75,8 +75,8 @@ test('MCP token-pair creation and refresh rotation use atomic D1 batches', () =>
   assert.match(source, /atomicDb\.batch\(\[/)
   assert.match(source, /let rotationResults: D1BatchResult\[\]/)
   assert.match(source, /const rotated =|rotationResults\[0\]/)
-  assert.match(source, /SELECT \?,"access"[\s\S]*WHERE token_hash=\? AND token_type="refresh" AND revoked_at=\? AND replaced_by_hash=\?/)
-  assert.match(source, /SELECT \?,"refresh"[\s\S]*WHERE token_hash=\? AND token_type="refresh" AND revoked_at=\? AND replaced_by_hash=\?/)
+  assert.match(source, /SELECT \?,'access'[\s\S]*WHERE token_hash=\? AND token_type='refresh' AND revoked_at=\? AND replaced_by_hash=\?/)
+  assert.match(source, /SELECT \?,'refresh'[\s\S]*WHERE token_hash=\? AND token_type='refresh' AND revoked_at=\? AND replaced_by_hash=\?/)
   assert.match(source, /D1 rolls the entire batch back/)
 })
 

@@ -187,6 +187,20 @@ function authorizationChallenge(scope = 'status:read', error = '') {
   return 'Bearer ' + parameters.join(', ')
 }
 
+function validMcpClientId(value) {
+  if (typeof value !== 'string' || value.length > 2048 || value.trim() !== value) return false
+  if (/^[A-Za-z0-9._:-]{1,128}$/.test(value)) return true
+  // OID also issues tokens to pinned HTTPS Client ID Metadata Documents.
+  try {
+    const uri = new URL(value)
+    const host = uri.hostname.toLowerCase()
+    const publicHost = host.includes('.') && !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)
+      && !['.localhost', '.internal', '.local', '.test', '.invalid'].some(suffix => host.endsWith(suffix))
+    return publicHost && uri.protocol === 'https:' && uri.pathname !== '/' && !uri.username && !uri.password
+      && !uri.search && !uri.hash && !/[\u0000-\u0020\u007f]/.test(value)
+  } catch { return false }
+}
+
 async function verifyMcpBearerToken(request, env) {
   const authorization = request.headers.get('Authorization') || ''
   if (!authorization.startsWith('Bearer ')) return { ok: false, status: 401, error: 'unauthorized' }
@@ -230,8 +244,7 @@ async function verifyMcpBearerToken(request, env) {
     || assertion.ok !== true
     || assertion.token_type !== 'mcp'
     || assertion.resource !== MCP_RESOURCE
-    || typeof assertion.client_id !== 'string'
-    || !/^[A-Za-z0-9._:-]{1,128}$/.test(assertion.client_id)
+    || !validMcpClientId(assertion.client_id)
     || !['development', 'production'].includes(assertion.environment)
     || !Array.isArray(assertion.scopes)
     || !assertion.scopes.every(scope => typeof scope === 'string' && scope.length > 0 && scope.length <= 128)
@@ -265,7 +278,13 @@ async function applyIpRateLimit(env, request) {
 async function applyClientRateLimit(env, principal) {
   if (!env?.RATE_LIMITER?.limit) return false
   try {
-    const result = await env.RATE_LIMITER.limit({ key: 'mcp-client:' + principal.clientId })
+    // Metadata-document URLs may be long. Hash these newly supported identities
+    // into stable quota keys; existing pre-registered client keys remain unchanged.
+    let key = principal.clientId
+    if (!/^[A-Za-z0-9._:-]{1,128}$/.test(key)) {
+      key = 'cimd:' + Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))), byte => byte.toString(16).padStart(2, '0')).join('')
+    }
+    const result = await env.RATE_LIMITER.limit({ key: 'mcp-client:' + key })
     return result?.success === true
   } catch {
     return false

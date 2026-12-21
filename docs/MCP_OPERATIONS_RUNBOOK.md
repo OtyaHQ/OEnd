@@ -109,3 +109,13 @@ least-privilege provider credentials and isolated verification of each
 existing read-only tool. Do not substitute a deployment token, elevate
 permissions, expose the private endpoint publicly, or enable all MCP flags
 together simply to make an availability check green.
+
+The development OAuth rehearsal uses an isolated SQLite database with the
+actual additive OID migration, actual JWT signing/verification and the OEnd
+public handler. It checks exact registered redirects, PKCE S256, scoped
+resource-bound digested tokens, code replay, refresh token-family replay,
+grant revocation, stale sessions, cross-account grant isolation, input-size
+limits, and pinned HTTPS client metadata. This is local regression evidence,
+not a live third-party client or production OAuth certification. SQL literals
+use standard single quotes and async OID failures are contained by its existing
+error boundary. HTTPS metadata-client identifiers use stable hashed quota keys.

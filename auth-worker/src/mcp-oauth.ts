@@ -1,4 +1,5 @@
 import { verifyJwt } from './crypto'
+import { readBoundedUtf8 } from '../../src/lib/mcp/transport.mjs'
 import type { D1Database, D1Statement } from './db'
 
 const ISSUER = 'https://api.otya.site'
@@ -171,18 +172,14 @@ async function rateLimit(env: Env, request: Request, bucket: string): Promise<Re
 }
 async function readJson(request: Request): Promise<RecordValue | null> {
   if ((request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase() !== 'application/json') return null
-  const raw = await request.text()
-  if (new TextEncoder().encode(raw).byteLength > BODY_MAX_BYTES) return null
   try {
-    const value = JSON.parse(raw)
+    const value = JSON.parse(await readBoundedUtf8(request, BODY_MAX_BYTES))
     return record(value) ? value : null
   } catch { return null }
 }
 async function readForm(request: Request): Promise<URLSearchParams | null> {
   if ((request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded') return null
-  const raw = await request.text()
-  if (new TextEncoder().encode(raw).byteLength > BODY_MAX_BYTES) return null
-  return new URLSearchParams(raw)
+  try { return new URLSearchParams(await readBoundedUtf8(request, BODY_MAX_BYTES)) } catch { return null }
 }
 async function authenticatedUser(request: Request, env: Env): Promise<User | null> {
   // App management and consent require a current browser session, not merely an
@@ -236,17 +233,9 @@ async function resolveCimdClient(env: Env, clientId: string): Promise<Client | n
     try { await fetched.body?.cancel() } catch {}
     return null
   }
-  const declaredLength = Number(fetched.headers.get('Content-Length') || 0)
-  if (Number.isFinite(declaredLength) && declaredLength > CIMD_MAX_BYTES) {
-    try { await fetched.body?.cancel() } catch {}
-    return null
-  }
-  const raw = await fetched.text().catch(() => '')
-  if (new TextEncoder().encode(raw).byteLength > CIMD_MAX_BYTES) return null
-
   let metadata: RecordValue
   try {
-    const parsed = JSON.parse(raw)
+    const parsed = JSON.parse(await readBoundedUtf8(fetched, CIMD_MAX_BYTES))
     if (!record(parsed)) return null
     metadata = parsed
   } catch { return null }
@@ -408,13 +397,13 @@ async function consentRespond(request: Request, env: Env): Promise<Response> {
   const code = randomToken('code_')
   const codeHash = await digestHex(code)
   try {
-    await database(env).prepare('INSERT INTO mcp_oauth_grants (grant_id,user_id,client_id,resource,scopes_json,status,consented_at,revoked_at) VALUES (?,?,?,?,?,"active",?,NULL)')
+    await database(env).prepare(`INSERT INTO mcp_oauth_grants (grant_id,user_id,client_id,resource,scopes_json,status,consented_at,revoked_at) VALUES (?,?,?,?,?,'active',?,NULL)`)
       .bind(grantId, user.id, clientId, RESOURCE, JSON.stringify(scopes), now).run()
     if (!await audit(env, user.id, clientId, 'consent_approved', scopes)) throw new Error('Audit unavailable')
     await database(env).prepare('INSERT INTO mcp_oauth_codes (code_hash,grant_id,user_id,client_id,redirect_uri,resource,scopes_json,code_challenge,expires_at,consumed_at) VALUES (?,?,?,?,?,?,?,?,?,NULL)')
       .bind(codeHash, grantId, user.id, clientId, redirectUri, RESOURCE, JSON.stringify(scopes), String(tx.code_challenge), now + CODE_TTL).run()
   } catch {
-    await database(env).prepare('UPDATE mcp_oauth_grants SET status="revoked",revoked_at=? WHERE grant_id=?')
+    await database(env).prepare(`UPDATE mcp_oauth_grants SET status='revoked',revoked_at=? WHERE grant_id=?`)
       .bind(now, grantId).run().catch(() => undefined)
     return response({ error: 'authorization_unavailable' }, 503)
   }
@@ -436,9 +425,9 @@ async function issueTokens(env: Env, userId: string, clientId: string, grantId: 
     const atomicDb = atomicDatabase(env)
     // Keep the bearer-token pair all-or-nothing in one D1 transaction.
     await atomicDb.batch([
-      atomicDb.prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,"access",?,?,?,?,?,"development",?,?,?,NULL,NULL,?)')
+      atomicDb.prepare(`INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,'access',?,?,?,?,?,'development',?,?,?,NULL,NULL,?)`)
         .bind(accessHash, family, grantId, userId, clientId, RESOURCE, scopesJson, now + ACCESS_TTL, now, now),
-      atomicDb.prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,"refresh",?,?,?,?,?,"development",?,?,?,NULL,NULL,?)')
+      atomicDb.prepare(`INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) VALUES (?,'refresh',?,?,?,?,?,'development',?,?,?,NULL,NULL,?)`)
         .bind(refreshHash, family, grantId, userId, clientId, RESOURCE, scopesJson, now + REFRESH_TTL, now, now),
     ])
   } catch {
@@ -468,10 +457,12 @@ async function revokeFamily(env: Env, family: string): Promise<void> {
 
 async function tokenEndpoint(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return oauthError('invalid_request', 405)
+  const ipLimited = await rateLimit(env, request, 'token-ip')
+  if (ipLimited) return ipLimited
   const form = await readForm(request)
   if (!form) return oauthError('invalid_request')
   const clientId = form.get('client_id') || ''
-  const limited = await rateLimit(env, request, 'token:' + (clientId || 'unknown'))
+  const limited = await rateLimit(env, request, 'token:' + (clientId ? await digestHex(clientId) : 'unknown'))
   if (limited) return limited
   const client = await getClient(env, clientId)
   if (!client || client.status !== 'active') return oauthError('invalid_client', 401)
@@ -538,11 +529,11 @@ async function tokenEndpoint(request: Request, env: Env): Promise<Response> {
       // Each INSERT selects from the updated old-token row, so no replacement
       // is created if the guarded UPDATE loses a concurrent replay race.
       rotationResults = await atomicDb.batch([
-        atomicDb.prepare('UPDATE mcp_oauth_tokens SET revoked_at=?,replaced_by_hash=? WHERE token_hash=? AND token_type="refresh" AND revoked_at IS NULL AND expires_at>?')
+        atomicDb.prepare(`UPDATE mcp_oauth_tokens SET revoked_at=?,replaced_by_hash=? WHERE token_hash=? AND token_type='refresh' AND revoked_at IS NULL AND expires_at>?`)
           .bind(now, newRefreshHash, hash, now),
-        atomicDb.prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) SELECT ?,"access",?,?,?,?,?,"development",?,?,?,NULL,NULL,? FROM mcp_oauth_tokens WHERE token_hash=? AND token_type="refresh" AND revoked_at=? AND replaced_by_hash=?')
+        atomicDb.prepare(`INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) SELECT ?,'access',?,?,?,?,?,'development',?,?,?,NULL,NULL,? FROM mcp_oauth_tokens WHERE token_hash=? AND token_type='refresh' AND revoked_at=? AND replaced_by_hash=?`)
           .bind(accessHash, family, token.grant_id, token.user_id, clientId, RESOURCE, replacementScopes, now + ACCESS_TTL, now, now, hash, now, newRefreshHash),
-        atomicDb.prepare('INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) SELECT ?,"refresh",?,?,?,?,?,"development",?,?,?,NULL,NULL,? FROM mcp_oauth_tokens WHERE token_hash=? AND token_type="refresh" AND revoked_at=? AND replaced_by_hash=?')
+        atomicDb.prepare(`INSERT INTO mcp_oauth_tokens (token_hash,token_type,token_family_id,grant_id,user_id,client_id,resource,environment,scopes_json,expires_at,created_at,revoked_at,replaced_by_hash,last_used_at) SELECT ?,'refresh',?,?,?,?,?,'development',?,?,?,NULL,NULL,? FROM mcp_oauth_tokens WHERE token_hash=? AND token_type='refresh' AND revoked_at=? AND replaced_by_hash=?`)
           .bind(newRefreshHash, family, token.grant_id, token.user_id, clientId, RESOURCE, replacementScopes, now + REFRESH_TTL, now, now, hash, now, newRefreshHash),
       ])
     } catch {
@@ -572,10 +563,12 @@ async function tokenEndpoint(request: Request, env: Env): Promise<Response> {
 
 async function revocationEndpoint(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return oauthError('invalid_request', 405)
+  const ipLimited = await rateLimit(env, request, 'revoke-ip')
+  if (ipLimited) return ipLimited
   const form = await readForm(request)
   if (!form) return oauthError('invalid_request')
   const clientId = form.get('client_id') || ''
-  const limited = await rateLimit(env, request, 'revoke:' + (clientId || 'unknown'))
+  const limited = await rateLimit(env, request, 'revoke:' + (clientId ? await digestHex(clientId) : 'unknown'))
   if (limited) return limited
   const token = form.get('token') || ''
   if (!token) return response({})
@@ -621,7 +614,7 @@ async function clientCollection(request: Request, env: Env): Promise<Response> {
   const user = await authenticatedUser(request, env)
   if (!user) return response({ error: 'verified_account_required' }, 401)
   if (request.method === 'GET') {
-    const rows = await database(env).prepare('SELECT client_id,client_name,redirect_uris_json,allowed_scopes_json,environment,status,created_at FROM mcp_oauth_clients WHERE owner_user_id=? AND registration_kind="pre_registered" ORDER BY created_at DESC LIMIT 100')
+    const rows = await database(env).prepare(`SELECT client_id,client_name,redirect_uris_json,allowed_scopes_json,environment,status,created_at FROM mcp_oauth_clients WHERE owner_user_id=? AND registration_kind='pre_registered' ORDER BY created_at DESC LIMIT 100`)
       .bind(user.id).all<RecordValue>()
     return response({ clients: rows.results.map(row => ({
       client_id: row.client_id,
@@ -649,10 +642,10 @@ async function clientCollection(request: Request, env: Env): Promise<Response> {
   const uniqueRedirects = [...new Set(redirects as string[])]
   const uniqueScopes = [...new Set(scopes)].sort()
   const now = Math.floor(Date.now() / 1000)
-  await database(env).prepare('INSERT INTO mcp_oauth_clients (client_id,owner_user_id,client_name,redirect_uris_json,allowed_scopes_json,environment,registration_kind,status,created_at,updated_at) VALUES (?,?,?,?,?, "development","pre_registered","active",?,?)')
+  await database(env).prepare(`INSERT INTO mcp_oauth_clients (client_id,owner_user_id,client_name,redirect_uris_json,allowed_scopes_json,environment,registration_kind,status,created_at,updated_at) VALUES (?,?,?,?,?, 'development','pre_registered','active',?,?)`)
     .bind(clientId, user.id, name, JSON.stringify(uniqueRedirects), JSON.stringify(uniqueScopes), now, now).run()
   if (!await audit(env, user.id, clientId, 'client_created', uniqueScopes)) {
-    await database(env).prepare('UPDATE mcp_oauth_clients SET status="revoked",updated_at=? WHERE client_id=?')
+    await database(env).prepare(`UPDATE mcp_oauth_clients SET status='revoked',updated_at=? WHERE client_id=?`)
       .bind(now, clientId).run()
     return response({ error: 'audit_unavailable' }, 503)
   }
@@ -666,10 +659,10 @@ async function deleteClient(request: Request, env: Env, clientId: string): Promi
   if (!user) return response({ error: 'verified_account_required' }, 401)
   if (!/^otya_dev_[A-Za-z0-9_-]{16,64}$/.test(clientId)) return response({ error: 'not_found' }, 404)
   const now = Math.floor(Date.now() / 1000)
-  const changed = await database(env).prepare('UPDATE mcp_oauth_clients SET status="revoked",updated_at=? WHERE client_id=? AND owner_user_id=? AND registration_kind="pre_registered"')
+  const changed = await database(env).prepare(`UPDATE mcp_oauth_clients SET status='revoked',updated_at=? WHERE client_id=? AND owner_user_id=? AND registration_kind='pre_registered'`)
     .bind(now, clientId, user.id).run()
   if (Number(changed.meta?.changes || 0) !== 1) return response({ error: 'not_found' }, 404)
-  await database(env).prepare('UPDATE mcp_oauth_grants SET status="revoked",revoked_at=COALESCE(revoked_at,?) WHERE client_id=?')
+  await database(env).prepare(`UPDATE mcp_oauth_grants SET status='revoked',revoked_at=COALESCE(revoked_at,?) WHERE client_id=?`)
     .bind(now, clientId).run()
   await database(env).prepare('UPDATE mcp_oauth_tokens SET revoked_at=COALESCE(revoked_at,?) WHERE client_id=?')
     .bind(now, clientId).run()
@@ -707,7 +700,7 @@ async function deleteGrant(request: Request, env: Env, grantId: string): Promise
     .bind(grantId, user.id).first<{ client_id?: string }>()
   if (!current?.client_id) return response({ error: 'not_found' }, 404)
   const now = Math.floor(Date.now() / 1000)
-  const changed = await database(env).prepare('UPDATE mcp_oauth_grants SET status="revoked",revoked_at=COALESCE(revoked_at,?) WHERE grant_id=? AND user_id=? AND status="active"')
+  const changed = await database(env).prepare(`UPDATE mcp_oauth_grants SET status='revoked',revoked_at=COALESCE(revoked_at,?) WHERE grant_id=? AND user_id=? AND status='active'`)
     .bind(now, grantId, user.id).run()
   if (Number(changed.meta?.changes || 0) !== 1) return response({ error: 'not_found' }, 404)
   await database(env).prepare('UPDATE mcp_oauth_tokens SET revoked_at=COALESCE(revoked_at,?) WHERE grant_id=?')
@@ -722,7 +715,7 @@ async function revokeAllGrants(request: Request, env: Env): Promise<Response> {
   const user = await authenticatedUser(request, env)
   if (!user) return response({ error: 'verified_account_required' }, 401)
   const now = Math.floor(Date.now() / 1000)
-  await database(env).prepare('UPDATE mcp_oauth_grants SET status="revoked",revoked_at=COALESCE(revoked_at,?) WHERE user_id=? AND status="active"')
+  await database(env).prepare(`UPDATE mcp_oauth_grants SET status='revoked',revoked_at=COALESCE(revoked_at,?) WHERE user_id=? AND status='active'`)
     .bind(now, user.id).run()
   await database(env).prepare('UPDATE mcp_oauth_tokens SET revoked_at=COALESCE(revoked_at,?) WHERE user_id=?')
     .bind(now, user.id).run()
@@ -762,17 +755,17 @@ export async function handleMcpOauthRequest(request: Request, env: Env): Promise
       if (request.method !== 'GET') return response({ error: 'method_not_allowed' }, 405, { Allow: 'GET' })
       return metadata()
     }
-    if (path === '/auth/mcp/authorize') return authorize(request, env)
-    if (path === '/auth/mcp/token') return tokenEndpoint(request, env)
-    if (path === '/auth/mcp/revoke') return revocationEndpoint(request, env)
-    if (path === '/auth/mcp/verify') return verifyResourceToken(request, env)
-    if (path === '/auth/mcp/consent/context') return consentContext(request, env)
-    if (path === '/auth/mcp/consent/respond') return consentRespond(request, env)
-    if (path === '/auth/mcp/clients') return clientCollection(request, env)
-    if (path.startsWith('/auth/mcp/clients/')) return deleteClient(request, env, decodeURIComponent(path.slice('/auth/mcp/clients/'.length)))
-    if (path === '/auth/mcp/grants') return grantCollection(request, env)
-    if (path === '/auth/mcp/grants/revoke-all') return revokeAllGrants(request, env)
-    if (path.startsWith('/auth/mcp/grants/')) return deleteGrant(request, env, decodeURIComponent(path.slice('/auth/mcp/grants/'.length)))
+    if (path === '/auth/mcp/authorize') return await authorize(request, env)
+    if (path === '/auth/mcp/token') return await tokenEndpoint(request, env)
+    if (path === '/auth/mcp/revoke') return await revocationEndpoint(request, env)
+    if (path === '/auth/mcp/verify') return await verifyResourceToken(request, env)
+    if (path === '/auth/mcp/consent/context') return await consentContext(request, env)
+    if (path === '/auth/mcp/consent/respond') return await consentRespond(request, env)
+    if (path === '/auth/mcp/clients') return await clientCollection(request, env)
+    if (path.startsWith('/auth/mcp/clients/')) return await deleteClient(request, env, decodeURIComponent(path.slice('/auth/mcp/clients/'.length)))
+    if (path === '/auth/mcp/grants') return await grantCollection(request, env)
+    if (path === '/auth/mcp/grants/revoke-all') return await revokeAllGrants(request, env)
+    if (path.startsWith('/auth/mcp/grants/')) return await deleteGrant(request, env, decodeURIComponent(path.slice('/auth/mcp/grants/'.length)))
     return null
   } catch (error) {
     console.error('[oid/mcp-oauth]', error instanceof Error ? error.name : 'UnknownError')

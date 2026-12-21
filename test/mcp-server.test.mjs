@@ -459,3 +459,10 @@ test('OID bearer verifier forbids redirects and rejects an oversized assertion',
   assert.equal(response.status, 401)
   assert.equal(auditRows.length, 0)
 })
+
+test('MCP rejects unsafe URL-like client assertions without accepting an arbitrary identity', async () => {
+  for (const clientId of ['http://developer.example/client.json','https://developer.example/client?secret=x','https://user:pass@developer.example/client.json','https://developer.example/client#fragment','https://127.0.0.1/metadata','https://hostname.internal/metadata']) {
+    const { env } = createEnv({principal:{ ok:true,token_type:'mcp',resource:'https://api.otya.site/mcp',client_id:clientId,environment:'development',scopes:['status:read'],expires_at:Math.floor(Date.now()/1000)+300 }})
+    assert.equal((await handleOtyaMcpRequest(makeRequest('tools/list',{}),env)).status,401)
+  }
+})
