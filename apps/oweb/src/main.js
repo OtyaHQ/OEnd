@@ -73,7 +73,11 @@ async function requestJson(path, options = {}) {
     },
     ...options,
   });
-  const body = await response.json().catch(() => ({}));
+  const body = await response.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    if (!response.ok) return { response, body: {} };
+    throw new Error("invalid_server_response");
+  }
   return { response, body };
 }
 
@@ -194,30 +198,34 @@ function renderSignIn(root, config, initial = {}) {
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (submit.disabled) return;
     error.textContent = "";
-    submit.disabled = true;
+    const submittedEmail = email.value.trim().toLowerCase();
+    const fields = Array.from(form.querySelectorAll("input, button"));
+    fields.forEach(field => { field.disabled = true; });
+    form.setAttribute("aria-busy", "true");
     submit.textContent = initial.step === "verify" ? "Verifying…" : "Sending…";
 
     try {
       if (initial.step !== "verify") {
         const { response, body } = await requestJson("/api/auth/otp/request", {
           method: "POST",
-          body: JSON.stringify({ email: email.value.trim() }),
+          body: JSON.stringify({ email: submittedEmail }),
         });
-        if (!response.ok) {
+        if (!response.ok || body.ok !== true) {
           error.textContent = friendlyError(body.error);
           return;
         }
         renderSignIn(root, config, {
           step: "verify",
-          email: email.value.trim().toLowerCase(),
+          email: submittedEmail,
           notice: body.message || "Check your email for the sign-in code.",
         });
         return;
       }
 
       const payload = {
-        email: email.value.trim().toLowerCase(),
+        email: submittedEmail,
         code: code.value.trim().toUpperCase(),
       };
       if (totp.value.trim()) payload.totp_code = totp.value.trim();
@@ -227,15 +235,18 @@ function renderSignIn(root, config, initial = {}) {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      if (!response.ok) {
+      if (!response.ok || body.ok !== true) {
         error.textContent = friendlyError(body.error);
         return;
       }
       await loadSession(root, config);
-    } catch {
-      error.textContent = "The OWeb server could not be reached. Check the connection and try again.";
+    } catch (failure) {
+      error.textContent = failure?.message === "invalid_server_response"
+        ? "The server returned an unexpected response. Check your connection and try again."
+        : "The OWeb server could not be reached. Check the connection and try again.";
     } finally {
-      submit.disabled = false;
+      fields.forEach(field => { field.disabled = false; });
+      form.removeAttribute("aria-busy");
       submit.textContent = initial.step === "verify" ? "Verify and continue" : "Send sign-in code";
     }
   });
@@ -249,6 +260,7 @@ function renderSignIn(root, config, initial = {}) {
     ),
   );
   main.append(panel);
+  if (code) code.focus();
 }
 
 function membershipName(membership) {
@@ -425,7 +437,7 @@ function renderAuthenticated(root, config, session) {
         method: "POST",
         body: JSON.stringify({}),
       });
-      if (!response.ok) {
+      if (!response.ok || body.ok !== true) {
         renderError(root, "Could not complete sign out", friendlyError(body.error));
         return;
       }
@@ -452,7 +464,7 @@ async function loadSession(root, config) {
       );
       return;
     }
-    if (!response.ok) {
+    if (!response.ok || body.ok !== true || typeof body.authenticated !== "boolean") {
       renderError(root, "OPoint services are unavailable", friendlyError(body.error));
       return;
     }
@@ -460,7 +472,11 @@ async function loadSession(root, config) {
       renderAuthenticated(root, config, body);
       return;
     }
-    renderSignIn(root, config);
+    if (body.authenticated === false) {
+      renderSignIn(root, config);
+      return;
+    }
+    renderError(root, "OPoint services are unavailable", "The server returned an incomplete session. Try again.");
   } catch {
     renderError(
       root,
