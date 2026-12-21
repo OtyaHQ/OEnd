@@ -3,32 +3,54 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { checkAccess, repositories } from '../scripts/check-cross-repo-access.mjs'
 
-const publicRepo = (url, opts) => {
-  const name = url.split('/repos/')[1]
-  assert.equal(opts.redirect, 'error')
-  assert.equal(opts.headers.Authorization, undefined)
-  return { full_name: name, id: repositories[name], owner: { id: 355338870 },
-    visibility: 'public', private: false, archived: false, default_branch: 'main' }
+const closed = { ready: false, release_ready: false }
+const repo = name => ({ full_name: name, id: repositories[name], owner: { id: 355338870 },
+  visibility: 'public', private: false, archived: false, default_branch: 'main' })
+const goodRef = { ref: 'refs/heads/main', object: { type: 'commit', sha: 'a'.repeat(40) } }
+function fetcher({ token = '', patch = {}, ref = goodRef, denyBranch = false, calls = [] } = {}) {
+  return async (url, opts) => {
+    assert.equal(opts.redirect, 'error')
+    assert.equal(opts.headers.Authorization, token ? `Bearer ${token}` : undefined)
+    const name = url.split('/repos/')[1].replace(/\/git\/ref\/heads\/main$/, '')
+    assert.ok(Object.hasOwn(repositories, name))
+    calls.push(url)
+    if (url.endsWith('/git/ref/heads/main')) {
+      return { ok: !denyBranch, json: async () => ref }
+    }
+    return { ok: true, json: async () => ({ ...repo(name), ...patch }) }
+  }
 }
-const fetcher = (mutate = x => x) => async (url, opts) => ({
-  ok: true, json: async () => mutate(publicRepo(url, opts)),
+test('dedicated token proves access to both canonical refs before release', async () => {
+  const calls = []
+  assert.deepEqual(await checkAccess('test-read-token', fetcher({ token: 'test-read-token', calls })), { ready: true, release_ready: true })
+  assert.equal(calls.length, 4)
 })
-
-test('dedicated read token permits validation and existing release gate', async () => {
-  assert.deepEqual(await checkAccess(true, () => { throw new Error('must not call') }), { ready: true, release_ready: true })
+test('verified private repositories work only with a dedicated credential', async () => {
+  const patch = { private: true, visibility: 'private' }
+  assert.deepEqual(await checkAccess('test-read-token', fetcher({ token: 'test-read-token', patch })), { ready: true, release_ready: true })
+  assert.deepEqual(await checkAccess('', fetcher({ patch })), closed)
 })
 test('both verified public repositories permit validation only', async () => {
-  assert.deepEqual(await checkAccess(false, fetcher()), { ready: true, release_ready: false })
+  assert.deepEqual(await checkAccess('', fetcher()), { ready: true, release_ready: false })
 })
-test('private, archived, renamed, replaced or wrong default branch fails closed', async () => {
+test('inconsistent visibility, archived, renamed, replaced or wrong default branch fails closed', async () => {
   for (const patch of [{ private: true }, { visibility: 'private' }, { archived: true }, { full_name: 'other/Omy' },
     { id: 42 }, { owner: { id: 42 } }, { default_branch: 'dev' }]) {
-    assert.deepEqual(await checkAccess(false, fetcher(x => ({ ...x, ...patch }))), { ready: false, release_ready: false })
+    assert.deepEqual(await checkAccess('', fetcher({ patch })), closed)
+    assert.deepEqual(await checkAccess('test-read-token', fetcher({ token: 'test-read-token', patch })), closed)
   }
 })
-test('API failure or denied access cannot authorize either mode', async () => {
+test('API failure or denied access cannot authorize either mode, including with a token', async () => {
   for (const f of [async () => ({ ok: false }), async () => { throw new Error('network') }]) {
-    assert.deepEqual(await checkAccess(false, f), { ready: false, release_ready: false })
+    assert.deepEqual(await checkAccess('', f), closed)
+    assert.deepEqual(await checkAccess('test-read-token', f), closed)
+  }
+  assert.deepEqual(await checkAccess('test-read-token', fetcher({ token: 'test-read-token', denyBranch: true })), closed)
+})
+test('a malformed, incorrect or non-commit ref cannot authorize a release', async () => {
+  for (const ref of [{ ...goodRef, ref: 'refs/heads/dev' }, { ...goodRef, object: { type: 'tag', sha: 'a'.repeat(40) } },
+    { ...goodRef, object: { type: 'commit', sha: 'invalid' } }]) {
+    assert.deepEqual(await checkAccess('test-read-token', fetcher({ token: 'test-read-token', ref })), closed)
   }
 })
 test('workflow preserves production authority and disables checkout credential persistence', () => {
