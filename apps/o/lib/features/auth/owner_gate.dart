@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/auth/owner_auth_service.dart';
 import '../../core/network/o_owner_api.dart';
@@ -23,6 +24,7 @@ class _OwnerGateState extends State<OwnerGate> {
   _OwnerStage _stage = _OwnerStage.loading;
   bool _busy = false;
   bool _needsSecondFactor = false;
+  bool _ownerAuthenticatorSetup = false;
   bool _useRecoveryCode = false;
   String _error = '';
   String _notice = '';
@@ -114,11 +116,17 @@ class _OwnerGateState extends State<OwnerGate> {
     });
     try {
       await _auth.startOwnerVerification();
+      _ownerAuthenticatorSetup = false;
       _setStage(
         _OwnerStage.ownerOtp,
         notice: 'A one-time device enrollment code was sent to your verified OTYA email.',
       );
     } on OwnerAuthException catch (e) {
+      if (e.code == 'ADMIN_TOTP_SETUP_REQUIRED') {
+        _ownerAuthenticatorSetup = true;
+        _otp.clear();
+        _setStage(_OwnerStage.ownerStart);
+      }
       _showError(e.message);
     } catch (_) {
       _showError('Trusted-phone enrollment could not start. Try again.');
@@ -148,6 +156,11 @@ class _OwnerGateState extends State<OwnerGate> {
         notice: 'Email confirmed. Now verify with your authenticator app or a recovery code.',
       );
     } on OwnerAuthException catch (e) {
+      if (e.code == 'ADMIN_TOTP_SETUP_REQUIRED') {
+        _ownerAuthenticatorSetup = true;
+        _otp.clear();
+        _setStage(_OwnerStage.ownerStart);
+      }
       _showError(e.message);
     } catch (_) {
       _showError(
@@ -177,6 +190,11 @@ class _OwnerGateState extends State<OwnerGate> {
             'This phone is now trusted. Normal O launches will open directly.',
       );
     } on OwnerAuthException catch (e) {
+      if (e.code == 'ADMIN_TOTP_SETUP_REQUIRED') {
+        _ownerAuthenticatorSetup = true;
+        _otp.clear();
+        _setStage(_OwnerStage.ownerStart);
+      }
       _showError(e.message);
     } catch (_) {
       _showError(
@@ -201,6 +219,7 @@ class _OwnerGateState extends State<OwnerGate> {
     _secondFactor.clear();
     _otp.clear();
     _needsSecondFactor = false;
+    _ownerAuthenticatorSetup = false;
     _useRecoveryCode = false;
     _setStage(_OwnerStage.signIn);
   }
@@ -340,11 +359,32 @@ class _OwnerGateState extends State<OwnerGate> {
           number: '3',
           text: 'Confirm authenticator or recovery code',
         ),
+        if (_ownerAuthenticatorSetup) ...[
+          const SizedBox(height: 12),
+          const Text(
+            'Finish authenticator setup on your same Otya account in Account Security. Save your recovery codes and sign in again if prompted.',
+          ),
+          const SelectableText('https://space.otya.site/account/security/'),
+          TextButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(const ClipboardData(
+                text: 'https://space.otya.site/account/security/',
+              ));
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Security page link copied')),
+                );
+              }
+            },
+            icon: const Icon(Icons.copy),
+            label: const Text('Copy security page link'),
+          ),
+        ],
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: _busy ? null : _startOwnerUnlock,
           icon: const Icon(Icons.phonelink_lock_rounded),
-          label: Text(_busy ? 'Starting…' : 'Trust this phone'),
+          label: Text(_busy ? 'Checking…' : _ownerAuthenticatorSetup ? 'I finished setup — trust this phone' : 'Trust this phone'),
         ),
         const SizedBox(height: 8),
         TextButton(

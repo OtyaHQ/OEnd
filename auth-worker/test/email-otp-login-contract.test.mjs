@@ -87,7 +87,11 @@ test('email OTP sign-in passes the existing two-factor and session-registration 
   const wrapper = read('src/entrypoint.ts')
   const production = read('src/production-entrypoint.ts')
 
-  assert.match(wrapper, /\['\/auth\/login', '\/auth\/login\/otp\/verify'\]/)
+  const handler = read('src/index.ts').split('async function handleVerifyEmailLoginOtp')[1].split('async function handleRefresh')[0]
+  assert.ok(handler.indexOf('verifySecondFactor(') < handler.indexOf('const consumed ='))
+  assert.match(handler, /suppliedDigest === challenge.code_digest/)
+  assert.match(handler, /TWO_FACTOR_REQUIRED/)
+  assert.match(wrapper, /url.pathname === '\/auth\/login'/)
   assert.match(wrapper, /verifySecondFactor\(/)
   assert.match(wrapper, /recordSessionFromAuthResponse\(request, response, env\)/)
   assert.match(production, /'\/auth\/login\/otp\/verify'/)
