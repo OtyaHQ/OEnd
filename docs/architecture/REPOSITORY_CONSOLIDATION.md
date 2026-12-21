@@ -1,22 +1,22 @@
-# Four-repository ecosystem (staged migration)
+# Four-repository ecosystem
  
-The source layout is changing; deployed product boundaries are not. The owner-approved goal is OEnd, Omy, OPoint and .github. The source snapshots for O, OHub and OWeb's tested BFF proposal are imported into OEnd. This is an additive review candidate, not a production cutover.
+The owner-approved source layout is OEnd, Omy, OPoint and .github. O, OHub and OWeb source is consolidated in OEnd. Deployed product boundaries remain independent; source consolidation does not certify production feature acceptance.
 
 | Active repository after acceptance | Content |
 | --- | --- |
 | OEnd | API gateway, OID, private O worker and Android app (`apps/o`), Cloud Connector, existing corporate website, OWeb browser/BFF (`apps/oweb`), OHub docs (`docs/ohub`), backup/operations |
-| Omy | Local-first media clients and media backend |
+| Omy | Omy Play public local-first media clients and media backend |
 | OPoint | Business API, storage adapters and Android client; authoritative business backend for OWeb |
 | .github | Organization profile, policy and shared workflow templates |
 
-Preserve the current application IDs, endpoints, cloud resource names, databases, authorization boundaries and independently deployable workloads. OWeb remains an independently installed browser client, not a corporate website. Standalone Opoint customers must not acquire a dependency on OEnd/OID. Private owner tools remain private. Do not migrate provider, payment, Firebase or production credentials through Git.
+Preserve the current application IDs, endpoints, cloud resource names, databases, authorization boundaries and independently deployable workloads. OWeb is a private browser client for Otya company staff, not a corporate website or standalone customer product. Private owner tools remain private. Do not migrate provider, payment, Firebase or production credentials through Git.
 
 ## Cutover gates
 
 1. Verify the imported snapshot and any explicitly documented consolidation-only patches with `python3 scripts/verify-repository-imports.py`. Source history is retained in the legacy repositories; this additive import is not a history rewrite.
 2. Run parent repository checks and the relocated independent client/documentation workflows. Keep the original nested workflows as inert source evidence; only root GitHub Actions workflows execute.
 3. Reconcile unmerged work and release artifacts. Run authenticated staging journeys, identity revocation, product authorization, rollback and recovery. Repoint source links, CI identities, release automation, package downloads and cloud workload trust to the verified new repositories. Do not alter mobile application IDs or customer hosts.
-4. Keep legacy repositories available and read-only after successful cutover (archive rather than delete), subject to separate owner approval. No legacy repository is retired by this change.
+4. Keep legacy repositories available and read-only after successful cutover (archive rather than delete), subject to separate owner approval. Retirement must retain source history; verify the current GitHub inventory before further archival or deletion.
 
 ## Google Cloud and Firebase
 

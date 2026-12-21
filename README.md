@@ -2,20 +2,20 @@
 
 **OEnd** is the shared backend platform and integration layer for **Otya OS** and its connected products. It is not the public website and should not own marketing pages, product landing pages or the general website UI.
 
-**OWeb is the customer-installed Opoint browser workspace.** It is the website people use to access their own Opoint business installation from computers and other browser-enabled devices. It uses that installation's Opoint API and same-origin session/BFF; it does not connect directly to the business database. For the existing Otya ecosystem profile, the OWeb BFF may call OEnd through a private service binding. For a standalone customer installation, the BFF calls that customer's Opoint API without requiring OEnd or Otya ID. The public corporate website at otya.site is a separate surface and remains on its current OEnd asset path until a different corporate-site project is approved.
+**OWeb is the private OPoint browser workspace for Otya's own company.** It uses the OPoint API and a same-origin session/BFF, never direct database access. Omy Play is the only public software product. The corporate website at otya.site is separate from OWeb and remains on its existing OEnd asset route.
 
 OEnd owns the public API gateway at `api.otya.site`, identity/product integrations, shared server-side capabilities, webhooks, notifications and internal service contracts.
 
 **Otya Communications** is the shared user-visible sender identity for official ecosystem email and approved notifications. OID/OEnd centralize provider credentials, templates, consent and delivery orchestration; product services remain responsible for their event meaning and recipient authorization. The canonical rules are in [Otya Communications Standard](docs/architecture/COMMUNICATIONS_STANDARD.md).
 
-## Source consolidation candidate
+## Four-repository source layout
 
-The source snapshots of O, OWeb and OHub and their independent validation workflows now reside in [`apps/o`](apps/o), [`apps/oweb`](apps/oweb) and [`docs/ohub`](docs/ohub) respectively. This source consolidation does not change runtime ownership, deployed endpoints, data boundaries or active release channels. See the [four-repository migration and cutover gates](docs/architecture/REPOSITORY_CONSOLIDATION.md).
+O, OWeb and OHub source and validation workflows reside in [`apps/o`](apps/o), [`apps/oweb`](apps/oweb) and [`docs/ohub`](docs/ohub) respectively. This source consolidation does not change runtime ownership, deployed endpoints, data boundaries or active release channels. See the [four-repository migration and cutover gates](docs/architecture/REPOSITORY_CONSOLIDATION.md).
 
 ## Product boundaries
 
 - **Otya OS** — the unified platform and shared experience.
-- **OWeb** — independently installable authenticated browser workspace for Opoint users on computers; it uses the matching Opoint API and the customer's own session boundary.
+- **OWeb** — private authenticated browser workspace for OPoint company staff; uses the same OID and OPoint authorization boundary.
 - **Otya End** — backend-only API gateway, shared business/application services, integrations, notifications and service orchestration.
 - **OID** — shared person identity, account security and sessions.
 - **Opoint** — private retail, workforce, inventory and agency operations for Otya.
@@ -28,9 +28,9 @@ Legacy repository slugs, API paths and resource identifiers may remain where req
 
 ## Client access contract
 
-- Opoint browser users call same-origin OWeb routes. In the Otya ecosystem profile, OWeb's BFF can call OEnd privately through a Cloudflare Service Binding; in a standalone customer profile, the BFF calls that customer's Opoint API directly within the customer's environment.
-- Native Otya ecosystem apps use `https://api.otya.site/v1/*`; standalone customers configure the API endpoint belonging to their own Opoint installation.
-- OEnd routes requests to private OID and product services only for the Otya ecosystem profile. Standalone Opoint does not require OEnd or Otya ID.
+- OPoint browser users call same-origin OWeb routes. Its BFF may call OEnd privately through a Cloudflare Service Binding.
+- Native Otya apps use `https://api.otya.site/v1/*`.
+- OEnd routes approved requests to private OID and product services. Public OID signup is not company enrollment.
 - Product Workers, databases, object storage, email services and payment providers are never called directly from browser code.
 - The public API uses one versioned contract and product route groups, rather than separate API hosts for every product.
 - Existing paths remain as compatibility aliases until installed clients and request telemetry demonstrate that removal is safe.
@@ -49,7 +49,7 @@ Legacy repository slugs, API paths and resource identifiers may remain where req
 
 ## Dynamic website and application content
 
-OWeb renders the Opoint browser workspace, not the public corporate website. It displays company, branch, staff and operational information returned by the customer's Opoint API after server-side authorization. The customer-owned deployment controls the website host, domain, session/BFF and API endpoint. Do not put company business rules, financial calculations or persistent data access into browser JavaScript.
+OWeb renders the Opoint browser workspace, not the public corporate website. It displays company, branch, staff and operational information returned by the OPoint API after server-side company membership and role authorization. Otya controls the website host, session/BFF and API endpoint. Do not put company business rules, financial calculations or persistent data access into browser JavaScript.
 
 The public Otya corporate site is a separate project. Keep its current content, assets and host routing on the existing OEnd path until a dedicated corporate-site source/runtime decision is reviewed. Do not move corporate website hostnames or Omy public pages into the OWeb Opoint workspace.
 
@@ -66,7 +66,7 @@ Merging source code is not a production deployment. Production deployments and d
 ## Public information
 
 - Otya: https://otya.site
-- Developer documentation: OHub repository (separate from the OWeb Opoint browser workspace)
+- Developer documentation: [OHub documentation](docs/ohub) (within OEnd, separate from OWeb)
 - Organization profile: https://github.com/OtyaHQ/.github
 
 Keep public documentation separate from internal operations. Do not publish secrets, private endpoints, internal infrastructure inventories, customer records, recovery material, signing keys or administrative procedures.
