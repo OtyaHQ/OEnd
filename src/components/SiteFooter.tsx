@@ -12,17 +12,17 @@ const LEGAL_LINKS = [['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete acco
 export function SiteFooter() {
   return <footer className="otya-public-footer mt-16 border-t border-black/[.06] dark:border-white/[.08]">
     <div className="otya-shell py-7 sm:py-8">
-      <div className="grid gap-6 lg:grid-cols-[1.15fr_.85fr] lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-[.75fr_1.25fr] lg:items-start">
         <div>
           <Link href={OTYA.website} className="inline-block" aria-label="Otya home"><img src="/otya-master-lockup.webp" width="190" height="71" alt="Otya — One ecosystem. Endless possibilities. Developed by OtyaHQ" className="h-auto w-[190px] max-w-full object-contain" /></Link>
           <p className="mt-2 max-w-sm text-sm leading-6 otya-muted">Digital products and real-world services, built in Uganda.</p>
           <div className="mt-4"><ThemeControl /></div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-5 sm:gap-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-6 sm:gap-8">
           {GROUPS.map(group => <div key={group.title}>
             <div className="text-xs font-black uppercase tracking-[.12em] otya-muted">{group.title}</div>
             <div className="mt-3 grid gap-1">
-              {group.links.map(([label, href]) => <Link key={label} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} className="inline-flex min-h-9 items-center text-sm font-semibold hover:text-[color:var(--cosmos-primary)]">{label}</Link>)}
+              {group.links.map(([label, href]) => <Link key={label} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} className="inline-flex min-h-11 items-center text-sm font-semibold hover:text-[color:var(--cosmos-primary)]">{label}</Link>)}
             </div>
           </div>)}
         </div>
