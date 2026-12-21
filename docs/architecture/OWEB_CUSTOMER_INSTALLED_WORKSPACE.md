@@ -1,4 +1,6 @@
-# OWeb customer-installed Opoint browser workspace
+# Historical OWeb customer-installed Opoint browser workspace
+
+> **Superseded product scope (2026-12-21):** The current Otya company-only decision restricts OPoint and OWeb to the Otya company and its authorized staff. Omy Play is the public application. Standalone customer distribution in this historical plan is not a production objective. Keep the existing Otya OID integration and company/branch authorization. See [product boundaries](PRODUCT_BOUNDARIES_AND_PYTHON_STANDARD.md).
 
 **Status:** accepted product direction (2026-12-01); implementation and migration are incomplete.  
 **Authority:** this document supersedes the earlier proposal that assigned OWeb ownership of the public corporate `otya.site` website.

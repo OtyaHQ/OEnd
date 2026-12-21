@@ -38,11 +38,12 @@ export function WorkspaceDirectory() {
       <ProductCard product="omy-play" title="Omy Play" status="Public · Android" detail="Music, video and local media. Use your Otya account for supported connected features." href="https://otya.site/omy-play" action="Explore Omy Play" />
       {access?.owner && <ProductCard title="O" status="Private · Owner" detail="Company oversight, system operations and approvals in the private owner app. Trusted-device and authenticator verification remain required." action="Use your installed O app" />}
       {(access?.owner || access?.opoint === 'active') && <ProductCard product="opoint" title="OPoint" status={access.opoint === 'active' ? 'Company membership active' : access.opoint === 'unavailable' ? 'Membership status unavailable' : 'Membership required'} detail={access.opoint === 'active' ? 'Retail, inventory, finance and workforce tools. Open your installed OPoint app with the same account.' : 'Company business data remains restricted to active OPoint members. Contact your company administrator if access is missing.'} action={access.opoint === 'active' ? 'Use your installed OPoint app' : undefined} />}
+      {(access?.owner || access?.opoint === 'active') && <ProductCard title="OWeb" status="Private · Company browser workspace" detail="Opoint for computer users. The company browser workspace is not published yet; use your installed OPoint app until its authenticated browser release is verified." />}
       {access?.owner && <ProductCard title="OEnd" status="Private · Platform services" detail="Identity, integrations and shared backend services. Use the owner app for approved platform operations; direct backend administration is not available from this directory." action="Managed through O" />}
       <ProductCard product="ohub" title="OHub" status="Public documentation" detail="Product guides, help and ecosystem documentation." href="https://otya.site/docs" action="Open documentation" />
     </div>
     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
-      <a href="https://otya.site" className="inline-flex min-h-11 items-center">OWeb · Otya website ↗</a>
+      <a href="https://otya.site" className="inline-flex min-h-11 items-center">Otya corporate website ↗</a>
       <a href="https://otya.site/shop" className="inline-flex min-h-11 items-center">OPoint · public shop information ↗</a>
     </div>
     {loading ? <p role="status" className="mt-3 text-sm otya-muted">Checking company application access…</p> :

@@ -1,6 +1,6 @@
 # Otya product boundaries and Python adoption standard
 
-> **Product ownership correction — 2026-12-01:** OWeb is the customer-installed authenticated Opoint browser workspace for computer users. It is not the Otya corporate website or a shared public site Worker. The public corporate site remains on the existing OEnd asset path until separately reviewed. Standalone Opoint/OWeb customers own their hosts, domains, database and identity; the current Otya profile can continue using OEnd/OID. This update supersedes the older OWeb hostname and Flutter-Web ownership recommendations below. See [OWeb customer-installed workspace](OWEB_CUSTOMER_INSTALLED_WORKSPACE.md).
+> **Company-only decision — 2026-12-21:** OPoint and its OWeb browser client are for Otya’s own company and authorized staff. Omy Play is the public worldwide application. Public corporate and OHub documentation surfaces are informational only. OWeb is not the corporate website; the existing public Otya website remains on OEnd. Standalone customer distribution and tenant onboarding are out of scope. Older customer-owned profiles in this document are historical, not production targets.
 
 **Status:** target architecture and phased migration plan. This document does not change deployed Workers, databases, DNS or credentials.
 
@@ -8,13 +8,13 @@
 
 Separate products by source ownership, runtime identity, data ownership, deployment authority and security boundary. Connect them through versioned APIs, Cloudflare service bindings and explicit events. Do not create a shared database or move product rules into OEnd just because products need to communicate.
 
-A separate repository does not always require another Worker. Keep one runtime per independently secured product/service boundary, and avoid creating Workers for small features. OWeb is a customer-installed Opoint browser distribution, not an additional shared Otya Worker. The corporate website remains on its existing OEnd asset route until separately reviewed.
+A separate repository does not always require another Worker. Keep one runtime per independently secured product/service boundary, and avoid creating Workers for small features. OWeb is the private OPoint browser client within OEnd source ownership, not an additional public SaaS Worker. The corporate website remains on its existing OEnd asset route until separately reviewed.
 
 ## 2. Target product and runtime map
 
 | Product / repository | Runtime | Owns | Must not own |
 |---|---|---|---|
-| OWeb | `oweb` | The single public Otya website and front door, public pages/news/SEO, plus path routing for the private OPoint web app | Identity, staff accounts, admin tools, product databases, business rules or financial records |
+| OWeb | Planned private browser client | Authenticated OPoint company workspace for authorized staff; shared OID and same-origin session boundary | Identity, staff accounts, admin tools, product databases, business rules or financial records |
 | OHub | No Worker required | Public developer/partner documentation, safe examples, public product guidance and release notes | Private source, secrets, operational runbooks or user data |
 | OEnd | `oend` | `api.otya.site/v1` gateway, service directory, cross-product integration contracts, webhook intake/routing, event/notification transport, request correlation and platform-level telemetry | Product-specific ledgers, stock, private media, identity passwords/tokens, owner memory or product-specific authorization |
 | OID | `oid` | Shared identity, verified email, password/account recovery, OTP, Google linking, sessions, refresh-token rotation, MFA/passkeys, account security and identity audit | Opoint company membership/financial approvals or Omy local media |
@@ -114,7 +114,7 @@ For each migration, run both implementations against the same non-production con
 
 The OPoint main branch currently contains no Flutter/Dart mobile project. It contains two web application structures: a root Next.js app and a separate Vite/Vinext `dashboard/`. The current workforce portal pull request is still a draft and its staging resources have not been provisioned. Do not treat either web project as a live, accepted production portal.
 
-Updated browser-client direction (2026-12-01): OWeb is the canonical independently installable Opoint browser workspace. Audit the existing OPoint Flutter Web screens, domain layer and API client; reuse or extract compatible components/contracts into OWeb rather than maintaining two competing browser clients. Keep the Android Flutter application as a separate mobile channel. The native Windows/macOS/Linux desktop executable is a further separate deliverable. OWeb uses Opoint APIs and a customer-local BFF/session in standalone installations; it does not access the database directly.
+Updated browser-client direction (2026-12-21): OWeb is the canonical private Otya company browser workspace. Audit the existing OPoint Flutter Web screens, domain layer and API client; reuse or extract compatible components/contracts into OWeb rather than maintaining two competing browser clients. Keep the Android Flutter application as a separate mobile channel. The native Windows/macOS/Linux desktop executable is a further separate deliverable. OWeb uses Opoint APIs and the Otya-specific BFF/session boundary; it does not access the database directly.
 
 ### One corporate website, separate product subdomains
 
@@ -123,7 +123,7 @@ There is one Otya corporate website at `https://otya.site`. Product applications
 | Hostname | Owner / runtime | Experience and access |
 |---|---|---|
 | `otya.site`, `www.otya.site` | OEnd / `oend` (current asset route) | Existing public corporate website; keep on its current route pending a separate corporate-site decision |
-| Customer-selected workspace host | Customer-installed OWeb + that customer's Opoint API | Standalone Opoint browser workspace; local identity/session and Opoint company/branch authorization. No mandatory OEnd/OID dependency |
+| Planned Otya company workspace host | Private OWeb + OPoint API | Otya OID, company membership and branch authorization; no tenant registration |
 | Omy Play host | Separate Omy-owned route decision | Not part of OWeb's Opoint workspace distribution; preserve and verify existing Omy route ownership independently |
 | `space.otya.site` | OEnd / account surfaces | Otya Account, devices, security settings and authorised account controls |
 | `api.otya.site` | OEnd / `oend` | Versioned public API gateway for mobile clients and approved integrations; product Workers remain private |
@@ -136,7 +136,7 @@ Keep the existing public `otya.site/opoint` redirect to `/shop`; it is a physica
 
 OPoint is a private, single-company installation for Otya. A public Otya ID (including for Omy Play) does not grant OPoint company access. Only the provisioned owner and explicitly enrolled staff may access the company; no public tenant registration. When the planned browser ingress is released, a user reaches the workspace at `opoint.otya.site`, signs in with OID, and then OPoint checks active company membership and branch/role permissions. A user with no active membership must see a controlled onboarding/invitation state, never another company's data.
 
-Do not put Cloudflare Access in front of the normal OPoint staff portal: OPoint serves external customers' staff who are not members of the Otya Cloudflare account. Use OID plus OPoint's own server-side tenant authorization. Cloudflare WAF/rate controls may protect the edge, but must not replace product authorization or accidentally block legitimate provider callbacks/mobile clients.
+Keep staff access separate from Cloudflare administrator access. Use OID plus OPoint's own server-side single-company and branch authorization; no public tenant registration. Cloudflare WAF/rate controls may protect the edge, but must not replace product authorization or accidentally block legitimate provider callbacks/mobile clients.
 
 The Flutter Web application is built and owned by the OPoint repository alongside Android. OPoint owns the static web build, application UI, Python business API, D1/R2 data, company membership and financial permission logic. The browser app and its static assets are served at `opoint.otya.site`; route browser session/API calls through the OEnd gateway using a same-origin BFF and a hostname-specific session. OEnd owns the gateway/session edge only; it must not copy OPoint UI or business rules.
 

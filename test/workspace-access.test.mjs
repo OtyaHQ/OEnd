@@ -43,5 +43,6 @@ test('account workspace endpoint uses only verified identity, private binding an
   assert.match(route, /workspace \}, \{ headers: \{ 'Cache-Control': 'private, no-store'/)
   assert.match(view, /access\?\.owner && <ProductCard title="O"/)
   assert.match(view, /access\?\.owner \|\| access\?\.opoint === 'active'/)
+  assert.match(view, /\(access\?\.owner \|\| access\?\.opoint === 'active'\) && <ProductCard title="OWeb"/)
   assert.doesNotMatch(view, /opoint\.otya\.site|\/admin\/ai/)
 })

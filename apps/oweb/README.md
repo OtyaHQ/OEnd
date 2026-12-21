@@ -1,6 +1,8 @@
 # OWeb
 
-**OWeb is the authenticated browser workspace for Opoint.**
+**OWeb is the authenticated browser workspace for Otya’s own OPoint installation.**
+
+Production scope (2026-12-21): company-only via OID and active OPoint company membership. The customer-owned profile below is historical compatibility, not a supported public product or production deployment target. Do not publish tenant registration or standalone customer distributions.
 
 It is the browser client people use to access an Opoint business installation from computers and other browser-enabled devices. Opoint remains the business application and authority; OWeb does not create a second database, ledger or set of business rules.
 
