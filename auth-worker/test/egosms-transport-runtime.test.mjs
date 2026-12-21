@@ -6,7 +6,7 @@ import { stripTypeScriptTypes } from 'node:module'
 const source = readFileSync(new URL('../src/egosms.ts', import.meta.url), 'utf8')
 const { sendEgoSms, getEgoSmsLocalBalance, EgoSmsConfigurationError, EgoSmsOutcomeUnknownError, EgoSmsRejectedError } =
   await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source, { mode: 'transform' })).toString('base64'))
-const env = { EGOSMS_ENABLED: 'true', EGOSMS_USERNAME: { async get() { return 'fixture-user' } }, EGOSMS_PASSWORD: { async get() { return 'fixture-pass' } } }
+const env = { EGOSMS_ENABLED: 'true', EGOSMS_WEBHOOK_PATH_TOKEN: { async get() { return 'a'.repeat(64) } }, EGOSMS_USERNAME: { async get() { return 'fixture-user' } }, EGOSMS_PASSWORD: { async get() { return 'fixture-pass' } } }
 const phone = '+256700111222'
 
 test('one accepted SMS uses the fixed host, Uganda format and rejects redirects', async t => {
@@ -25,6 +25,13 @@ test('one accepted SMS uses the fixed host, Uganda format and rejects redirects'
 test('disabled SMS never calls provider', async t => {
   t.mock.method(globalThis, 'fetch', async () => { assert.fail('unexpected provider call') })
   await assert.rejects(sendEgoSms({ ...env, EGOSMS_ENABLED: 'false' }, phone, 'Fixture'), EgoSmsConfigurationError)
+})
+
+test('missing, legacy or unavailable callback credentials cannot spend SMS credit', async t => {
+  t.mock.method(globalThis, 'fetch', async () => { assert.fail('unexpected provider call') })
+  for (const callbackToken of [undefined, '', 'a'.repeat(48), 'z'.repeat(64), { async get() { throw new Error('unavailable') } }]) {
+    await assert.rejects(sendEgoSms({ ...env, EGOSMS_WEBHOOK_PATH_TOKEN: callbackToken }, phone, 'Fixture'), EgoSmsConfigurationError)
+  }
 })
 
 test('unknown, invalid, and oversized responses never trigger a blind retry', async t => {
