@@ -9,23 +9,15 @@ test("defaults to the existing Otya ecosystem compatibility profile", () => {
   assert.equal(config.tagline, "The Opoint browser workspace.");
 });
 
-test("accepts the independently installed customer-owned Opoint profile", () => {
-  const config = readPublicConfig({
-    OWEB_CONFIG: {
-      deploymentProfile: "customer_owned",
-      productName: "Opoint",
-      tagline: "Your business workspace."
-    }
-  });
-  assert.equal(config.deploymentProfile, "customer_owned");
-  assert.equal(config.productName, "Opoint");
+test("rejects the retired customer-owned installation profile", () => {
+  assert.throws(() => readPublicConfig({ OWEB_CONFIG: { deploymentProfile: "customer_owned" } }), /external-company installations are not supported/);
 });
 
 test("rejects unknown and shared multi-customer SaaS deployment profiles", () => {
   for (const deploymentProfile of ["shared_customer_saas", "public_portal", "otya_portal", "other"]) {
     assert.throws(
       () => readPublicConfig({ OWEB_CONFIG: { deploymentProfile } }),
-      /deploymentProfile must be either/
+      /deploymentProfile must be otya_ecosystem/
     );
   }
 });
@@ -33,7 +25,7 @@ test("rejects unknown and shared multi-customer SaaS deployment profiles", () =>
 test("public configuration is limited to display/profile metadata", () => {
   const config = readPublicConfig({
     OWEB_CONFIG: {
-      deploymentProfile: "customer_owned",
+      deploymentProfile: "otya_ecosystem",
       productName: "Opoint"
     }
   });
