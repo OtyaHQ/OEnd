@@ -133,15 +133,37 @@ test('private OPoint OTP request, delivery and verification execute end to end a
   } finally { f.close() }
 })
 
-test('disabled transport fails closed and send limit prevents excess provider usage', async () => {
+test('disabled transport fails closed and send limit prevents excess provider usage', async t => {
   const f = await fixture()
   try {
     f.env.EGOSMS_ENABLED = 'false'
     assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 503)
     assert.equal(f.sent.length, 0)
     f.env.EGOSMS_ENABLED = 'true'
-    for (let i = 0; i < 3; i++) assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 202)
-    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 429)
+    let now = Date.now()
+    t.mock.method(Date, 'now', () => now)
+    for (let i = 0; i < 3; i++) {
+      assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 202)
+      const cooldown = await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })
+      assert.equal(cooldown.status, 429)
+      assert.equal((await cooldown.json()).code, 'PHONE_RESEND_COOLDOWN')
+      now += 60_000
+    }
+    const hourly = await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })
+    assert.equal(hourly.status, 429)
+    assert.notEqual((await hourly.json()).code, 'PHONE_RESEND_COOLDOWN')
     assert.equal(f.sent.length, 3)
+  } finally { f.close() }
+})
+
+
+test('concurrent phone resend requests preserve the accepted challenge and send just one message', async () => {
+  const f = await fixture()
+  try {
+    const responses = await Promise.all(Array.from({ length: 4 }, () => f.request('/internal/opoint/phone/request', { phone_number: f.recipient })))
+    assert.deepEqual(responses.map(r => r.status).sort(), [202, 429, 429, 429])
+    assert.equal(f.sent.length, 1)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 1)
+    assert.equal((await f.request('/internal/opoint/phone/verify', { otp: f.code() })).status, 200)
   } finally { f.close() }
 })
