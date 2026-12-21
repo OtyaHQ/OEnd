@@ -433,14 +433,14 @@ export default function SignInPage() {
   const title = mode === 'register' ? 'Create your Otya account' : mode === 'email-otp' ? 'Sign in with an email code' : mode === 'verify' ? 'Verify your email' : mode === 'twofactor' ? 'Confirm it’s you' : mode === 'forgot' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : mode === 'owner-otp' ? 'Confirm owner access' : mode === 'owner-totp' ? 'Confirm owner identity' : mode === 'owner' ? 'Owner access' : 'Sign in to Otya'
   const subtitle = mode === 'email-otp' ? `Enter the 5-character sign-in code sent to ${email || 'your email'}. If your account needs another security check, we will guide you.` : mode === 'verify' ? `Enter the 5-character code sent to ${email || 'your email'}.` : mode === 'twofactor' ? 'Use your authenticator or a recovery code.' : mode === 'forgot' ? 'Enter your email to request a reset code.' : mode === 'reset' ? 'Enter the code from your email and choose a new password.' : mode === 'owner-otp' ? 'This is the same Otya account. Enter the fresh code sent to its verified owner email.' : mode === 'owner-totp' ? 'Complete owner verification with your authenticator app or a one-time recovery code.' : mode === 'owner' ? 'Admin is a role inside this Otya account, not a second account.' : registration ? 'Create one account for Otya.' : 'One account opens your Otya Space.'
 
-  return <main className="otya-auth-page min-h-screen text-[color:var(--cosmos-text-primary)] grid place-items-center px-4 py-8 sm:py-12">
+  return <main className="otya-auth-page min-h-screen text-[color:var(--cosmos-text-primary)] grid place-items-center px-4 py-5 sm:py-8">
     <section className="w-full max-w-[460px]">
       <div className="flex items-center justify-between gap-3 mb-5"><ThemeControl compact /><Link href="https://otya.site/help" className="text-sm font-bold otya-muted">Help</Link></div>
       <Link href="https://otya.site" aria-label="Otya home" className="inline-flex items-center gap-2.5 mb-8"><OtyaBrandMark size={40} /><span><span className="block font-black text-[15px] tracking-[-.03em]">Otya</span><span className="block text-[11px] otya-muted">Otya Space</span></span></Link>
-      <div className="otya-auth-card rounded-[30px] border p-5 sm:p-7">
-        <div className="mb-5 text-xs font-bold otya-muted">{ownerMode ? (mode === 'owner-otp' ? 'Owner verification · 1 of 2' : mode === 'owner-totp' ? 'Owner verification · 2 of 2' : 'Private company access') : 'Otya Account'}</div>
-        <h1 className="text-3xl sm:text-4xl font-black tracking-[-.05em]">{title}</h1>
-        <p className="mt-2 mb-6 text-sm leading-6 otya-muted">{subtitle}</p>
+      <div className="otya-auth-card rounded-[20px] border p-5 sm:p-7">
+        <div className="mb-2 text-xs font-semibold otya-muted">{ownerMode ? (mode === 'owner-otp' ? 'Owner verification · 1 of 2' : mode === 'owner-totp' ? 'Owner verification · 2 of 2' : 'Private company access') : 'Otya Account'}</div>
+        <h1 className="text-3xl font-bold tracking-[-.045em]">{title}</h1>
+        <p className="mt-2 mb-4 text-sm leading-6 otya-muted">{subtitle}</p>
         {error && <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/[.07] px-4 py-3 mb-4 text-sm text-[color:var(--cosmos-error)]">{error}</div>}
         {notice && <div role="status" className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[.07] px-4 py-3 mb-4 text-sm text-emerald-700 dark:text-emerald-200">{notice}</div>}
         {ownerTotpSetupRequired && <Link href="/account/security" className="mb-4 block rounded-2xl border px-4 py-3 text-sm font-bold underline">Set up an authenticator in Account Security</Link>}

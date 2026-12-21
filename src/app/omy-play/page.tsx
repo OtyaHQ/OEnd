@@ -47,8 +47,6 @@ export const metadata: Metadata = {
 }
 
 const FEATURES = [
-  ['Video', 'Local playback, subtitles, audio tracks, gestures and Picture-in-Picture.'],
-  ['Music', 'Local songs, artists, albums, folders, playlists, search and background playback.'],
   ['Send', 'Move supported media directly over nearby Wi-Fi or hotspot without uploading personal media to Otya.'],
   ['Private', 'Keep supported media inside app-private storage behind your device authentication and Private controls.'],
   ['Tools', 'Trim, extract audio and use practical media utilities when you need them.'],
@@ -66,34 +64,34 @@ export default async function OmyPlayPage() {
   return <div className="min-h-screen flex flex-col otya-ambient" style={{ color: 'var(--cosmos-text-primary)' }}>
     <SiteNav />
     <main className="flex-1 pb-24 md:pb-0">
-      <section data-otya-enter className="otya-shell py-11 sm:py-18 grid lg:grid-cols-[.9fr_1.1fr] gap-9 lg:gap-14 items-center">
+      <section data-otya-enter className="otya-shell py-10 sm:py-14 grid lg:grid-cols-[.9fr_1.1fr] gap-9 lg:gap-14 items-center">
         <div>
-          <div className="otya-kicker mb-4">Omy Play · Android · v{appVersion} · Otya</div>
-          <div className="otya-kicker mb-3">Watch. Enjoy.</div>
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-[-.06em] leading-[.94]">Omy Play.<br/><span style={{ color: 'var(--cosmos-primary)' }}>Your media. Still yours.</span></h1>
-          <p className="mt-5 max-w-xl text-base sm:text-lg otya-muted">Omy Play is an offline-first Android music and video app for the media already on your device. Play local files, send supported media nearby and protect Private media without requiring an account or internet connection for core playback.</p>
+          <div className="otya-kicker mb-4">Omy Play · Android · v{appVersion}</div>
+          <h1 className="otya-catalog-title"><span className="sr-only">Omy Play: </span><span style={{ color: 'var(--cosmos-primary)' }}>Your media. Still yours.</span></h1>
+          <p className="mt-5 max-w-xl text-base sm:text-lg otya-muted">Play music and videos on your Android device, even offline. Send supported media nearby and keep Private media protected. No account is needed for core playback.</p>
           <div className="mt-7 flex flex-col sm:flex-row gap-3">
             <Link href="/download/omy-play" className="cosmos-button rounded-full px-6 py-3.5 text-sm font-extrabold text-center">Download Omy Play</Link>
             <Link href="/help" className="otya-quiet-button rounded-full px-6 py-3.5 text-sm font-bold text-center">Help & support</Link>
           </div>
-          <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs otya-muted"><span>Offline-first</span><span>Local music & video</span><span>Nearby Send</span><span>Sign-in optional</span></div>
+          <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm otya-muted"><span>Offline-first</span><span>Local music & video</span><span>Nearby Send</span><span>Sign-in optional</span></div>
         </div>
-        <div className="overflow-hidden rounded-[30px] border border-white/10 bg-[#071326] p-3 shadow-[0_28px_80px_rgba(0,12,32,.32)]"><Image src="/brand/otya-app-preview.svg" alt="Illustrative Omy Play interface showing Video, Music and Me with a local media library" width={900} height={720} priority sizes="(max-width: 1024px) 92vw, 560px" className="h-auto w-full rounded-[22px]"/><p className="px-2 pb-2 pt-3 text-center text-[11px] text-slate-300">Illustrative interface preview · not an in-app screenshot</p></div>
+        <div className="overflow-hidden rounded-[30px] border border-white/10 bg-[#071326] p-3 "><Image src="/brand/otya-app-preview.svg" alt="Illustrative Omy Play interface showing Video, Music and Me with a local media library" width={900} height={720} priority sizes="(max-width: 1024px) 92vw, 560px" className="h-auto w-full rounded-[22px]"/><p className="px-2 pb-2 pt-3 text-center text-[11px] text-slate-300">Illustrative interface preview · not an in-app screenshot</p></div>
       </section>
 
       <section className="border-y" style={{ borderColor: 'var(--cosmos-divider)', background: 'linear-gradient(120deg,color-mix(in srgb,var(--cosmos-primary) 7%,var(--cosmos-surface)),color-mix(in srgb,var(--cosmos-cyan) 6%,var(--cosmos-surface)))' }}>
         <div className="otya-shell py-10 sm:py-14">
-          <div className="max-w-2xl mb-6"><div className="otya-kicker mb-2">One structure</div><h2 className="text-2xl sm:text-3xl font-extrabold">Video. Music. Me.</h2><p className="mt-2 text-sm otya-muted">Three predictable places. Advanced actions appear in context instead of becoming more home screens.</p></div>
+          <div className="max-w-2xl mb-6"><h2 className="text-2xl sm:text-3xl font-extrabold">Video. Music. Me.</h2><p className="mt-2 text-sm otya-muted">Find your library and personal media tools in three places.</p></div>
           <div className="grid md:grid-cols-3 gap-3">
-            <CoreCard title="Video" text="Your videos, folders, recent media and full player controls." />
-            <CoreCard title="Music" text="Your local songs, artists, albums, playlists and now-playing experience." />
+            <CoreCard title="Video" text="Browse videos and folders; use subtitles, audio tracks and Picture-in-Picture." />
+            <CoreCard title="Music" text="Find songs, artists, albums and playlists; listen in the background." />
             <CoreCard title="Me" text="Send, Files, Private, account and settings in one personal area." />
           </div>
         </div>
       </section>
 
       <section className="otya-shell py-10 sm:py-14">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <h2 className="mb-5 text-2xl font-bold">More ways to use your media</h2>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {FEATURES.map(([title,text]) => <div key={title} className="modern-card p-5"><h3 className="font-extrabold">{title}</h3><p className="mt-2 text-sm leading-relaxed otya-muted">{text}</p></div>)}
         </div>
         <div className="mt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t pt-6" style={{ borderColor: 'var(--cosmos-divider)' }}>

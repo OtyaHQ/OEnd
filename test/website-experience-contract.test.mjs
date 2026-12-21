@@ -4,19 +4,20 @@ import { existsSync, readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
-test('homepage and Omy Play page show the labelled product-interface preview', () => {
+test('dedicated Omy Play page shows the labelled product-interface preview without repetition across the website', () => {
   const asset = read('public/brand/otya-app-preview.svg')
   const home = read('src/app/page.tsx')
   const product = read('src/app/omy-play/page.tsx')
 
   assert.ok(existsSync(new URL('../public/brand/otya-app-preview.svg', import.meta.url)))
   for (const label of ['Video', 'Music', 'Me', 'Omy Play']) assert.ok(asset.includes(label), label)
-  for (const source of [home, product]) {
+  for (const source of [product]) {
     assert.match(source, /\/brand\/otya-app-preview\.svg/)
     assert.match(source, /Illustrative interface preview/)
     assert.match(source, /not an in-app screenshot/)
   }
-  assert.match(home, /alt="Illustrative Omy Play interface/)
+  assert.doesNotMatch(home, /otya-app-preview\.svg/)
+  assert.match(home, /otya-product-omy-play\.webp/)
   assert.match(product, /alt="Illustrative Omy Play interface/)
 })
 
@@ -49,7 +50,7 @@ test('corporate homepage reflects the approved Otya brand and gives equal access
   assert.match(home, /One ecosystem\.<br\/>/)
   assert.match(home, /Endless possibilities\./)
   assert.match(start, /md:grid-cols-3/)
-  for (const route of ['/download/omy-play', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(route), route)
+  for (const route of ['/omy-play', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(route), route)
   for (const token of ['#08265C', '#0758CF', '#087F8C', '#F6F9FD']) assert.ok(css.includes(token), token)
   assert.match(css, /\.otya-start-card/)
 })
