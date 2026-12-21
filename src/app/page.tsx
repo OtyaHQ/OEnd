@@ -29,19 +29,19 @@ export default function HomePage() {
           <div>
             <p className="otya-kicker">Built in Uganda</p>
             <h1 className="mt-4 max-w-[680px] text-[clamp(32px,5.7vw,74px)] font-bold tracking-[-.055em] leading-[1.06]">One ecosystem.<br/><span className="cosmos-gradient-text">Endless possibilities.</span></h1>
-            <p className="mt-5 max-w-[540px] text-base sm:text-lg leading-7 otya-muted">Meet Otya, a connected product and services ecosystem built in Uganda. Digital products, secure account services and real-world shop services.</p>
+            <p className="mt-5 max-w-[540px] text-base sm:text-lg leading-7 otya-muted">Your media, your account and everyday shop services — together with Otya.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/apps" className="cosmos-button inline-flex min-h-12 items-center rounded-full px-6 text-sm font-black">Explore products</Link>
-              <Link href="/shop" className="otya-quiet-button inline-flex min-h-12 items-center rounded-full px-5 text-sm font-bold">Visit Opoint</Link>
+              <Link href="/download/omy-play" className="cosmos-button inline-flex min-h-12 items-center rounded-full px-6 text-sm font-black">Download Omy Play</Link>
+              <Link href="/apps" className="otya-quiet-button inline-flex min-h-12 items-center rounded-full px-5 text-sm font-bold">Explore products</Link>
             </div>
           </div>
 
           <div className="relative">
             <div className="absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgba(22,119,255,.13),transparent_65%)] blur-2xl" />
             <div className="relative rounded-[28px] border otya-divider bg-[color:var(--cosmos-surface)] p-4 sm:p-5 shadow-[0_30px_90px_rgba(8,11,18,.16)] backdrop-blur-xl">
-              <div className="flex items-center justify-between px-2 pb-4"><div><div className="text-xs font-black otya-muted">Featured product</div><div className="mt-1 text-2xl font-black tracking-[-.04em]">Omy Play</div></div><span className="text-xs font-bold otya-muted">Watch. Enjoy.</span></div>
+              <div className="flex items-center justify-between px-2 pb-4"><div><div className="text-xs font-black otya-muted">Featured product</div><div className="mt-1 text-2xl font-black tracking-[-.04em]">Omy Play</div></div><span className="text-xs font-bold otya-muted">Android</span></div>
               <div className="mx-auto w-full overflow-hidden rounded-[26px] bg-[#071326] shadow-2xl"><Image src="/brand/otya-app-preview.svg" alt="Illustrative Omy Play interface showing its Video, Music and Me sections and local media library" width={900} height={720} priority sizes="(max-width: 1024px) 90vw, 430px" className="h-auto w-full"/></div><p className="px-2 pt-3 text-center text-[11px] otya-muted">Illustrative interface preview · not an in-app screenshot</p>
-              <div className="pt-5 px-2 pb-1 flex flex-wrap gap-3"><Link href="/omy-play" className="text-sm font-black">View product →</Link><Link href="/download/omy-play" className="text-sm font-black otya-muted">Download</Link></div>
+              <div className="pt-5 px-2 pb-1 flex flex-wrap gap-3"><Link href="/omy-play" className="inline-flex min-h-11 items-center text-sm font-black">View product →</Link><Link href="/download/omy-play" className="inline-flex min-h-11 items-center text-sm font-black otya-muted">Download</Link></div>
             </div>
           </div>
         </div>
@@ -51,8 +51,8 @@ export default function HomePage() {
 
       <section className="otya-shell py-10 sm:py-14">
         <div className="rounded-[32px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-6 sm:p-8 lg:p-10 grid lg:grid-cols-[1fr_auto] gap-8 items-center">
-          <div><div className="otya-kicker">Resources</div><h2 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.055em]">A helping hand, whenever you need it.</h2><p className="mt-4 max-w-[720px] text-sm sm:text-base leading-7 otya-muted">Find step-by-step guides and support options. Our service information page explains what you can check when something is not working.</p></div>
-          <div className="flex flex-wrap lg:flex-col gap-3"><Link href="https://otya.site/docs" className="cosmos-button inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-black">Documentation</Link><Link href="https://otya.site/status" className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/[.08] dark:border-white/[.10] px-5 text-sm font-black">Service information</Link></div>
+          <div><h2 className="text-2xl sm:text-3xl font-black tracking-[-.04em]">Help and support</h2><p className="mt-4 max-w-[720px] text-sm sm:text-base leading-7 otya-muted">Find product guides, contact support or check service information.</p></div>
+          <div className="flex flex-wrap lg:flex-col gap-3"><Link href="https://otya.site/docs" className="cosmos-button inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-black">Documentation</Link><Link href="/help" className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/[.08] dark:border-white/[.10] px-5 text-sm font-bold">Get help</Link><Link href="https://otya.site/status" className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/[.08] dark:border-white/[.10] px-5 text-sm font-black">Service information</Link></div>
         </div>
       </section>
     </main>
