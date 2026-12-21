@@ -11,7 +11,7 @@ The Worker routes `/api/admin/ai/console/*` through the `OWNER_AGENT` Durable Ob
 | Data | Authoritative store |
 | --- | --- |
 | Conversation messages and conversation records | O's D1 database |
-| Pending external actions and action approval | Existing O KV + D1 idempotency record |
+| Pending proposals; approval/cancellation decisions | O KV for expiring proposals; D1 execution ledger for authoritative decisions |
 | Owner runtime coordination, request quota and operational metadata | Per-owner Durable Object SQLite |
 | AI inference routing and model policy | Cloudflare AI Gateway + Workers AI |
 
@@ -23,7 +23,10 @@ The Durable Object must never duplicate message bodies, credentials, OTPs, provi
 - Only the internal OEnd service route can reach the object under the existing OID owner-grant verification path.
 - Chat is bounded to 30 requests per 60 seconds per owner instance. The quota is committed in a Durable Object storage transaction.
 - The object forwards the original request to the existing `handleOwnerConsole` implementation. It does not bypass the existing human-approval flow for external writes.
-- Existing D1 conversation history and owner-action idempotency remain unchanged.
+- External actions must be approved with the exact proposal ID and token through the trusted-device owner endpoint. Unbound conversational approval or cancellation never chooses a proposal.
+- D1 serializes approval and cancellation on the same primary key, including when a KV replica is stale or unavailable. Existing ledger schema is preserved: cancellation uses a terminal failed row with reason `cancelled_by_owner` and surfaces as cancelled, not as a provider failure.
+- Expired proposals cannot run. A provider timeout or failure to persist completion surfaces as unconfirmed; the claim prevents retries. The owner checks the provider before preparing any replacement. A KV presentation-cache error does not negate a recorded provider acceptance.
+- Existing D1 conversation history and one-execution-per-action protection remain intact.
 - The `GET /api/admin/ai/console/status` response includes only bounded runtime health metadata. `GET /api/admin/ai/console/runtime` is available on the same private internal path.
 
 ## Rollout

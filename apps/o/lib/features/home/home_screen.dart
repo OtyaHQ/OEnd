@@ -552,7 +552,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           final status = reply.action?['status']?.toString();
           if (status == 'completed' ||
               status == 'cancelled' ||
-              status == 'failed') {
+              status == 'failed' ||
+              status == 'unconfirmed' ||
+              status == 'executing') {
             _pendingAction = null;
           }
           _voiceState = 'speaking';
