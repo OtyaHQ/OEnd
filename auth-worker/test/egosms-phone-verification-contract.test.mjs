@@ -190,3 +190,25 @@ test('replacement challenges reset delivery status and reject mismatched receipt
     assert.equal(db.prepare('SELECT delivery_status FROM phone_verification_challenges WHERE user_id=?').get('u1').delivery_status, 'PENDING')
   } finally { db.close() }
 })
+
+
+test('phone send cooldown uses an atomic shared reservation before issuing or counting another message', () => {
+  assert.match(phone, /RESEND_COOLDOWN_SECONDS = 60/)
+  const reserve = phone.indexOf('await bump(env, `phone-send-cooldown:')
+  assert.ok(reserve > 0 && reserve < phone.indexOf('const [byUser, byPhone, byIp]'))
+  assert.ok(reserve < phone.indexOf('const challengeId = crypto.randomUUID()'))
+  assert.match(phone, /PHONE_RESEND_COOLDOWN/)
+  const sql = phone.match(/prepare\(\x60(\s*INSERT INTO auth_otp_rate_limits[\s\S]*?)\x60\)/)?.[1]
+  assert.ok(sql)
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.exec("CREATE TABLE auth_otp_rate_limits (bucket_key TEXT PRIMARY KEY, window_started_at INTEGER, request_count INTEGER, updated_at TEXT)")
+    const stmt = db.prepare(sql)
+    const reserveAt = (key, now) => stmt.get(key, now, now - 60, now - 60, now - 60, 1)
+    assert.equal(reserveAt('account-one', 1000).request_count, 1)
+    assert.equal(reserveAt('account-one', 1000), undefined)
+    assert.equal(reserveAt('account-one', 1059), undefined)
+    assert.equal(reserveAt('account-two', 1001).request_count, 1)
+    assert.equal(reserveAt('account-one', 1060).request_count, 1)
+  } finally { db.close() }
+})
