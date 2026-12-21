@@ -46,3 +46,62 @@ test('unauthorized mail is never retried', async t => {
   await assert.rejects(sendResendEmail('fixture-key', message), /HTTP 401/)
   assert.equal(calls, 1)
 })
+
+test('malformed or oversized success retries the same key, with no fallback submission', async t => {
+  const requests = []
+  const fixtures = [
+    () => Response.json({ id: 42 }),
+    () => new Response('x'.repeat(65537)),
+    () => Response.json({ id: 'valid-id' }),
+  ]
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    assert.equal(init.redirect, 'error')
+    assert.equal(init.cache, 'no-store')
+    requests.push({ body: init.body, key: init.headers['Idempotency-Key'] })
+    return fixtures[requests.length - 1]()
+  })
+  assert.equal(await sendResendEmail('fixture-key', message), 'valid-id')
+  assert.equal(requests.length, 3)
+  assert.ok(requests.every(request => request.key === 'fixture-notification' && request.body === requests[0].body))
+})
+
+test('ambiguous success then explicit rejection cannot send a separate fallback', async t => {
+  const keys = []
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    keys.push(init.headers['Idempotency-Key'])
+    return keys.length === 1 ? Response.json({ id: '' }) : new Response(null, { status: 422 })
+  })
+  await assert.rejects(sendResendEmail('fixture-key', message), /did not confirm delivery acceptance/)
+  assert.deepEqual(keys, ['fixture-notification', 'fixture-notification'])
+})
+
+test('HTTP rejection is classified without waiting for an unbounded error body', async t => {
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return new Response(new ReadableStream({ start() {} }), { status: 401 })
+  })
+  await assert.rejects(sendResendEmail('fixture-key', message), /HTTP 401/)
+  assert.equal(calls, 1)
+})
+
+test('deadline includes a stalled successful response body and retries the same request', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let calls = 0
+  const keys = []
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    keys.push(init.headers['Idempotency-Key'])
+    calls++
+    return calls === 1
+      ? new Response(new ReadableStream({ start() {} }))
+      : Response.json({ id: 'after-timeout' })
+  })
+  const operation = sendResendEmail('fixture-key', message)
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+  t.mock.timers.tick(10001)
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+  t.mock.timers.tick(1000)
+  for (let i = 0; i < 30; i++) await Promise.resolve()
+  assert.equal(await operation, 'after-timeout')
+  assert.deepEqual(keys, ['fixture-notification', 'fixture-notification'])
+})
