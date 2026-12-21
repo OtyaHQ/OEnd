@@ -83,11 +83,16 @@ jobs:
         run: |
           set -euo pipefail
           OPOINT_SHA="$(git -C "$GITHUB_WORKSPACE/validation/OPoint" rev-parse HEAD)"
+          ISOLATED="$RUNNER_TEMP/otya-opoint-validation"
+          test ! -e "$ISOLATED"
+          # Do not inherit the controller project's PostCSS config or node_modules.
+          cp -a -- "$GITHUB_WORKSPACE/validation/OPoint" "$ISOLATED"
+          test "$(git -C "$ISOLATED" rev-parse HEAD)" = "$OPOINT_SHA"
           echo "sha=$OPOINT_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Validate Opoint backend, security boundaries and dashboard build
         if: steps.cross_repo_access.outputs.ready == 'true'
-        working-directory: validation/OPoint
+        working-directory: ${{ runner.temp }}/otya-opoint-validation
         run: |
           set -euo pipefail
           npm install --no-audit --no-fund --ignore-scripts
@@ -591,8 +596,16 @@ jobs:
           path: release/OPoint
           persist-credentials: false
 
+      - name: Isolate Opoint release from controller build configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          ISOLATED="$RUNNER_TEMP/otya-opoint-release"
+          test ! -e "$ISOLATED"
+          cp -a -- "$GITHUB_WORKSPACE/release/OPoint" "$ISOLATED"
+
       - name: Verify the checked-out Opoint commit
-        working-directory: release/OPoint
+        working-directory: ${{ runner.temp }}/otya-opoint-release
         shell: bash
         env:
           OPOINT_SHA: ${{ needs.validate.outputs.opoint_sha }}
@@ -602,11 +615,11 @@ jobs:
           test -f wrangler.toml
 
       - name: Install Opoint dependencies
-        working-directory: release/OPoint
+        working-directory: ${{ runner.temp }}/otya-opoint-release
         run: npm install --no-audit --no-fund --ignore-scripts
 
       - name: Test and validate Opoint release
-        working-directory: release/OPoint
+        working-directory: ${{ runner.temp }}/otya-opoint-release
         run: |
           set -euo pipefail
           npm run check:worker
@@ -636,7 +649,7 @@ jobs:
           echo "Cloudflare deployment credentials are present; application secrets are read from the account Secrets Store."
 
       - name: Deploy the private Opoint API
-        working-directory: release/OPoint
+        working-directory: ${{ runner.temp }}/otya-opoint-release
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -832,7 +845,7 @@ jobs:
             local expected="$2"
             local code=""
             for attempt in 1 2 3 4 5; do
-              code="$(curl --silent --show-error --location --output /tmp/otya-smoke-body --write-out '%{http_code}' --connect-timeout 10 --max-time 20 "$url" || true)"
+              code="$(curl --silent --show-error --location --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 20 "$url" || true)"
               if printf '%s' "$code" | grep -Eq "$expected"; then
                 echo "OK $url -> $code"
                 return 0
@@ -841,7 +854,6 @@ jobs:
               sleep $((attempt * 5))
             done
             echo "::error::Production smoke test failed for $url (last status ${code:-network-error})"
-            head -c 1000 /tmp/otya-smoke-body 2>/dev/null || true
             exit 1
           }
           assert_redirect() {
@@ -852,7 +864,6 @@ jobs:
             code="$(curl --silent --show-error --max-redirs 0 --dump-header "$headers" --output /dev/null --write-out '%{http_code}' "$url" || true)"
             if [[ "$code" != "308" ]] || ! grep -Fqi "location: https://otya.site$expected_path" "$headers"; then
               echo "::error::Expected a permanent redirect from $url to https://otya.site$expected_path (received $code)"
-              cat "$headers" 2>/dev/null || true
               exit 1
             fi
             echo "OK redirect $url -> https://otya.site$expected_path"
@@ -882,19 +893,17 @@ jobs:
           check "https://api.otya.site/api/opoint/v1/products" "^401$"
           check "https://otya.site/api/security/turnstile/config" "^200$"
           # Invalid-token probe confirms the public EgoSMS callback reaches OID without sending a message.
-          egosms_webhook_status="$(curl --silent --show-error --request POST --header 'content-type: application/json' --data '{}' --output /tmp/otya-egosms-webhook-probe.json --write-out '%{http_code}' --connect-timeout 10 --max-time 20 --max-redirs 0 'https://api.otya.site/v1/webhooks/egosms?token=invalid' || true)"
+          egosms_webhook_status="$(curl --silent --show-error --request POST --header 'content-type: application/json' --data '{}' --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 20 --max-redirs 0 'https://api.otya.site/v1/webhooks/egosms?token=invalid' || true)"
           test "$egosms_webhook_status" = "401" || {
             echo "::error::EgoSMS webhook route returned ${egosms_webhook_status:-network-error}; expected 401 for an invalid callback token."
-            head -c 1000 /tmp/otya-egosms-webhook-probe.json 2>/dev/null || true
             exit 1
           }
 
           # Probe the actual POST callback handler without a synthetic event.
           # Missing Svix headers must be rejected immediately; do not follow redirects.
-          webhook_status="$(curl --silent --show-error --request POST --output /tmp/otya-webhook-probe.json --write-out '%{http_code}' --connect-timeout 10 --max-time 20 --max-redirs 0 https://otya.site/webhooks/ || true)"
+          webhook_status="$(curl --silent --show-error --request POST --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 20 --max-redirs 0 https://otya.site/webhooks/ || true)"
           test "$webhook_status" = "401" || {
             echo "::error::Resend webhook route returned ${webhook_status:-network-error}; expected 401 without Svix headers."
-            head -c 1000 /tmp/otya-webhook-probe.json 2>/dev/null || true
             exit 1
           }
 

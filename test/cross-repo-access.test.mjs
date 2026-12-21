@@ -85,3 +85,22 @@ test('production checkouts use the dedicated read-only credential and exact vali
     assert.doesNotMatch(block, /git fetch|git init|\|\| github\.token/)
   }
 })
+
+test('Opoint validates and releases outside the controller dependency and PostCSS search path', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
+  assert.ok(workflow.includes('cp -a -- "$GITHUB_WORKSPACE/validation/OPoint" "$ISOLATED"'))
+  assert.ok(workflow.includes('cp -a -- "$GITHUB_WORKSPACE/release/OPoint" "$ISOLATED"'))
+  assert.ok(workflow.includes('ISOLATED="$RUNNER_TEMP/otya-opoint-validation"'))
+  assert.ok(workflow.includes('ISOLATED="$RUNNER_TEMP/otya-opoint-release"'))
+  assert.ok(workflow.includes('test "$(git -C "$ISOLATED" rev-parse HEAD)" = "$OPOINT_SHA"'))
+  assert.equal(workflow.match(/working-directory: \$\{\{ runner\.temp \}\}\/otya-opoint-validation/g)?.length, 1)
+  assert.equal(workflow.match(/working-directory: \$\{\{ runner\.temp \}\}\/otya-opoint-release/g)?.length, 4)
+  assert.doesNotMatch(workflow, /working-directory: (?:validation|release)\/OPoint/)
+})
+test('production probes do not print arbitrary upstream bodies or response headers into CI', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
+  const verify = workflow.slice(workflow.indexOf('  verify-production:\n'))
+  assert.doesNotMatch(verify, /head -c|cat "\$headers"/)
+  assert.ok(verify.includes('--output /dev/null'))
+  assert.ok(verify.includes('Production smoke test failed'))
+})
