@@ -66,3 +66,15 @@ test('optional reporting cannot turn an already-published release into a false f
   assert.match(source,/return \{ written: false, error:/)
   assert.match(source,/queued: false,[\s\S]*?duplicate: false,[\s\S]*?error:/)
 })
+
+
+test('public download shares only the official chooser and pins the displayed build', () => {
+  const download=read('src/app/download/omy-play/DownloadButtons.tsx')
+  assert.ok(download.includes("const DOWNLOAD_PAGE = 'https://otya.site/download/omy-play'"))
+  assert.ok(download.includes("navigator.clipboard.writeText(DOWNLOAD_PAGE)"))
+  assert.ok(download.includes("mailto:?subject="))
+  assert.ok(download.includes("encodeURIComponent(release?.tag ?? '')"))
+  assert.ok(download.includes("latest.tag===\`v\${latest.version}+\${latest.versionCode}\`"))
+  assert.doesNotMatch(download,/disabled=\{[^}]*status==='started'/)
+  assert.doesNotMatch(download,/bitness==='64'\|\|/)
+})
