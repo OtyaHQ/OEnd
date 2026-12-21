@@ -87,6 +87,7 @@ test('device pushes honor account ownership when both targets are present', () =
 test('failed login-alert email preserves the previous network so the next login can retry', async () => {
   const source = readFileSync(new URL('../auth-worker/src/production-email.ts', import.meta.url), 'utf8')
     .replace("import { generateOtp } from './crypto'", "const generateOtp = () => 'A1234'")
+    .replace("import { accountEmailOtpText, issueAccountEmailOtp, type AccountEmailOtpEnv } from './account-email-otp'", "interface AccountEmailOtpEnv { AUTH_JWT_SECRET: string }; const accountEmailOtpText = () => ''; const issueAccountEmailOtp = async () => {}")
     .replace("import { sendResendEmail } from './resend'", "const sendResendEmail = async (key) => { if (key === 'reject') throw new Error('mock provider rejection') }")
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
   const { deliverNewDeviceAlert } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
