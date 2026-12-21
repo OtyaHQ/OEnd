@@ -71,6 +71,12 @@ binding = "OTYA_AI_CORE_SERVICE_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OTYA_AI_CORE_SERVICE_TOKEN"
 
+# Dedicated account-scoped Workers metadata reader; flags remain disabled pending staged acceptance.
+[[secrets_store_secrets]]
+binding = "CLOUDFLARE_READONLY_API_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "CLOUDFLARE_READONLY_API_TOKEN"
+
 [[r2_buckets]]
 binding     = "R2"
 bucket_name = "otya-player-releases"
