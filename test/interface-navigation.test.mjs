@@ -9,7 +9,10 @@ test('public navigation groups links and avoids duplicate desktop sign-in', () =
   assert.ok(nav.includes("title: 'Explore'"))
   assert.ok(nav.includes("title: 'Company & support'"))
   assert.ok(nav.includes("signedIn ? '' : 'sm:hidden'"))
-  assert.ok(nav.includes('max-w-[min(36vw,180px)]'))
+  assert.ok(nav.includes('primaryLinks.map'))
+  assert.ok(nav.includes("!['Developers', 'Journal'].includes(label)"))
+  assert.match(nav, /src="\/otya-app-icon-192\.webp"/)
+  assert.doesNotMatch(nav, /src="\/otya-master-lockup\.webp"/)
 })
 
 test('Space navigation exposes active section, bounded panels and keyboard escape', () => {

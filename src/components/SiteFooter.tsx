@@ -14,7 +14,7 @@ export function SiteFooter() {
     <div className="otya-shell py-7 sm:py-8">
       <div className="grid gap-6 lg:grid-cols-[.75fr_1.25fr] lg:items-start">
         <div>
-          <Link href={OTYA.website} className="inline-block" aria-label="Otya home"><img src="/otya-master-lockup.webp" width="190" height="71" alt="Otya — One ecosystem. Endless possibilities. Developed by OtyaHQ" className="h-auto w-[190px] max-w-full object-contain" /></Link>
+          <Link href={OTYA.website} className="inline-flex items-center gap-2" aria-label="Otya home"><img src="/otya-app-icon-192.webp" width={36} height={36} alt="" className="h-9 w-9 rounded-xl object-contain" /><span className="text-[23px] font-extrabold tracking-[-.045em] leading-none">Otya</span></Link>
           <p className="mt-2 max-w-sm text-sm leading-6 otya-muted">Digital products and real-world services, built in Uganda.</p>
           <div className="mt-4"><ThemeControl /></div>
         </div>
@@ -44,4 +44,3 @@ export function SiteFooter() {
     </div>
   </footer>
 }
-
