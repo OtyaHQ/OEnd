@@ -1,0 +1,30 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+
+test('public navigation groups links and avoids duplicate desktop sign-in', () => {
+  const nav = read('src/components/SiteNav.tsx')
+  assert.ok(nav.includes("title: 'Explore'"))
+  assert.ok(nav.includes("title: 'Company & support'"))
+  assert.ok(nav.includes("signedIn ? '' : 'sm:hidden'"))
+  assert.ok(nav.includes('max-w-[min(36vw,180px)]'))
+})
+
+test('Space navigation exposes active section, bounded panels and keyboard escape', () => {
+  const chrome = read('src/components/OtyaSpaceChrome.tsx')
+  assert.ok(chrome.includes('aria-current={active'))
+  assert.ok(chrome.includes('mobileClose.current?.focus()'))
+  assert.ok(chrome.includes("event.key === 'Escape'"))
+  assert.ok(chrome.includes('fixed left-3 right-3'))
+  assert.ok(chrome.includes('No matching sections.'))
+})
+
+test('workspace groups are conditioned on verified access without private links for public users', () => {
+  const workspace = read('src/components/WorkspaceDirectory.tsx')
+  assert.ok(workspace.includes("(access?.owner || access?.opoint === 'active') && <section"))
+  assert.ok(workspace.includes('access?.owner && <section'))
+  assert.ok(workspace.includes('aria-labelledby="personal-apps-heading"'))
+  assert.doesNotMatch(workspace, /opoint\.otya\.site|\/admin\/ai/)
+})

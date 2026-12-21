@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import ThemeControl from '@/app/ThemeControl'
 import { AccountNotices } from '@/components/AccountNotices'
 import { signOutBrowser } from '@/lib/browser-sign-out.mjs'
@@ -65,6 +66,9 @@ export function OtyaSpaceChrome({ children, initialUser }: { children: ReactNode
   const [signOutError, setSignOutError] = useState('')
   const profileRef = useRef<HTMLDivElement>(null)
   const notificationRef = useRef<HTMLDivElement>(null)
+  const mobilePanel = useRef<HTMLElement>(null)
+  const mobileToggle = useRef<HTMLButtonElement>(null)
+  const mobileClose = useRef<HTMLButtonElement>(null)
   const user = initialUser
 
   useEffect(() => {
@@ -77,6 +81,26 @@ export function OtyaSpaceChrome({ children, initialUser }: { children: ReactNode
     return () => document.removeEventListener('mousedown', closeOnOutside)
   }, [profileOpen, notificationsOpen])
 
+  useEffect(() => {
+    if (!mobileNavOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    mobileClose.current?.focus()
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') { event.preventDefault(); setMobileNavOpen(false) }
+      if (event.key !== 'Tab') return
+      const items = Array.from(mobilePanel.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled])') ?? [])
+      const first = items[0], last = items[items.length - 1]
+      if (!mobilePanel.current?.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first)?.focus() }
+      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+    }
+    const resize = () => { if (window.matchMedia('(min-width: 1024px)').matches) setMobileNavOpen(false) }
+    window.addEventListener('keydown', handleKey)
+    window.addEventListener('resize', resize)
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', handleKey); window.removeEventListener('resize', resize); if (mobileToggle.current?.getClientRects().length) mobileToggle.current.focus() }
+  }, [mobileNavOpen])
+
   const displayName = user.name?.trim() || user.email?.split('@')[0] || user.otya_id || 'Otya user'
   const initials = displayName.slice(0, 2).toUpperCase()
   const homeHref = consoleHref(user.otya_id, 'overview', '/')
@@ -85,17 +109,17 @@ export function OtyaSpaceChrome({ children, initialUser }: { children: ReactNode
     {signOutError && <p role="alert" className="fixed bottom-4 left-4 right-4 z-[100] rounded-xl border bg-[color:var(--cosmos-surface)] p-4 text-sm shadow-lg">{signOutError}</p>}
     <header className="sticky top-0 z-50 h-16 border-b" style={{ background: 'color-mix(in srgb,var(--cosmos-scaffold) 94%,transparent)', borderColor: 'var(--cosmos-divider)', backdropFilter: 'blur(18px)' }}>
       <div className="h-full flex items-center gap-2 px-3 sm:px-5">
-        <button type="button" aria-label="Open Space menu" onClick={() => setMobileNavOpen(true)} className="lg:hidden h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"><Icon><path d="M4 7h16M4 12h16M4 17h16"/></Icon></button>
+        <button ref={mobileToggle} type="button" aria-label="Open Space menu" aria-expanded={mobileNavOpen} onClick={() => { setProfileOpen(false); setNotificationsOpen(false); setMobileNavOpen(true) }} className="lg:hidden h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"><Icon><path d="M4 7h16M4 12h16M4 17h16"/></Icon></button>
         <Link href={homeHref} className="flex items-center gap-2.5 min-w-0" aria-label="Otya Space home"><OtyaBrandMark size={36} /><div className="hidden sm:block leading-tight"><div className="font-black tracking-[-.025em]">Otya</div><div className="text-sm otya-muted">Space</div></div></Link>
         <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
           <ThemeControl compact />
           <div className="relative" ref={notificationRef}>
-            <button type="button" aria-label="Notifications" title="Notifications" onClick={() => { setNotificationsOpen(value => !value); setProfileOpen(false) }} className="relative h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5">{icons.bell}</button>
+            <button type="button" aria-label="Notifications" aria-expanded={notificationsOpen} title="Notifications" onClick={() => { setNotificationsOpen(value => !value); setProfileOpen(false) }} className="relative h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5">{icons.bell}</button>
             {notificationsOpen && <FloatingPanel><div className="font-bold px-2 py-1">Notices</div><div className="mt-2 max-h-[65vh] overflow-y-auto px-2"><AccountNotices compact /></div><Link href={consoleHref(user.otya_id, 'notifications', '/account/notifications/')} className="mt-3 inline-flex min-h-11 items-center px-2 text-sm font-bold">View notices</Link></FloatingPanel>}
           </div>
-          <a href="https://otya.site/docs" aria-label="Help" title="Help" className="h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5">{icons.help}</a>
+          <a href="https://otya.site/docs" aria-label="Help" title="Help" className="hidden sm:grid h-11 w-11 place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5">{icons.help}</a>
           <div className="relative" ref={profileRef}>
-            <button type="button" aria-label="Profile" title="Profile" onClick={() => { setProfileOpen(value => !value); setNotificationsOpen(false) }} className="h-11 min-w-11 rounded-full border grid place-items-center text-xs font-black overflow-hidden" style={{ borderColor: profileOpen ? 'var(--cosmos-primary)' : 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>{user.avatar_url ? <img src={user.avatar_url} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" /> : initials}</button>
+            <button type="button" aria-label="Profile" aria-expanded={profileOpen} title="Profile" onClick={() => { setProfileOpen(value => !value); setNotificationsOpen(false) }} className="h-11 min-w-11 rounded-full border grid place-items-center text-xs font-black overflow-hidden" style={{ borderColor: profileOpen ? 'var(--cosmos-primary)' : 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>{user.avatar_url ? <img src={user.avatar_url} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" /> : initials}</button>
             {profileOpen && <FloatingPanel><div className="flex items-center gap-3 p-2.5"><div className="h-11 w-11 shrink-0 rounded-full grid place-items-center font-black" style={{ background: 'color-mix(in srgb,var(--cosmos-primary) 14%,var(--cosmos-card))' }}>{initials}</div><div className="min-w-0"><div className="font-bold truncate">{displayName}</div><div className="text-xs otya-muted truncate">{user.email || 'No primary email added'}</div>{user.otya_id && <div className="mt-1 text-sm font-mono otya-muted">{user.otya_id}</div>}</div></div><Divider/><PanelLink href={consoleHref(user.otya_id, 'account', '/account/')} onClick={() => setProfileOpen(false)}>Account</PanelLink><PanelLink href={consoleHref(user.otya_id, 'providers', '/account/sign-in-methods/')} onClick={() => setProfileOpen(false)}>Sign-in methods</PanelLink><PanelLink href={consoleHref(user.otya_id, 'settings', '/account/settings/')} onClick={() => setProfileOpen(false)}>Preferences</PanelLink><Divider/><button type="button" onClick={() => void signOut()} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5">Sign out</button></FloatingPanel>}
           </div>
         </div>
@@ -107,7 +131,7 @@ export function OtyaSpaceChrome({ children, initialUser }: { children: ReactNode
       <div className="min-w-0">{children}</div>
     </div>
 
-    {mobileNavOpen && <div className="fixed inset-0 z-[70] lg:hidden" role="dialog" aria-modal="true" aria-label="Otya Space menu"><button type="button" aria-label="Close menu" onClick={() => setMobileNavOpen(false)} className="absolute inset-0 bg-black/45" /><aside className="relative h-full w-[88vw] max-w-[390px] border-r shadow-2xl" style={{ background: 'var(--cosmos-scaffold)', borderColor: 'var(--cosmos-divider)' }}><div className="h-16 flex items-center gap-2 px-4 border-b" style={{ borderColor: 'var(--cosmos-divider)' }}><OtyaBrandMark size={34}/><strong className="tracking-[-.02em]">Otya Space</strong><button type="button" aria-label="Close menu" onClick={() => setMobileNavOpen(false)} className="ml-auto h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"><Icon><path d="m6 6 12 12M18 6 6 18"/></Icon></button></div><SpaceNav query={query} setQuery={setQuery} publicId={user.otya_id} onNavigate={() => setMobileNavOpen(false)} /></aside></div>}
+    {mobileNavOpen && <div className="fixed inset-0 z-[70] lg:hidden" role="dialog" aria-modal="true" aria-label="Otya Space menu"><button type="button" aria-label="Close menu" tabIndex={-1} aria-hidden="true" onClick={() => setMobileNavOpen(false)} className="absolute inset-0 bg-black/45" /><aside ref={mobilePanel} className="relative flex flex-col h-full w-[88vw] max-w-[390px] border-r shadow-2xl" style={{ background: 'var(--cosmos-scaffold)', borderColor: 'var(--cosmos-divider)' }}><div className="h-16 flex items-center gap-2 px-4 border-b" style={{ borderColor: 'var(--cosmos-divider)' }}><OtyaBrandMark size={34}/><strong className="tracking-[-.02em]">Otya Space</strong><button ref={mobileClose} type="button" aria-label="Close menu" onClick={() => setMobileNavOpen(false)} className="ml-auto h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"><Icon><path d="m6 6 12 12M18 6 6 18"/></Icon></button></div><SpaceNav query={query} setQuery={setQuery} publicId={user.otya_id} onNavigate={() => setMobileNavOpen(false)} /></aside></div>}
   </div>
 
   async function signOut() {
@@ -129,23 +153,27 @@ function SpaceNav({ query, setQuery, publicId, onNavigate }: { query: string; se
   const normalized = query.trim().toLowerCase()
   const match = (label: string) => !normalized || label.toLowerCase().includes(normalized)
   return <nav className="sticky top-16 max-h-[calc(100dvh-64px)] overflow-y-auto px-3 py-4" aria-label="Otya Space">
-    <label className="mb-3 flex h-11 items-center gap-2 rounded-xl border px-3" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}><Icon><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></Icon><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Space" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-current placeholder:opacity-45" /></label>
+    <label className="mb-3 flex h-11 items-center gap-2 rounded-xl border px-3" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}><Icon><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></Icon><input value={query} onChange={event => setQuery(event.target.value)} aria-label="Search Space navigation" placeholder="Search Space" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-current placeholder:opacity-45" /></label>
     {match('Space home') && <NavLink item={{ label: 'Space home', section: 'overview', fallback: '/', icon: icons.overview }} publicId={publicId} onNavigate={onNavigate} strong />}
     {match('Your applications') && <NavLink item={{ label: 'Your applications', section: 'overview#applications', fallback: '/space/#applications', icon: icons.connected }} publicId={publicId} onNavigate={onNavigate} />}
     {GROUPS.map(group => { const visible = group.items.filter(item => match(item.label)); if (!visible.length) return null; return <div key={group.label} className="mt-5"><div className="px-3 pb-2 text-sm font-semibold otya-muted">{group.label}</div><div className="space-y-0.5">{visible.map(item => <NavLink key={item.label} item={item} publicId={publicId} onNavigate={onNavigate} />)}</div></div> })}
+    {normalized && !['Space home', 'Your applications', ...GROUPS.flatMap(group => group.items.map(item => item.label))].some(match) && <p role="status" className="px-3 py-3 text-sm otya-muted">No matching sections. <button type="button" onClick={() => setQuery('')} className="font-bold underline">Clear search</button></p>}
     <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--cosmos-divider)' }}><NavLink item={{ label: 'Help & Docs', fallback: 'https://otya.site/docs', icon: icons.help, external: true }} publicId={publicId} onNavigate={onNavigate} /></div>
   </nav>
 }
 
 function NavLink({ item, publicId, onNavigate, strong = false }: { item: NavItem; publicId?: string | null; onNavigate?: () => void; strong?: boolean }) {
-  const classes = `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm hover:bg-black/5 dark:hover:bg-white/5 ${strong ? 'font-black' : 'font-semibold'}`
-  const content = <><span className="opacity-75">{item.icon}</span><span className="truncate">{item.label}</span></>
+  const pathname = usePathname()
   const href = consoleHref(publicId, item.section, item.fallback)
+  const normalize = (path: string) => path.replace(/\/+$/, '') || '/'
+  const active = !item.external && !href.includes('#') && (normalize(pathname || '/') === normalize(href) || normalize(pathname || '/') === normalize(item.fallback))
+  const classes = `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm hover:bg-black/5 dark:hover:bg-white/5 ${strong ? 'font-black' : 'font-semibold'} ${active ? 'bg-[color:var(--cosmos-card)] ring-1 ring-[color:var(--cosmos-divider)] text-[color:var(--cosmos-primary)]' : ''}`
+  const content = <><span className="opacity-75">{item.icon}</span><span className="truncate">{item.label}</span></>
   if (item.external) return <a href={href} onClick={onNavigate} className={classes}>{content}</a>
-  return <Link href={href} onClick={onNavigate} className={classes}>{content}</Link>
+  return <Link href={href} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={classes}>{content}</Link>
 }
 
-function FloatingPanel({ children }: { children: ReactNode }) { return <div className="absolute right-0 top-12 w-[min(360px,calc(100vw-24px))] max-h-[56vh] overflow-auto rounded-2xl border p-3 shadow-2xl" style={{ background: 'var(--cosmos-surface)', borderColor: 'var(--cosmos-divider)' }}>{children}</div> }
+function FloatingPanel({ children }: { children: ReactNode }) { return <div className="fixed left-3 right-3 top-[68px] sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-[min(360px,calc(100vw-24px))] max-h-[56vh] overflow-auto rounded-2xl border p-3 shadow-2xl" style={{ background: 'var(--cosmos-surface)', borderColor: 'var(--cosmos-divider)' }}>{children}</div> }
 function Divider() { return <div className="my-2 border-t" style={{ borderColor: 'var(--cosmos-divider)' }} /> }
 function PanelLink({ href, children, onClick }: { href: string; children: ReactNode; onClick?: () => void }) { return <Link href={href} onClick={onClick} className="block rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5">{children}</Link> }
 
