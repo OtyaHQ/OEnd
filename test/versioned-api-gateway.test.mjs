@@ -287,3 +287,34 @@ test('public gateway blocks OID MCP app and grant management endpoints', () => {
     '/v1/auth/mcp/grants/revoke-all',
   ]) assert.equal(resolveVersionedApiRoute(path), null)
 })
+
+
+test('gateway owns response CORS and strips service cookies without replacing existing Vary', async () => {
+  const env = { OMY_API: { async fetch() { return new Response('ok', { headers: {
+    'access-control-allow-origin': '*', 'access-control-allow-credentials': 'true',
+    'access-control-allow-headers': '*', 'access-control-max-age': '3600',
+    'set-cookie': 'upstream_session=example; Secure; HttpOnly',
+    'vary': 'Accept-Encoding, origin',
+  } }) } } }
+  for (const origin of ['https://omy.otya.site', '']) {
+    const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/omy/health', {
+      headers: origin ? { Origin: origin } : {},
+    }), env)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('access-control-allow-origin'), origin || null)
+    assert.equal(response.headers.get('access-control-allow-credentials'), null)
+    assert.equal(response.headers.get('access-control-allow-headers'), null)
+    assert.equal(response.headers.get('access-control-max-age'), null)
+    assert.equal(response.headers.get('set-cookie'), null)
+    assert.equal(response.headers.get('vary'), 'Accept-Encoding, origin')
+  }
+})
+
+test('gateway adds Origin to Vary and preserves Vary wildcard', async () => {
+  for (const [upstreamVary, expected] of [['Accept-Encoding', 'Accept-Encoding, Origin'], ['*', '*']]) {
+    const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/omy/health', {
+      headers: { Origin: 'https://otya.site' },
+    }), { OMY_API: { async fetch() { return new Response('ok', { headers: { Vary: upstreamVary } }) } } })
+    assert.equal(response.headers.get('vary'), expected)
+  }
+})
