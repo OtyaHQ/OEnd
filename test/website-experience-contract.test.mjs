@@ -40,3 +40,16 @@ test('footer surfaces contact, documentation, service status and press informati
     assert.ok(footer.includes(label), label)
   }
 })
+
+
+test('corporate homepage reflects the approved Otya brand and gives equal access to key services', () => {
+  const home = read('src/app/page.tsx')
+  const start = read('src/components/HomeStart.tsx')
+  const css = read('src/app/globals.css')
+  assert.match(home, /One ecosystem\.<br\/>/)
+  assert.match(home, /Endless possibilities\./)
+  assert.match(start, /md:grid-cols-3/)
+  for (const route of ['/download/omy-play', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(route), route)
+  for (const token of ['#08265C', '#0758CF', '#087F8C', '#081321']) assert.ok(css.includes(token), token)
+  assert.match(css, /\.otya-start-card/)
+})
