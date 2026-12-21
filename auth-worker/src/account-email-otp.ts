@@ -6,6 +6,7 @@ export interface AccountEmailOtpEnv {
   AUTH_JWT_SECRET: string
 }
 export const ACCOUNT_EMAIL_OTP_TTL_SECONDS = 600
+export const ACCOUNT_EMAIL_OTP_RESEND_COOLDOWN_SECONDS = 60
 export const ACCOUNT_EMAIL_OTP_CODE = /^[A-Z][0-9]{4}$/
 
 async function codeDigest(env: AccountEmailOtpEnv, purpose: AccountEmailOtpPurpose, userId: string, email: string, code: string): Promise<string> {
@@ -15,16 +16,18 @@ async function codeDigest(env: AccountEmailOtpEnv, purpose: AccountEmailOtpPurpo
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-/** Replace the previous challenge before sending. No plaintext code or address is persisted. */
-export async function issueAccountEmailOtp(env: AccountEmailOtpEnv, purpose: AccountEmailOtpPurpose, userId: string, email: string, code: string): Promise<void> {
+/** Reserve one send per purpose and account in the cooldown, without storing plaintext. */
+export async function issueAccountEmailOtp(env: AccountEmailOtpEnv, purpose: AccountEmailOtpPurpose, userId: string, email: string, code: string): Promise<boolean> {
   if (!ACCOUNT_EMAIL_OTP_CODE.test(code)) throw new Error('Invalid account OTP format')
   const digest = await codeDigest(env, purpose, userId, email, code)
   const expiresAt = Math.floor(Date.now() / 1000) + ACCOUNT_EMAIL_OTP_TTL_SECONDS
-  await env.AUTH_DB.prepare(`
+  const issued = await env.AUTH_DB.prepare(`
     INSERT INTO account_email_otp_challenges (user_id, purpose, code_digest, expires_at)
     VALUES (?, ?, ?, ?)
     ON CONFLICT(user_id, purpose) DO UPDATE SET code_digest = excluded.code_digest, expires_at = excluded.expires_at
-  `).bind(userId, purpose, digest, expiresAt).run()
+    WHERE account_email_otp_challenges.expires_at <= excluded.expires_at - ?
+  `).bind(userId, purpose, digest, expiresAt, ACCOUNT_EMAIL_OTP_RESEND_COOLDOWN_SECONDS).run()
+  return issued.meta.changes === 1
 }
 
 /** SQLite serializes this conditional delete: only one concurrent submission can consume a challenge. */
