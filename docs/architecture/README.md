@@ -1,22 +1,23 @@
 # Otya architecture and operations source of truth
 
-**Reviewed:** 2026-11-25  
+**Architecture decisions reviewed:** 2026-12-21
 **Purpose:** One navigation point for product ownership, client access, runtime architecture, identity, website delivery and operational controls.
 
 This index is the authoritative entry point for Otya architecture documentation. It reduces conflicting plans by assigning one document to each decision area. It is not a production-readiness certificate. Live inventory evidence must be refreshed and dated separately.
 
-> **Product boundary decision update — 2026-12-01:** OWeb is the customer-installed, authenticated Opoint browser workspace for computer users, not the public Otya corporate website. The corporate website remains on its existing OEnd asset route until a separate corporate-site project is approved. The current Otya-operated Opoint profile may use OEnd/OID; standalone customer Opoint/OWeb installations must work in customer-owned infrastructure without mandatory OEnd/Otya ID. This update supersedes older OWeb website-extraction and Flutter-Web ownership statements below. See [OWeb customer-installed workspace](OWEB_CUSTOMER_INSTALLED_WORKSPACE.md).
+> **Reviewed decision — 2026-12-21:** Four source repositories: OEnd, Omy, OPoint and .github. Only Omy Play is public software; OPoint and OWeb are for Otya's company. OWeb is not the corporate website.
 
 ## 1. Core decisions
 
-1. **OWeb owns the Opoint browser workspace.** It is a separately installable browser client for a customer-owned Opoint installation. It is not the public corporate website or a shared Otya-hosted portal. The current OWeb repository now contains an initial static workspace shell; authentication/API integration remains incomplete.
-2. **OEnd owns the backend gateway.** OEnd is backend-only after website extraction. It owns the single public API hostname api.otya.site, versioned API contracts, private service routing, approved provider/webhook ingress, notifications and shared integration services.
-3. **Web and mobile access differ.** Browser code calls same-origin OWeb routes. For the Otya ecosystem profile, OWeb may call OEnd privately through a Service Binding; for standalone deployments, its BFF calls the customer's Opoint API. Native Otya apps use the OEnd public API; standalone apps use their customer's configured Opoint endpoint. No browser or mobile client calls a business database or provider directly.
-4. **One public API, route groups by product.** Keep one OpenAPI contract under /v1; avoid a public hostname or independently deployed API for each screen, function, product or provider. The canonical Omy route is /v1/omy/*; legacy aliases stay until app-version evidence supports removal.
-5. **One person identity, product-owned permissions.** OID is the person identity authority. Opoint and Omy grant their own permissions and own their own data. A valid login does not automatically authorize a product operation.
-6. **Keep independent security boundaries.** OID, O, Opoint, Omy and OBackup remain separate product/service runtimes. Do not merge them just to achieve a numerical Worker target. OWeb is an independently installable Opoint browser distribution; it is not an additional shared Otya Worker or corporate-site runtime by this decision.
-7. **Business content is served by the owning product.** OWeb renders Opoint data through Opoint's versioned API and server-side authorization. The public corporate Otya website remains separate and on its current OEnd asset route until it has its own reviewed source/runtime plan.
-8. **Production changes are gated.** Source merge is not deployment. DNS, routes, migrations, secret changes, provider activation and destructive cleanup require reviewed evidence, explicit approval, recovery and post-change verification.
+1. OWeb is the private company browser workspace, using OID identity and OPoint company/branch permissions.
+2. OEnd owns the versioned gateway and shared integrations; its repository also hosts the corporate site, Space, OID, O, OWeb, OHub and OBackup sources.
+3. Browser clients use a same-origin BFF; native apps use the versioned public gateway. No client directly accesses databases or payment providers.
+4. Maintain one public API with product route groups; retain installed-client compatibility aliases until verified safe to retire.
+5. One identity, separate product permissions. Omy public signup cannot grant access to company operations.
+6. Retain independent service runtimes and data stores. Repository count is not a reason to merge security boundaries.
+7. Public corporate and OHub surfaces are informational; Omy local media is device-first.
+8. Production changes require targeted tests, recovery and post-change verification.
+
 
 ## 2. Canonical document ownership
 
@@ -25,7 +26,7 @@ This index is the authoritative entry point for Otya architecture documentation.
 | Public API versions, authentication, compatibility, errors and client contracts | [Public API contract](PUBLIC_API_CONTRACT.md) | Single public gateway, route ownership, request rules and OpenAPI completion gates |
 | Uganda payment and messaging provider egress | [Uganda payment connector](UG_PAYMENT_CONNECTOR.md) | EC2 egress boundary, static IP, Cloudflare Tunnel, provider adapters and financial safety gates |
 | Product and service boundaries; source ownership; Python adoption | [Product boundaries and Python adoption standard](PRODUCT_BOUNDARIES_AND_PYTHON_STANDARD.md) | Product responsibilities, data ownership, runtime boundaries, repository ownership and language migration rules |
-| OWeb browser workspace and customer-owned deployment | [OWeb customer-installed workspace](OWEB_CUSTOMER_INSTALLED_WORKSPACE.md) | Opoint browser client, customer-local session/API boundary, reuse of Flutter Web components and separation from the corporate website |
+| OWeb private company browser workspace | [OWeb workspace (historical filename)](OWEB_CUSTOMER_INSTALLED_WORKSPACE.md) | Opoint browser client, company session/API boundary, reuse of Flutter Web components and separation from the corporate website |
 | Cloudflare services, hostname routing and Worker topology | [Cloudflare platform map](CLOUDFLARE_PLATFORM_MAP.md) | Host ownership, internal bindings and platform capability choices |
 | Otya ecosystem engineering priorities | [Ecosystem engineering improvement roadmap](ECOSYSTEM_ENGINEERING_ROADMAP.md) | Shared identity, API contracts, branding, reliability, O, MCP, recovery and release gates |
 | Branded apps, shared Otya ID sign-in and product authorization | [Branded apps and shared identity](BRANDED_APPS_AND_SHARED_IDENTITY.md) | First-party app branding, OID sign-in, app registry, PKCE, session boundaries and product-owned permissions |
@@ -68,7 +69,7 @@ Native app
 
 ## 4. Runtime model
 
-The existing six product/service Workers remain the current runtime baseline: O, OBackup, OEnd, OID, Omy and Opoint. The old target to add a shared OWeb corporate-site Worker is superseded. The current OWeb product is customer-installed in each customer's environment; there is no new global OWeb Worker in the Otya Cloudflare account from this decision. The corporate public site remains on the current OEnd asset path. The EC2 provider connector is a separate server process, not a new public API.
+The existing six product/service Workers remain the current runtime baseline: O, OBackup, OEnd, OID, Omy and Opoint. The old target to add a shared OWeb corporate-site Worker is superseded. OWeb is the planned private Otya company workspace; this decision does not create a new Worker. The corporate public site remains on the current OEnd asset path. The EC2 provider connector is a separate server process, not a new public API.
 
 A separate source repository is not automatically another Worker. A Worker is justified by a distinct security, scaling or release boundary.
 
@@ -94,8 +95,8 @@ These are evidence snapshots, not desired end state. Refresh them after each acc
 ## 7. Required sequence
 
 1. Complete OWeb's Opoint API/session boundary and the one canonical browser UI, reusing/extracting Flutter Web components where appropriate.
-2. Build and test Opoint's standalone customer-local deployment profile and supported database adapters.
-3. Validate the current Otya ecosystem OWeb/OEnd/OID browser path separately; retain existing hostnames and routes until its own staging/rollback acceptance.
+2. Test OPoint's company-only permissions, staff workflows and financial controls.
+3. Validate the OWeb/OEnd/OID browser path; retain existing hostnames and routes until its own staging/rollback acceptance.
 4. Keep the public corporate website on its current OEnd route until a separate source/runtime decision and migration plan are approved.
 5. Complete the EC2 connector's provider acceptance, OEnd signing and private Cloudflare path independently; keep live provider flags off until reconciliation passes.
 6. Retire legacy routes or databases only after no-reference evidence, portable backups and restore rehearsal.

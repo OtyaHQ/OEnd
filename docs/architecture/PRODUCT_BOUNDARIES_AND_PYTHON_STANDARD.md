@@ -49,20 +49,11 @@ OEnd must not:
 
 Product services should verify the OID identity token or call OID through a private binding. Do not trust user ID, company ID, branch ID or role claims merely because they came through the gateway. The owning API enforces authorization on every request.
 
-## 4. Repository/source separation required
+## 4. Four-repository source ownership
 
-The deployed service names already exist, but some of their source code is still owned by the OEnd repository and its all-service workflow. Separate source ownership without changing deployed Worker names:
+Keep OEnd, Omy, OPoint and .github. OEnd contains the gateway, corporate web and Space, OID (`auth-worker/`), O (`ai-worker/` and `apps/o/`), OWeb (`apps/oweb/`), OHub (`docs/ohub/`) and OBackup. OPoint and Omy retain their own product sources. .github contains organization policy and shared workflow templates.
 
-1. Move `OEnd/auth-worker/` into a new private `OtyaHQ/OID` repository. OID must own its tests, migrations, release pipeline and `oid` Wrangler configuration.
-2. Move `OEnd/ai-worker/` into the existing `OtyaHQ/O` repository under a clearly named `worker/` or `backend/` directory. O already owns the Flutter owner client; it should also own its private worker.
-3. Move the `obackup` Worker source/configuration and its recovery-specific release tests from OEnd into a dedicated private `OtyaHQ/OBackup` repository. Keep backup access read-only and scoped to each source product's backup/export contract.
-4. Keep OEnd's own gateway source and its own D1 schema in OEnd.
-5. Keep OPoint and Omy service source in their existing product repositories.
-6. Resolve the existing public OWeb/OHub naming conflict before creating a fresh OWeb website source repository, as documented in `OWEB_WORKER_EXTRACTION.md`.
-
-The existing OEnd deployment workflow currently validates and deploys several services from one repository, including `auth-worker/` and `ai-worker/`, and clones OPoint and Omy source during the same release. This is a coordination bottleneck. After extraction, each private repository owns its own tests, preview, deployment approval and rollback. OEnd may retain a lightweight, credential-free release manifest that records deployed commit SHAs and compatibility versions; it must not deploy other products' source.
-
-Do not rename deployed Worker scripts solely to match source paths. Existing service bindings and Worker identities remain stable during repository migration.
+Keep each service's tests, migration ownership, secrets, private bindings and deployment/rollback gates independent within these repositories. Select only the affected runtimes in production releases. Do not create more repositories or rename deployed Workers solely to match source paths.
 
 ## 5. Python on every product: what that means
 
@@ -70,7 +61,7 @@ Python is the default language for new server-side product rules, REST APIs, ser
 
 | Surface | Correct implementation language |
 |---|---|
-| OWeb public UI | TypeScript / React / Next.js; Python for quality/content tooling and any separate backend service |
+| OWeb private UI | TypeScript / React / Next.js; Python for quality/content tooling and any separate backend service |
 | OEnd gateway and new platform APIs | Python Worker |
 | OID identity backend | Python Worker target; keep current implementation until compatibility/security migration passes |
 | O owner backend and AI orchestration | Python Worker; Flutter/Dart owner Android UI |
@@ -103,9 +94,9 @@ A full rewrite of every deployed Worker in one release is not acceptable. Preser
 1. Establish OpenAPI schemas, error envelopes, auth requirements, idempotency rules and contract tests for each product.
 2. Start OPoint Python API work in an isolated staging Worker and synthetic D1 database. Port one bounded domain at a time. Prove ledger invariants, tenant isolation, provider callback verification, idempotency and failure/retry behavior before any production write cutover.
 3. Migrate Omy's optional REST backend in staging. Keep media playback and local features entirely in Flutter/Dart/Kotlin. Compare the Python Worker against the current API contract before switching.
-4. Move O's Worker source into the O repository and migrate its orchestration/tool modules to Python in controlled slices. Keep approval, owner-only policy and audit tests mandatory.
+4. Keep O's Worker source in OEnd and migrate its orchestration/tool modules to Python in controlled slices. Keep approval, owner-only policy and audit tests mandatory.
 5. Migrate OEnd's gateway to Python after the website and product API extractions, when it is a small routing service rather than a combined application router.
-6. Extract OID source into its own repository, then migrate identity functionality only after independent security review and full session/OTP/MFA/refresh-token compatibility tests. Keep the current OID production Worker in place until this gate passes.
+6. Keep OID source in OEnd and migrate identity functionality only after independent security review and full session/OTP/MFA/refresh-token compatibility tests. Keep the current OID production Worker in place until this gate passes.
 7. Move OBackup source ownership into OBackup and validate backup/restore evidence with disposable recovery targets before changing production schedules.
 
 For each migration, run both implementations against the same non-production contract suite. Shadow reads may compare results; never dual-write financial records. Keep the original Worker revision available for rollback until the new implementation is verified.
@@ -127,7 +118,7 @@ There is one Otya corporate website at `https://otya.site`. Product applications
 | Omy Play host | Separate Omy-owned route decision | Not part of OWeb's Opoint workspace distribution; preserve and verify existing Omy route ownership independently |
 | `space.otya.site` | OEnd / account surfaces | Otya Account, devices, security settings and authorised account controls |
 | `api.otya.site` | OEnd / `oend` | Versioned public API gateway for mobile clients and approved integrations; product Workers remain private |
-| `docs.otya.site`, `status.otya.site` | OHub / OWeb after the repository and hostname migration | Public developer documentation and service status |
+| `docs.otya.site`, `status.otya.site` | Public OEnd surfaces; OHub documentation source in OEnd | Public developer documentation and service status |
 | `o.otya.site` | O / `o`, only after its owner UI route is ready | Private owner workspace; protect with Cloudflare Access and owner-level application authorization |
 
 Keep the existing public `otya.site/opoint` redirect to `/shop`; it is a physical-shop compatibility route, not the company workspace. Do not repurpose it. Do not add public hostnames for OID or OBackup: OID is reached through the approved identity/API flows and OBackup has no public user interface.
@@ -150,7 +141,7 @@ Omy Play is a consumer product, not a company staff portal. Public users can reg
 
 Use `omy.otya.site` as the public Omy consumer entry and future web companion origin, not as a way to expose the private `omy` API Worker. Keep the native Flutter Android app as the main Omy experience; its current email/password registration/login and secure token storage are the starting behavior to preserve. A browser companion can be added only for functions that are useful and safe in a browser. Do not attempt to upload or stream the user's local media library or Private/Vault files to make a web portal look equivalent to Android.
 
-OWeb may serve the public Omy entry page at `omy.otya.site` initially. When a real Omy-owned browser client is ready, deploy its static build from the Omy repository through the existing Omy/OWeb service boundary without adding a Worker solely for a landing page. Omy's backend remains private and is reached through the approved OEnd API routes. Omy browser sessions, if added, must have their own host-only cookies and explicit OID client policy.
+The public Omy entry page remains on its existing public route. When an Omy-owned browser client is ready, deploy its static build from Omy through a verified public route, not the private OWeb company workspace. Omy's backend remains private and is reached through the approved OEnd API routes. Omy browser sessions, if added, must have their own host-only cookies and explicit OID client policy.
 
 Telegram remains outbound announcements, posts, release updates, event notifications and operational notifications only. It is never an Omy or OPoint sign-in option, OTP transport, account-linking method or recovery method.
 
@@ -210,7 +201,7 @@ Priorities:
 
 ## 11. Deployment and credentials
 
-Each runtime repository owns build/test/security checks and its release approval. Use Cloudflare Workers Builds where the Python/Next.js build command is supported and preview/rollback behavior has been tested; Cloudflare's Git integration can deploy from a connected GitHub repository. Otherwise, keep GitHub Actions deployment with short-lived, least-privilege credentials and no production secrets in source.
+Each runtime has scoped build/test/security checks and its release approval within the four repositories. Use Cloudflare Workers Builds where the Python/Next.js build command is supported and preview/rollback behavior has been tested; Cloudflare's Git integration can deploy from a connected GitHub repository. Otherwise, keep GitHub Actions deployment with short-lived, least-privilege credentials and no production secrets in source.
 
 Keep application/provider secrets in Cloudflare Worker secrets or Secrets Store. GitHub Actions should hold only the minimum deployment credentials required when a native Cloudflare build is not used. OEnd does not need a copy of other products' provider credentials to coordinate a release.
 

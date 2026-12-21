@@ -1,28 +1,9 @@
-# OTYA product boundaries
+# Otya product boundaries
 
-OTYA is one Android media product.
+Current source of truth: [Product boundaries and Python adoption standard](architecture/PRODUCT_BOUNDARIES_AND_PYTHON_STANDARD.md) and [architecture index](architecture/README.md).
 
-## Public product
+Otya is the umbrella brand, not an alternative name for Omy Play. Omy Play is the public worldwide media application; core local playback and library access must work offline and signed out. OPoint/OWeb are for Otya's company and explicitly authorized staff only. O is private owner operations; OEnd, OID and OBackup are shared platform services with separate runtime permissions. Space is the account interface, not a separate identity authority. The corporate site and OHub provide public information, not public company application access.
 
-- OTYA Android app: Video, Music and Me.
-- OTYA website: product information, download, docs, support and account.
-- Ask OTYA: inline help inside support, docs and contact. It is not presented as a separate public product.
+Maintain four repositories: OEnd, Omy, OPoint and .github. Repository consolidation must not merge credentials, role boundaries, data stores or service identities. Retain deployed URL and application-ID compatibility until proven safe to retire.
 
-## Account
-
-OTYA Account supports the app. It handles identity, verification, recovery, sessions, backup and connected features.
-
-Local playback, media scanning and basic local transfer must not require an account.
-
-## AI
-
-There are two permission levels:
-
-1. Ask OTYA for users: public support and help. Never receives passwords, OTPs, refresh tokens or admin data.
-2. OTYA Admin Assistant: private operations tool for authorized administrators only. It can work with support, health, crashes, releases and approved connections.
-
-The public helper and admin assistant may share AI infrastructure, but they must never share authorization or private admin context.
-
-## Offline rule
-
-Cloudflare, auth or AI outages must not stop local music/video playback or local library access.
+Use product-specific authorization with OID identity, not public signup as a grant of company access. Provider and administrative operations require separate verification and approval.

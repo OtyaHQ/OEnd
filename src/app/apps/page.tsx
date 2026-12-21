@@ -18,7 +18,7 @@ export default function ProductsPage() {
         <div className="max-w-[820px]">
           <div className="otya-kicker">Otya ecosystem</div>
           <h1 className="mt-3 text-[clamp(42px,7vw,78px)] font-black tracking-[-.065em] leading-[.95]">Digital products and real-world services.</h1>
-          <p className="mt-5 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Explore our digital products and the Opoint shop. Each experience has a clear purpose and its own customer journey.</p>
+          <p className="mt-5 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Omy Play is our public media application. Manage your Otya account or find information about our physical shop below.</p>
         </div>
       </section>
 
@@ -34,20 +34,12 @@ export default function ProductsPage() {
 
         <div className="grid md:grid-cols-2 gap-4">
           <article className="rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-7 sm:p-8">
-            <OtyaBrandMark ai size={42}/>
-            <div className="mt-6 text-xs font-black otya-muted">Private owner workspace</div>
-            <h2 className="mt-1 text-2xl sm:text-3xl font-black tracking-[-.045em]">O</h2>
-            <p className="mt-3 text-sm leading-7 otya-muted">O is the private owner workspace for company operations, system oversight and approved actions. Access is restricted to the owner.</p>
-            <Link href="https://space.otya.site/admin/ai" className="mt-6 inline-flex text-sm font-black">Open owner workspace →</Link>
+            <OtyaBrandMark product="oid" size={44}/>
+            <h2 className="mt-4 text-2xl sm:text-3xl font-black tracking-[-.045em]">Otya Account</h2>
+            <p className="mt-3 text-sm leading-7 otya-muted">Manage your identity, security, devices and connected applications in Space. Company applications appear only when your account has the required access.</p>
+            <Link href="https://space.otya.site" className="mt-6 inline-flex min-h-11 items-center text-sm font-black">Open Space →</Link>
           </article>
 
-          <article className="rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-7 sm:p-8">
-            <div className="h-11 w-11 rounded-2xl grid place-items-center border border-black/[.07] dark:border-white/[.09] font-black">S</div>
-            <div className="mt-6 text-xs font-black otya-muted">Account environment</div>
-            <h2 className="mt-1 text-2xl sm:text-3xl font-black tracking-[-.045em]">Space</h2>
-            <p className="mt-3 text-sm leading-7 otya-muted">One signed-in place for OID, security, devices, providers, settings, O and role-authorized Admin controls.</p>
-            <Link href="https://space.otya.site" className="mt-6 inline-flex text-sm font-black">Open Space →</Link>
-          </article>
         <article className="overflow-hidden rounded-[30px] border border-black/[.07] dark:border-white/[.09] bg-[color:var(--cosmos-surface)] p-7 sm:p-9 lg:p-10 grid lg:grid-cols-[1fr_auto] gap-7 items-center">
           <div>
             <div className="otya-kicker">Physical shop · Mbirizi, Lwengo</div>
