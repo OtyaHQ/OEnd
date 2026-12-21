@@ -14,6 +14,9 @@ test('private OID staging consent routes isolate accounts and block provider act
   try {
     // Mirror the Workers module graph without invoking Wrangler or a live provider.
     const compiled = new Set()
+    // The OAuth Worker shares transport guards with OEnd. Mirror that actual
+    // module in this isolated fixture, rather than substituting a test double.
+    writeFileSync(join(output, 'mcp-transport.mjs'), readFileSync(new URL('../../src/lib/mcp/transport.mjs', import.meta.url), 'utf8'))
     function compile(name) {
       if (compiled.has(name)) return
       assert.match(name, /^[a-z0-9_-]+$/i)
@@ -27,7 +30,8 @@ test('private OID staging consent routes isolate accounts and block provider act
           return prefix + quote + './' + dependency + '.mjs' + quote
         },
       )
-      writeFileSync(join(output, name + '.mjs'), js)
+      const linked = js.replace(/from\s*(['"])\.\.\/\.\.\/src\/lib\/mcp\/transport\.mjs\1/g, "from './mcp-transport.mjs'")
+      writeFileSync(join(output, name + '.mjs'), linked)
     }
     compile('staging-entrypoint')
     const { default: stage } = await import(pathToFileURL(join(output, 'staging-entrypoint.mjs')).href)

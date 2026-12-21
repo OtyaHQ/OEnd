@@ -565,3 +565,21 @@ test("oversized Google OAuth response fails closed before a Cloud API request", 
     assert.equal(calls, 1);
   } finally { globalThis.fetch = previousFetch; }
 });
+
+test("private MCP rejects malformed capabilities and non-integer IDs before provider calls", async () => {
+  const request = rpcRequest("tools/list");
+  const body = await request.json();
+  body.params._meta["io.modelcontextprotocol/clientCapabilities"] = [];
+  const invalidMeta = await handleAiInternalRequest(rpcRequest("tools/list", {}, { body: JSON.stringify(body) }), makeEnv());
+  assert.equal(invalidMeta.status, 400);
+  assert.equal((await json(invalidMeta)).error.code, -32020);
+  const invalidRpc = await handleAiInternalRequest(rpcRequest("tools/list", {}, { id: 1.5 }), makeEnv());
+  assert.equal(invalidRpc.status, 400);
+  assert.equal((await json(invalidRpc)).error.code, -32600);
+});
+
+test("private MCP rejects null arguments using the shared client policy", async () => {
+  const result = await handleAiInternalRequest(rpcRequest("tools/call", { name: "otya_cloudflare_workers_summary", arguments: null }), makeEnv());
+  assert.equal(result.status, 200);
+  assert.equal((await json(result)).result.isError, true);
+});

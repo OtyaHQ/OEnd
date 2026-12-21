@@ -1,3 +1,5 @@
+import { McpBodyTooLargeError, readBoundedUtf8, isRecord, validRpcId, validRpcRequest, validClientMeta, correlationId } from './transport.mjs'
+
 const MCP_PROTOCOL_VERSION = '2026-07-28'
 const MCP_RESOURCE = 'https://api.otya.site/mcp'
 const MCP_RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource/mcp'
@@ -39,12 +41,6 @@ const MCP_TOOLS = Object.freeze([
     invoke: readPublicServiceStatus,
   },
 ])
-
-function isRecord(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const prototype = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
 
 function jsonResponse(payload, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(payload), {
@@ -91,72 +87,12 @@ function withOrigin(response, origin) {
   })
 }
 
-function correlationId(request) {
-  const ray = request.headers.get('CF-Ray') || ''
-  if (/^[a-f0-9]{16,32}(?:-[a-z0-9]+)?$/i.test(ray)) return ray
-  return crypto.randomUUID()
-}
-
 async function readRequestBody(request) {
-  const declaredLength = Number(request.headers.get('Content-Length') || 0)
-  if (declaredLength > MCP_BODY_LIMIT) return { error: 'too_large' }
-  if (!request.body) return { error: 'empty' }
-
-  const reader = request.body.getReader()
-  const chunks = []
-  let size = 0
   try {
-    while (true) {
-      const part = await reader.read()
-      if (part.done) break
-      size += part.value.byteLength
-      if (size > MCP_BODY_LIMIT) {
-        await reader.cancel()
-        return { error: 'too_large' }
-      }
-      chunks.push(part.value)
-    }
-  } finally {
-    reader.releaseLock()
+    return { value: JSON.parse(await readBoundedUtf8(request, MCP_BODY_LIMIT)) }
+  } catch (error) {
+    return { error: error instanceof McpBodyTooLargeError ? 'too_large' : 'invalid_json' }
   }
-
-  const bytes = new Uint8Array(size)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  try {
-    return { value: JSON.parse(new TextDecoder().decode(bytes)) }
-  } catch {
-    return { error: 'invalid_json' }
-  }
-}
-
-function validClientMeta(params) {
-  if (!isRecord(params) || !isRecord(params._meta)) return false
-  const meta = params._meta
-  const clientInfo = meta['io.modelcontextprotocol/clientInfo']
-  const clientInfoValid = clientInfo === undefined
-    || (
-      isRecord(clientInfo)
-      && typeof clientInfo.name === 'string'
-      && clientInfo.name.length > 0
-      && typeof clientInfo.version === 'string'
-      && clientInfo.version.length > 0
-    )
-  return typeof meta['io.modelcontextprotocol/protocolVersion'] === 'string'
-    && clientInfoValid
-    && isRecord(meta['io.modelcontextprotocol/clientCapabilities'])
-}
-
-function validRpcRequest(message) {
-  return isRecord(message)
-    && message.jsonrpc === '2.0'
-    && (typeof message.id === 'string' || (typeof message.id === 'number' && Number.isSafeInteger(message.id)))
-    && typeof message.method === 'string'
-    && message.method.length > 0
-    && isRecord(message.params)
 }
 
 function acceptsMcpContentType(request) {
@@ -204,18 +140,8 @@ export async function handleOtyaMcpAuthorizationServerMetadataRequest(request, e
     try { await response.body?.cancel() } catch {}
     return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
   }
-  const declaredLength = Number(response.headers.get('Content-Length') || 0)
-  if (Number.isFinite(declaredLength) && declaredLength > 16 * 1024) {
-    try { await response.body?.cancel() } catch {}
-    return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
-  }
-
-  const raw = await response.text().catch(() => '')
-  if (new TextEncoder().encode(raw).byteLength > 16 * 1024) {
-    return jsonResponse({ error: 'mcp_authorization_server_unavailable' }, 503)
-  }
   let metadata
-  try { metadata = JSON.parse(raw) } catch {}
+  try { metadata = JSON.parse(await readBoundedUtf8(response, 16 * 1024)) } catch {}
   if (!isRecord(metadata)
     || metadata.issuer !== MCP_AUTHORIZATION_SERVER
     || metadata.authorization_endpoint !== OID_AUTHORIZATION_ENDPOINT
@@ -261,6 +187,20 @@ function authorizationChallenge(scope = 'status:read', error = '') {
   return 'Bearer ' + parameters.join(', ')
 }
 
+function validMcpClientId(value) {
+  if (typeof value !== 'string' || value.length > 2048 || value.trim() !== value) return false
+  if (/^[A-Za-z0-9._:-]{1,128}$/.test(value)) return true
+  // OID also issues tokens to pinned HTTPS Client ID Metadata Documents.
+  try {
+    const uri = new URL(value)
+    const host = uri.hostname.toLowerCase()
+    const publicHost = host.includes('.') && !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)
+      && !['.localhost', '.internal', '.local', '.test', '.invalid'].some(suffix => host.endsWith(suffix))
+    return publicHost && uri.protocol === 'https:' && uri.pathname !== '/' && !uri.username && !uri.password
+      && !uri.search && !uri.hash && !/[\u0000-\u0020\u007f]/.test(value)
+  } catch { return false }
+}
+
 async function verifyMcpBearerToken(request, env) {
   const authorization = request.headers.get('Authorization') || ''
   if (!authorization.startsWith('Bearer ')) return { ok: false, status: 401, error: 'unauthorized' }
@@ -281,6 +221,7 @@ async function verifyMcpBearerToken(request, env) {
         'x-otya-service': 'oend',
       },
       body: JSON.stringify({ resource: MCP_RESOURCE }),
+      redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     }))
   } catch {
@@ -288,6 +229,7 @@ async function verifyMcpBearerToken(request, env) {
   }
 
   if (response.status === 401 || response.status === 403) {
+    try { await response.body?.cancel() } catch {}
     return { ok: false, status: 401, error: 'unauthorized' }
   }
   if (response.status === 404 || !response.ok) {
@@ -295,14 +237,14 @@ async function verifyMcpBearerToken(request, env) {
     return { ok: false, status: 503, error: 'mcp_auth_unavailable' }
   }
 
-  const assertion = await response.json().catch(() => null)
+  let assertion
+  try { assertion = JSON.parse(await readBoundedUtf8(response, 16 * 1024)) } catch {}
   const now = Math.floor(Date.now() / 1000)
   if (!isRecord(assertion)
     || assertion.ok !== true
     || assertion.token_type !== 'mcp'
     || assertion.resource !== MCP_RESOURCE
-    || typeof assertion.client_id !== 'string'
-    || !/^[A-Za-z0-9._:-]{1,128}$/.test(assertion.client_id)
+    || !validMcpClientId(assertion.client_id)
     || !['development', 'production'].includes(assertion.environment)
     || !Array.isArray(assertion.scopes)
     || !assertion.scopes.every(scope => typeof scope === 'string' && scope.length > 0 && scope.length <= 128)
@@ -336,7 +278,13 @@ async function applyIpRateLimit(env, request) {
 async function applyClientRateLimit(env, principal) {
   if (!env?.RATE_LIMITER?.limit) return false
   try {
-    const result = await env.RATE_LIMITER.limit({ key: 'mcp-client:' + principal.clientId })
+    // Metadata-document URLs may be long. Hash these newly supported identities
+    // into stable quota keys; existing pre-registered client keys remain unchanged.
+    let key = principal.clientId
+    if (!/^[A-Za-z0-9._:-]{1,128}$/.test(key)) {
+      key = 'cimd:' + Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))), byte => byte.toString(16).padStart(2, '0')).join('')
+    }
+    const result = await env.RATE_LIMITER.limit({ key: 'mcp-client:' + key })
     return result?.success === true
   } catch {
     return false
@@ -532,19 +480,23 @@ export async function handleOtyaMcpRequest(request, env) {
   if (request.method !== 'POST') {
     return jsonResponse({ error: 'method_not_allowed' }, 405, { Allow: 'POST, OPTIONS' })
   }
+  if (!await applyIpRateLimit(env, request)) {
+    return withOrigin(jsonResponse({ error: 'rate_limited_or_rate_limiter_unavailable' }, 429), origin)
+  }
+
   if (!acceptsMcpContentType(request)) {
     return jsonResponse({ error: 'unsupported_content_type_or_accept' }, 415)
   }
 
   const body = await readRequestBody(request)
-  if (body.error === 'too_large') return jsonResponse({ error: 'request_too_large' }, 413)
+  if (body.error === 'too_large') return withOrigin(jsonResponse({ error: 'request_too_large' }, 413), origin)
   if (body.error === 'empty' || body.error === 'invalid_json') {
-    return rpcError(null, -32700, 'Parse error.', undefined, 400)
+    return rpcError(null, -32700, 'Parse error.', undefined, 400, cors)
   }
 
   const message = body.value
   if (!validRpcRequest(message)) {
-    return rpcError(message?.id, -32600, 'Invalid JSON-RPC request.', undefined, 400, cors)
+    return rpcError(validRpcId(message?.id) ? message.id : null, -32600, 'Invalid JSON-RPC request.', undefined, 400, cors)
   }
   if (!validClientMeta(message.params)) {
     return withOrigin(rpcError(message.id, -32602, 'Required MCP request metadata is missing or invalid.', undefined, 400), origin)
@@ -575,10 +527,6 @@ export async function handleOtyaMcpRequest(request, env) {
     }
   }
 
-  if (!await applyIpRateLimit(env, request)) {
-    return withOrigin(jsonResponse({ error: 'rate_limited_or_rate_limiter_unavailable' }, 429), origin)
-  }
-
   const auth = await verifyMcpBearerToken(request, env)
   if (!auth.ok) {
     const headers = auth.status === 401
@@ -600,8 +548,8 @@ export async function handleOtyaMcpRequest(request, env) {
     clientId: principal.clientId,
     environment: principal.environment,
     protocolVersion: requestedVersion,
-    method: message.method,
-    toolName,
+    method: ['server/discover', 'ping', 'tools/list', 'tools/call'].includes(message.method) ? message.method : 'unsupported',
+    toolName: MCP_TOOLS.some(tool => tool.name === toolName) ? toolName : null,
     outcome,
     httpStatus: response.status,
   })
