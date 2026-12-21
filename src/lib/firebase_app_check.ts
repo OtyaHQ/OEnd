@@ -1,6 +1,7 @@
 const JWKS_URL = 'https://firebaseappcheck.googleapis.com/v1/jwks'
 const JWKS_CACHE_KEY = 'firebase:app-check:jwks:v1'
 const JWKS_CACHE_TTL_SECS = 6 * 60 * 60
+const MAX_TOKEN_LENGTH = 8192
 
 type Jwk = JsonWebKey & { kid?: string; alg?: string; use?: string }
 type Jwks = { keys?: Jwk[] }
@@ -29,7 +30,9 @@ function decodeBase64Url(value: string): ArrayBuffer {
 
 function decodeJson(value: string): Record<string, unknown> | null {
   try {
-    return JSON.parse(new TextDecoder().decode(decodeBase64Url(value))) as Record<string, unknown>
+    const decoded: unknown = JSON.parse(new TextDecoder().decode(decodeBase64Url(value)))
+    return decoded && typeof decoded === 'object' && !Array.isArray(decoded)
+      ? decoded as Record<string, unknown> : null
   } catch {
     return null
   }
@@ -77,13 +80,17 @@ export async function verifyFirebaseAppCheck(
     return { configured: false, present: false, valid: false, reason: 'project-number-not-configured' }
   }
 
+  if (!expectedAppId) {
+    return { configured: false, present: false, valid: false, reason: 'app-id-not-configured' }
+  }
+
   const token = request.headers.get('X-Firebase-AppCheck')?.trim()
   if (!token) {
     return { configured: true, present: false, valid: false, reason: 'missing-token' }
   }
 
   const parts = token.split('.')
-  if (parts.length !== 3) {
+  if (token.length > MAX_TOKEN_LENGTH || parts.length !== 3 || parts.some((part) => !/^[A-Za-z0-9_-]+$/.test(part))) {
     return { configured: true, present: true, valid: false, reason: 'invalid-jwt-shape' }
   }
 
@@ -94,6 +101,28 @@ export async function verifyFirebaseAppCheck(
   }
   if (header.alg !== 'RS256' || header.typ !== 'JWT' || typeof header.kid !== 'string') {
     return { configured: true, present: true, valid: false, reason: 'invalid-jwt-header' }
+  }
+
+  // Untrusted claims are only used to reject, never to authenticate before signature verification.
+  const now = Math.floor(Date.now() / 1000)
+  const exp = payload.exp
+  if (typeof exp !== 'number' || !Number.isFinite(exp) || exp <= now) {
+    return { configured: true, present: true, valid: false, reason: 'expired' }
+  }
+  const iat = payload.iat
+  if (typeof iat !== 'number' || !Number.isFinite(iat) || iat > now + 120 || iat >= exp) {
+    return { configured: true, present: true, valid: false, reason: 'invalid-issued-at' }
+  }
+  if (payload.iss !== `https://firebaseappcheck.googleapis.com/${projectNumber}`) {
+    return { configured: true, present: true, valid: false, reason: 'wrong-issuer' }
+  }
+  if (!Array.isArray(payload.aud) || !payload.aud.every((value) => typeof value === 'string') ||
+      !payload.aud.includes(`projects/${projectNumber}`)) {
+    return { configured: true, present: true, valid: false, reason: 'wrong-audience' }
+  }
+  const appId = payload.sub
+  if (typeof appId !== 'string' || appId !== expectedAppId) {
+    return { configured: true, present: true, valid: false, reason: 'wrong-app-id' }
   }
 
   const kv = env.KV as KvLike | undefined
@@ -136,27 +165,6 @@ export async function verifyFirebaseAppCheck(
     }
   } catch {
     return { configured: true, present: true, valid: false, reason: 'signature-verification-failed' }
-  }
-
-  const now = Math.floor(Date.now() / 1000)
-  const exp = typeof payload.exp === 'number' ? payload.exp : Number(payload.exp)
-  if (!Number.isFinite(exp) || exp <= now) {
-    return { configured: true, present: true, valid: false, reason: 'expired' }
-  }
-  const iat = typeof payload.iat === 'number' ? payload.iat : Number(payload.iat)
-  if (Number.isFinite(iat) && iat > now + 120) {
-    return { configured: true, present: true, valid: false, reason: 'issued-in-future' }
-  }
-  if (payload.iss !== `https://firebaseappcheck.googleapis.com/${projectNumber}`) {
-    return { configured: true, present: true, valid: false, reason: 'wrong-issuer' }
-  }
-  const audiences = Array.isArray(payload.aud) ? payload.aud.map(String) : [String(payload.aud ?? '')]
-  if (!audiences.includes(`projects/${projectNumber}`)) {
-    return { configured: true, present: true, valid: false, reason: 'wrong-audience' }
-  }
-  const appId = typeof payload.sub === 'string' ? payload.sub : undefined
-  if (expectedAppId && appId !== expectedAppId) {
-    return { configured: true, present: true, valid: false, appId, reason: 'wrong-app-id' }
   }
 
   return { configured: true, present: true, valid: true, appId }
