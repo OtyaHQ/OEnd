@@ -2,24 +2,19 @@
 
 OWeb is the browser client for Opoint. It is not the public corporate website and is not a second business backend.
 
-## Deployment profiles
+## Single company-only deployment profile
 
-| Profile | Opoint API/session authority | Hosting and data ownership |
-|---|---|---|
-| `otya_ecosystem` | Existing OID identity service and Opoint API through private service bindings | Otya-operated current Cloudflare/D1 environment; preserve current resources |
-| `customer_owned` | Customer-local OID-compatible identity service and Opoint API; optional OIDC adapter is still a release gate | Customer-owned host, domain, database, provider accounts and backups |
-
-The standalone profile installs a separate copy for each customer company. It is not a shared cross-customer tenant pool. Opoint remains responsible for business rules, membership, branch permissions, financial records and audit history.
+`otya_ecosystem` uses existing OID and Opoint API through private service bindings in Otya-operated Cloudflare/D1. The retired `customer_owned` profile is not supported. OWeb is not a shared cross-customer tenant pool. Opoint owns company membership, branch permissions, financial records and audit history.
 
 ## Product boundaries
 
 - OWeb: browser UI and same-origin BFF/session boundary.
 - Opoint: business API, authorization, data persistence, financial invariants and provider execution.
 - Opoint Android: native mobile client for the same Opoint installation.
-- OEnd/OID: shared gateway and identity for the existing Otya ecosystem profile; not a mandatory dependency for a fully configured customer-owned installation.
+- OEnd/OID: shared gateway and identity for the Otya company-only deployment.
 - OHub: public developer and partner documentation.
 - Otya corporate website: stays on the current OEnd asset route.
-- Otya operator console and customer Engine console: separate management/security domains, not the Opoint user workspace.
+- Otya operator console: separate management/security domain, not the Opoint user workspace.
 
 ## Authentication and provider boundaries
 
@@ -42,10 +37,8 @@ The first authenticated BFF milestone now includes:
 
 The current UI confirms identity and company membership and provides scoped read-only views for branches, product catalog, staff directory and personal assignments. It does not yet provide full inventory, sales, finance or workforce screens, and it does not issue business writes.
 
-The `customer_owned` public display profile does not by itself configure a standalone identity provider. A customer install must replace the Wrangler service-binding targets with that customer's own identity and Opoint services. A local identity adapter/OIDC integration and an isolated customer installation test are still required.
-
 ## Release gates
 
-Before OWeb handles live business operations, complete the business screens and write APIs, cross-company/cross-branch denial tests, API compatibility negotiation, customer-owned identity integration, a reviewed refresh-token rotation policy, signed distribution packages, update/rollback lifecycle and backup/restore rehearsal.
+Before OWeb handles live business operations, complete the business screens and write APIs, cross-company/cross-branch denial tests, API compatibility negotiation, a reviewed refresh-token rotation policy, signed internal release packages, update/rollback lifecycle and backup/restore rehearsal.
 
 The Wrangler CI dry-run validates the Worker bundle only. It does not create Cloudflare resources, configure a production domain or deploy the application.
