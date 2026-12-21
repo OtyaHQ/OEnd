@@ -12,7 +12,8 @@ test('registration pauses for explicit email verification before opening Space',
   assert.match(page, /mode === 'verify'/)
   assert.match(page, /authFetch\('verify-email'/)
   assert.match(page, /resendVerification/)
-  assert.match(page, /Only the newest code will work|newest code will work/i)
+  assert.match(page, /setNotice\(data\.message \|\| 'Check your email for the latest verification code\.'\)/)
+  assert.doesNotMatch(page, /Only the newest code will work|newest code will work/i)
 
   const registrationBlock = page.slice(
     page.indexOf("if (registration) {"),
