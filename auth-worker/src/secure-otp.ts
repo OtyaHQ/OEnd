@@ -1,6 +1,7 @@
 import { generateOtp, hashPassword, verifyJwt } from './crypto'
-import { getUserByEmail, getUserById, updatePasswordHash, type D1Database } from './db'
+import { getUserByEmail, getUserById, type D1Database } from './db'
 import { sendResendEmail } from './resend'
+import { ACCOUNT_EMAIL_OTP_CODE, accountEmailOtpText, consumeAccountEmailOtp, issueAccountEmailOtp } from './account-email-otp'
 
 interface RateLimitBinding {
   limit(input: { key: string; delta?: number }): Promise<{ success: boolean }>
@@ -25,14 +26,13 @@ export interface SecureOtpEnv {
   RESEND_API_KEY?: string
 }
 
-const OTP_TTL = 10 * 60
 const SEND_WINDOW_TTL = 60 * 60
 const ATTEMPT_TTL = 10 * 60
 const MAX_SENDS = 3
 const MAX_SENDS_PER_IP = 12
 const MAX_ATTEMPTS = 8
 const MAX_ATTEMPTS_PER_EMAIL = 16
-const CODE_RE = /^[A-Z][0-9]{4}$/
+const CODE_RE = ACCOUNT_EMAIL_OTP_CODE
 const GENERIC_RESET_MESSAGE = 'If an Otya Account matches that address, a password-reset code will be sent. Check your Inbox, Spam or Junk, and Promotions. Codes expire after 10 minutes; only the newest code works.'
 
 function json(data: unknown, status = 200): Response {
@@ -136,7 +136,7 @@ async function edgeBurstAllowed(request: Request, env: SecureOtpEnv, path: strin
     })
     return result.success
   } catch (error) {
-    // This is a secondary burst-control layer. Existing KV email/IP windows
+    // This is a secondary burst-control layer. Existing atomic D1 email/IP windows
     // remain authoritative; an edge binding outage must not lock out all users.
     console.error('[auth/otp] Edge rate limiter unavailable:', (error as Error)?.name || 'UnknownError')
     return true
@@ -145,45 +145,6 @@ async function edgeBurstAllowed(request: Request, env: SecureOtpEnv, path: strin
 
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes).map(byte => byte.toString(16).padStart(2, '0')).join('')
-}
-
-async function digestCode(env: SecureOtpEnv, purpose: string, subject: string, code: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(env.AUTH_JWT_SECRET),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  )
-  const normalized = code.trim().toUpperCase()
-  const signature = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    new TextEncoder().encode(`otya-otp:${purpose}:${subject}:${normalized}`),
-  )
-  return `hmac-sha256:${toHex(new Uint8Array(signature))}`
-}
-
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false
-  let diff = 0
-  for (let index = 0; index < a.length; index++) diff |= a.charCodeAt(index) ^ b.charCodeAt(index)
-  return diff === 0
-}
-
-async function matchesStoredCode(
-  env: SecureOtpEnv,
-  stored: string | null,
-  purpose: string,
-  subject: string,
-  supplied: string,
-): Promise<boolean> {
-  if (!stored || !CODE_RE.test(supplied)) return false
-  if (stored.startsWith('hmac-sha256:')) {
-    return timingSafeEqual(stored, await digestCode(env, purpose, subject, supplied))
-  }
-  // One-release compatibility for codes created immediately before this fix.
-  return timingSafeEqual(stored.trim().toUpperCase(), supplied)
 }
 
 async function requireUser(request: Request, env: SecureOtpEnv) {
@@ -217,41 +178,17 @@ async function revokeRefreshTokens(env: SecureOtpEnv, userId: string): Promise<v
   } while (cursor)
 }
 
-async function sendCode(env: SecureOtpEnv, to: string, subject: string, intro: string, code: string, idempotencyKey: string): Promise<void> {
+async function sendCode(env: SecureOtpEnv, to: string, subject: string, purpose: 'password-reset' | 'verify-email', code: string, idempotencyKey: string): Promise<void> {
   await sendResendEmail(env.RESEND_API_KEY, {
     from: 'Otya <noreply@otya.site>',
     to: [to],
     subject,
-    text: [
-      intro,
-      '',
-      code,
-      '',
-      'This code expires in 10 minutes and can be used once.',
-      'It contains 1 uppercase letter followed by 4 digits.',
-      'Never share this code with anyone, including Otya support.',
-      '',
-      'If you did not request this, you can ignore this message.',
-      '— Otya',
-    ].join('\n'),
+    text: accountEmailOtpText(purpose, code),
+    // Authentication instructions must remain identical in HTML and plain text.
+    skipTemplate: true,
     idempotencyKey,
-    tags: [{ name: 'category', value: 'account-security' }, { name: 'purpose', value: subject.toLowerCase().includes('password') ? 'password-reset' : 'email-verification' }],
+    tags: [{ name: 'category', value: 'account-security' }, { name: 'purpose', value: purpose === 'password-reset' ? 'password-reset' : 'email-verification' }],
   })
-}
-
-export async function hardenRegistrationVerification(response: Response, env: SecureOtpEnv): Promise<void> {
-  if (!response.ok) return
-  try {
-    const data = await response.clone().json() as { user?: { id?: string } }
-    const userId = data.user?.id
-    if (!userId) return
-    const key = `verify_otp:${userId}`
-    const stored = await env.AUTH_KV.get(key)
-    if (!stored || stored.startsWith('hmac-sha256:') || !CODE_RE.test(stored.trim().toUpperCase())) return
-    await env.AUTH_KV.put(key, await digestCode(env, 'verify-email', userId, stored), { expirationTtl: OTP_TTL })
-  } catch (error) {
-    console.error('[auth/otp] Could not harden registration code:', error instanceof Error ? error.name : 'UnknownError')
-  }
 }
 
 export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv): Promise<Response | null> {
@@ -278,13 +215,11 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     if (!user) return json({ ok: true, message: GENERIC_RESET_MESSAGE })
 
     const code = generateOtp()
-    const resetKey = 'otp:' + email
-    const resetDigest = await digestCode(env, 'password-reset', email, code)
-    await env.AUTH_KV.put(resetKey, resetDigest, { expirationTtl: OTP_TTL })
+    await issueAccountEmailOtp(env, 'password-reset', user.id, email, code)
     try {
       await sendCode(
         env, email, 'Your Otya password reset code',
-        'Use this code to reset your Otya password:', code,
+        'password-reset', code,
         'otya:password-reset:' + crypto.randomUUID(),
       )
     } catch (error) {
@@ -309,14 +244,13 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     if (!ipAllowed || !emailAllowed) {
       return json({ error: 'Too many reset attempts. Request a new code later.' }, 429)
     }
-    const stored = await env.AUTH_KV.get(`otp:${email}`)
-    if (!(await matchesStoredCode(env, stored, 'password-reset', email, code))) {
+    const user = await getUserByEmail(env.AUTH_DB, email)
+    if (!user || !(await consumeAccountEmailOtp(env, 'password-reset', user.id, email, code))) {
       return json({ error: 'Invalid or expired verification code.' }, 401)
     }
-    const user = await getUserByEmail(env.AUTH_DB, email)
-    if (!user) return json({ error: 'Invalid or expired verification code.' }, 401)
-
-    await updatePasswordHash(env.AUTH_DB, user.id, await hashPassword(password))
+    // A code is consumed before a password mutation; any later failure requires a new code.
+    const result = await env.AUTH_DB.prepare("UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ? AND lower(trim(email)) = ?").bind(await hashPassword(password), user.id, email).run()
+    if (result.meta.changes !== 1) return json({ error: 'Invalid or expired verification code.' }, 401)
     await Promise.all([
       env.AUTH_KV.delete(`otp:${email}`),
       clearRateLimitBuckets(env, [
@@ -339,13 +273,11 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
       return json({ error: 'Too many verification codes requested. Try again later.' }, 429)
     }
     const code = generateOtp()
-    const verificationKey = 'verify_otp:' + user.id
-    const verificationDigest = await digestCode(env, 'verify-email', user.id, code)
-    await env.AUTH_KV.put(verificationKey, verificationDigest, { expirationTtl: OTP_TTL })
+    await issueAccountEmailOtp(env, 'verify-email', user.id, user.email, code)
     try {
       await sendCode(
         env, user.email, 'Your Otya verification code',
-        'Use this code to verify your Otya email address:', code,
+        'verify-email', code,
         'otya:email-verification:' + user.id + ':' + crypto.randomUUID(),
       )
     } catch (error) {
@@ -363,13 +295,13 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
   if (!(await bump(env, `secure_otp_attempt:verify:${user.id}`, MAX_ATTEMPTS, ATTEMPT_TTL))) {
     return json({ error: 'Too many verification attempts. Request a new code later.' }, 429)
   }
-  const stored = await env.AUTH_KV.get(`verify_otp:${user.id}`)
-  if (!(await matchesStoredCode(env, stored, 'verify-email', user.id, code))) {
+  if (!user.email || !(await consumeAccountEmailOtp(env, 'verify-email', user.id, user.email, code))) {
     return json({ error: 'Invalid or expired verification code.' }, 401)
   }
-  await env.AUTH_DB.prepare(
-    "UPDATE users SET is_verified = 1, updated_at = datetime('now') WHERE id = ?",
-  ).bind(user.id).run()
+  const result = await env.AUTH_DB.prepare(
+    "UPDATE users SET is_verified = 1, updated_at = datetime('now') WHERE id = ? AND lower(trim(email)) = ?",
+  ).bind(user.id, user.email.trim().toLowerCase()).run()
+  if (result.meta.changes !== 1) return json({ error: 'Invalid or expired verification code.' }, 401)
   await Promise.all([
     env.AUTH_KV.delete(`verify_otp:${user.id}`),
     clearRateLimitBuckets(env, [`secure_otp_attempt:verify:${user.id}`]),

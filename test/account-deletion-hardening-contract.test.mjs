@@ -20,6 +20,9 @@ test('account deletion purges auth-side consent security and backup pointers', (
   for (const required of [
     'user_consents',
     'account_two_factor',
+    'account_email_otp_challenges',
+    'resend_last_login_network:',
+    'resend_last_login_ip:',
     'drive_file:',
     'drive_backup_at:',
     'verify_otp:',

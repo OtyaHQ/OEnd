@@ -16,10 +16,17 @@ test('production auth keeps legacy Cloudflare email disabled', () => {
 
 test('registration verification uses Resend and an HMAC-only active OTP', () => {
   assert.match(email, /sendResendEmail/)
-  assert.match(email, /otya-otp:verify-email:/)
-  assert.match(email, /hmac-sha256:/)
-  assert.match(email, /'verify_otp:' \+ userId/)
-  assert.match(email, /AUTH_KV\.put\(key, digest/);
+  const challenges = read('auth-worker/src/account-email-otp.ts')
+  assert.match(email, /issueAccountEmailOtp\(env, 'verify-email', userId, email, code\)/)
+  assert.match(challenges, /HMAC/)
+  assert.match(challenges, /otya-account-email-otp-v1/)
+  assert.match(challenges, /INSERT INTO account_email_otp_challenges/)
+  assert.match(wrapper, /PRODUCTION_EMAIL_OTP: true/)
+  const legacy = read('auth-worker/src/index.ts')
+  assert.match(legacy, /if \(env\.EMAIL && !env\.PRODUCTION_EMAIL_OTP\)/)
+  assert.match(legacy, /if \(env\.PRODUCTION_EMAIL_OTP\) return/)
+  assert.match(email, /skipTemplate: true/)
+  assert.doesNotMatch(email, /AUTH_KV\.put\(.*(?:code|digest)/)
   assert.doesNotMatch(email, /AUTH_KV\.delete\(key\)/)
   assert.doesNotMatch(email, /env\.EMAIL\s*(?:\.|\?|\[|\()/)
 })

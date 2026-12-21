@@ -74,6 +74,7 @@ interface Env {
   AUTH_DB:                  D1Database
   AUTH_KV:                  KVNamespace
   EMAIL?:                   { send(msg: EmailMessage): Promise<void> }
+  PRODUCTION_EMAIL_OTP?:    boolean
   RESEND_API_KEY?:           string
   AUTH_JWT_SECRET:          string
   GOOGLE_CLIENT_ID?:        string
@@ -406,6 +407,8 @@ async function requireJwt(req: Request, env: Env): Promise<JwtPayload | null> {
 // ── Email verification helper ─────────────────────────────────────────────────
 
 async function sendVerificationOtp(env: Env, userId: string, email: string): Promise<void> {
+  // The production wrapper issues the atomic D1 challenge and sends the only email.
+  if (env.PRODUCTION_EMAIL_OTP) return
   const otp = generateOtp()
   await env.AUTH_KV.put(`verify_otp:${userId}`, otp, { expirationTtl: VERIFY_OTP_TTL_SECS })
 
@@ -474,8 +477,8 @@ async function handleRegister(req: Request, env: Env): Promise<Response> {
   const accessToken  = await issueAccessToken(userId, normalizedEmail, env.AUTH_JWT_SECRET)
   const refreshToken = await issueRefreshToken(env.AUTH_KV, userId)
 
-  // Send welcome email (non-fatal)
-  if (env.EMAIL) {
+  // Production registration sends only its verification message, even when a legacy email adapter is present.
+  if (env.EMAIL && !env.PRODUCTION_EMAIL_OTP) {
     try {
       await env.EMAIL.send({
         from:    { email: 'noreply@otya.site', name: 'Otya' },

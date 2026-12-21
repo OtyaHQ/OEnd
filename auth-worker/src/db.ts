@@ -65,6 +65,17 @@ CREATE TABLE IF NOT EXISTS users (
   created_at                 TEXT DEFAULT (datetime('now')),
   updated_at                 TEXT DEFAULT (datetime('now'))
 );
+-- Purpose-specific, atomic email challenges. Legacy KV codes are not accepted.
+CREATE TABLE IF NOT EXISTS account_email_otp_challenges (
+  user_id TEXT NOT NULL,
+  purpose TEXT NOT NULL CHECK (purpose IN ('verify-email','password-reset')),
+  code_digest TEXT NOT NULL CHECK (length(code_digest) = 64 AND code_digest NOT GLOB '*[^0-9a-f]*'),
+  expires_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, purpose),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_account_email_otp_expiry ON account_email_otp_challenges(expires_at);
+
 `.trim()
 
 export const SCHEMA_SQL = `
@@ -238,6 +249,10 @@ export async function assertSchemaReady(db: D1Database): Promise<void> {
   for (const query of REQUIRED_SCHEMA_READS) {
     await db.prepare(query).all()
   }
+}
+/** Account verification/recovery schema gate; existing sign-in does not depend on it. */
+export async function assertAccountEmailOtpSchemaReady(db: D1Database): Promise<void> {
+  await db.prepare('SELECT user_id, purpose, code_digest, expires_at FROM account_email_otp_challenges LIMIT 0').all()
 }
 /** Read-only OTP schema readiness gate; legacy login routes do not depend on it. */
 export async function assertEmailLoginOtpSchemaReady(db: D1Database): Promise<void> {

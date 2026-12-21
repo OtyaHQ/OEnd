@@ -1,8 +1,9 @@
 import authWorker from './entrypoint'
-import { assertSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } from './db'
+import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } from './db'
 import { handleAdminMfa, type AdminMfaEnv } from './admin-mfa'
 import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
+import { cleanupAccountEmailOtps } from './account-email-otp'
 import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
@@ -43,6 +44,7 @@ type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & Secu
 
 let identitySchemaReady: Promise<void> | null = null
 let emailLoginOtpSchemaReady: Promise<void> | null = null
+let accountEmailOtpSchemaReady: Promise<void> | null = null
 const GOOGLE_VERIFY_TIMEOUT_MS = 8000
 
 function configuredGoogleAudiences(env: ProductionEnv): Set<string> {
@@ -500,6 +502,22 @@ async function ensureIdentitySchema(env: ProductionEnv): Promise<Response | null
   }
 }
 
+async function ensureAccountEmailOtpSchema(env: ProductionEnv): Promise<Response | null> {
+  try {
+    if (!accountEmailOtpSchemaReady) {
+      accountEmailOtpSchemaReady = assertAccountEmailOtpSchemaReady(env.AUTH_DB).catch(error => {
+        accountEmailOtpSchemaReady = null
+        throw error
+      })
+    }
+    await accountEmailOtpSchemaReady
+    return null
+  } catch (error) {
+    console.error('[auth] Account OTP schema unavailable:', (error as Error)?.name)
+    return authError('Account verification is temporarily unavailable. Please try again shortly.', 503, 'ACCOUNT_OTP_SCHEMA_UNAVAILABLE')
+  }
+}
+
 async function ensureEmailLoginOtpSchema(env: ProductionEnv): Promise<Response | null> {
   try {
     if (!emailLoginOtpSchemaReady) {
@@ -628,6 +646,7 @@ export default {
     context.waitUntil(Promise.all([
       cleanupExpiredMcpOauth(env),
       cleanupOtpRateLimits({ AUTH_DB: env.AUTH_DB }),
+      cleanupAccountEmailOtps(env),
       cleanupExpiredPhoneVerificationChallenges({ AUTH_DB: env.AUTH_DB }),
     ]).then(() => undefined))
   },
@@ -683,6 +702,10 @@ export default {
       if (otpSchemaError) return audited(request, otpSchemaError, env)
     }
 
+    if (request.method === 'POST' && ['/auth/register', '/auth/forgot-password', '/auth/reset-password', '/auth/send-verification', '/auth/verify-email'].includes(url.pathname)) {
+      const schemaError = await ensureIdentitySchema(env) ?? await ensureAccountEmailOtpSchema(env)
+      if (schemaError) return audited(request, schemaError, env)
+    }
     const secureOtpResponse = await handleSecureOtpRoute(request, env)
     if (secureOtpResponse) return audited(request, secureOtpResponse, env)
 
@@ -710,13 +733,12 @@ export default {
       return audited(request, normalized, env)
     }
 
-    const compatibilityEnv = { ...env, EMAIL: undefined }
+    const compatibilityEnv = { ...env, EMAIL: undefined, PRODUCTION_EMAIL_OTP: true }
     const response = await authWorker.fetch(request, compatibilityEnv as Parameters<typeof authWorker.fetch>[1])
 
     if (request.method === 'POST' && url.pathname === '/auth/register' && response.ok) {
       // Production registration owns the verification code. The compatibility
-      // worker may create temporary legacy state, but no compatibility email is
-      // allowed and the Resend pipeline replaces the active code exactly once.
+      // worker skips its legacy KV code and email; the Resend pipeline owns the challenge.
       await deliverRegistrationEmails(response, env).catch(error => {
         console.error('[auth/email] Registration verification delivery failed:', error instanceof Error ? error.name : 'UnknownError')
       })
