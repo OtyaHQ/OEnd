@@ -144,3 +144,14 @@ test('Resend transport uses bounded retry-safe idempotent sends', () => {
   assert.match(resend, /crypto\.randomUUID\(\)/)
   assert.match(resend, /<html lang=\"en\">/)
 })
+
+test('duplicate requests send only after winning the atomic cooldown; real MFA submissions reserve an attempt', () => {
+  const auth = read('src/index.ts')
+  const request = auth.split('async function handleRequestEmailLoginOtp')[1].split('async function handleVerifyEmailLoginOtp')[0]
+  const verify = auth.split('async function handleVerifyEmailLoginOtp')[1].split('async function handleRefresh')[0]
+  assert.match(request, /datetime\(email_login_challenges\.created_at\) <= datetime\('now',\?\)/)
+  assert.ok(request.indexOf('issued.meta.changes !== 1') < request.indexOf('sendResendEmail('))
+  assert.ok(verify.indexOf('if (totp || recovery)') < verify.indexOf('const claimed ='))
+  assert.ok(verify.indexOf('claimed.meta.changes !== 1') < verify.indexOf('verifySecondFactor('))
+  assert.match(verify, /EMAIL_LOGIN_OTP_MAX_ATTEMPTS \+ \(factorReserved \? 1 : 0\)/)
+})
