@@ -296,12 +296,14 @@ export async function handleAccountProfile(request: Request, env: Env): Promise<
     // deployment is still completing its schema migration.
     let identities: Record<string, unknown>[] = []
     let products: Record<string, unknown>[] = []
+    const metadataAvailability = { identities: true, products: true }
     try {
       identities = (await env.AUTH_DB.prepare(`
         SELECT provider, provider_username, linked_at, last_used_at
         FROM linked_identities WHERE user_id = ? ORDER BY provider
       `).bind(userId).all<Record<string, unknown>>()).results
     } catch (error) {
+      metadataAvailability.identities = false
       console.error('[auth/account] Linked identities read failed:', (error as Error)?.message)
     }
     try {
@@ -310,10 +312,11 @@ export async function handleAccountProfile(request: Request, env: Env): Promise<
         FROM user_products WHERE user_id = ? ORDER BY last_seen_at DESC
       `).bind(userId).all<Record<string, unknown>>()).results
     } catch (error) {
+      metadataAvailability.products = false
       console.error('[auth/account] Product history read failed:', (error as Error)?.message)
     }
 
-    return json({ ok: true, user, identities, products })
+    return json({ ok: true, user, identities, products, metadata_availability: metadataAvailability })
   } catch (error) {
     console.error('[auth/account] Account request failed:', (error as Error)?.message)
     return json({ error: 'Could not load your Otya account. Please try again.' }, 503)
