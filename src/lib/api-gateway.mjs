@@ -1,24 +1,22 @@
+import { restrictedPublicAuthPath, externalServiceHeaders } from './public-auth-policy.mjs'
+
 const OMY_SERVICE = Object.freeze({ binding: 'OMY_API', origin: 'https://omy.internal' })
 const ROUTES = Object.freeze([
   { prefix: '/v1/webhooks/egosms', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/internal/webhooks/egosms', exact: true },
   { prefix: '/v1/auth', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/auth' },
   { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
 
-  // Omy health is a non-versioned readiness endpoint in the product Worker.
-  { prefix: '/v1/omy/health', ...OMY_SERVICE, upstreamPrefix: '/health', exact: true },
-  { prefix: '/v1/omy-play/health', ...OMY_SERVICE, upstreamPrefix: '/health', exact: true, legacy: true },
-
-  // APK assets are served from the Omy Worker root, not /v1/apk/*.
-  { prefix: '/v1/omy/apk/arm64', ...OMY_SERVICE, upstreamPrefix: '/apk/arm64', exact: true },
-  { prefix: '/v1/omy/apk/arm32', ...OMY_SERVICE, upstreamPrefix: '/apk/arm32', exact: true },
-  { prefix: '/v1/omy-play/apk/arm64', ...OMY_SERVICE, upstreamPrefix: '/apk/arm64', exact: true, legacy: true },
-  { prefix: '/v1/omy-play/apk/arm32', ...OMY_SERVICE, upstreamPrefix: '/apk/arm32', exact: true, legacy: true },
-
-  // New clients use /v1/omy/*; the Omy Worker owns the /v1/* contract.
-  { prefix: '/v1/omy', ...OMY_SERVICE, upstreamPrefix: '/v1' },
-
-  // Compatibility aliases for previously published route groups.
-  { prefix: '/v1/omy-play', ...OMY_SERVICE, upstreamPrefix: '/v1', legacy: true },
+  // Canonical and compatibility groups use the same product route map.
+  ...['/v1/omy', '/v1/omy-play'].flatMap(prefix => {
+    const legacy = prefix === '/v1/omy-play' ? { legacy: true } : {}
+    return [
+      // Health and published APK assets are not under the product's /v1 root.
+      ...['/health', '/apk/arm64', '/apk/arm32'].map(path => ({
+        prefix: prefix + path, ...OMY_SERVICE, upstreamPrefix: path, exact: true, ...legacy,
+      })),
+      { prefix, ...OMY_SERVICE, upstreamPrefix: '/v1', ...legacy },
+    ]
+  }),
 
   // Installed Omy clients still use /omy-play/*; Omy normalizes this prefix.
   { prefix: '/omy-play', ...OMY_SERVICE, upstreamPrefix: '/omy-play', legacy: true },
@@ -33,23 +31,10 @@ function vary(headers, value) {
   if (!values.some(existing => existing.toLowerCase() === value.toLowerCase())) values.push(value)
   headers.set('vary', values.join(', '))
 }
-const RETIRED_SHARED_PHONE_PATHS = new Set(['/v1/auth/phone/request', '/v1/auth/phone/verify'])
-const PRIVATE_OID_MCP_PATHS = new Set([
-  '/v1/auth/mcp/verify',
-  '/v1/auth/mcp/consent/context',
-  '/v1/auth/mcp/consent/respond',
-  '/v1/auth/.well-known/oauth-authorization-server',
-  '/v1/auth/mcp/clients',
-  '/v1/auth/mcp/grants',
-  '/v1/auth/mcp/grants/revoke-all',
-])
-
 export function resolveVersionedApiRoute(pathname) {
-  if (typeof pathname !== 'string'
-    || RETIRED_SHARED_PHONE_PATHS.has(pathname)
-    || PRIVATE_OID_MCP_PATHS.has(pathname)
-    || pathname.startsWith('/v1/auth/mcp/clients/')
-    || pathname.startsWith('/v1/auth/mcp/grants/')) return null
+  if (typeof pathname !== 'string') return null
+  if ((pathname === '/v1/auth' || pathname.startsWith('/v1/auth/'))
+    && restrictedPublicAuthPath(pathname.slice('/v1'.length))) return null
   return ROUTES.find(route => route.exact
     ? pathname === route.prefix
     : pathname === route.prefix || pathname.startsWith(route.prefix + '/')) ?? null
@@ -116,7 +101,7 @@ export async function dispatchVersionedApiRequest(request, env) {
   const upstream = new URL(route.origin)
   upstream.pathname = route.upstreamPrefix + suffix
   upstream.search = incoming.search
-  const headers = new Headers(request.headers)
+  const headers = externalServiceHeaders(request.headers)
   // Public API requests are bearer-token based; browser cookies are not forwarded.
   headers.delete('cookie')
   headers.set('x-forwarded-host', incoming.hostname)
@@ -136,3 +121,4 @@ export async function dispatchVersionedApiRequest(request, env) {
     return origin ? applyGatewayHeaders(response, origin) : response
   }
 }
+
