@@ -1,19 +1,21 @@
 import { OTYA } from '@/lib/constants'
 import Link from 'next/link'
+import ThemeControl from '@/app/ThemeControl'
 
 const GROUPS = [
   { title: 'Products', links: [['Omy Play', '/omy-play'], ['Download Omy Play', '/download/omy-play'], ['Opoint shop', '/shop'], ['OID & Space', 'https://space.otya.site']] },
-  { title: 'Company', links: [['Products', '/apps'], ['Company', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
-  { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete account', '/delete-account']] },
+  { title: 'Company', links: [['All products', '/apps'], ['About Otya', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
+  { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog']] },
 ] as const
 
 export function SiteFooter() {
-  return <footer className="mt-16 border-t border-black/[.06] dark:border-white/[.08]">
+  return <footer className="otya-public-footer mt-16 border-t border-black/[.06] dark:border-white/[.08]">
     <div className="otya-shell py-7 sm:py-8">
       <div className="grid gap-6 lg:grid-cols-[1.15fr_.85fr] lg:items-start">
         <div>
           <Link href={OTYA.website} className="inline-block" aria-label="Otya home"><img src="/otya-master-lockup.webp" width="190" height="71" alt="Otya — One ecosystem. Endless possibilities. Developed by OtyaHQ" className="h-auto w-[190px] max-w-full object-contain" /></Link>
-          <p className="mt-2 max-w-sm text-sm leading-6 otya-muted">One ecosystem. Endless possibilities. Innovate | Connect | Grow.</p>
+          <p className="mt-2 max-w-sm text-sm leading-6 otya-muted">Digital products and real-world services, built in Uganda.</p>
+          <div className="mt-4"><ThemeControl /></div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-5 sm:gap-8">
           {GROUPS.map(group => <div key={group.title}>
@@ -31,11 +33,16 @@ export function SiteFooter() {
         <a href="https://www.instagram.com/otyahq/" target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-[color:var(--cosmos-primary)]">Instagram</a>
         <a href="https://x.com/otyahq" target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-[color:var(--cosmos-primary)]">X</a>
       </nav>
-      <div className="mt-7 flex justify-center"><img src="/otya-company-footer.webp" width="560" height="85" alt="Otya Holdings Limited — Powering a smarter, more connected world." className="h-auto w-full max-w-[560px] object-contain" /></div>
+      <nav className="mt-5 flex flex-wrap justify-center gap-4 text-xs otya-muted" aria-label="Legal information">
+        <Link href={`${OTYA.website}/privacy`}>Privacy</Link>
+        <Link href={`${OTYA.website}/terms`}>Terms</Link>
+        <Link href={`${OTYA.website}/delete-account`}>Delete account</Link>
+      </nav>
       <div className="mt-6 flex flex-col gap-1 border-t border-black/[.05] pt-4 text-xs otya-muted sm:flex-row sm:items-center sm:justify-between dark:border-white/[.06]">
         <span>© {new Date().getFullYear()} Otya</span>
-        <span>Developed by OtyaHQ</span>
+        <Link href={`${OTYA.website}/company#operator`}>Operator &amp; company information</Link><span>Developed by OtyaHQ</span>
       </div>
     </div>
   </footer>
 }
+

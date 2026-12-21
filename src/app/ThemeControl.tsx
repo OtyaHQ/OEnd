@@ -1,25 +1,37 @@
 'use client'
 
-import {useEffect,useState} from 'react'
+import { useSyncExternalStore } from 'react'
+import { THEME_EVENT, normalizeTheme, resolveTheme, type ThemePreference } from '@/lib/theme-preference.mjs'
 
-type Mode='system'|'light'|'dark'
-const order:Mode[]=['system','light','dark']
-
-function isMode(value:string|null):value is Mode{
-  return value==='system'||value==='light'||value==='dark'
+function subscribe(notify: () => void) {
+  window.addEventListener('otya-theme-updated', notify)
+  return () => window.removeEventListener('otya-theme-updated', notify)
 }
-
-function apply(mode:Mode){
-  const root=document.documentElement
-  if(mode==='system') root.removeAttribute('data-theme')
-  else root.setAttribute('data-theme',mode)
-  root.style.colorScheme=mode==='system'?'light dark':mode
+function currentPreference() {
+  return normalizeTheme(document.documentElement.getAttribute('data-theme-preference'))
 }
+function serverPreference(): ThemePreference { return 'light' }
 
-export default function ThemeControl(){
-  const[mode,setMode]=useState<Mode>('system')
-  useEffect(()=>{const saved=localStorage.getItem('otya_theme');const next:Mode=isMode(saved)?saved:'system';setMode(next);apply(next)},[])
-  function cycle(){const next=order[(order.indexOf(mode)+1)%order.length];setMode(next);localStorage.setItem('otya_theme',next);apply(next)}
-  const icon=mode==='light'?'☀':mode==='dark'?'☾':'◐'
-  return <button type="button" onClick={cycle} aria-label={`Theme: ${mode}. Click to change.`} title={`Theme: ${mode}`} className="fixed z-[100] bottom-4 right-4 rounded-full border w-11 h-11 grid place-items-center text-lg shadow-lg" style={{background:'var(--cosmos-card)',borderColor:'var(--cosmos-divider)',color:'var(--cosmos-text-primary)'}}>{icon}</button>
+export default function ThemeControl({ compact = false }: { compact?: boolean }) {
+  const mode = useSyncExternalStore(subscribe, currentPreference, serverPreference)
+  function change(value: string) {
+    const preference = normalizeTheme(value)
+    // Also work when the synchronous bootstrap was blocked by browser policy.
+    const root = document.documentElement
+    const resolved = resolveTheme(preference, window.matchMedia('(prefers-color-scheme: dark)').matches)
+    root.setAttribute('data-theme-preference', preference)
+    root.setAttribute('data-theme', resolved)
+    root.style.colorScheme = resolved
+    try { window.localStorage.setItem('otya_theme', preference) } catch {}
+    window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: preference }))
+    window.dispatchEvent(new Event('otya-theme-updated'))
+  }
+  return <label className={`otya-theme-control ${compact ? 'otya-theme-compact' : ''}`}>
+    <span className={compact ? 'sr-only' : 'text-xs font-bold'}>Appearance</span>
+    <select aria-label="Appearance" value={mode} onChange={event => change(event.target.value)}>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+      <option value="system">Device</option>
+    </select>
+  </label>
 }

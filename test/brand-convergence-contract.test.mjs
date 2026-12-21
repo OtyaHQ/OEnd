@@ -27,7 +27,7 @@ test('website metadata and visual tokens match the approved Otya brand', () => {
   assert.equal(layout.includes('com.otyaplayer.app'), false)
   assert.ok(layout.includes('otya-app-icon.webp'))
   assert.match(layout,/brand-overrides\.css/)
-  assert.match(layout,/#08265C/)
+  assert.match(read('src/lib/theme-preference.mjs'),/#08265C/)
   for(const token of ['--otya-cyan: #00BDEB','--otya-blue: #1677FF','--otya-deep-blue: #08265C','--otya-near-black: #050812','--otya-surface: #0A1020']) assert.ok(css.includes(token),token)
   assert.ok(manifest.includes('otya-app-icon.webp'))
   assert.ok(webmanifest.includes('otya-app-icon.webp'))
@@ -38,3 +38,4 @@ test('website metadata and visual tokens match the approved Otya brand', () => {
   assert.match(sync,/height: 512/)
   assert.doesNotMatch(css,/--otya-red:|--otya-yellow:|--otya-blue: #2979FF/i)
 })
+

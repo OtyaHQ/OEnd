@@ -116,9 +116,12 @@ test('public Omy Play downloads do not load or require Turnstile', () => {
   assert.doesNotMatch(download, /api\/download\/verify/)
 })
 
-test('the public website does not render an appearance switcher', () => {
+test('appearance control stays in existing website and Space chrome, outside the auth security logic', () => {
   const layout = read('src/app/layout.tsx')
-
-  assert.doesNotMatch(layout, /import ThemeControl/)
+  const navigation = read('src/components/SiteNav.tsx')
+  const space = read('src/components/OtyaSpaceChrome.tsx')
+  const signIn = read('src/app/sign-in/page.tsx')
   assert.doesNotMatch(layout, /<ThemeControl/)
+  for (const shell of [navigation, space, signIn]) assert.match(shell, /<ThemeControl compact/)
+  assert.match(signIn, /<TurnstileChallenge/)
 })

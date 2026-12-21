@@ -5,6 +5,7 @@ import { OTYA } from '@/lib/constants'
 import { signOutBrowser } from '@/lib/browser-sign-out.mjs'
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import ThemeControl from '@/app/ThemeControl'
 
 type User = { name?: string; email?: string; avatar_url?: string }
 type Session = { authenticated?: boolean; user?: User }
@@ -137,6 +138,7 @@ export function SiteNav() {
         })}</nav>
         <div className="ml-auto flex items-center gap-2">
           <a href="https://otya.site/docs" className="hidden md:inline-flex min-h-10 items-center rounded-full px-3.5 text-xs font-black otya-muted hover:bg-black/[.04] dark:hover:bg-white/[.05]">Docs</a>
+          <ThemeControl compact />
           {signedIn ? <a href="https://space.otya.site" className="hidden sm:inline-flex min-h-10 items-center gap-2 rounded-full border border-black/[.08] dark:border-white/[.10] px-3.5 text-xs font-black hover:bg-black/[.04] dark:hover:bg-white/[.05]" aria-label="Open Space"><SpaceGlyph/>Space</a> : <a href="https://space.otya.site/sign-in" className="hidden sm:inline-flex min-h-10 items-center rounded-full px-3.5 text-xs font-black">Sign in</a>}
           <div ref={accountWrap} className="relative">
             <button onClick={() => signedIn ? setAccountOpen(value => !value) : window.location.assign('https://space.otya.site/sign-in')} aria-label={signedIn ? 'Open account menu' : 'Sign in'} className="inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-black/[.08] dark:border-white/[.10] bg-black/[.025] dark:bg-white/[.04]">
@@ -168,3 +170,4 @@ export function SiteNav() {
     </div>
   </>
 }
+

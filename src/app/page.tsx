@@ -50,28 +50,6 @@ export default function HomePage() {
       <HomeStart />
 
       <section className="otya-shell py-10 sm:py-14">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="otya-kicker">Omy Play · Watch. Enjoy.</div>
-            <h2 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.055em]">Your media. Your device. Your choice.</h2>
-            <p className="mt-4 max-w-[680px] text-sm sm:text-base leading-7 otya-muted">Omy Play is built around local music and video playback, nearby transfer and private-by-default media handling.</p>
-          </div>
-          <Link href="/omy-play" className="text-sm font-black">Explore Omy Play →</Link>
-        </div>
-        <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-          {[
-            ['Video & music', 'Play audio and video already on your Android device.'],
-            ['Send nearby', 'Move media directly between supported nearby devices.'],
-            ['Private by default', 'Keep local media on your device unless you choose otherwise.'],
-            ['Offline-first', 'Core local playback does not depend on an online music catalog.'],
-          ].map(([title, detail]) => <article key={title} className="rounded-[24px] border border-black/[.07] dark:border-white/[.09] bg-[color:var(--cosmos-surface)] p-5 sm:p-6">
-            <h3 className="text-base font-black">{title}</h3>
-            <p className="mt-2 text-sm leading-6 otya-muted">{detail}</p>
-          </article>)}
-        </div>
-      </section>
-
-      <section className="otya-shell py-10 sm:py-14">
         <div className="rounded-[32px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-6 sm:p-8 lg:p-10 grid lg:grid-cols-[1fr_auto] gap-8 items-center">
           <div><div className="otya-kicker">Resources</div><h2 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.055em]">A helping hand, whenever you need it.</h2><p className="mt-4 max-w-[720px] text-sm sm:text-base leading-7 otya-muted">Find step-by-step guides and support options. Our service information page explains what you can check when something is not working.</p></div>
           <div className="flex flex-wrap lg:flex-col gap-3"><Link href="https://otya.site/docs" className="cosmos-button inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-black">Documentation</Link><Link href="https://otya.site/status" className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/[.08] dark:border-white/[.10] px-5 text-sm font-black">Service information</Link></div>
@@ -81,3 +59,4 @@ export default function HomePage() {
     <SiteFooter />
   </div>
 }
+

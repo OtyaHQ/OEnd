@@ -3,10 +3,11 @@ import type { Metadata } from 'next'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
+import { PUBLIC_OPERATOR } from '@/lib/public-operator'
 
 export const metadata: Metadata = {
-  title: 'Otya | Company and ecosystem',
-  description: 'Learn about Otya, Omy Play and our physical shop in Uganda.',
+  title: 'Company and ecosystem',
+  description: 'Learn about Otya, its current individual operator Peter Katabira, Omy Play and our physical shop in Uganda.',
   alternates: { canonical: 'https://otya.site/company' },
 }
 
@@ -28,7 +29,7 @@ export default function CompanyPage() {
     <SiteNav />
     <main className="flex-1">
       <section className="otya-shell py-16 sm:py-24">
-        <div className="max-w-[900px]">
+        <div data-otya-enter className="max-w-[900px]">
           <div className="otya-kicker">Otya · Built in Uganda</div>
           <h1 className="mt-4 text-[clamp(44px,7vw,84px)] font-black tracking-[-.065em] leading-[.94]">Practical technology, built with care.</h1>
           <p className="mt-6 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Otya builds useful technology and provides real-world services from Uganda. Omy Play is our public media app; our retail and business-management systems support our own company.</p>
@@ -37,7 +38,7 @@ export default function CompanyPage() {
 
       <section className="otya-shell py-10 sm:py-14" aria-label="Otya ecosystem products">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {products.map((product) => <Link href={product.href} key={product.name} className="rounded-[22px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-4 sm:p-5 flex flex-col items-center text-center">
+          {products.map((product) => <Link href={product.href} key={product.name} data-otya-card className="rounded-[22px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-4 sm:p-5 flex flex-col items-center text-center">
             <OtyaBrandMark product={product.icon} label={product.name} size={64}/>
             <h2 className="mt-3 text-sm sm:text-base font-black">{product.name}</h2>
             <p className="mt-1 text-xs otya-muted">{product.description}</p>
@@ -47,10 +48,33 @@ export default function CompanyPage() {
 
       <section className="border-y border-black/[.05] dark:border-white/[.07] bg-black/[.018] dark:bg-white/[.018]">
         <div className="otya-shell py-14 sm:py-20 grid md:grid-cols-2 gap-4">
-          {principles.map(([title, text]) => <article key={title} className="rounded-[26px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-6 sm:p-8">
+          {principles.map(([title, text]) => <article key={title} data-otya-card className="rounded-[26px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-6 sm:p-8">
             <h2 className="text-xl sm:text-2xl font-black tracking-[-.035em]">{title}</h2>
             <p className="mt-3 text-sm sm:text-base leading-7 otya-muted">{text}</p>
           </article>)}
+        </div>
+      </section>
+
+      <section id="operator" className="otya-shell py-10 sm:py-14" aria-labelledby="operator-title">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'Person',
+          '@id': PUBLIC_OPERATOR.url,
+          name: PUBLIC_OPERATOR.name,
+          url: PUBLIC_OPERATOR.url,
+          description: 'Current individual operator of Otya services that are operated in an individual capacity.',
+        }) }} />
+        <div className="otya-operator-card">
+          <span className="otya-operator-initials" aria-hidden="true">PK</span>
+          <div>
+            <h2 id="operator-title" className="text-2xl sm:text-3xl font-black tracking-[-.04em]">{PUBLIC_OPERATOR.name}</h2>
+            <p className="mt-1 text-sm font-bold">{PUBLIC_OPERATOR.role} · Otya</p>
+            <p className="mt-3 max-w-[660px] text-sm sm:text-base leading-7 otya-muted">Peter Katabira is the current individual operator for Otya services contracted in an individual capacity. Otya remains our public brand. For business enquiries, use our official contact channels.</p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Link href="/contact" className="cosmos-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Contact Otya</Link>
+              <Link href="/press" className="otya-quiet-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Press &amp; media</Link>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -59,7 +83,7 @@ export default function CompanyPage() {
           <div>
             <div className="otya-kicker">Based in Uganda</div>
             <h2 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.055em]">Build locally. Design for real-world use.</h2>
-            <p className="mt-4 max-w-[680px] text-sm sm:text-base leading-7 otya-muted">Omy Play is designed around local media, offline use and direct device workflows. Our internal OPoint, O and OEnd systems help us operate the company; they are not public software subscriptions.</p>
+            <p className="mt-4 max-w-[680px] text-sm sm:text-base leading-7 otya-muted">Omy Play is designed around local media, offline use and direct device workflows. Our internal business systems help us run operations; they are not public software subscriptions.</p>
           </div>
           <div className="rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-6 sm:p-8">
             <div className="text-sm font-black">Otya Holdings Limited</div>
@@ -77,3 +101,4 @@ export default function CompanyPage() {
     <SiteFooter />
   </div>
 }
+

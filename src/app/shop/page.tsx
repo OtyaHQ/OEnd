@@ -63,7 +63,7 @@ export default function OtyaPage() {
     <main className="flex-1">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(businessSchema) }} />
 
-      <section className="relative overflow-hidden border-b border-black/[.05] dark:border-white/[.07]">
+      <section data-otya-enter className="relative overflow-hidden border-b border-black/[.05] dark:border-white/[.07]">
         <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_10%_12%,rgba(0,189,235,.12),transparent_30%),radial-gradient(circle_at_90%_18%,rgba(22,119,255,.12),transparent_32%)]" />
         <div className="otya-shell relative py-14 sm:py-20 lg:py-24">
           <div className="max-w-[900px]">
@@ -135,3 +135,4 @@ export default function OtyaPage() {
     <SiteFooter />
   </div>
 }
+

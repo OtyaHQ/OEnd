@@ -3,6 +3,8 @@ import { Manrope } from 'next/font/google'
 import './globals.css'
 import './brand-overrides.css'
 import './dark-theme-brand-overrides.css'
+import './web-experience.css'
+import { initialThemeScript } from '@/lib/theme-preference.mjs'
 
 const manrope = Manrope({ subsets: ['latin'], display: 'swap', variable: '--font-otya' })
 const SITE_URL = 'https://otya.site'
@@ -86,10 +88,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
-    { media: '(prefers-color-scheme: dark)', color: '#08265C' },
-  ],
+  themeColor: '#F5FAFF',
   width: 'device-width', initialScale: 1, maximumScale: 5,
 }
 
@@ -151,24 +150,8 @@ const schemaOrg = {
   ],
 }
 
-const initialThemeScript = `try {
-  var migrated = localStorage.getItem('otya_theme_device_v3');
-  if (!migrated) {
-    localStorage.setItem('otya_theme', 'system');
-    localStorage.setItem('otya_theme_device_v3', '1');
-  }
-  var t = localStorage.getItem('otya_theme') || 'system';
-  if (t === 'light' || t === 'dark') {
-    document.documentElement.setAttribute('data-theme', t);
-    document.documentElement.style.colorScheme = t;
-  } else {
-    document.documentElement.removeAttribute('data-theme');
-    document.documentElement.style.colorScheme = 'light dark';
-  }
-} catch (e) {}`
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en" dir="ltr" className={manrope.variable} suppressHydrationWarning>
+  return <html lang="en" dir="ltr" data-theme="light" data-theme-preference="light" className={manrope.variable} suppressHydrationWarning>
     <head>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaOrg) }} />
       <meta name="google-adsense-account" content={ADSENSE_ID} />
@@ -184,3 +167,4 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </body>
   </html>
 }
+

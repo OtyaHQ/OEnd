@@ -15,7 +15,7 @@ export default function ProductsPage() {
     <SiteNav />
     <main className="flex-1">
       <section className="otya-shell py-14 sm:py-20">
-        <div className="max-w-[820px]">
+        <div data-otya-enter className="max-w-[820px]">
           <div className="otya-kicker">Otya ecosystem</div>
           <h1 className="mt-3 text-[clamp(42px,7vw,78px)] font-black tracking-[-.065em] leading-[.95]">Digital products and real-world services.</h1>
           <p className="mt-5 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Omy Play is our public media application. Manage your Otya account or find information about our physical shop below.</p>
@@ -23,24 +23,24 @@ export default function ProductsPage() {
       </section>
 
       <section className="otya-shell pb-16 sm:pb-24 grid gap-4">
-        <article className="overflow-hidden rounded-[32px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] grid lg:grid-cols-[.95fr_1.05fr] items-center">
+        <article data-otya-card className="overflow-hidden rounded-[32px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] grid lg:grid-cols-[.95fr_1.05fr] items-center">
           <div className="p-7 sm:p-10 lg:p-12">
             <div className="flex items-center gap-3"><OtyaBrandMark product="omy-play" size={44}/><div><div className="text-xs font-black otya-muted">Android</div><h2 className="text-3xl sm:text-4xl font-black tracking-[-.05em]">Omy Play</h2></div></div>
             <p className="mt-5 max-w-[620px] text-sm sm:text-base leading-7 otya-muted">Offline-first local music and video playback, nearby Transfer, Private media and practical media tools.</p>
             <div className="mt-7 flex flex-wrap gap-3"><Link href="/omy-play" className="cosmos-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-black">Explore Omy Play</Link><Link href="/download/omy-play" className="inline-flex min-h-11 items-center rounded-full border border-black/[.08] dark:border-white/[.10] px-5 text-sm font-black">Download</Link></div>
           </div>
-          <div className="min-h-[320px] p-8 grid place-items-center bg-white rounded-[26px]"><OtyaBrandMark product="omy-play" size={190}/></div>
+          <div className="min-h-[220px] sm:min-h-[280px] p-8 grid place-items-center bg-[color:var(--cosmos-surface-elevated)] rounded-[26px]"><OtyaBrandMark product="omy-play" size={190}/></div>
         </article>
 
         <div className="grid md:grid-cols-2 gap-4">
-          <article className="rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-7 sm:p-8">
+          <article data-otya-card className="rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-7 sm:p-8">
             <OtyaBrandMark product="oid" size={44}/>
             <h2 className="mt-4 text-2xl sm:text-3xl font-black tracking-[-.045em]">Otya Account</h2>
             <p className="mt-3 text-sm leading-7 otya-muted">Manage your identity, security, devices and connected applications in Space. Company applications appear only when your account has the required access.</p>
             <Link href="https://space.otya.site" className="mt-6 inline-flex min-h-11 items-center text-sm font-black">Open Space →</Link>
           </article>
 
-        <article className="overflow-hidden rounded-[30px] border border-black/[.07] dark:border-white/[.09] bg-[color:var(--cosmos-surface)] p-7 sm:p-9 lg:p-10 grid lg:grid-cols-[1fr_auto] gap-7 items-center">
+        <article data-otya-card className="overflow-hidden rounded-[30px] border border-black/[.07] dark:border-white/[.09] bg-[color:var(--cosmos-surface)] p-7 sm:p-8 flex flex-col gap-5 items-start">
           <div>
             <div className="otya-kicker">Physical shop · Mbirizi, Lwengo</div>
             <div className="mt-3 flex items-center gap-3"><OtyaBrandMark product="opoint" size={44}/><h2 className="text-3xl sm:text-4xl font-black tracking-[-.055em]">Opoint</h2></div>
@@ -55,3 +55,4 @@ export default function ProductsPage() {
     <SiteFooter />
   </div>
 }
+
