@@ -97,9 +97,7 @@ function friendlyError(error) {
 
 function renderSignIn(root, config, initial = {}) {
   const main = pageShell(root);
-  const profileName = config.deploymentProfile === "customer_owned"
-    ? "CUSTOMER-OWNED INSTALLATION"
-    : "OTYA ECOSYSTEM INSTALLATION";
+  const profileName = "OTYA INTERNAL WORKSPACE";
   const panel = element("section", "panel");
   panel.id = "workspace";
   panel.append(

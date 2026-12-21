@@ -7,16 +7,16 @@ const readme = read("README.md");
 const architecture = read("docs/ARCHITECTURE.md");
 const productDocs = read("docs/WEB_PORTAL_AND_OPPOINT_CLIENT.md");
 
-test("Opoint keeps distinct Otya ecosystem and customer-owned deployment profiles", () => {
+test("Opoint has exactly one active company-only deployment profile", () => {
   for (const source of [readme, architecture, productDocs]) {
     assert.match(source, /otya_ecosystem/);
-    assert.match(source, /customer_owned/);
+    assert.match(source, /retired `customer_owned` profile/i);
+    assert.match(source, /company-only/i);
   }
   assert.match(readme, /shared multi-customer SaaS/);
   assert.match(architecture, /shared multi-customer SaaS/);
   assert.match(productDocs, /shared cross-customer tenant pool/);
   assert.match(architecture, /current Otya-operated Opoint environment/);
-  assert.match(architecture, /Each standalone customer company installs its own Opoint/);
 });
 
 test("OWeb is the Opoint browser workspace; public corporate site and OHub remain separate", () => {

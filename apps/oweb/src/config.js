@@ -1,6 +1,6 @@
 const MAX_NAME_LENGTH = 120;
 const MAX_TAGLINE_LENGTH = 180;
-const DEPLOYMENT_PROFILES = new Set(["otya_ecosystem", "customer_owned"]);
+const DEPLOYMENT_PROFILES = new Set(["otya_ecosystem"]);
 
 function cleanText(value, fallback, maxLength, fieldName) {
   if (value === undefined || value === null || value === "") return fallback;
@@ -20,7 +20,7 @@ export function readPublicConfig(windowObject = globalThis.window) {
 
   const deploymentProfile = raw.deploymentProfile ?? "otya_ecosystem";
   if (typeof deploymentProfile !== "string" || !DEPLOYMENT_PROFILES.has(deploymentProfile)) {
-    throw new TypeError("deploymentProfile must be either otya_ecosystem or customer_owned.");
+    throw new TypeError("deploymentProfile must be otya_ecosystem; external-company installations are not supported.");
   }
 
   return Object.freeze({
