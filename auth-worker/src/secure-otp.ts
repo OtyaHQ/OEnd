@@ -197,7 +197,9 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
     if (!user) return json({ ok: true, message: GENERIC_RESET_MESSAGE })
 
     const code = generateOtp()
-    await issueAccountEmailOtp(env, 'password-reset', user.id, email, code)
+    if (!(await issueAccountEmailOtp(env, 'password-reset', user.id, email, code))) {
+      return json({ ok: true, message: GENERIC_RESET_MESSAGE })
+    }
     try {
       await sendCode(
         env, email, 'Your Otya password reset code',
@@ -255,7 +257,9 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
       return json({ error: 'Too many verification codes requested. Try again later.' }, 429)
     }
     const code = generateOtp()
-    await issueAccountEmailOtp(env, 'verify-email', user.id, user.email, code)
+    if (!(await issueAccountEmailOtp(env, 'verify-email', user.id, user.email, code))) {
+      return json({ ok: true, message: 'A verification code was requested recently. Use the latest code or wait one minute before requesting another.' })
+    }
     try {
       await sendCode(
         env, user.email, 'Your Otya verification code',
