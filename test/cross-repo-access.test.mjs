@@ -60,3 +60,28 @@ test('workflow preserves production authority and disables checkout credential p
   assert.equal(workflow.match(/token: \$\{\{ secrets\.OTYA_CROSS_REPO_READ_TOKEN \|\| github\.token \}\}/g)?.length, 2)
   assert.ok(workflow.includes('persist-credentials: false'))
 })
+
+
+test('production checkouts use the dedicated read-only credential and exact validated commit', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
+  for (const [job, repo, output, variable, path] of [
+    ['deploy-opoint','OPoint','opoint_sha','OPOINT_SHA','release/OPoint'],
+    ['deploy-omy','Omy','omy_play_sha','OMY_SHA','Omy'],
+  ]) {
+    const start = workflow.indexOf('  ' + job + ':\n')
+    assert.ok(start >= 0)
+    const rest = workflow.slice(start + 1)
+    const end = rest.search(/\n  [a-z][a-z-]+:\n/)
+    const block = end === -1 ? rest : rest.slice(0, end)
+    assert.ok(block.includes('repository: OtyaHQ/' + repo))
+    assert.ok(block.includes('ref: ${{ needs.validate.outputs.' + output + ' }}'))
+    assert.ok(block.includes('token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}'))
+    assert.ok(block.includes('persist-credentials: false'))
+    assert.ok(block.includes('path: ' + path))
+    assert.ok(block.includes('[[ "$' + variable + '" =~ ^[a-f0-9]{40}$ ]]'))
+    assert.ok(block.includes('test "$(git rev-parse HEAD)" = "$' + variable + '"'))
+    assert.ok(block.indexOf('[[ "$' + variable) < block.indexOf('repository: OtyaHQ/'))
+    assert.ok(block.indexOf('test "$(git rev-parse HEAD)"') < block.indexOf('wrangler@'))
+    assert.doesNotMatch(block, /git fetch|git init|\|\| github\.token/)
+  }
+})
