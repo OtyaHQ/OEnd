@@ -58,6 +58,7 @@ import {
 } from './db'
 
 import { sendResendEmail } from './resend'
+import { readBoundedJsonObject } from './bounded-json'
 import { revokeAllRefreshSessions as revokeAllRefreshTokens } from './refresh-token-store'
 import { verifySecondFactor, type TwoFactorEnv } from './two-factor'
 
@@ -645,16 +646,8 @@ type EmailLoginChallengeRow = {
 
 /** POST /auth/login/otp/request — request an inbox-bound Otya sign-in code. */
 async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Response> {
-  let body: Record<string, unknown>
-  try {
-    const raw = await req.text()
-    if (new TextEncoder().encode(raw).byteLength > 2048) {
-      return jsonErr('Invalid request', env, 400, req)
-    }
-    body = JSON.parse(raw) as Record<string, unknown>
-  } catch {
-    return jsonErr('Invalid request', env, 400, req)
-  }
+  const body = await readBoundedJsonObject(req, 2048)
+  if (!body) return jsonErr('Invalid request', env, 400, req)
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   if (!email || email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) {
@@ -753,16 +746,8 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
 
 /** POST /auth/login/otp/verify — consume a one-use email code and issue a normal Otya session. */
 async function handleVerifyEmailLoginOtp(req: Request, env: Env): Promise<Response> {
-  let body: Record<string, unknown>
-  try {
-    const raw = await req.text()
-    if (new TextEncoder().encode(raw).byteLength > 2048) {
-      return jsonErr(EMAIL_LOGIN_OTP_INVALID_MESSAGE, env, 401, req)
-    }
-    body = JSON.parse(raw) as Record<string, unknown>
-  } catch {
-    return jsonErr(EMAIL_LOGIN_OTP_INVALID_MESSAGE, env, 401, req)
-  }
+  const body = await readBoundedJsonObject(req, 2048)
+  if (!body) return jsonErr(EMAIL_LOGIN_OTP_INVALID_MESSAGE, env, 401, req)
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : ''
