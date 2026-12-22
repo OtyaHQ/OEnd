@@ -21,6 +21,6 @@ test('owner verification stays behind normal identity while the browser surface 
   assert.match(signIn, /'owner-totp'/)
   assert.match(signIn, /action: 'verify-otp'/)
   assert.match(signIn, /action: 'complete'/)
-  assert.match(adminLayout, /Owner control is in Next/)
+  assert.match(adminLayout, /Owner control is in O/)
   assert.doesNotMatch(adminLayout, /Unlock Admin/)
 })

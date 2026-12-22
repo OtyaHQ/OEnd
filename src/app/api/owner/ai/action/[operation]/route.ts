@@ -60,7 +60,7 @@ export async function POST(request: NextRequest, context: Context) {
   const owner = await verifyOwnerGrant(request, recordEnv)
   if (!owner.ok) return json({ error: 'Owner verification is required.' }, 401)
   if (!recordEnv.AI_SUPPORT?.fetch || !recordEnv.INTERNAL_SECRET) {
-    return json({ error: 'Next owner service is not configured.' }, 503)
+    return json({ error: 'O owner service is not configured.' }, 503)
   }
 
   const { operation } = await context.params

@@ -21,7 +21,7 @@ test('owner factors are resolved by the authenticated Otya sign-in journey', () 
 test('browser admin routes stay unavailable while their protected backend boundary remains', () => {
   assert.match(router, /pathname === '\/admin'/)
   assert.match(router, /pathname\.startsWith\('\/admin\/'\)/)
-  assert.match(adminLayout, /Owner control is in Next/)
+  assert.match(adminLayout, /Owner control is in O/)
   assert.doesNotMatch(adminLayout, /ConsoleClient/)
 })
 

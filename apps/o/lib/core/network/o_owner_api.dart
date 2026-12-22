@@ -513,7 +513,7 @@ class OOwnerApi {
       panel = 'notifications';
       panelAnswer = 'Opening O notification settings.';
     } else if (RegExp(
-      r'^(?:please )?(?:open )?(?:next |app )?settings$|^open next app settings$',
+      r'^(?:please )?(?:open )?(?:o |next |app )?settings$|^open (?:o|next) app settings$',
     ).hasMatch(normalized)) {
       panel = 'app';
       panelAnswer = 'Opening O app settings.';

@@ -229,7 +229,7 @@ class OfficeTextExtractor {
       );
     }
     if (normalized.length <= maxOutputChars) return normalized;
-    return '${normalized.substring(0, maxOutputChars)}\n\n[preview clipped by Next]';
+    return '${normalized.substring(0, maxOutputChars)}\n\n[preview clipped by O]';
   }
 }
 

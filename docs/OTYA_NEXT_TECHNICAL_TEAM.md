@@ -1,6 +1,6 @@
-# Otya Next integrated technical team
+# O integrated technical team
 
-Otya Next uses one private owner-assistant runtime with logical specialist roles. It does not create one Worker, database, model subscription or paid service per role.
+O uses one private owner-assistant runtime with logical specialist roles. It does not create one Worker, database, model subscription or paid service per role.
 
 ## Roles
 - AI Team Lead — ecosystem triage, prioritization and cross-product coordination.
@@ -15,7 +15,7 @@ Otya Next uses one private owner-assistant runtime with logical specialist roles
 - Documentation Engineer — source-aligned runbooks and architecture records.
 
 ## Runtime behavior
-The owner message is classified with bounded, deterministic rules and the selected specialist's focus is added to the existing Otya Next owner-chat system context. The assistant returns the selected role as metadata so the owner interface can display or use it.
+The owner message is classified with bounded, deterministic rules and the selected specialist's focus is added to the existing O owner-chat system context. The assistant returns the selected role as metadata so the owner interface can display or use it.
 
 Routing is advisory only. It does not create identity, permissions, connector access or execution rights. Existing authenticated owner-console routes, service bindings, tool allowlists and approval requirements remain authoritative. Unknown tasks stay with the AI Team Lead.
 

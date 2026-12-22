@@ -1,6 +1,6 @@
-# Next AI provider strategy
+# O AI provider strategy
 
-Next should not depend on one model vendor.
+O should not depend on one model vendor.
 
 ## Goals
 
@@ -28,7 +28,7 @@ Suggested evaluation models as of September 2026:
 - `deepseek-ai/deepseek-v4-pro-0813` — stronger agentic/coding candidate where available.
 - multimodal models should be evaluated separately rather than becoming the default text model.
 
-Model IDs are configuration, not product promises. They may change without changing the public Next identity.
+Model IDs are configuration, not product promises. They may change without changing the owner application identity.
 
 ## Routing policy
 
