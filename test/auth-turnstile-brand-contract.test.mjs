@@ -93,7 +93,7 @@ test('website, install surfaces and build pipeline use one Otya mark and name', 
   const brandReadme = read('public/brand/README.md')
   const layout = read('src/app/layout.tsx')
 
-  assert.match(component, /src=\{product \? productAssets\[product\] : '\/otya-app-icon\.webp'\}/)
+  assert.match(component, /src=\{product === 'omy-play' \? '\/otya-product-omy-play\.webp' : '\/otya-app-icon\.webp'\}/)
   assert.match(sync, /assets\.otya\.site\/brand\/otya\/v4\/otya-master-icon-512\.webp/)
   assert.match(sync, /target: 'public\/otya-app-icon\.webp'/)
   assert.match(sync, /sha256: '[a-f0-9]{64}'/)

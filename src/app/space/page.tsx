@@ -72,7 +72,7 @@ export default function SpaceHomePage() {
   return <main className="px-4 sm:px-7 lg:px-10 py-7 sm:py-9 max-w-[1240px]">
     <section className="relative overflow-hidden rounded-[28px] border p-6 sm:p-8 lg:p-10" style={{ borderColor: 'var(--cosmos-divider)', background: 'linear-gradient(135deg,color-mix(in srgb,var(--cosmos-primary) 13%,var(--cosmos-card)),var(--cosmos-card) 58%)' }}>
       <div className="max-w-3xl">
-        <div className="flex items-center gap-3"><OtyaBrandMark product="oid" size={42}/><div><div className="text-[11px] font-black uppercase tracking-[.18em] otya-muted">OID</div><div className="mt-1 text-xl font-black">Otya Space</div><div className="mt-1 text-xs font-bold otya-muted">Secure Always.</div></div></div>
+        <div className="flex items-center gap-3"><OtyaBrandMark product="oid" size={42}/><div><div className="text-xl font-black">Otya Space</div></div></div>
         <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.05em]">Welcome, {displayName}</h1>
         <p className="mt-4 text-sm sm:text-base leading-7 otya-muted">Your local Otya account space. Open your applications, manage your identity and review account security.</p>
         {user?.otya_id && <div className="mt-4 inline-flex rounded-xl border px-3 py-2 font-mono text-xs font-bold" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>OID · {user.otya_id}</div>}
@@ -80,7 +80,6 @@ export default function SpaceHomePage() {
           <PrimaryLink href={accountHref}>Manage account</PrimaryLink>
           <QuietLink href="#applications">Your applications</QuietLink>
           <QuietLink href={providersHref}>Sign-in methods</QuietLink>
-          <QuietLink href="/developer-connections">Developer connections</QuietLink>
         </div>
       </div>
     </section>
@@ -114,24 +113,6 @@ export default function SpaceHomePage() {
         <p className="mt-2 text-sm otya-muted">Review recorded sign-ins and revoke sessions you no longer trust.</p>
       </SpaceCard>
 
-      <SpaceCard title="Omy Play · Playlist recovery" eyebrow="Google Drive" action={<Link href={storageHref} className="text-xs font-black otya-muted">Details</Link>}>
-        <div className="text-lg font-black">Available in the Android app</div>
-        <p className="mt-2 text-sm leading-6 otya-muted">Otya can back up playlist names and saved media references to your private Google Drive app folder. Media files and Private files stay on your device.</p>
-      </SpaceCard>
-
-      <SpaceCard title="Omy Play · Media data" eyebrow="Device-first" action={<Link href={storageHref} className="text-xs font-black otya-muted">Review</Link>}>
-        <StatusRow label="Playlists" value="Recovery supported" />
-        <StatusRow label="Favorites" value="Device-first in v1" />
-        <StatusRow label="History" value="Device-first in v1" />
-        <p className="mt-3 text-xs leading-5 otya-muted">Space does not pretend local-only data is already cloud-synced.</p>
-      </SpaceCard>
-
-
-      <SpaceCard title="Otya updates" eyebrow="Announcements" action={<a href="https://t.me/otyaplayer" target="_blank" rel="noreferrer" className="text-xs font-black otya-muted">Open channel</a>}>
-        <div className="text-lg font-black">Public updates and releases</div>
-        <p className="mt-2 text-sm leading-6 otya-muted">Follow Otya for product announcements, release posts and event notifications. Telegram is not connected to your account and cannot sign you in or verify your identity.</p>
-      </SpaceCard>
-
       <SpaceCard title="Product activity" eyebrow="Account history">
         {loading ? <LoadingLine /> : products === null
           ? <p className="text-sm font-bold">Product activity unavailable.</p>
@@ -144,9 +125,20 @@ export default function SpaceHomePage() {
           <a href="https://otya.site/terms">Terms of Service</a>
           <a href="https://otya.site/docs">Otya Help & Docs</a>
           <Link href={settingsHref}>Account preferences</Link>
+          <Link href="/developer-connections">Developer connections</Link>
         </div>
       </SpaceCard>
     </section>
+    <details className="mt-5 rounded-2xl border p-4" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
+      <summary className="min-h-11 cursor-pointer font-semibold leading-10">Legacy Omy Play data &amp; recovery</summary>
+      <div className="mt-2 space-y-3 text-sm leading-6 otya-muted">
+        <h2 className="text-base font-bold">Playlist recovery</h2>
+        <p>Existing Android installations can back up playlist names and saved media references to your private Google Drive app folder. Media files and Private files stay on your device.</p>
+        <p>Favorites and history: Device-first in v1. Space does not pretend local-only data is already cloud-synced.</p>
+        <p>Telegram is not connected to your account and cannot sign you in or verify your identity.</p>
+        <Link href={storageHref} className="inline-flex min-h-11 items-center font-bold underline">Review storage and recovery</Link>
+      </div>
+    </details>
   </main>
 }
 

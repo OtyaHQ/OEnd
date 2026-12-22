@@ -1,25 +1,25 @@
 # Otya End
 
-**OEnd** is the shared backend platform and integration layer for **Otya OS** and its connected products. It is not the public website and should not own marketing pages, product landing pages or the general website UI.
+**OEnd** is the shared backend, identity integration and public customer web source for Otya. Otya is the public customer experience; **Atlas** is the private business operating system for Otya's own company. The OtyaHQ developer organization maintains both.
 
-**OWeb is the private OPoint browser workspace for Otya's own company.** It uses the OPoint API and a same-origin session/BFF, never direct database access. Omy Play is the only public software product. The corporate website at otya.site is separate from OWeb and remains on its existing OEnd asset route.
+OWeb is the historical implementation name for the private OPoint browser workspace (Atlas). It uses the existing OPoint API and a same-origin session/BFF, never direct database access. Omy Play is in controlled retirement, not an active product direction. The corporate website at otya.site remains on its existing OEnd asset route; it is separate from the private company workspace.
 
 OEnd owns the public API gateway at `api.otya.site`, identity/product integrations, shared server-side capabilities, webhooks, notifications and internal service contracts.
 
 **Otya Communications** is the shared user-visible sender identity for official ecosystem email and approved notifications. OID/OEnd centralize provider credentials, templates, consent and delivery orchestration; product services remain responsible for their event meaning and recipient authorization. The canonical rules are in [Otya Communications Standard](docs/architecture/COMMUNICATIONS_STANDARD.md).
 
-## Four-repository source layout
+## Three-active-repository target
 
-O, OWeb and OHub source and validation workflows reside in [`apps/o`](apps/o), [`apps/oweb`](apps/oweb) and [`docs/ohub`](docs/ohub) respectively. This source consolidation does not change runtime ownership, deployed endpoints, data boundaries or active release channels. See the [four-repository migration and cutover gates](docs/architecture/REPOSITORY_CONSOLIDATION.md).
+O, OWeb and OHub source and validation workflows reside in [`apps/o`](apps/o), [`apps/oweb`](apps/oweb) and [`docs/ohub`](docs/ohub) respectively. This source consolidation does not change runtime ownership, deployed endpoints, data boundaries or active release channels. Keep OEnd, OPoint (Atlas) and .github active; archive Omy after compatibility, retention and recovery gates. The earlier [four-repository migration and cutover gates](docs/architecture/REPOSITORY_CONSOLIDATION.md) remain historical implementation context. See [single-brand and consolidation direction](docs/architecture/OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md).
 
 ## Product boundaries
 
-- **Otya OS** — the unified platform and shared experience.
+- **Otya** — public customer application, website and shop under one approved visual identity.
 - **OWeb** — private authenticated browser workspace for OPoint company staff; uses the same OID and OPoint authorization boundary.
 - **Otya End** — backend-only API gateway, shared business/application services, integrations, notifications and service orchestration.
 - **OID** — shared person identity, account security and sessions.
-- **Opoint** — private retail, workforce, inventory and agency operations for Otya.
-- **Omy Play** — local-first music and video. Core playback remains useful without the backend; account and connected capabilities use the shared Otya identity.
+- **Atlas** (legacy Opoint runtime) — private retail, workforce, inventory and agency operations for Otya.
+- **Omy Play** — retired product direction; retain existing users’ local playback, recovery, privacy and compatibility during safe offboarding.
 - **O** — private owner-facing AI coordinator and intelligence workspace. Privileged execution stays server-side and approval-gated.
 - **OBackup** — isolated backup and recovery operations.
 - **OHub** — public developer and partner documentation. The corporate Otya website is separate from OWeb and remains served by the current OEnd asset path until its own source/runtime decision.
@@ -77,4 +77,4 @@ Report vulnerabilities privately through [SECURITY.md](SECURITY.md). This reposi
 
 ---
 
-**OEnd · Otya OS backend**
+**OEnd · Otya backend**
