@@ -100,3 +100,15 @@ test('primary action uses an accessible deeper Otya blue instead of bright blue 
   assert.match(footer,/\['Delete account', '\/delete-account'\]/)
   assert.match(footer,/LEGAL_LINKS.map/)
 })
+
+test('the welcome panel and product card follow shared light and dark surface tokens', () => {
+  const css = read('src/app/web-experience.css')
+  const welcome = css.slice(css.indexOf('.otya-welcome-panel {'), css.indexOf('.otya-support-band'))
+  assert.match(welcome, /background: radial-gradient\([^;]+var\(--cosmos-surface\)/)
+  assert.match(welcome, /color: var\(--cosmos-text-primary\)/)
+  assert.match(welcome, /color: var\(--cosmos-text-secondary\)/)
+  assert.match(welcome, /background: var\(--otya-action-blue\); color: #fff/)
+  assert.doesNotMatch(welcome, /#08265c|#164982|#dce9fb/i)
+  assert.match(css, /\.otya-start-card:focus-visible/)
+  assert.match(css, /max-width: 479px/)
+})

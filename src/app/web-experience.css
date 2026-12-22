@@ -30,31 +30,45 @@
 
 /* A compact public product system, with purposeful grouping and restrained elevation. */
 .otya-public-hero { padding-block: clamp(16px, 3vw, 36px) 0; background: var(--cosmos-scaffold); }
-.otya-welcome-panel { display: grid; gap: clamp(24px, 5vw, 64px); align-items: center; padding: clamp(24px, 5vw, 64px); border-radius: 24px; background: radial-gradient(ellipse at 100% 0%, #164982 0%, transparent 55%), #08265c; color: #f7faff; }
+.otya-welcome-panel {
+  display: grid; gap: clamp(24px, 4vw, 56px); align-items: center;
+  padding: clamp(22px, 5vw, 60px); border-radius: 24px;
+  background: var(--cosmos-surface);
+  background: radial-gradient(ellipse at 100% 0%, var(--cosmos-surface-elevated) 0%, transparent 66%), var(--cosmos-surface);
+  border: 1px solid var(--cosmos-divider);
+  color: var(--cosmos-text-primary);
+}
 .otya-welcome-copy { min-width: 0; }
-.otya-welcome-copy h1 { margin-top: 14px; font-size: clamp(32px, 5vw, 64px); font-weight: 780; line-height: 1.1; letter-spacing: -.05em; overflow-wrap: anywhere; }
-.otya-home-hero .otya-welcome-panel .cosmos-gradient-text { color: #72d9f5; -webkit-text-fill-color: currentColor; }
-.otya-welcome-eyebrow { font-size: .82rem; font-weight: 650; color: #c1d8f6; }
-.otya-welcome-summary { max-width: 58ch; margin-top: 15px; font-size: clamp(1rem, 1.45vw, 1.13rem); line-height: 1.6; color: #dce9fb; }
-.otya-welcome-primary, .otya-welcome-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 17px; border-radius: 12px; font-size: .9rem; font-weight: 750; }
-.otya-welcome-primary { background: #fff; color: #08265c; border: 1px solid #fff; }
-.otya-welcome-secondary { background: #ffffff0b; color: #fff; border: 1px solid #ffffff52; }
-.otya-welcome-product { padding: clamp(18px, 3vw, 30px); border: 1px solid #ffffff37; background: #ffffff0c; border-radius: 18px; }
-.otya-welcome-icon { object-fit: contain; width: 60px; height: 60px; border-radius: 12px; }
-.otya-welcome-product-body { margin-top: 14px; }
-.otya-welcome-product h2 { margin-top: 7px; font-size: clamp(27px, 3.2vw, 41px); font-weight: 760; letter-spacing: -.04em; line-height: 1.12; }
-.otya-welcome-product-body > p:not(.otya-welcome-eyebrow) { margin-top: 10px; color: #dce9fb; }
-.otya-welcome-link { display: inline-flex; align-items: center; min-height: 44px; gap: 7px; margin-top: 10px; color: #fff; font-size: .9rem; font-weight: 740; }
-.otya-welcome-panel :focus-visible { outline-color: #72d9f5; }
-.otya-start-card { border-radius: 16px; box-shadow: none; padding: 20px; }
+.otya-welcome-copy h1 { margin-top: 14px; font-size: clamp(32px, 5vw, 64px); font-weight: 780; line-height: 1.1; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.otya-home-hero .otya-welcome-panel .cosmos-gradient-text { color: var(--cosmos-primary); -webkit-text-fill-color: currentColor; }
+.otya-welcome-eyebrow { font-size: .82rem; font-weight: 650; color: var(--cosmos-text-secondary); }
+.otya-welcome-summary { max-width: 58ch; margin-top: 15px; font-size: clamp(1rem, 1.45vw, 1.13rem); line-height: 1.65; color: var(--cosmos-text-secondary); }
+.otya-welcome-primary, .otya-welcome-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 17px; border-radius: 12px; font-size: .9rem; font-weight: 750; text-align: center; }
+.otya-welcome-primary { background: var(--otya-action-blue); color: #fff; border: 1px solid var(--otya-action-blue); }
+.otya-welcome-secondary { background: var(--cosmos-surface); color: var(--cosmos-text-primary); border: 1px solid var(--cosmos-divider); }
+.otya-welcome-primary:hover { filter: brightness(1.06); }
+.otya-welcome-secondary:hover { border-color: var(--cosmos-primary); }
+.otya-welcome-product { min-width: 0; padding: clamp(18px, 3vw, 32px); border: 1px solid var(--cosmos-divider); background: var(--cosmos-surface); border-radius: 20px; }
+.otya-welcome-icon { object-fit: contain; width: 64px; height: 64px; border-radius: 14px; }
+.otya-welcome-product-body { margin-top: 16px; }
+.otya-welcome-product h2 { margin-top: 7px; font-size: clamp(26px, 3.2vw, 40px); font-weight: 760; letter-spacing: -.04em; line-height: 1.16; }
+.otya-welcome-product-body > p:not(.otya-welcome-eyebrow) { margin-top: 10px; color: var(--cosmos-text-secondary); line-height: 1.6; }
+.otya-welcome-link { display: inline-flex; align-items: center; min-height: 44px; gap: 7px; margin-top: 10px; color: var(--cosmos-primary); font-size: .9rem; font-weight: 740; }
+.otya-welcome-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.otya-welcome-panel :focus-visible, .otya-start-card:focus-visible, .otya-catalog-card :focus-visible, .otya-catalog-feature :focus-visible { outline: 2px solid var(--cosmos-primary); outline-offset: 4px; }
+/* Keep the same readable hierarchy and surfaces in explicit light and dark modes. */
+.otya-start-card { border-radius: 18px; box-shadow: none; padding: clamp(18px, 2.5vw, 26px); }
 .otya-start-card:hover { box-shadow: none; }
 .otya-support-band { border-block: 1px solid var(--cosmos-divider); padding: 24px 0; }
 .otya-catalog-title { font-size: clamp(33px, 5vw, 58px); font-weight: 770; line-height: 1.08; letter-spacing: -.05em; }
 .otya-catalog-feature, .otya-catalog-card { border: 1px solid var(--cosmos-divider); background: var(--cosmos-surface); border-radius: 18px; }
-.otya-catalog-card { padding: clamp(20px, 3vw, 32px); }
+.otya-catalog-card { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: clamp(20px, 3vw, 32px); }
+.otya-catalog-card > a:last-child { margin-top: auto; }
+.otya-catalog-card > p:last-of-type { margin-bottom: 20px; }
 .otya-catalog-feature-art { display: grid; place-items: center; align-self: stretch; margin: 12px; padding: 20px; min-width: min(240px, 100%); background: color-mix(in srgb,var(--cosmos-primary) 8%,var(--cosmos-surface)); border-radius: 12px; }
 .otya-catalog-feature-art img { width: 100px; height: 100px; object-fit: contain; border-radius: 18px; }
 @media (min-width: 900px) { .otya-welcome-panel { grid-template-columns: minmax(0,1.4fr) minmax(0,.8fr); } }
+@media (max-width: 479px) { .otya-welcome-copy > div { flex-direction: column; align-items: stretch; } .otya-welcome-copy > div > a { width: 100%; } }
 @media (max-width: 639px) { .otya-welcome-product { display: flex; align-items: flex-start; gap: 14px; } .otya-welcome-product-body { margin-top: 0; min-width: 0; } .otya-welcome-icon { width: 42px; height: 42px; flex-shrink: 0; } .otya-catalog-feature-art { display: none; } }
 
 /* Authentication presentation only: no changes to the security or OTP controls. */
