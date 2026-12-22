@@ -129,10 +129,11 @@ async function handleOtpVerify(request, env) {
       if (upstream.status >= 500) {
         return responseError("identity_service_unavailable", 503);
       }
-      const error = typeof body.error === "string"
-        ? body.error.slice(0, 80)
-        : "invalid_or_expired_sign_in_code";
-      return responseError(error, upstream.status);
+      if (["TWO_FACTOR_REQUIRED", "TWO_FACTOR_INVALID"].includes(body.code)) {
+        return jsonResponse({ ok: false, code: body.code }, upstream.status);
+      }
+      if ([408, 425, 429].includes(upstream.status)) return responseError("sign_in_rate_limited", 429);
+      return responseError("invalid_or_expired_sign_in_code", upstream.status);
     }
 
     const accessToken = typeof body.access_token === "string" ? body.access_token : "";

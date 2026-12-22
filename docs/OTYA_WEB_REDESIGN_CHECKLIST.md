@@ -1,4 +1,6 @@
-# OTYA web redesign validation checklist
+# Historical Otya web redesign validation checklist
+
+> Superseded scope: this describes the former player-focused website. For the current four-repository, one-company architecture and public Omy Play scope, use the [product quality standard](architecture/PRODUCT_QUALITY_STANDARD.md) and [web surface consolidation review](architecture/WEB_SURFACE_CONSOLIDATION_REVIEW_2026-12-21.md). Do not use the historical checklist to change product boundaries.
 
 Before merge:
 

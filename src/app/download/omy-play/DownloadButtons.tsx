@@ -64,6 +64,8 @@ export function DownloadPageClient() {
     return()=>{active=false;clearTimeout(timeout);controller.abort()}
   },[loadAttempt])
 
+  const releaseReady = !loading && !loadError && release?.published === true && Boolean(release.version)
+
   function urlFor(targetAbi:'arm64'|'arm32'){
     return `/api/omy-play/apk/${targetAbi}?tag=${encodeURIComponent(release?.tag ?? '')}`
   }
@@ -79,7 +81,7 @@ export function DownloadPageClient() {
 
   function download(requestedAbi?:'arm64'|'arm32'){
     setError('')
-    if(loading||loadError||!release?.version||release.published===false){setError('A published release must be available before downloading.');return}
+    if(!releaseReady){setError('A published release must be available before downloading.');return}
     if(!isAndroid){setError('Open this page on a supported Android phone to download Omy Play.');return}
     const targetAbi=requestedAbi??(abi==='arm64'||abi==='arm32'?abi:null)
     if(!targetAbi){setError('Choose the Android build that matches your device.');return}
@@ -99,22 +101,22 @@ export function DownloadPageClient() {
         </div>
 
         <aside className="modern-card p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-4"><div><div className="otya-kicker">Latest release</div><div className="font-extrabold text-xl mt-1">{loading?'Checking…':release?.published===true&&release?.version?`Omy Play ${release.version}`:'Omy Play for Android'}</div>{release?.published===true&&release?.date&&<div className="text-xs mt-1 otya-muted">Released {release.date}</div>}</div>{release?.published===true&&release?.version&&<span className="rounded-full border px-2.5 py-1 text-[10px] font-extrabold" style={{borderColor:'var(--cosmos-divider)',color:'var(--cosmos-primary)'}}>LATEST</span>}</div>
+          <div className="flex items-start justify-between gap-4"><div><div className="otya-kicker">Latest release</div><div className="font-extrabold text-xl mt-1" role="status">{loading?'Checking…':release?.published===true&&release?.version?`Omy Play ${release.version}`:'Omy Play for Android'}</div>{release?.published===true&&release?.date&&<div className="text-xs mt-1 otya-muted">Released {release.date}</div>}</div>{release?.published===true&&release?.version&&<span className="rounded-full border px-2.5 py-1 text-[10px] font-extrabold" style={{borderColor:'var(--cosmos-divider)',color:'var(--cosmos-primary)'}}>LATEST</span>}</div>
           {loadError&&<div role="alert" className="mt-4 text-sm leading-6"><p>{loadError}</p><button type="button" onClick={()=>setLoadAttempt(value=>value+1)} className="mt-2 min-h-11 underline font-bold">Try again</button></div>}
-          {!loading&&!loadError&&(!release?.version||release.published===false)&&<p className="mt-4 text-sm leading-6">No public Android release is available yet. Please check back soon.</p>}
+          {!loading&&!loadError&&(!release?.version||release.published===false)&&<p role="status" className="mt-4 text-sm leading-6">No public Android release is available yet. You can share this page and check back when a release is published.</p>}
           {release?.published===true&&release?.changelog&&<details className="mt-5 border-t pt-4" style={{borderColor:'var(--cosmos-divider)'}}><summary className="cursor-pointer text-xs font-extrabold">What changed</summary><p className="text-sm leading-7 otya-muted whitespace-pre-line mt-2">{release.changelog}</p></details>}
+          {releaseReady && <div className="mt-5 border-t pt-5" style={{borderColor:'var(--cosmos-divider)'}}>
+            {!deviceChecked?<div className="rounded-2xl border p-4 text-center" style={{borderColor:'var(--cosmos-divider)'}}><div className="font-bold text-sm">Checking this device…</div></div>:isAndroid?<>{abi==='unknown'?<div className="space-y-3"><div className="rounded-2xl border p-4" style={{borderColor:'var(--cosmos-divider)'}}><div className="font-bold text-sm">Choose your Android build</div><p className="text-xs mt-1.5 otya-muted">Your browser did not safely report the device architecture, so Omy Play will not guess.</p></div><button type="button" disabled={!releaseReady} onClick={()=>void download('arm64')} className="cosmos-button w-full rounded-full px-5 py-3.5 text-sm font-extrabold disabled:opacity-60">Download ARM64 · most modern phones</button><button type="button" disabled={!releaseReady} onClick={()=>void download('arm32')} className="otya-quiet-button w-full rounded-full px-5 py-3.5 text-sm font-extrabold disabled:opacity-60">Download ARM32 · older 32-bit devices</button></div>:<><button type="button" disabled={!releaseReady} onClick={()=>void download()} className="cosmos-button w-full rounded-full px-5 py-3.5 text-sm font-extrabold disabled:opacity-60">{status==='started'?'Download again':`Download Omy Play${release?.version?` · v${release.version}`:''}`}</button><p className="text-[11px] mt-3 text-center otya-muted">Detected {abi==='arm64'?'ARM64':'ARM32'} Android build.</p></>}{error&&<p className="text-xs mt-3 text-center" style={{color:'var(--cosmos-error)'}}>{error}</p>}</>:<div className="rounded-2xl border p-4 text-center" style={{borderColor:'var(--cosmos-divider)'}}><div className="font-bold text-sm">Android download</div><p className="text-xs mt-1.5 otya-muted">Open this page on a supported Android phone to download Omy Play.</p></div>}
+          </div>}
+          {releaseReady&&status==='started'&&<p role="status" className="mt-3 text-xs leading-6 otya-muted">Download requested. Check your browser downloads before trying again.</p>}
           <div className="mt-5 border-t pt-5" style={{borderColor:'var(--cosmos-divider)'}}>
-            {!deviceChecked?<div className="rounded-2xl border p-4 text-center" style={{borderColor:'var(--cosmos-divider)'}}><div className="font-bold text-sm">Checking this device…</div></div>:isAndroid?<>{abi==='unknown'?<div className="space-y-3"><div className="rounded-2xl border p-4" style={{borderColor:'var(--cosmos-divider)'}}><div className="font-bold text-sm">Choose your Android build</div><p className="text-xs mt-1.5 otya-muted">Your browser did not safely report the device architecture, so Omy Play will not guess.</p></div><button type="button" disabled={loading||Boolean(loadError)||!release?.version||release.published===false} onClick={()=>void download('arm64')} className="cosmos-button w-full rounded-full px-5 py-3.5 text-sm font-extrabold disabled:opacity-60">Download ARM64 · most modern phones</button><button type="button" disabled={loading||Boolean(loadError)||!release?.version||release.published===false} onClick={()=>void download('arm32')} className="otya-quiet-button w-full rounded-full px-5 py-3.5 text-sm font-extrabold disabled:opacity-60">Download ARM32 · older 32-bit devices</button></div>:<><button type="button" disabled={loading||Boolean(loadError)||!release?.version||release.published===false} onClick={()=>void download()} className="cosmos-button w-full rounded-full px-5 py-3.5 text-sm font-extrabold disabled:opacity-60">{status==='started'?'Download again':`Download Omy Play${release?.version?` · v${release.version}`:''}`}</button><p className="text-[11px] mt-3 text-center otya-muted">Detected {abi==='arm64'?'ARM64':'ARM32'} Android build.</p></>}{error&&<p className="text-xs mt-3 text-center" style={{color:'var(--cosmos-error)'}}>{error}</p>}</>:<div className="rounded-2xl border p-4 text-center" style={{borderColor:'var(--cosmos-divider)'}}><div className="font-bold text-sm">Android download</div><p className="text-xs mt-1.5 otya-muted">Open this page on a supported Android phone to download Omy Play.</p></div>}
-          </div>
-          {status==='started'&&<p role="status" className="mt-3 text-xs leading-6 otya-muted">Download requested. Check your browser downloads before trying again.</p>}
-          <div className="mt-5 border-t pt-5" style={{borderColor:'var(--cosmos-divider)'}}>
-            <h3 className="text-sm font-extrabold">Share the official download</h3>
-            <p className="mt-1 text-xs leading-6 otya-muted">Send the page, not the APK attachment. Recipients can choose the correct Android build and get the newest published update.</p>
+            <h3 className="text-sm font-extrabold">Share the official page</h3>
+            <p className="mt-1 text-xs leading-6 otya-muted">Send this page, not an APK attachment. When a release is available, recipients can choose their Android build here.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={()=>void copyLink()} className="otya-quiet-button rounded-full px-4 py-2.5 text-sm font-bold">Copy link</button>
-              <a href={`mailto:?subject=${encodeURIComponent('Omy Play — official Android download')}&body=${encodeURIComponent('Get Omy Play from Otya’s official website: '+DOWNLOAD_PAGE+'\n\nOpen on Android, choose your device build and follow Android’s installation prompts.')}`} className="otya-quiet-button rounded-full px-4 py-2.5 text-sm font-bold">Share by email</a>
+              <a href={`mailto:?subject=${encodeURIComponent('Omy Play — official Android download')}&body=${encodeURIComponent('Check Omy Play’s official Android release availability at '+DOWNLOAD_PAGE+'\n\nWhen a release is available, open the page on Android and follow the installation instructions.')}`} className="otya-quiet-button rounded-full px-4 py-2.5 text-sm font-bold">Share by email</a>
             </div>
-            {shareStatus&&<p role="status" className="mt-2 text-xs otya-muted">{shareStatus} <Link href={DOWNLOAD_PAGE} className="underline">Official link</Link></p>}
+            {shareStatus&&<p role="status" className="mt-2 text-sm otya-muted break-all">{shareStatus} <Link href={DOWNLOAD_PAGE} className="underline">{DOWNLOAD_PAGE}</Link></p>}
           </div>
         </aside>
       </section>

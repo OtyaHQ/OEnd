@@ -155,11 +155,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <head>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaOrg) }} />
       <meta name="google-adsense-account" content={ADSENSE_ID} />
-      <script
-        async
-        src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_ID}`}
-        crossOrigin="anonymous"
-      />
+      {/* Advertising must be explicitly scoped to reviewed public pages, never the shared account or owner layout. */}
       <script dangerouslySetInnerHTML={{ __html: initialThemeScript }} />
     </head>
     <body className={manrope.className}>

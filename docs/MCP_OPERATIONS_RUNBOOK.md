@@ -1,7 +1,7 @@
 # Otya Cloud Connector — operations and release runbook
 
 **Status:** operational procedure for development and future controlled releases  
-**Current state:** draft PR only; disabled; no production endpoint deployment
+**Current state (22 December 2026):** source and regression tests are present on main; platform Workers are deployed, but both MCP transports and the OID OAuth issuer remain disabled. No independent live MCP client acceptance has been completed.
 
 ## 1. Service ownership
 
@@ -96,10 +96,30 @@ argument policy. These changes do not add a public or private tool.
 On 21 December 2026, a read-only production inspection found the OEnd MCP
 audit table and the six OID MCP OAuth tables present. OEnd's public and
 internal MCP flags and OID's OAuth flag were false. O-to-OEnd service binding
-and dedicated service-identity secret references existed. The dedicated
-Firebase Remote Config, Google Cloud, Cloudflare and GitHub read-only
-provider credential bindings were not present in the deployed OEnd settings.
+and dedicated service-identity secret references existed. At that point the dedicated provider credential bindings were not present.
+
+A subsequent read-only inspection on 22 December, after the six-service
+release ([workflow 51041752832](https://github.com/OtyaHQ/OEnd/actions/runs/51041752832)),
+confirmed all six Workers at 100% traffic and the following deployed flag
+and provider-binding state:
+
+| Boundary | Observed state |
+| --- | --- |
+| OEnd `MCP_INTERNAL_ENABLED` | `false` |
+| OEnd `OTYA_MCP_ENABLED` | `false` |
+| OID `OTYA_MCP_OAUTH_ENABLED` | `false` |
+| Cloudflare dedicated read-only API token | Secrets Store reference present; validity/scope not proven |
+| GitHub dedicated read-only token | Binding missing |
+| Google Cloud operations service account | Binding missing |
+| Firebase Remote Config service account | Binding missing |
+
 A binding reference is not proof that a secret is valid or scoped correctly.
+The current OID MCP registration, token issuance and token verification paths
+explicitly constrain the environment to `development`. Do not treat the
+existing development rehearsal as a production OAuth implementation or
+turn on production OAuth by changing a flag alone. Establish and verify the
+isolated development endpoint before considering a separately approved
+production rollout. Do not use the production D1 database for rehearsal.
 
 Keep the public/OID flags disabled pending an isolated development OAuth
 flow (discovery, authorization, consent, token/resource/scope, refresh replay

@@ -68,8 +68,11 @@ test('normal Core deploy validates migrations but never applies remote D1 automa
 
 test('operations readiness is non-destructive and checks production recovery primitives', () => {
   const workflow = read('.github/workflows/operations-readiness.yml')
-  assert.match(workflow, /wrangler d1 migrations list DB --remote/)
-  assert.match(workflow, /wrangler d1 migrations list AUTH_DB --remote/)
+  assert.match(workflow, /wrangler d1 execute DB --remote --command 'SELECT name FROM d1_migrations ORDER BY name' --json/)
+  assert.match(workflow, /wrangler d1 execute AUTH_DB --remote --command 'SELECT name FROM d1_migrations ORDER BY name' --json/)
+  assert.match(workflow, /node scripts\/verify-live-migration-ledger\.mjs migrations/)
+  assert.match(workflow, /node \.\.\/scripts\/verify-live-migration-ledger\.mjs migrations/)
+  assert.match(workflow, /\$AUTH_MIGRATIONS/)
   assert.match(workflow, /wrangler(?:@[^\s]+)? d1 time-travel info otya-end-db/)
   assert.match(workflow, /wrangler(?:@[^\s]+)? d1 time-travel info otya-id-db/)
   assert.match(workflow, /wrangler(?:@[^\s]+)? d1 time-travel info o-prod-db/)

@@ -95,7 +95,7 @@ jobs:
         working-directory: ${{ runner.temp }}/otya-opoint-validation
         run: |
           set -euo pipefail
-          npm install --no-audit --no-fund --ignore-scripts
+          npm ci --no-audit --no-fund --ignore-scripts
           npm run check:worker
           npm run test:sale-fingerprint
           npm run test:sale-route-idempotency
@@ -432,6 +432,7 @@ jobs:
       - name: Build and deploy OEnd
         env:
           FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_APP_DISTRIBUTION_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_APP_DISTRIBUTION_SERVICE_ACCOUNT_JSON }}
           FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON }}
           GCP_OPERATIONS_SERVICE_ACCOUNT_JSON: ${{ secrets.GCP_OPERATIONS_SERVICE_ACCOUNT_JSON }}
           CLOUDFLARE_READONLY_API_TOKEN: ${{ secrets.CLOUDFLARE_READONLY_API_TOKEN }}
@@ -451,6 +452,7 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" && test -n "$RESEND_API_KEY"
           npm run validate:config
           if [ -n "${FCM_SERVICE_ACCOUNT_JSON:-}" ]; then printf '%s' "$FCM_SERVICE_ACCOUNT_JSON" | npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON; fi
+          if [ -n "${FIREBASE_APP_DISTRIBUTION_SERVICE_ACCOUNT_JSON:-}" ]; then printf '%s' "$FIREBASE_APP_DISTRIBUTION_SERVICE_ACCOUNT_JSON" | npx wrangler secret put FIREBASE_APP_DISTRIBUTION_SERVICE_ACCOUNT_JSON; fi
           if [ -n "${FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON:-}" ]; then printf '%s' "$FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON" | npx wrangler secret put FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON; fi
           if [ -n "${GCP_OPERATIONS_SERVICE_ACCOUNT_JSON:-}" ]; then printf '%s' "$GCP_OPERATIONS_SERVICE_ACCOUNT_JSON" | npx wrangler secret put GCP_OPERATIONS_SERVICE_ACCOUNT_JSON; fi
           if [ -n "${CLOUDFLARE_READONLY_API_TOKEN:-}" ]; then printf '%s' "$CLOUDFLARE_READONLY_API_TOKEN" | npx wrangler secret put CLOUDFLARE_READONLY_API_TOKEN; fi
@@ -616,7 +618,7 @@ jobs:
 
       - name: Install Opoint dependencies
         working-directory: ${{ runner.temp }}/otya-opoint-release
-        run: npm install --no-audit --no-fund --ignore-scripts
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: Test and validate Opoint release
         working-directory: ${{ runner.temp }}/otya-opoint-release

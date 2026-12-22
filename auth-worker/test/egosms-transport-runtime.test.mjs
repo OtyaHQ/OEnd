@@ -113,9 +113,9 @@ test('readiness monitor is opt-in, does not send, and reports only privacy-minim
   assert.equal(calls, 0)
   const probe = { ...env, EGOSMS_ENABLED: 'false', EGOSMS_MONITOR_ENABLED: 'true', EGOSMS_WEBHOOK_PATH_TOKEN: 'a'.repeat(48) }
   for (const wallet of ['empty', 'low', 'funded']) {
-    assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'available', wallet, callbackFormat: 'invalid', sendingEnabled: false })
+    assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'available', wallet, callbackFormat: 'invalid', callbackStatus: 'invalid-format', sendingEnabled: false })
   }
-  assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'unavailable', wallet: 'unknown', callbackFormat: 'invalid', sendingEnabled: false })
+  assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'unavailable', wallet: 'unknown', callbackFormat: 'invalid', callbackStatus: 'invalid-format', failureReason: 'transport-or-response', failureDetail: 'invalid-balance', sendingEnabled: false })
   assert.equal(calls, 4)
 })
 
@@ -125,8 +125,60 @@ test('readiness monitor distinguishes provider rejection without disclosing a re
     return Response.json({ Status: 'Failed', Message: 'fixture-sensitive-provider-response' })
   })
   assert.deepEqual(await inspectEgoSmsReadiness({ ...env, EGOSMS_MONITOR_ENABLED: true }), {
-    provider: 'rejected', wallet: 'unknown', callbackFormat: 'valid', sendingEnabled: true,
+    provider: 'rejected', wallet: 'unknown', callbackFormat: 'valid', callbackStatus: 'valid', failureReason: 'provider-rejected', sendingEnabled: true,
   })
+})
+
+
+test('readiness identifies inaccessible or empty bindings without exposing credentials or calling provider', async t => {
+  t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected provider call'))
+  for (const [binding, callbackStatus] of [
+    [undefined, 'missing'],
+    ['', 'empty'],
+    [{ async get() { throw new Error('fixture-private-error') } }, 'unavailable'],
+  ]) {
+    const result = await inspectEgoSmsReadiness({ ...env, EGOSMS_MONITOR_ENABLED: true, EGOSMS_USERNAME: binding, EGOSMS_WEBHOOK_PATH_TOKEN: binding })
+    assert.deepEqual(result, { provider: 'unavailable', wallet: 'unknown', callbackFormat: 'invalid', callbackStatus, failureReason: 'configuration', sendingEnabled: true })
+  }
+})
+
+
+test('readiness reports only fixed failure categories, never provider text', async t => {
+  const fixtures = [
+    ['network', () => { throw new Error('fixture-private-network-details') }],
+    ['http-error', () => new Response('fixture-private-http-body', { status: 503 })],
+    ['response-size', () => new Response('x'.repeat(65537))],
+    ['response-format', () => new Response('fixture-private-non-json')],
+    ['response-read', () => new Response(new ReadableStream({ start(controller) { controller.error(new Error('fixture-private-reader')) } }))],
+    ['unexpected-status', () => Response.json({ Status: 'fixture-private-status' })],
+    ['invalid-balance', () => Response.json({ Status: 'OK', Balance: 'fixture-private-balance' })],
+  ]
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => fixtures[calls++][1]())
+  for (const [failureDetail] of fixtures) {
+    assert.deepEqual(await inspectEgoSmsReadiness({ ...env, EGOSMS_MONITOR_ENABLED: true }), {
+      provider: 'unavailable', wallet: 'unknown', callbackFormat: 'valid', callbackStatus: 'valid',
+      failureReason: 'transport-or-response', failureDetail, sendingEnabled: true,
+    })
+  }
+  assert.equal(calls, fixtures.length)
+})
+
+test('readiness identifies the deadline without retrying or exposing an error message', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return new Promise(() => {})
+  })
+  const operation = inspectEgoSmsReadiness({ ...env, EGOSMS_MONITOR_ENABLED: true })
+  for (let i = 0; i < 15; i++) await Promise.resolve()
+  t.mock.timers.tick(10001)
+  assert.deepEqual(await operation, {
+    provider: 'unavailable', wallet: 'unknown', callbackFormat: 'valid', callbackStatus: 'valid',
+    failureReason: 'transport-or-response', failureDetail: 'deadline', sendingEnabled: true,
+  })
+  assert.equal(calls, 1)
 })
 
 test('private readiness rejects missing/wrong token, only calls Balance and returns categories', async t => {
@@ -143,6 +195,6 @@ test('private readiness rejects missing/wrong token, only calls Balance and retu
   assert.equal(calls, 0);
   const valid = new Request(url, { headers: { 'x-otya-readiness-token': 'b'.repeat(64) } });
   const result = await handleEgoSmsReadinessRequest(valid, privateEnv);
-  assert.deepEqual(await result.json(), { status: 'checked', provider: 'available', wallet: 'low', callbackFormat: 'valid', sendingEnabled: true });
+  assert.deepEqual(await result.json(), { status: 'checked', provider: 'available', wallet: 'low', callbackFormat: 'valid', callbackStatus: 'valid', sendingEnabled: true });
   assert.equal(calls, 1);
 });

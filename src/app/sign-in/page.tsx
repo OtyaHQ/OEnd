@@ -210,7 +210,7 @@ export default function SignInPage() {
     const idToken = response.credential || ''
     if (!idToken) return setError('Google did not return a valid sign-in credential.')
     if (actionInFlight.current) return
-    if (!securityTokenRef.current) return setError('Complete the Cloudflare security check before continuing with Google.')
+    if (!securityTokenRef.current) return setError('Complete the security check before continuing with Google.')
     if (registration && (!terms || !privacy)) return setError('Accept the Terms and Privacy Policy before creating your account.')
     const securityToken = securityTokenRef.current
     actionInFlight.current = true
@@ -277,7 +277,7 @@ export default function SignInPage() {
     if (actionInFlight.current) return
     if (Date.now() < emailOtpRetryAt) return setError('Please wait before requesting another sign-in code. Your current code may still arrive.')
     if (!email.trim()) return setError('Enter your email address.')
-    if (!turnstileToken) return setError('Complete the Cloudflare security check before requesting a sign-in code.')
+    if (!turnstileToken) return setError('Complete the security check before requesting a sign-in code.')
     const securityToken = turnstileToken
     actionInFlight.current = true
     setBusy(true); setError(''); setNotice('')
@@ -323,7 +323,7 @@ export default function SignInPage() {
     if ((mode === 'twofactor' || (mode === 'email-otp' && emailFactorRequired)) && !secondFactor.trim()) return setError(useRecovery ? 'Enter a recovery code.' : 'Enter your authenticator code.')
     if (mode === 'reset' && (!otp.trim() || newPassword.length < 8)) return setError('Enter the reset code and a new password of at least 8 characters.')
     if (mode === 'reset' && newPassword !== confirmPassword) return setError('The new passwords do not match.')
-    if (securityMode && !turnstileToken) return setError('Complete the Cloudflare security check before continuing.')
+    if (securityMode && !turnstileToken) return setError('Complete the security check before continuing.')
 
     const protectedSubmit = securityMode
     const securityToken = protectedSubmit ? turnstileToken : ''
@@ -455,7 +455,7 @@ export default function SignInPage() {
           {(mode === 'verify' || mode === 'owner-otp' || mode === 'email-otp') && <Field value={otp} onChange={value => setOtp(value.toUpperCase())} placeholder="A1234" autoComplete="one-time-code" autoFocus={mode !== 'email-otp' || !emailFactorRequired} />}
           {(mode === 'twofactor' || (mode === 'email-otp' && emailFactorRequired) || mode === 'owner-totp') && <><Field value={secondFactor} onChange={setSecondFactor} placeholder={useRecovery ? 'Recovery code' : '6-digit authenticator code'} autoFocus={mode === 'twofactor' || mode === 'owner-totp' || (mode === 'email-otp' && emailFactorRequired)}/><button type="button" onClick={() => { setUseRecovery(value => !value); setSecondFactor(''); setError('') }} className="w-full py-1 text-sm font-bold otya-muted">{useRecovery ? 'Use authenticator code instead' : 'Use a recovery code instead'}</button></>}
           {mode === 'reset' && <><Field value={otp} onChange={setOtp} placeholder="Reset code" autoComplete="one-time-code"/><Field value={newPassword} onChange={setNewPassword} placeholder="New password" type="password" autoComplete="new-password"/><Field value={confirmPassword} onChange={setConfirmPassword} placeholder="Confirm new password" type="password" autoComplete="new-password"/></>}
-          {registration && <div className="space-y-3 py-2 text-sm otya-muted"><Check checked={terms} onChange={setTerms}>I accept the <Link href="/terms" className="font-black text-[color:var(--cosmos-text-primary)]">Terms</Link>.</Check><Check checked={privacy} onChange={setPrivacy}>I accept the <Link href="/privacy" className="font-black text-[color:var(--cosmos-text-primary)]">Privacy Policy</Link>.</Check><Check checked={marketing} onChange={setMarketing}>Send me optional Otya product news.</Check></div>}
+          {registration && <div className="space-y-3 py-2 text-sm otya-muted"><Check checked={terms && privacy} onChange={value => { setTerms(value); setPrivacy(value) }}>I accept the <a href="https://otya.site/terms/" target="_blank" rel="noopener noreferrer" className="font-black underline text-[color:var(--cosmos-text-primary)]">Terms of Service</a> and acknowledge the <a href="https://otya.site/privacy/" target="_blank" rel="noopener noreferrer" className="font-black underline text-[color:var(--cosmos-text-primary)]">Privacy Policy</a>.</Check><Check checked={marketing} onChange={setMarketing}>Send me optional Otya product news.</Check></div>}
           {securityMode && <TurnstileChallenge onTokenChange={updateSecurityToken} resetKey={turnstileResetKey} />}
           <button disabled={busy} className="cosmos-button w-full rounded-full min-h-12 px-5 font-black disabled:opacity-55">{busy ? 'Please wait…' : mode === 'register' ? 'Create account' : mode === 'verify' ? 'Verify and continue' : mode === 'twofactor' ? 'Verify and sign in' : mode === 'email-otp' ? 'Verify code and sign in' : mode === 'forgot' ? 'Request reset code' : mode === 'reset' ? 'Update password' : mode === 'owner-otp' ? 'Verify email and continue' : mode === 'owner-totp' ? 'Verify authenticator and continue' : 'Sign in'}</button>
         </form>}

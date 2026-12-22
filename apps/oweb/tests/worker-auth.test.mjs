@@ -34,6 +34,7 @@ function createEnvironment(options = {}) {
         return jsonResponse({ ok: true }, 202);
       }
       if (url.pathname === "/auth/login/otp/verify") {
+        if (options.otpFailure) return jsonResponse(options.otpFailure, 403);
         return jsonResponse({
           access_token: "access-valid",
           refresh_token: "refresh-valid",
@@ -430,4 +431,16 @@ test("staff directory is denied before proxying for a non-management member", as
   }), env);
   assert.equal(response.status, 403);
   assert.ok(!calls.some(call => call.url === "/v1/staff"));
+});
+
+test("OTP proxy exposes only allowlisted MFA codes, not upstream detail", async () => {
+  for (const code of ["TWO_FACTOR_REQUIRED", "TWO_FACTOR_INVALID", "INTERNAL"]) {
+    const { env } = createEnvironment({otpFailure:{code,error:"upstream diagnostic"}});
+    const response = await worker.fetch(post("/api/auth/otp/verify", {email:"staff@example.test",code:"A1234"}), env);
+    assert.equal(response.status,403);
+    const body = await response.json();
+    assert.equal(body.code, code === "INTERNAL" ? undefined : code);
+    assert.ok(!JSON.stringify(body).includes("upstream diagnostic"));
+    assert.equal(response.headers.get("set-cookie"),null);
+  }
 });

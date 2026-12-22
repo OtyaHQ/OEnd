@@ -1,10 +1,11 @@
 'use client'
 
+import { accountFetch } from '@/lib/browser-account-fetch'
+
 import Link from 'next/link'
 import { WorkspaceDirectory } from '@/components/WorkspaceDirectory'
 import { FormEvent, useEffect, useState } from 'react'
 
-const API = '/api/account-session'
 
 type User = {
   id?: string
@@ -20,17 +21,13 @@ type User = {
 }
 
 type Identity = { provider: string; provider_username?: string | null }
-type Payload = { user?: User; identities?: Identity[]; error?: string }
+type Payload = { user?: User; identities?: Identity[]; metadata_availability?: { identities?: boolean }; error?: string }
 
-async function accountFetch(path: string, init: RequestInit = {}) {
-  const headers = new Headers(init.headers)
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  return fetch(`${API}/${path}`, { ...init, headers, credentials: 'same-origin', cache: 'no-store' })
-}
+
 
 export default function AccountPage() {
   const [user, setUser] = useState<User | null>(null)
-  const [identities, setIdentities] = useState<Identity[]>([])
+  const [identities, setIdentities] = useState<Identity[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
@@ -48,10 +45,12 @@ export default function AccountPage() {
       const data = await response.json().catch(() => ({})) as Payload
       if (!response.ok || !data.user) throw new Error(data.error || 'Could not load your Otya account.')
       setUser(data.user)
-      setIdentities(Array.isArray(data.identities) ? data.identities : [])
+      setIdentities(data.metadata_availability?.identities !== false && Array.isArray(data.identities) ? data.identities : null)
       setName(data.user.name || '')
       setRecoveryEmail(data.user.recovery_email || '')
     } catch (cause) {
+      setUser(null)
+      setIdentities(null)
       setError((cause as Error).message)
     } finally {
       setLoading(false)
@@ -60,7 +59,7 @@ export default function AccountPage() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (saving) return
+    if (saving || loading || !user) return
     setSaving(true); setError(''); setNotice('')
     try {
       const response = await accountFetch('account', {
@@ -95,22 +94,22 @@ export default function AccountPage() {
     {error && <div className="mb-5 rounded-2xl border border-red-500/25 px-4 py-3 text-sm text-red-700 dark:text-red-200">{error}</div>}
     {notice && <div className="mb-5 rounded-2xl border border-emerald-500/25 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-200">{notice}</div>}
 
-    {loading && !user ? <AccountSkeleton /> : <>
+    {loading && !user ? <AccountSkeleton /> : !user ? <section role="alert" className="rounded-2xl border p-5" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}><h2 className="font-bold">Account details unavailable</h2><p className="mt-1 text-sm otya-muted">Your saved profile has not been changed.</p><button type="button" className="cosmos-button mt-4 min-h-11 rounded-xl px-4 text-sm font-bold" onClick={() => void load()}>Try again</button></section> : <>
       <section className="grid sm:grid-cols-3 gap-3 mb-6">
         <Summary label="OID" value={publicId || 'Preparing…'} mono />
         <Summary label="Email" value={emailStatus} />
-        <Summary label="Sign-in methods" value={String(identities.length || (user?.email ? 1 : 0))} />
+        <Summary label="Sign-in methods" value={identities === null ? 'Unavailable' : String(identities.length || (user?.email ? 1 : 0))} />
       </section>
 
       <section className="rounded-[24px] border p-5 sm:p-6" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
         <div className="mb-5"><h2 className="text-xl font-black">Profile</h2><p className="mt-1 text-sm otya-muted">These details belong to your Otya account, not to a separate Space identity.</p></div>
         <form onSubmit={save} className="grid gap-4">
-          <Field label="Name" value={name} onChange={setName} autoComplete="name" placeholder="Your name" />
+          <Field label="Name" value={name} onChange={setName} disabled={saving || loading} autoComplete="name" placeholder="Your name" />
           <Field label="Primary email" value={user?.email || ''} disabled placeholder="No primary email added" />
-          <Field label="Recovery email" value={recoveryEmail} onChange={setRecoveryEmail} type="email" autoComplete="email" placeholder="Optional recovery email" />
+          <Field label="Recovery email" value={recoveryEmail} onChange={setRecoveryEmail} disabled={saving || loading} type="email" autoComplete="email" placeholder="Optional recovery email" />
           <div className="flex flex-wrap gap-2 pt-1">
-            <button disabled={saving} className="cosmos-button min-h-11 rounded-xl px-5 text-sm font-black disabled:opacity-60">{saving ? 'Saving…' : 'Save profile'}</button>
-            {!user?.is_verified && user?.email && <Link href={`${base}/security`} className="otya-quiet-button inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-black">Verify email</Link>}
+            <button disabled={saving || loading || !user} className="cosmos-button min-h-11 rounded-xl px-5 text-sm font-black disabled:opacity-60">{saving ? 'Saving…' : 'Save profile'}</button>
+            {!user?.is_verified && user?.email && <Link href={base ? `${base}/security` : "/account/security/"} className="otya-quiet-button inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-black">Verify email</Link>}
           </div>
         </form>
       </section>
@@ -118,12 +117,12 @@ export default function AccountPage() {
       {user && <WorkspaceDirectory />}
 
       <section className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <SectionLink href={`${base}/security`} title="Security" text="Email verification, two-step verification and recovery." />
-        <SectionLink href={`${base}/devices`} title="Devices & sessions" text="Review and revoke active sessions." />
-        <SectionLink href={`${base}/providers`} title="Sign-in methods" text="Email and Google for this same OID." />
-        <SectionLink href={`${base}/settings`} title="Preferences" text="Locale, timezone and account preferences." />
-        <SectionLink href={`${base}/activity`} title="Activity" text="Review recent account session activity." />
-        <SectionLink href={`${base}/storage`} title="Data & recovery" text="Understand device-first data and supported backups." />
+        <SectionLink href={base ? `${base}/security` : "/account/security/"} title="Security" text="Email verification, two-step verification and recovery." />
+        <SectionLink href={base ? `${base}/devices` : "/account/devices/"} title="Devices & sessions" text="Review and revoke active sessions." />
+        <SectionLink href={base ? `${base}/providers` : "/account/sign-in-methods/"} title="Sign-in methods" text="Email and Google for this same OID." />
+        <SectionLink href={base ? `${base}/settings` : "/account/settings/"} title="Preferences" text="Locale, timezone and account preferences." />
+        <SectionLink href={base ? `${base}/activity` : "/account/activity/"} title="Activity" text="Review recent account session activity." />
+        <SectionLink href={base ? `${base}/storage` : "/account/storage/"} title="Data & recovery" text="Understand device-first data and supported backups." />
       </section>
     </>}
   </main>

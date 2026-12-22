@@ -72,3 +72,18 @@ test('missing batch support fails closed on a write instead of falling back to p
   await assert.rejects(recordRegistrationConsent(env,'a',false), /Atomic consent storage unavailable/)
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM user_consents').get().n, 0)
 })
+
+test('repeated policy review is idempotent and does not overwrite preference or audit history', async t => {
+  const { db, call } = fixture(t)
+  await call({ marketing_consent: true })
+  const input = { terms_accepted: true, terms_version: TERMS_VERSION, privacy_accepted: true, privacy_version: PRIVACY_VERSION }
+  const responses = await Promise.all(Array.from({ length: 8 }, () => call(input)))
+  assert.ok(responses.every(response => response.status === 200))
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM consent_events WHERE policy_type='terms'").get().n, 1)
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM consent_events WHERE policy_type='privacy'").get().n, 1)
+  assert.equal(db.prepare("SELECT marketing_consent FROM user_consents WHERE user_id='a'").get().marketing_consent, 1)
+  db.exec("UPDATE user_consents SET terms_accepted_at='2026-01-01', privacy_accepted_at='2026-01-01' WHERE user_id='a'")
+  await call(input)
+  assert.deepEqual({ ...db.prepare("SELECT terms_accepted_at,privacy_accepted_at FROM user_consents WHERE user_id='a'").get() }, { terms_accepted_at: '2026-01-01', privacy_accepted_at: '2026-01-01' })
+  assert.equal((await (await call(undefined, 'b')).json()).history.length, 0)
+})

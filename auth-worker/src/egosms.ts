@@ -32,10 +32,14 @@ export class EgoSmsConfigurationError extends Error {
     this.name = "EgoSmsConfigurationError";
   }
 }
+type EgoSmsFailureDetail = "network" | "deadline" | "http-error" | "response-size" | "response-format" | "response-read" | "unexpected-status" | "invalid-balance" | "missing-tracking" | "unknown";
+
 export class EgoSmsOutcomeUnknownError extends Error {
-  constructor() {
+  readonly detail: EgoSmsFailureDetail;
+  constructor(detail: EgoSmsFailureDetail = "unknown") {
     super("EgoSMS did not return a conclusive response");
     this.name = "EgoSmsOutcomeUnknownError";
+    this.detail = detail;
   }
 }
 
@@ -44,15 +48,20 @@ export interface EgoSmsAccepted {
   cost?: number;
 }
 
-export async function resolveEgoSmsSecret(value: EgoSmsSecret | undefined): Promise<string> {
-  if (typeof value === "string") return value.trim();
-  if (!value || typeof value.get !== "function") return "";
+type SecretState = "available" | "missing" | "empty" | "unavailable";
+async function inspectSecret(value: EgoSmsSecret | undefined): Promise<{ state: SecretState; value: string }> {
+  if (value === undefined || value === null) return { state: "missing", value: "" };
   try {
-    const resolved = await value.get();
-    return typeof resolved === "string" ? resolved.trim() : "";
+    const resolved = typeof value === "string" ? value : await value.get();
+    if (typeof resolved !== "string") return { state: "unavailable", value: "" };
+    const trimmed = resolved.trim();
+    return { state: trimmed ? "available" : "empty", value: trimmed };
   } catch {
-    return "";
+    return { state: "unavailable", value: "" };
   }
+}
+export async function resolveEgoSmsSecret(value: EgoSmsSecret | undefined): Promise<string> {
+  return (await inspectSecret(value)).value;
 }
 
 async function credentials(env: EgoSmsEnv): Promise<{ username: string; password: string }> {
@@ -66,8 +75,9 @@ async function credentials(env: EgoSmsEnv): Promise<{ username: string; password
 
 async function readProviderResponse(response: Response): Promise<Record<string, unknown>> {
   const length = response.headers.get("content-length");
-  if (response.redirected || (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_PROVIDER_RESPONSE_BYTES)) || !response.body) {
-    throw new EgoSmsOutcomeUnknownError();
+  if (response.redirected || !response.body) throw new EgoSmsOutcomeUnknownError("response-format");
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_PROVIDER_RESPONSE_BYTES)) {
+    throw new EgoSmsOutcomeUnknownError("response-size");
   }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -79,10 +89,13 @@ async function readProviderResponse(response: Response): Promise<Record<string, 
       size += value.byteLength;
       if (size > MAX_PROVIDER_RESPONSE_BYTES) {
         void reader.cancel().catch(() => {});
-        throw new EgoSmsOutcomeUnknownError();
+        throw new EgoSmsOutcomeUnknownError("response-size");
       }
       chunks.push(value);
     }
+  } catch (error) {
+    if (error instanceof EgoSmsOutcomeUnknownError) throw error;
+    throw new EgoSmsOutcomeUnknownError("response-read");
   } finally {
     reader.releaseLock();
   }
@@ -92,8 +105,13 @@ async function readProviderResponse(response: Response): Promise<Record<string, 
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  const data: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes));
-  if (!data || typeof data !== "object" || Array.isArray(data)) throw new EgoSmsOutcomeUnknownError();
+  let data: unknown;
+  try {
+    data = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes));
+  } catch {
+    throw new EgoSmsOutcomeUnknownError("response-format");
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new EgoSmsOutcomeUnknownError("response-format");
   return data as Record<string, unknown>;
 }
 
@@ -106,7 +124,7 @@ async function callEgoSms(
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { response, payload } = await Promise.race([
+    const payload = await Promise.race([
       (async () => {
         const response = await fetch(EGOSMS_LIVE_ENDPOINT, {
           method: "POST",
@@ -119,22 +137,23 @@ async function callEgoSms(
           signal: controller.signal,
           redirect: "error",
           cache: "no-store",
-        });
-        return { response, payload: await readProviderResponse(response) };
+        }).catch(() => { throw new EgoSmsOutcomeUnknownError("network"); });
+        // HTTP failures are ambiguous for sends. Never parse or log an error body.
+        if (!response.ok) throw new EgoSmsOutcomeUnknownError("http-error");
+        return readProviderResponse(response);
       })(),
       new Promise<never>((_, reject) => {
         timeout = setTimeout(() => {
+          reject(new EgoSmsOutcomeUnknownError("deadline"));
           controller.abort();
-          reject(new EgoSmsOutcomeUnknownError());
         }, PROVIDER_DEADLINE_MS);
       }),
     ]);
     // An HTTP failure (especially a gateway/server error) cannot establish
     // whether a send was processed. Only an explicit failure in a successful
     // HTTP response is a conclusive provider rejection.
-    if (!response.ok) throw new EgoSmsOutcomeUnknownError();
     if (payload?.Status === "Failed") throw new EgoSmsRejectedError();
-    if (payload?.Status !== "OK") throw new EgoSmsOutcomeUnknownError();
+    if (payload?.Status !== "OK") throw new EgoSmsOutcomeUnknownError("unexpected-status");
     return payload;
   } catch (error) {
     if (
@@ -180,7 +199,7 @@ export async function sendEgoSms(
   const trackingCode = typeof payload.MsgFollowUpUniqueCode === "string"
     ? payload.MsgFollowUpUniqueCode.trim()
     : "";
-  if (!trackingCode || trackingCode.length > 256) throw new EgoSmsOutcomeUnknownError();
+  if (!trackingCode || trackingCode.length > 256) throw new EgoSmsOutcomeUnknownError("missing-tracking");
   const costValue = payload.Cost;
   const cost = typeof costValue === "number"
     ? costValue
@@ -198,7 +217,7 @@ export async function getEgoSmsLocalBalance(env: EgoSmsEnv): Promise<number> {
   const payload = await callEgoSms(env, "Balance", { walletType: "Local" });
   const raw = payload.Balance;
   const balance = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : Number.NaN;
-  if (!Number.isFinite(balance) || balance < 0) throw new EgoSmsOutcomeUnknownError();
+  if (!Number.isFinite(balance) || balance < 0) throw new EgoSmsOutcomeUnknownError("invalid-balance");
   return balance;
 }
 
@@ -210,18 +229,24 @@ export async function inspectEgoSmsReadiness(env: EgoSmsEnv): Promise<{
   provider: "available" | "rejected" | "unavailable";
   wallet: "funded" | "low" | "empty" | "unknown";
   callbackFormat: "valid" | "invalid";
+  callbackStatus: "valid" | "invalid-format" | Exclude<SecretState, "available">;
+  failureReason?: "configuration" | "provider-rejected" | "transport-or-response";
+  failureDetail?: EgoSmsFailureDetail;
   sendingEnabled: boolean;
 } | null> {
   if (!(env.EGOSMS_MONITOR_ENABLED === true || env.EGOSMS_MONITOR_ENABLED === "true")) return null;
-  const callbackFormat = /^[a-f0-9]{64}$/.test(await resolveEgoSmsSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN)) ? "valid" : "invalid";
+  const callback = await inspectSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN);
+  const callbackFormat = /^[a-f0-9]{64}$/.test(callback.value) ? "valid" : "invalid";
+  const callbackStatus = callbackFormat === "valid" ? "valid" : callback.state === "available" ? "invalid-format" : callback.state;
   const sendingEnabled = env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === "true";
   try {
     const balance = await getEgoSmsLocalBalance(env);
     const wallet = balance === 0 ? "empty" : balance < 2000 ? "low" : "funded";
-    return { provider: "available", wallet, callbackFormat, sendingEnabled };
+    return { provider: "available", wallet, callbackFormat, callbackStatus, sendingEnabled };
   } catch (error) {
     const provider = error instanceof EgoSmsRejectedError ? "rejected" : "unavailable";
-    return { provider, wallet: "unknown", callbackFormat, sendingEnabled };
+    const failureReason = error instanceof EgoSmsConfigurationError ? "configuration" : provider === "rejected" ? "provider-rejected" : "transport-or-response";
+    return { provider, wallet: "unknown", callbackFormat, callbackStatus, failureReason, ...(error instanceof EgoSmsOutcomeUnknownError ? { failureDetail: error.detail } : {}), sendingEnabled };
   }
 }
 

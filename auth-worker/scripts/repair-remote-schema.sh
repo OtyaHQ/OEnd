@@ -13,15 +13,52 @@ run_sql() {
   npx wrangler d1 execute "$DB_NAME" --remote --command "$1" >/dev/null
 }
 
-columns_for() {
-  npx wrangler d1 execute "$DB_NAME" --remote --json --command "PRAGMA table_info($1)" \
-    | jq -r '.[0].results[]?.name'
+# Wrangler can return a JSON error object or fail transiently. A failed read
+# is not proof that a column is absent. Retry bounded, read-only inspections;
+# never retry a schema mutation whose outcome is unknown.
+read_query_results() {
+  local sql="$1"
+  local raw rows attempt
+  for attempt in 1 2 3; do
+    if raw=$(npx wrangler d1 execute "$DB_NAME" --remote --json --command "$sql") &&
+       rows=$(jq -ce '
+         if type == "array" and length == 1 then
+           .[0] | if .success == true and (.results | type == "array")
+                   then .results else error("unsuccessful D1 read") end
+         else error("unexpected D1 read envelope") end
+       ' <<< "$raw" 2>/dev/null); then
+      printf '%s\n' "$rows"
+      return 0
+    fi
+    echo "Read-only D1 inspection failed (attempt $attempt/3); no schema mutation authorized by this response." >&2
+    if [[ "$attempt" != 3 ]]; then sleep "$attempt"; fi
+  done
+  return 1
+}
+
+# Cache one confirmed schema snapshot per table rather than making a remote
+# request for each column. Refresh after every actual additive change.
+declare -A SCHEMA_COLUMNS=()
+load_columns() {
+  local table="$1"
+  local rows names
+  if [[ -n "${SCHEMA_COLUMNS[$table]:-}" ]]; then return 0; fi
+  if ! rows=$(read_query_results "PRAGMA table_info($table)") ||
+     ! names=$(jq -er '
+       if length > 0 and all(.[]; (.name | type == "string" and length > 0))
+       then .[].name else error("invalid table metadata") end
+     ' <<< "$rows" 2>/dev/null); then
+    echo "Unable to prove schema of $table; refusing schema repair." >&2
+    exit 1
+  fi
+  SCHEMA_COLUMNS["$table"]="$names"
 }
 
 has_column() {
   local table="$1"
   local column="$2"
-  columns_for "$table" | grep -Fxq "$column"
+  load_columns "$table"
+  grep -Fxq -- "$column" <<< "${SCHEMA_COLUMNS[$table]}"
 }
 
 ensure_column() {
@@ -31,6 +68,11 @@ ensure_column() {
   if ! has_column "$table" "$column"; then
     echo "Adding missing $table.$column"
     run_sql "ALTER TABLE $table ADD COLUMN $column $definition"
+    unset "SCHEMA_COLUMNS[$table]"
+    has_column "$table" "$column" || {
+      echo "Additive repair of $table.$column was not verified; refusing further changes." >&2
+      exit 1
+    }
   fi
 }
 
@@ -143,8 +185,7 @@ WHERE EXISTS (SELECT 1 FROM pragma_table_info('users') WHERE name = 'username')
     WHERE type = 'index' AND name = 'idx_users_username_ci'
   )"
 
-npx wrangler d1 execute "$DB_NAME" --remote --json \
-  --command "SELECT name FROM d1_migrations WHERE name = '20260905_add_username.sql'" \
-  | jq -e '.[0].results | any(.name == "20260905_add_username.sql")' >/dev/null
+read_query_results "SELECT name FROM d1_migrations WHERE name = '20260905_add_username.sql'" \
+  | jq -e 'any(.name == "20260905_add_username.sql")' >/dev/null
 
 echo 'Remote OTYA auth schema is compatible.'

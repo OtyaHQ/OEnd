@@ -128,8 +128,7 @@ test("internal MCP exposes only the five approved read-only provider tools", asy
   }
   const github = body.result.tools.find(tool => tool.name === "otya_github_repository_summary");
   assert.deepEqual(github.inputSchema.properties.repository.enum, [
-    "OtyaHQ/OEnd", "OtyaHQ/O", "OtyaHQ/Omy", "OtyaHQ/OPoint",
-    "OtyaHQ/OHub", "OtyaHQ/OWeb", "OtyaHQ/.github",
+    "OtyaHQ/OEnd", "OtyaHQ/Omy", "OtyaHQ/OPoint", "OtyaHQ/.github",
   ]);
   assert.doesNotMatch(JSON.stringify(body.result.tools), /iam_policy|set_iam_policy|\bdeploy\b|\bdelete\b|create_secret|execute_command/i);
 });

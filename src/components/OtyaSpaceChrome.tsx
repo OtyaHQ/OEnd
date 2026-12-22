@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import ThemeControl from '@/app/ThemeControl'
 import { AccountNotices } from '@/components/AccountNotices'
+import { PolicyReviewNotice } from '@/components/PolicyReviewNotice'
 import { signOutBrowser } from '@/lib/browser-sign-out.mjs'
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
@@ -128,7 +129,7 @@ export function OtyaSpaceChrome({ children, initialUser }: { children: ReactNode
 
     <div className="lg:grid lg:grid-cols-[270px_minmax(0,1fr)]">
       <aside className="hidden lg:block border-r min-h-[calc(100vh-64px)]" style={{ borderColor: 'var(--cosmos-divider)' }}><SpaceNav query={query} setQuery={setQuery} publicId={user.otya_id} /></aside>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0"><PolicyReviewNotice />{children}</div>
     </div>
 
     {mobileNavOpen && <div className="fixed inset-0 z-[70] lg:hidden" role="dialog" aria-modal="true" aria-label="Otya Space menu"><button type="button" aria-label="Close menu" tabIndex={-1} aria-hidden="true" onClick={() => setMobileNavOpen(false)} className="absolute inset-0 bg-black/45" /><aside ref={mobilePanel} className="relative flex flex-col h-full w-[88vw] max-w-[390px] border-r shadow-2xl" style={{ background: 'var(--cosmos-scaffold)', borderColor: 'var(--cosmos-divider)' }}><div className="h-16 flex items-center gap-2 px-4 border-b" style={{ borderColor: 'var(--cosmos-divider)' }}><OtyaBrandMark size={34}/><strong className="tracking-[-.02em]">Otya Space</strong><button ref={mobileClose} type="button" aria-label="Close menu" onClick={() => setMobileNavOpen(false)} className="ml-auto h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"><Icon><path d="m6 6 12 12M18 6 6 18"/></Icon></button></div><SpaceNav query={query} setQuery={setQuery} publicId={user.otya_id} onNavigate={() => setMobileNavOpen(false)} /></aside></div>}

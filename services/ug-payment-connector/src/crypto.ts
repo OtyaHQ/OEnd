@@ -17,7 +17,7 @@ export function sha256(value: Buffer | string): string {
 
 export function encryptJson(value: unknown): EncryptedValue {
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
   const ciphertext = Buffer.concat([
     cipher.update(JSON.stringify(value), "utf8"),
     cipher.final()
@@ -33,8 +33,11 @@ export function encryptJson(value: unknown): EncryptedValue {
 
 export function decryptJson<T>(value: EncryptedValue): T {
   if (value.v !== 1 || value.alg !== "A256GCM") throw new Error("Unsupported encrypted payload version");
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(value.iv, "base64"));
-  decipher.setAuthTag(Buffer.from(value.tag, "base64"));
+  const iv = Buffer.from(value.iv, "base64");
+  const tag = Buffer.from(value.tag, "base64");
+  if (iv.length !== 12 || tag.length !== 16) throw new Error("Invalid encrypted payload parameters");
+  const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+  decipher.setAuthTag(tag);
   const plaintext = Buffer.concat([
     decipher.update(Buffer.from(value.ciphertext, "base64")),
     decipher.final()
