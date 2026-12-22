@@ -121,7 +121,7 @@ jobs:
         if: steps.cross_repo_access.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: OtyaHQ/OPoint
+          repository: OtyaHQ/Atlas
           ref: main
           path: private/OPoint
           token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN || github.token }}
@@ -177,7 +177,7 @@ jobs:
             echo "- Opoint/Omy production D1 Time Travel availability: ${PRODUCT_TIME_TRAVEL}."
             echo '- This workflow is diagnostic only: it never applies migrations or restores a database.'
             if [ "${CROSS_REPO_ACCESS}" != 'true' ]; then
-              echo '- Action required: configure OTYA_CROSS_REPO_READ_TOKEN in the production environment with Contents: Read on OtyaHQ/OPoint and OtyaHQ/Omy.'
+              echo '- Action required: configure OTYA_CROSS_REPO_READ_TOKEN in the production environment with Contents: Read on OtyaHQ/Atlas and OtyaHQ/Omy.'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

@@ -70,7 +70,7 @@ jobs:
         if: steps.cross_repo_access.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: OtyaHQ/OPoint
+          repository: OtyaHQ/Atlas
           ref: main
           token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN || github.token }}
           path: validation/OPoint
@@ -592,7 +592,7 @@ jobs:
       - name: Fetch the exact Opoint commit that passed validation
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: OtyaHQ/OPoint
+          repository: OtyaHQ/Atlas
           ref: ${{ needs.validate.outputs.opoint_sha }}
           token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
           path: release/OPoint

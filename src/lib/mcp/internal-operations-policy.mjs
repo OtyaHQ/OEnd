@@ -6,7 +6,7 @@ export const INTERNAL_GITHUB_REPOSITORIES = Object.freeze([
   'OtyaHQ/OEnd',
   'OtyaHQ/O',
   'OtyaHQ/Omy',
-  'OtyaHQ/OPoint',
+  'OtyaHQ/Atlas',
   'OtyaHQ/OHub',
   'OtyaHQ/OWeb',
   'OtyaHQ/.github',

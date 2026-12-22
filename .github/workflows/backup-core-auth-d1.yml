@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$OTYA_CROSS_REPO_READ_TOKEN" || {
-            echo "::error::Missing OTYA_CROSS_REPO_READ_TOKEN with Contents: Read access to OtyaHQ/OPoint and OtyaHQ/Omy."
+            echo "::error::Missing OTYA_CROSS_REPO_READ_TOKEN with Contents: Read access to OtyaHQ/Atlas and OtyaHQ/Omy."
             exit 1
           }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || {
@@ -228,7 +228,7 @@ jobs:
       - name: Check out private Opoint source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: OtyaHQ/OPoint
+          repository: OtyaHQ/Atlas
           ref: main
           path: private/OPoint
           token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}

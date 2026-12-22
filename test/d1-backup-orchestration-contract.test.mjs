@@ -19,7 +19,7 @@ test("the manually dispatched D1 SQL export covers every production data owner",
   }
   assert.ok(workflow.includes('name: "opoint-prod-db"'));
   assert.ok(workflow.includes('id: "06ded416-1ae9-4f28-b50a-d408317ad60c"'));
-  assert.ok(workflow.includes("repository: OtyaHQ/OPoint"));
+  assert.ok(workflow.includes("repository: OtyaHQ/Atlas"));
   assert.ok(workflow.includes("repository: OtyaHQ/Omy"));
   assert.ok(workflow.includes("private/OPoint"));
   assert.equal(workflow.includes("${{ runner.temp }}/OtyaPoint"), false);
@@ -67,7 +67,7 @@ test("all OEnd Cloudflare workflows and D1 exports use the audited Wrangler base
 
 test("operations readiness uses verified read-only checkouts for diagnostics and requires dedicated authority", () => {
   assert.ok(readiness.includes("OTYA_CROSS_REPO_READ_TOKEN"));
-  assert.ok(readiness.includes("repository: OtyaHQ/OPoint"));
+  assert.ok(readiness.includes("repository: OtyaHQ/Atlas"));
   assert.ok(readiness.includes("repository: OtyaHQ/Omy"));
   assert.ok(readiness.includes("persist-credentials: false"));
   assert.equal(readiness.includes("Omy_Play.git"), false);

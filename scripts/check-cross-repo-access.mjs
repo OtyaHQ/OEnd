@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 
 const owner = 355338870
 export const repositories = {
-  'OtyaHQ/OPoint': 1423775629,
+  'OtyaHQ/Atlas': 1423775629,
   'OtyaHQ/Omy': 1261223500,
 }
 
