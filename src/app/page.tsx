@@ -29,7 +29,7 @@ export default function HomePage() {
             <div className="otya-welcome-copy">
               <p className="otya-welcome-eyebrow">One ecosystem. Endless possibilities.</p>
               <h1>Digital products.<br/><span className="cosmos-gradient-text">Real-world services.</span></h1>
-              <p className="otya-welcome-summary">Built in Uganda for everyday life. Enjoy your media, manage your Otya Account or visit our shop in Mbirizi.</p>
+              <p className="otya-welcome-summary">Built in Uganda for everyday life. Enjoy your media, manage your Otya account or visit our shop in Mbirizi.</p>
               <div className="flex flex-wrap gap-3 mt-7">
                 <Link href="/apps" className="otya-welcome-primary">Explore products</Link>
                 <Link href="/download/omy-play" className="otya-welcome-secondary">Check Android release</Link>
