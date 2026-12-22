@@ -38,7 +38,7 @@ class CustomerOverview {
 
     return CustomerOverview(
       field(shop['location']),
-      List.unmodifiable(
+      List<CustomerService>.unmodifiable(
         services.map((item) {
           if (item is! Map<String, dynamic>) {
             throw const FormatException('Invalid service');
