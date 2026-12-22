@@ -37,10 +37,10 @@ export function WorkspaceDirectory() {
     <div className="space-y-6">
       {(access?.owner || access?.opoint === 'active') && <section aria-labelledby="company-tools-heading">
         <h3 id="company-tools-heading" className="mb-3 text-base font-bold">Company workspace</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-      {(access?.owner || access?.opoint === 'active') && <ProductCard product="opoint" title="OPoint" status={access.opoint === 'active' ? 'Company membership active' : access.opoint === 'unavailable' ? 'Membership status unavailable' : 'Membership required'} detail={access.opoint === 'active' ? 'Retail, inventory, finance and workforce tools. Open your installed OPoint app with the same account.' : 'Company business data remains restricted to active OPoint members. Contact your company administrator if access is missing.'} action={access.opoint === 'active' ? 'Use your installed OPoint app' : undefined} />}
-      {(access?.owner || access?.opoint === 'active') && <ProductCard title="OWeb" status="Private · Company browser workspace" detail="OPoint for computer users. The company browser workspace is not published yet; use your installed OPoint app until its authenticated browser release is verified." />}
-        </div>
+        <ProductCard product="opoint" title="OPoint" status={access.opoint === 'active' ? 'Company membership active' : access.opoint === 'unavailable' ? 'Membership status unavailable' : 'Membership required'}
+          detail={access.opoint === 'active' ? 'Retail, inventory, finance and workforce tools. Open your installed OPoint app with the same account.' : 'Company business data remains restricted to active OPoint members. Contact your company administrator if access is missing.'}
+          channelNote="Browser (OWeb): not published yet. Available only after the authenticated company browser release is verified."
+          action={access.opoint === 'active' ? 'Use your installed OPoint app' : undefined} />
       </section>}
       {access?.owner && <section aria-labelledby="owner-tools-heading">
         <h3 id="owner-tools-heading" className="mb-3 text-base font-bold">Owner tools</h3>
@@ -66,12 +66,13 @@ export function WorkspaceDirectory() {
   </section>
 }
 
-function ProductCard({ product, title, status, detail, href, action }: {
-  product?: 'omy-play' | 'opoint' | 'ohub'; title: string; status: string; detail: string; href?: string; action?: string
+function ProductCard({ product, title, status, detail, channelNote, href, action }: {
+  product?: 'omy-play' | 'opoint' | 'ohub'; title: string; status: string; detail: string; channelNote?: string; href?: string; action?: string
 }) {
   return <article className="flex min-w-0 flex-col gap-3 rounded-[20px] border p-4 sm:p-5" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
-    <div className="flex items-center gap-3"><OtyaBrandMark size={44} product={product ?? (title === 'OWeb' ? 'opoint' : undefined)} ai={title === 'O'} label={title}/><div className="min-w-0"><h4 className="text-lg font-black">{title}</h4><p className="text-xs font-bold otya-muted">{status}</p></div></div>
+    <div className="flex items-center gap-3"><OtyaBrandMark size={44} product={product} ai={title === 'O'} label={title}/><div className="min-w-0"><h4 className="text-lg font-black">{title}</h4><p className="text-xs font-bold otya-muted">{status}</p></div></div>
     <p className="text-sm leading-6 otya-muted flex-1">{detail}</p>
+    {channelNote && <p className="text-sm leading-6 otya-muted">{channelNote}</p>}
     {href && action ? <a href={href} className="otya-quiet-button inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-bold">{action} ↗</a> : action && <p className="border-t pt-3 text-sm font-semibold" style={{ borderColor: 'var(--cosmos-divider)' }}>{action}</p>}
   </article>
 }
