@@ -5,54 +5,44 @@ import { SiteFooter } from '@/components/SiteFooter'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 export const metadata: Metadata = {
-  title: 'Otya products and services',
-  description: 'Explore Omy Play, manage your Otya account and find our Otya physical shop.',
+  title: 'Otya — Customer services',
+  description: 'Discover Otya shop services, manage your account and contact support.',
   alternates: { canonical: 'https://otya.site/apps/' },
 }
 
 export default function ProductsPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
     <SiteNav />
-    <main className="flex-1">
+    <main id="main-content" className="flex-1">
       <section className="otya-shell py-10 sm:py-14">
-        <div data-otya-enter className="max-w-[820px]">
-          <h1 className="otya-catalog-title">Products and services</h1>
-          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">Omy Play is our public media app for people around the world. Manage your Otya account in Space or find our shop in Uganda.</p>
+        <div className="max-w-[820px]">
+          <OtyaBrandMark label="Otya" size={64}/>
+          <h1 className="otya-catalog-title mt-5">Your Otya.</h1>
+          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">Our shop, your account and support. Everything you need to connect with Otya in one place.</p>
+          <a href="https://space.otya.site/sign-in" className="cosmos-button mt-6 inline-flex min-h-12 items-center rounded-full px-6 text-sm font-bold">Sign in to your account</a>
         </div>
       </section>
-
-      <section className="otya-shell pb-12 sm:pb-16 grid gap-4">
-        <article data-otya-card className="otya-catalog-feature grid md:grid-cols-[1fr_auto] items-center gap-4">
-          <div className="p-6 sm:p-8">
-            <div className="flex items-center gap-3"><OtyaBrandMark product="omy-play" size={44}/><div><div className="text-xs font-black otya-muted">Android</div><h2 className="text-3xl sm:text-4xl font-black tracking-[-.05em]">Omy Play</h2></div></div>
-            <p className="mt-5 max-w-[620px] text-sm sm:text-base leading-7 otya-muted">Offline-first local music and video playback, nearby Send, Private media and practical media tools.</p>
-            <div className="mt-7 flex flex-wrap gap-3"><Link href="/omy-play" className="cosmos-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-black">Explore Omy Play</Link><Link href="/download/omy-play" className="inline-flex min-h-11 items-center rounded-full border border-black/[.08] dark:border-white/[.10] px-5 text-sm font-black">Download</Link></div>
-          </div>
-          <div className="otya-catalog-feature-art" aria-hidden="true"><img src="/otya-product-omy-play.webp" width={120} height={120} alt=""/></div>
+      <section className="otya-shell pb-12 sm:pb-16 grid gap-4 md:grid-cols-3" aria-label="Products and services">
+        <article className="otya-catalog-card flex flex-col gap-3 items-start">
+          <h2 className="text-2xl font-bold">Shop &amp; services</h2>
+          <p className="text-sm leading-7 otya-muted flex-1">Find phones, accessories, electronics and mobile-money agency services at our physical shop in Mbirizi, Lwengo. Purchases and transactions are in person.</p>
+          <Link href="/shop" className="cosmos-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Visit the shop</Link>
         </article>
-
-        <div className="grid md:grid-cols-2 gap-4">
-          <article data-otya-card className="otya-catalog-card">
-            <OtyaBrandMark product="oid" size={44}/>
-            <h2 className="mt-4 text-2xl sm:text-3xl font-black tracking-[-.045em]">Otya Account</h2>
-            <p className="mt-3 text-sm leading-7 otya-muted">Manage your identity, security, devices and connected applications in Space. Company applications appear only when your account has the required access.</p>
-            <Link href="https://space.otya.site" className="mt-6 inline-flex min-h-11 items-center text-sm font-black">Open Space →</Link>
-          </article>
-
-        <article data-otya-card className="otya-catalog-card flex flex-col gap-4 items-start">
-          <div>
-            <div className="otya-kicker">Physical shop · Mbirizi, Lwengo</div>
-            <div className="mt-3 flex items-center gap-3"><OtyaBrandMark label="Otya" size={44}/><h2 className="text-3xl sm:text-4xl font-black tracking-[-.055em]">Otya shop</h2></div>
-            <p className="mt-4 max-w-[720px] text-sm sm:text-base leading-7 otya-muted">Phones and accessories, electronics, and mobile-money agency services at our physical shop in the Old Market area of Mbirizi. Check availability before visiting.</p>
-            <p className="mt-4 text-xs otya-muted">In-person services only.</p>
-          </div>
-          <Link href="/shop" className="cosmos-button inline-flex min-h-12 items-center justify-center rounded-full px-6 text-sm font-black">Shop details →</Link>
+        <article className="otya-catalog-card flex flex-col gap-3 items-start">
+          <h2 className="text-2xl font-bold">Your account</h2>
+          <p className="text-sm leading-7 otya-muted flex-1">Manage your identity, security, devices and connected applications using your existing Otya Account.</p>
+          <a href="https://space.otya.site" className="otya-quiet-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Open account</a>
         </article>
-        </div>
+        <article className="otya-catalog-card flex flex-col gap-3 items-start">
+          <h2 className="text-2xl font-bold">Help &amp; support</h2>
+          <p className="text-sm leading-7 otya-muted flex-1">Find answers, contact the Otya team and check service availability.</p>
+          <Link href="/help" className="otya-quiet-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Get help</Link>
+        </article>
+      </section>
+      <section className="otya-shell pb-8 text-sm otya-muted" aria-label="Legacy product support">
+        Omy Play is entering retirement. <Link href="/omy-play" className="font-semibold underline">Existing user information</Link>.
       </section>
     </main>
     <SiteFooter />
   </div>
 }
-
-

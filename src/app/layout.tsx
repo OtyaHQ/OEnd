@@ -21,7 +21,6 @@ export const metadata: Metadata = {
     'Explore Otya digital products, account services, official support and Otya physical shop services in Mbirizi, Lwengo, Uganda.',
   keywords: [
     'Otya',
-    'Omy Play',
     'Otya Android',
     'Otya ecosystem',
     'Mbirizi physical shop',
@@ -58,7 +57,7 @@ export const metadata: Metadata = {
     siteName: 'Otya',
     title: 'Otya — One ecosystem. Endless possibilities.',
     description:
-      'Innovate, connect and grow with Otya digital products and real-world services, including Omy Play, Otya Account and our physical shop.',
+      'Innovate, connect and grow with Otya digital products and real-world services, including customer services, Otya Account and our physical shop.',
     images: [
       {
         url: 'https://otya.site/otya-release-card.jpg',
@@ -107,35 +106,6 @@ const schemaOrg = {
         'https://www.youtube.com/@otyahq',
         'https://www.instagram.com/otyahq/',
         'https://x.com/otyahq',
-      ],
-    },
-    {
-      '@type': 'SoftwareApplication',
-      '@id': `${SITE_URL}/#omy-play`,
-      name: 'Omy Play',
-      alternateName: 'Omy Play by Otya',
-      identifier: 'com.otya.omyplay',
-      operatingSystem: 'Android',
-      applicationCategory: 'MultimediaApplication',
-      isAccessibleForFree: true,
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      url: `${SITE_URL}/omy-play`,
-      downloadUrl: `${SITE_URL}/download/omy-play`,
-      author: { '@id': `${SITE_URL}/#organization` },
-      publisher: { '@id': `${SITE_URL}/#organization` },
-      description:
-        'Omy Play is an offline-first Android music and video app for local media, nearby transfer, Watch Together, Private media, playlists, subtitles and practical media tools.',
-      image: `${SITE_URL}/otya-product-omy-play.webp`,
-      featureList: [
-        'Local music playback',
-        'Local video playback',
-        'Background audio',
-        'Playlists',
-        'Subtitles',
-        'Picture-in-Picture',
-        'Otya Transfer',
-        'Watch Together — Nearby and Anywhere',
-        'Private media',
       ],
     },
     {

@@ -7,12 +7,12 @@ import { PUBLIC_OPERATOR } from '@/lib/public-operator'
 
 export const metadata: Metadata = {
   title: 'Company and ecosystem',
-  description: 'Learn about Otya, its current individual operator Peter Katabira, Omy Play and our physical shop in Uganda.',
+  description: 'Learn about Otya, its current individual operator Peter Katabira, customer services and our physical shop in Uganda.',
   alternates: { canonical: 'https://otya.site/company/' },
 }
 
 const products = [
-  { name: 'Omy Play', description: 'Public music and video player', icon: 'omy-play', href: '/omy-play' },
+  { name: 'Otya app', description: 'Customer services and support', icon: undefined, href: '/apps' },
   { name: 'Otya shop', description: 'In-person retail and agency services', icon: undefined, href: '/shop' },
   { name: 'Otya Account', description: 'Identity, security and connected applications', icon: 'oid', href: 'https://space.otya.site' },
 ] as const
@@ -32,7 +32,7 @@ export default function CompanyPage() {
         <div data-otya-enter className="max-w-[900px]">
           <div className="otya-kicker">Otya · Built in Uganda</div>
           <h1 className="mt-4 text-[clamp(44px,7vw,84px)] font-black tracking-[-.065em] leading-[.94]">Practical technology, built with care.</h1>
-          <p className="mt-6 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Otya builds useful technology and provides real-world services from Uganda. Omy Play is our public media app; our retail and business-management systems support our own company.</p>
+          <p className="mt-6 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Otya builds useful technology and provides real-world services from Uganda. Our customer-facing Otya experience connects people to services and support; our business-management systems support our own company.</p>
         </div>
       </section>
 
@@ -83,7 +83,7 @@ export default function CompanyPage() {
           <div>
             <div className="otya-kicker">Based in Uganda</div>
             <h2 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.055em]">Build locally. Design for real-world use.</h2>
-            <p className="mt-4 max-w-[680px] text-sm sm:text-base leading-7 otya-muted">Omy Play is designed around local media, offline use and direct device workflows. Our internal business systems, including Opoint, support our own staff; they are not public software subscriptions.</p>
+            <p className="mt-4 max-w-[680px] text-sm sm:text-base leading-7 otya-muted">Our customer experience is designed for ordinary mobile devices and real-world service needs. Our internal Atlas workspace supports our own staff; these systems are not public software subscriptions.</p>
           </div>
           <div className="rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-6 sm:p-8">
             <div className="text-sm font-black">Otya Holdings Limited</div>

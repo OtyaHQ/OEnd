@@ -8,11 +8,11 @@ export function HomeStart() {
         <h2 id="start-heading" className="text-3xl sm:text-4xl font-bold tracking-[-.045em] leading-[1.1]">What would you like to do?</h2>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
-        <Link href="/omy-play" className="otya-start-card">
-          <div className="flex items-center gap-3"><OtyaBrandMark product="omy-play" size={40}/><p className="text-xs font-black otya-muted">Omy Play · Android</p></div>
-          <h3 className="mt-1 text-xl font-black tracking-[-.03em]">Play your music and videos.</h3>
-          <p className="mt-2 text-sm leading-6 otya-muted">Enjoy music and video stored on your Android phone, even offline.</p>
-          <span className="otya-start-action inline-flex text-sm">Explore Omy Play <span aria-hidden="true" className="ml-1">→</span></span>
+        <Link href="/help" className="otya-start-card">
+          <div className="flex items-center gap-3"><OtyaBrandMark label="Otya support" size={40}/><p className="text-xs font-black otya-muted">Support</p></div>
+          <h3 className="mt-1 text-xl font-black tracking-[-.03em]">Get help when you need it.</h3>
+          <p className="mt-2 text-sm leading-6 otya-muted">Find answers, contact Otya and check service information.</p>
+          <span className="otya-start-action inline-flex text-sm">Get support <span aria-hidden="true" className="ml-1">→</span></span>
         </Link>
         <a href="https://space.otya.site/account/" className="otya-start-card">
           <div className="flex items-center gap-3"><OtyaBrandMark product="oid" size={40}/><p className="text-xs font-black otya-muted">Otya Account · Space</p></div>

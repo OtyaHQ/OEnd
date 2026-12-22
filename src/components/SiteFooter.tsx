@@ -3,9 +3,9 @@ import Link from 'next/link'
 import ThemeControl from '@/app/ThemeControl'
 
 const GROUPS = [
-  { title: 'Products', links: [['Omy Play', '/omy-play'], ['Download Omy Play', '/download/omy-play'], ['Otya shop', '/shop'], ['OID & Space', 'https://space.otya.site']] },
-  { title: 'Company', links: [['All products', '/apps'], ['About Otya', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
-  { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog']] },
+  { title: 'Services', links: [['Otya app', '/apps'], ['Otya shop', '/shop'], ['OID & Space', 'https://space.otya.site']] },
+  { title: 'Company', links: [['About Otya', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
+  { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog'], ['Legacy Omy Play support', '/omy-play']] },
 ] as const
 const LEGAL_LINKS = [['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete account', '/delete-account']] as const
 

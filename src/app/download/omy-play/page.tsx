@@ -38,6 +38,6 @@ export const metadata: Metadata = {
 }
 
 export default function DownloadOmyPlayPage() {
-  return <DownloadPageClient />
+  return <><aside aria-label="Product lifecycle" className="otya-shell py-4"><p className="rounded-xl border p-4 text-sm">Omy Play is entering retirement. Existing downloads are retained for legacy recovery; no new releases are planned. <a href="/help" className="underline">Get support</a>.</p></aside><DownloadPageClient /></>
 }
 

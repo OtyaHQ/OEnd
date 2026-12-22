@@ -37,10 +37,10 @@ export function WorkspaceDirectory() {
     <div className="space-y-6">
       {(access?.owner || access?.opoint === 'active') && <section aria-labelledby="company-tools-heading">
         <h3 id="company-tools-heading" className="mb-3 text-base font-bold">Company workspace</h3>
-        <ProductCard product="opoint" title="OPoint" status={access.opoint === 'active' ? 'Company membership active' : access.opoint === 'unavailable' ? 'Membership status unavailable' : 'Membership required'}
-          detail={access.opoint === 'active' ? 'Retail, inventory, finance and workforce tools. Open your installed OPoint app with the same account.' : 'Company business data remains restricted to active OPoint members. Contact your company administrator if access is missing.'}
+        <ProductCard product="opoint" title="Atlas" status={access.opoint === 'active' ? 'Company membership active' : access.opoint === 'unavailable' ? 'Membership status unavailable' : 'Membership required'}
+          detail={access.opoint === 'active' ? 'Retail, inventory, finance and workforce tools. Open your installed company app with the same account.' : 'Company business data remains restricted to active company members. Contact your company administrator if access is missing.'}
           channelNote="Browser (OWeb): not published yet. Available only after the authenticated company browser release is verified."
-          action={access.opoint === 'active' ? 'Use your installed OPoint app' : undefined} />
+          action={access.opoint === 'active' ? 'Use your installed company app' : undefined} />
       </section>}
       {access?.owner && <section aria-labelledby="owner-tools-heading">
         <h3 id="owner-tools-heading" className="mb-3 text-base font-bold">Owner tools</h3>
@@ -50,9 +50,9 @@ export function WorkspaceDirectory() {
         </div>
       </section>}
       <section aria-labelledby="personal-apps-heading">
-        <h3 id="personal-apps-heading" className="mb-3 text-base font-bold">Media &amp; support</h3>
+        <h3 id="personal-apps-heading" className="mb-3 text-base font-bold">Customer services &amp; support</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-      <ProductCard product="omy-play" title="Omy Play" status="Public · Android" detail="Music, video and local media. Use your Otya account for supported connected features." href="https://otya.site/omy-play" action="Explore Omy Play" />
+      <ProductCard title="Otya" status="Customer services" detail="Shop services, account information and customer support." href="https://otya.site/apps" action="Open Otya" />
       <ProductCard product="ohub" title="OHub" status="Public documentation" detail="Product guides, help and ecosystem documentation." href="https://otya.site/docs" action="Open documentation" />
         </div>
       </section>

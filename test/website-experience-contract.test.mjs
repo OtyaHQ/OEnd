@@ -17,7 +17,8 @@ test('dedicated Omy Play page shows the labelled product-interface preview witho
     assert.match(source, /not an in-app screenshot/)
   }
   assert.doesNotMatch(home, /otya-app-preview\.svg/)
-  assert.match(home, /otya-product-omy-play\.webp/)
+  assert.match(home, /otya-app-icon-192\.webp/)
+  assert.doesNotMatch(home, /otya-product-omy-play\.webp/)
   assert.match(product, /alt="Illustrative Omy Play interface/)
 })
 
@@ -49,9 +50,10 @@ test('corporate homepage reflects the approved Otya brand and gives equal access
   const css = read('src/app/globals.css')
   assert.match(home, /Digital products\.<br\/>/)
   assert.match(home, /Real-world services\./)
-  assert.match(home, /Check Android release/)
+  assert.match(home, /Open Otya/)
+  assert.doesNotMatch(home, /\/download\/omy-play/)
   assert.match(start, /md:grid-cols-3/)
-  for (const route of ['/omy-play', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(route), route)
+  for (const route of ['/help', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(route), route)
   for (const token of ['#08265C', '#0758CF', '#087F8C', '#F6F9FD']) assert.ok(css.includes(token), token)
   assert.match(css, /\.otya-start-card/)
 })
