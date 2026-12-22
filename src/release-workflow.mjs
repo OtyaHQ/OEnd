@@ -2,6 +2,7 @@ import { WorkflowEntrypoint } from 'cloudflare:workers'
 import { announceRelease } from './lib/release-announcement.mjs'
 import { queueReleaseOnce, sendReleaseReport as sendAdminReport } from './lib/release-delivery.mjs'
 import { mirrorApkToFirebaseAppDistribution } from './lib/firebase_app_distribution'
+import { describeFirebaseDistribution } from './lib/firebase-distribution-result.mjs'
 import { decodeWorkflowPayload } from './lib/workflow_payload.mjs'
 
 const TAG_RE = /^v\d+\.\d+\.\d+\+[1-9]\d*$/
@@ -202,7 +203,7 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
       const firebaseDistribution = await step.do('mirror test build to Firebase App Distribution', async () => {
         try {
           const apk = await this.env.R2.get(release.arm64Key)
-          if (!apk?.body) return { configured: false, mirrored: false, reason: 'arm64-apk-missing' }
+          if (!apk?.body) return { configured: false, mirrored: false, status: 'arm64-apk-missing' }
           return await mirrorApkToFirebaseAppDistribution(
             this.env,
             apk.body,
@@ -210,11 +211,11 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
             metadata.changelog,
           )
         } catch (error) {
-          console.error('[release] Firebase App Distribution mirror failed:', error?.message)
+          console.error('[release] Firebase App Distribution mirror failed:', error instanceof Error ? error.name : 'UnknownError')
           return {
             configured: true,
             mirrored: false,
-            error: error instanceof Error ? error.message : String(error),
+            status: 'upload-unconfirmed',
           }
         }
       })
@@ -277,7 +278,7 @@ export class OtyaReleaseWorkflow extends WorkflowEntrypoint {
               `Version code: ${release.versionCode}`,
               `arm64: ${release.arm64Key}`,
               `arm32: ${release.arm32Key}`,
-              `Firebase test mirror: ${firebaseDistribution.mirrored ? 'yes' : 'no'}`,
+              `Firebase test mirror: ${describeFirebaseDistribution(firebaseDistribution)}`,
               `Push queue submission: ${notification.status || (notification.queued ? "queued" : "failed")}`,
               `Telegram announcement: ${telegram.status}`,
               'Status: completed',

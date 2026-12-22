@@ -114,3 +114,33 @@ test("an incomplete authenticated session is not treated as signed out", async (
   assert.equal(formIn(root), undefined);
   assert.equal(root.querySelectorAll("h1")[0].textContent, "OPoint services are unavailable");
 });
+
+test("two-step verification is progressive and preserves the pending email code", async () => {
+  const requests = [];
+  const { root, context } = browser(async (path, options) => {
+    requests.push({path, body: JSON.parse(options.body)});
+    return {ok:false,status:403,json:async()=>({code: requests.length === 1 ? "TWO_FACTOR_REQUIRED" : "TWO_FACTOR_INVALID"})};
+  });
+  context.renderSignIn(root, {}, {step:"verify",email:"staff@example.com"});
+  let form = formIn(root);
+  assert.equal(form.querySelectorAll("input").length, 2);
+  form.querySelectorAll("input")[1].value = "A1234";
+  await submit(form);
+  form = formIn(root);
+  const [, code, totp] = form.querySelectorAll("input");
+  assert.equal(code.value, "A1234");
+  assert.equal(totp.focused, true);
+  totp.value = "123456";
+  await submit(form);
+  assert.equal(formIn(root).querySelectorAll("input")[1].value, "A1234");
+  assert.deepEqual(requests.map(r=>r.path), ["/api/auth/otp/verify", "/api/auth/otp/verify"]);
+  assert.deepEqual(requests[1].body, {email:"staff@example.com",code:"A1234",totp_code:"123456"});
+});
+
+test("requesting a new code requires an explicit subsequent submit", () => {
+  const { root, context } = browser(() => { throw new Error("unexpected request"); });
+  context.renderSignIn(root, {}, {step:"verify",email:"staff@example.com"});
+  formIn(root).querySelectorAll("button").find(b=>b.textContent==="Request a new email code").handlers.click();
+  assert.equal(formIn(root).querySelectorAll("input").length, 1);
+  assert.equal(formIn(root).querySelectorAll("input")[0].value, "staff@example.com");
+});

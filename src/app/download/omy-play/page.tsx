@@ -4,7 +4,7 @@ import { DownloadPageClient } from './DownloadButtons'
 export const metadata: Metadata = {
   title: 'Download Omy Play for Android',
   description:
-    'Download the official Omy Play for Android from Omy Play. Play local music and video offline, use nearby Transfer, Private media and practical media tools.',
+    'Download the official Omy Play for Android from Otya. Play local music and video offline, use nearby Transfer, Private media and practical media tools.',
   keywords: [
     'download Omy Play',
     'Omy Play Android',
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Download Omy Play for Android',
-    description: 'Official Omy Play Android download from Omy Play.',
+    description: 'Official Omy Play Android download from Otya.',
     images: ['/otya-release-card.jpg'],
   },
 }

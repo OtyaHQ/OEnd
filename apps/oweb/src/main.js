@@ -36,9 +36,12 @@ function createFooter() {
 
 function pageShell(root) {
   root.replaceChildren();
-  root.append(createHeader());
+  const skip = element("a", "skip-link", "Skip to content");
+  skip.href = "#top";
+  root.append(skip, createHeader());
   const main = element("main", "page-shell");
   main.id = "top";
+  main.tabIndex = -1;
   root.append(main, createFooter());
   return main;
 }
@@ -53,7 +56,7 @@ function renderError(root, title, message) {
     element(
       "p",
       "helper-copy",
-      "OWeb sends browser requests only to this installation's same-origin server. It never asks you to paste an access token, database credential or provider secret.",
+      "Try again in a moment. If the problem continues, contact your Otya administrator.",
     ),
   );
   const retry = element("button", "secondary-button", "Retry");
@@ -90,7 +93,7 @@ function friendlyError(error) {
     company_membership_response_invalid: "The OPoint business service returned an unexpected response. Your company access could not be checked.",
     company_access_denied: "Your company access is no longer available. Refresh your account or contact the Otya owner.",
     authentication_required: "Your session has expired. Sign in again.",
-    service_bindings_unavailable: "This OWeb installation has not been connected to its private identity and Opoint services.",
+    service_bindings_unavailable: "The workspace is temporarily unavailable. Contact your Otya administrator.",
   };
   return messages[error] || "The request could not be completed. Try again or contact your OPoint administrator.";
 }
@@ -146,11 +149,13 @@ function renderSignIn(root, config, initial = {}) {
     code.pattern = "[A-Za-z][0-9]{4}";
     code.required = true;
     code.placeholder = "A1234";
+    code.value = initial.code || "";
 
     const codeLabel = element("label", "auth-label", "Email sign-in code");
     codeLabel.htmlFor = "oweb-code";
     form.append(codeLabel, code);
 
+    if (initial.factorRequired) {
     totp = element("input", "auth-input");
     totp.id = "oweb-totp";
     totp.type = "text";
@@ -160,7 +165,7 @@ function renderSignIn(root, config, initial = {}) {
     totp.pattern = "[0-9]{6}";
     totp.placeholder = "6-digit authenticator code";
 
-    const totpLabel = element("label", "auth-label", "Authenticator code (optional)");
+    const totpLabel = element("label", "auth-label", "Authenticator code");
     totpLabel.htmlFor = "oweb-totp";
     form.append(totpLabel, totp);
 
@@ -181,6 +186,7 @@ function renderSignIn(root, config, initial = {}) {
     recovery.addEventListener("input", () => {
       if (recovery.value) totp.value = "";
     });
+    }
   }
 
   const submit = element("button", "primary-button", initial.step === "verify" ? "Verify and continue" : "Send sign-in code");
@@ -191,7 +197,10 @@ function renderSignIn(root, config, initial = {}) {
     const back = element("button", "secondary-button", "Use a different email");
     back.type = "button";
     back.addEventListener("click", () => renderSignIn(root, config));
-    form.append(back);
+    const resend = element("button", "secondary-button", "Request a new email code");
+    resend.type = "button";
+    resend.addEventListener("click", () => renderSignIn(root, config, { email: email.value, notice: "Request a new code only if you have not received one or it has expired." }));
+    form.append(resend, back);
   }
 
   form.addEventListener("submit", async event => {
@@ -217,7 +226,7 @@ function renderSignIn(root, config, initial = {}) {
         renderSignIn(root, config, {
           step: "verify",
           email: submittedEmail,
-          notice: body.message || "Check your email for the sign-in code.",
+          notice: "Check your email for the most recent sign-in code.",
         });
         return;
       }
@@ -226,14 +235,20 @@ function renderSignIn(root, config, initial = {}) {
         email: submittedEmail,
         code: code.value.trim().toUpperCase(),
       };
-      if (totp.value.trim()) payload.totp_code = totp.value.trim();
-      if (recovery.value.trim()) payload.recovery_code = recovery.value.trim();
+      if (totp?.value.trim()) payload.totp_code = totp.value.trim();
+      if (recovery?.value.trim()) payload.recovery_code = recovery.value.trim();
 
       const { response, body } = await requestJson("/api/auth/otp/verify", {
         method: "POST",
         body: JSON.stringify(payload),
       });
       if (!response.ok || body.ok !== true) {
+        if (body.code === "TWO_FACTOR_REQUIRED" || body.code === "TWO_FACTOR_INVALID") {
+          renderSignIn(root, config, { step: "verify", email: submittedEmail, code: payload.code, factorRequired: true,
+            error: body.code === "TWO_FACTOR_INVALID" ? "That authenticator or recovery code was not accepted. Try again." : "",
+            notice: "Complete two-step verification with your authenticator or recovery code." });
+          return;
+        }
         error.textContent = friendlyError(body.error);
         return;
       }
@@ -258,7 +273,8 @@ function renderSignIn(root, config, initial = {}) {
     ),
   );
   main.append(panel);
-  if (code) code.focus();
+  if (totp) totp.focus();
+  else if (code) code.focus();
 }
 
 function membershipName(membership) {

@@ -6,7 +6,7 @@ test("OWeb is the Opoint browser client, not the corporate website or developer 
   const source = await readFile(new URL("../src/main.js", import.meta.url), "utf8");
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
   assert.match(source, /AUTHENTICATED OPOINT WORKSPACE/);
-  assert.match(source, /same-origin server/);
+  assert.match(source, /contact your Otya administrator/i); // Security is tested against the actual requests below, not error-screen wording.
   assert.match(readme, /public Otya corporate website/);
   assert.doesNotMatch(source, /api\.github\.com\/repos\/OtyaHQ\/Otya\/releases/);
   assert.doesNotMatch(source, /renderPortal/);

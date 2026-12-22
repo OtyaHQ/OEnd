@@ -20,18 +20,19 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
+    <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-3 focus:bg-white focus:text-black">Skip to content</a>
     <SiteNav />
-    <main className="flex-1">
+    <main id="main-content" tabIndex={-1} className="flex-1">
       <section className="otya-home-hero otya-public-hero">
         <div className="otya-shell">
           <div className="otya-welcome-panel">
             <div className="otya-welcome-copy">
               <p className="otya-welcome-eyebrow">Built in Uganda</p>
-              <h1>One ecosystem.<br/><span className="cosmos-gradient-text">Endless possibilities.</span></h1>
-              <p className="otya-welcome-summary">Meet Otya, a connected product and services ecosystem built in Uganda. Enjoy your media, manage your account or visit our local shop.</p>
+              <h1>Digital products.<br/><span className="cosmos-gradient-text">Real-world services.</span></h1>
+              <p className="otya-welcome-summary">Enjoy music and video on your device, manage your Otya account or find our shop in Mbirizi.</p>
               <div className="flex flex-wrap gap-3 mt-7">
                 <Link href="/apps" className="otya-welcome-primary">Explore products</Link>
-                <Link href="/download/omy-play" className="otya-welcome-secondary">Download Omy Play</Link>
+                <Link href="/download/omy-play" className="otya-welcome-secondary">Check Android release</Link>
               </div>
             </div>
             <div className="otya-welcome-product">
