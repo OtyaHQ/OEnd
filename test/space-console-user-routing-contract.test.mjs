@@ -26,7 +26,8 @@ test('Space accepts console-style user scoped paths without exposing private ide
 })
 
 test('signed-in Space canonicalizes legacy paths and a mismatched public ID to the active session', () => {
-  assert.match(gate, /const verifiedUser = session\.user \?\? \{\}/)
+  assert.match(gate, /const verifiedUser = session\.user\n/)
+  assert.match(gate, /!session\.user \|\| typeof session\.user !== 'object'/)
   assert.match(gate, /const publicId = verifiedUser\.otya_id\?\.trim\(\)/)
   assert.match(gate, /canonicalizeSpaceLocation\(publicId\)/)
   assert.match(gate, /window\.location\.replace\(`\/u\/\$\{canonicalId\}\/\$\{section\}/)

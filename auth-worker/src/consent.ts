@@ -166,22 +166,34 @@ export async function handleConsentRoute(request: Request, env: Env): Promise<Re
 
     if (hasTerms) {
       statements.push(
+        // Record a newly acknowledged version only once, even when requests
+        // are retried concurrently after a slow or uncertain response.
+        db.prepare(`
+          INSERT INTO consent_events (id, user_id, policy_type, policy_version, action, source, occurred_at)
+          SELECT ?, user_id, 'terms', ?, 'accepted', 'account', datetime('now')
+          FROM user_consents WHERE user_id = ? AND (terms_accepted <> 1 OR terms_version IS NOT ?)
+        `).bind(crypto.randomUUID(), TERMS_VERSION, userId, TERMS_VERSION),
         db.prepare(`
           UPDATE user_consents SET terms_accepted = 1, terms_version = ?,
             terms_accepted_at = datetime('now'), updated_at = datetime('now')
-          WHERE user_id = ?
-        `).bind(TERMS_VERSION, userId),
-        recordConsentEvent(db, userId, 'terms', TERMS_VERSION, 'accepted', 'account'),
+          WHERE user_id = ? AND (terms_accepted <> 1 OR terms_version IS NOT ?)
+        `).bind(TERMS_VERSION, userId, TERMS_VERSION),
       )
     }
     if (hasPrivacy) {
       statements.push(
+        // Record a newly acknowledged version only once, even when requests
+        // are retried concurrently after a slow or uncertain response.
+        db.prepare(`
+          INSERT INTO consent_events (id, user_id, policy_type, policy_version, action, source, occurred_at)
+          SELECT ?, user_id, 'privacy', ?, 'accepted', 'account', datetime('now')
+          FROM user_consents WHERE user_id = ? AND (privacy_accepted <> 1 OR privacy_version IS NOT ?)
+        `).bind(crypto.randomUUID(), PRIVACY_VERSION, userId, PRIVACY_VERSION),
         db.prepare(`
           UPDATE user_consents SET privacy_accepted = 1, privacy_version = ?,
             privacy_accepted_at = datetime('now'), updated_at = datetime('now')
-          WHERE user_id = ?
-        `).bind(PRIVACY_VERSION, userId),
-        recordConsentEvent(db, userId, 'privacy', PRIVACY_VERSION, 'accepted', 'account'),
+          WHERE user_id = ? AND (privacy_accepted <> 1 OR privacy_version IS NOT ?)
+        `).bind(PRIVACY_VERSION, userId, PRIVACY_VERSION),
       )
     }
     if (hasMarketing) {
