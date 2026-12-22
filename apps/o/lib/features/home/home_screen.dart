@@ -1256,7 +1256,7 @@ class _LiveTranscriptHud extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'NEXT',
+                'O',
                 style: TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w800,

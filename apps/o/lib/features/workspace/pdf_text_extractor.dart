@@ -59,7 +59,7 @@ class PdfTextExtractor {
       final value = buffer.toString().trim();
       if (value.isEmpty) return null;
       return PdfTextExtraction(
-        text: clipped ? '$value\n\n[PDF text preview clipped by Next]' : value,
+        text: clipped ? '$value\n\n[PDF text preview clipped by O]' : value,
         pagesRead: pagesRead,
         totalPages: totalPages,
         clipped: clipped,

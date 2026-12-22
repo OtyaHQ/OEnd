@@ -328,7 +328,7 @@ class _WebPaneState extends State<_WebPane> {
         text: _decodeJavaScriptString(textValue),
       );
     } catch (_) {
-      // Some pages disallow extraction. Browsing remains available; Next simply
+      // Some pages disallow extraction. Browsing remains available; O simply
       // refuses to claim it can analyze page content it could not read.
     }
   }

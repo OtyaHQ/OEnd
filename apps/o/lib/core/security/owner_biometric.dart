@@ -6,7 +6,7 @@ class OwnerBiometric {
   static final LocalAuthentication _auth = LocalAuthentication();
 
   static Future<bool> confirmSensitiveAction({
-    String reason = 'Confirm this owner action in Next',
+    String reason = 'Confirm this owner action in O',
   }) async {
     try {
       final supported = await _auth.isDeviceSupported();

@@ -29,6 +29,9 @@ void main() {
     expect(activity, contains('blocked_panel'));
 
     expect(api, contains('device_system_panel'));
+    // Canonical O commands coexist with legacy requests during migration.
+    expect(api, contains(r'(?:o |next |app )?settings'));
+    expect(api, contains(r'open (?:o|next) app settings'));
     expect(
       api,
       contains('Android keeps the final radio change under your control.'),

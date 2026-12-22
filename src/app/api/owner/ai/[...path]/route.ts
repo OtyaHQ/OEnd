@@ -54,7 +54,7 @@ async function forward(request: NextRequest, context: Context) {
   }
   if (!recordEnv.AI_SUPPORT?.fetch || !recordEnv.INTERNAL_SECRET) {
     return NextResponse.json(
-      { error: 'Next owner service is not configured.' },
+      { error: 'O owner service is not configured.' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     )
   }
@@ -62,7 +62,7 @@ async function forward(request: NextRequest, context: Context) {
   const declaredLength = Number(request.headers.get('content-length') ?? 0)
   if (Number.isFinite(declaredLength) && declaredLength > MAX_OWNER_REQUEST_BYTES) {
     return NextResponse.json(
-      { error: 'Next owner request is too large.' },
+      { error: 'O owner request is too large.' },
       { status: 413, headers: { 'Cache-Control': 'no-store' } },
     )
   }
@@ -87,7 +87,7 @@ async function forward(request: NextRequest, context: Context) {
     : await request.arrayBuffer()
   if (body && body.byteLength > MAX_OWNER_REQUEST_BYTES) {
     return NextResponse.json(
-      { error: 'Next owner request is too large.' },
+      { error: 'O owner request is too large.' },
       { status: 413, headers: { 'Cache-Control': 'no-store' } },
     )
   }

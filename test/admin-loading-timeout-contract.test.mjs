@@ -14,7 +14,7 @@ test('owner authorization lookups remain bounded server-side', () => {
 
 test('browser Admin is retired and cannot render protected children', () => {
   const layout = read('src/app/admin/layout.tsx')
-  assert.match(layout, /Owner control is in Next/)
+  assert.match(layout, /Owner control is in O/)
   assert.match(layout, /browser workspace has been retired/)
   assert.doesNotMatch(layout, /getAdminSession\(\)/)
 })

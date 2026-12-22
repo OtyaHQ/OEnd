@@ -154,7 +154,7 @@ function enforceProductScope(value: ConfigRecord): ConfigRecord {
     together: true,
     togetherNearby: true,
     togetherAnywhere: true,
-    // Consumer AI belongs to the private Next owner experience, never the player.
+    // Consumer AI belongs to the private O owner experience, never the player.
     aiAssistant: false,
   }
   delete features.onlineMusic
