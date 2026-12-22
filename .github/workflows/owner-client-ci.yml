@@ -1,4 +1,4 @@
-name: Consolidated O owner client CI
+name: Retained O owner client source checks
 
 on:
   push:
@@ -42,7 +42,7 @@ jobs:
           # Flutter + Android toolchains fill the runner disk; avoid duplicating them in a cache archive.
           cache: false
 
-      - name: Generate Android platform runner
+      - name: Generate test-only Android runner metadata
         run: flutter create --project-name=o_app --org=com.otya --platforms=android .
 
       - name: Pin generated Android toolchain to supported Flutter 3.50 defaults
@@ -70,22 +70,3 @@ jobs:
       - name: Test
         run: flutter test
 
-      - name: Build Android debug APK
-        run: flutter build apk --debug
-
-      - name: Verify APK output
-        run: |
-          set -euo pipefail
-          test -s build/app/outputs/flutter-apk/app-debug.apk
-          sha256sum build/app/outputs/flutter-apk/app-debug.apk
-          du -h build/app/outputs/flutter-apk/app-debug.apk
-
-      # Free large Android build-only files before action post-job cache saves.
-      # The APK is verified above and, for manual runs, uploaded before cleanup.
-      - name: Reclaim runner disk before cache cleanup
-        if: always()
-        run: |
-          set -euo pipefail
-          ANDROID_SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          rm -rf build "$ANDROID_SDK_ROOT/ndk" "$ANDROID_SDK_ROOT/cmake" "$HOME/.gradle/caches" "$HOME/.gradle/daemon"
-          df -h "$GITHUB_WORKSPACE" "$HOME"

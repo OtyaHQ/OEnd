@@ -22,6 +22,12 @@ export default function ProductsPage() {
           <a href="https://space.otya.site/sign-in" className="cosmos-button mt-6 inline-flex min-h-12 items-center rounded-full px-6 text-sm font-bold">Sign in to your account</a>
         </div>
       </section>
+      <section className="otya-shell pb-8" aria-labelledby="android-release-heading">
+        <article className="otya-catalog-card">
+          <h2 id="android-release-heading" className="text-2xl font-bold">Otya for Android</h2>
+          <p className="mt-2 text-sm leading-7 otya-muted">The customer application is planned. A verified Android release is not available yet. You can continue using our web services and your Otya Account.</p>
+        </article>
+      </section>
       <section className="otya-shell pb-12 sm:pb-16 grid gap-4 md:grid-cols-3" aria-label="Products and services">
         <article className="otya-catalog-card flex flex-col gap-3 items-start">
           <h2 className="text-2xl font-bold">Shop &amp; services</h2>

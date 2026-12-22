@@ -5,7 +5,7 @@
 
 This index is the authoritative entry point for Otya architecture documentation. It reduces conflicting plans by assigning one document to each decision area. It is not a production-readiness certificate. Live inventory evidence must be refreshed and dated separately.
 
-> **Current direction — 2026-12-22:** [One Otya brand and consolidation target](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md) supersedes previous product naming and repository-count targets. Only Otya (public customers) and Atlas (private company operations) are application products. O is internal owner intelligence, with a separately authorized Atlas owner entry point as the migration target. Omy Play is being retired safely. Historical runtime and repository identifiers remain until cutover gates pass. Earlier snapshots below are retained for migration context.
+> **Current direction — 2026-12-22:** [One Otya brand and consolidation target](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md) supersedes previous product naming and repository-count targets. Only Otya (public customers; sole planned APK) and Atlas (private web-only company operations) are application products. O is internal owner intelligence, with a separately authorized Atlas owner entry point as the migration target. Omy Play is being retired safely. Historical runtime and repository identifiers remain until cutover gates pass. Earlier snapshots below are retained for migration context.
 
 ## 1. Core decisions
 
