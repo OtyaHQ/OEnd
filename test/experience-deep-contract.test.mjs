@@ -5,9 +5,10 @@ const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('shared root does not execute advertising on private routes',()=>{
   assert.doesNotMatch(read('src/app/layout.tsx'), /pagead2\.googlesyndication\.com/)
 })
-test('home offers honest release navigation and skip link',()=>{
+test('home offers honest customer navigation and skip link',()=>{
   const page=read('src/app/page.tsx')
-  assert.match(page,/Check Android release/)
+  assert.match(page,/Open Otya/)
+  assert.doesNotMatch(page,/\/download\/omy-play/)
   assert.match(page,/href="#main-content"/)
   assert.match(page,/id="main-content"/)
 })

@@ -30,7 +30,7 @@ export default function ProductsPage() {
         </article>
         <article className="otya-catalog-card flex flex-col gap-3 items-start">
           <h2 className="text-2xl font-bold">Your account</h2>
-          <p className="text-sm leading-7 otya-muted flex-1">Manage your identity, security, devices and connected applications using your existing Otya Account.</p>
+          <p className="text-sm leading-7 otya-muted flex-1">Manage your identity, security, devices and connected applications using your existing Otya Account. Company applications appear only when your account has the required access.</p>
           <a href="https://space.otya.site" className="otya-quiet-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Open account</a>
         </article>
         <article className="otya-catalog-card flex flex-col gap-3 items-start">
