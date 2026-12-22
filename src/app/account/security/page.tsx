@@ -1,19 +1,16 @@
 'use client'
 
+import { accountFetch } from '@/lib/browser-account-fetch'
+
 import { useEffect, useRef, useState } from 'react'
 
-const API = '/api/account-session'
 
 type User = { email?: string | null; is_verified?: boolean | number; otya_id?: string | null }
 type TwoFactor = { enabled: boolean; recovery_codes_remaining: number; available: boolean }
 type Setup = { secret: string; otpauth_uri: string }
 type Json = Record<string, unknown>
 
-async function accountFetch(path: string, init: RequestInit = {}) {
-  const headers = new Headers(init.headers)
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  return fetch(`${API}/${path}`, { ...init, headers, credentials: 'same-origin', cache: 'no-store' })
-}
+
 
 export default function SecurityPage() {
   const actionInFlight = useRef(false)
@@ -31,6 +28,7 @@ export default function SecurityPage() {
   useEffect(() => { void load().catch(cause => setError((cause as Error).message)) }, [])
 
   async function load() {
+    setUser(null); setTwoFactor(null)
     const [accountResponse, factorResponse] = await Promise.all([
       accountFetch('account'),
       accountFetch('2fa/status').catch(() => null),
@@ -39,7 +37,9 @@ export default function SecurityPage() {
     if (!accountResponse.ok || !account.user) throw new Error(account.error || 'Could not load security settings.')
     setUser(account.user)
     if (!factorResponse?.ok) throw new Error('Authenticator status is temporarily unavailable. Reload before changing security settings.')
-    setTwoFactor(await factorResponse.json().catch(() => null) as TwoFactor | null)
+    const factor = await factorResponse.json().catch(() => null) as TwoFactor | null
+    if (!factor || typeof factor.enabled !== 'boolean' || typeof factor.available !== 'boolean' || !Number.isInteger(factor.recovery_codes_remaining)) throw new Error('Authenticator status is temporarily unavailable. Try again before changing two-step verification.')
+    setTwoFactor(factor)
   }
 
   async function run(task: () => Promise<string>) {
@@ -123,12 +123,12 @@ export default function SecurityPage() {
 
   return <main className="px-4 sm:px-7 lg:px-10 py-7 sm:py-9 max-w-[920px]">
     <Header title="Security" text="Manage your verified email and authenticator for the same Otya account." />
-    {error && <Message tone="error">{error}</Message>}
+    {error && <Message tone="error">{error}{!user || !twoFactor ? <button type="button" className="ml-3 font-bold underline" disabled={busy} onClick={() => { setError(''); void load().catch(cause => setError((cause as Error).message)) }}>Try again</button> : null}</Message>}
     {notice && <Message tone="ok">{notice}</Message>}
 
     <section className="grid gap-4">
-      <Card title="Email verification" detail={user?.email || 'No primary email'}>
-        {user?.is_verified ? <Status text="Verified" good /> : user?.email ? <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"><label className="grid gap-1.5"><span className="text-xs font-black otya-muted">Verification code</span><input value={emailCode} onChange={event => setEmailCode(event.target.value.toUpperCase())} autoComplete="one-time-code" inputMode="text" maxLength={5} className="min-h-12 rounded-xl border bg-transparent px-3.5 outline-none font-mono tracking-[.18em]" style={{ borderColor: 'var(--cosmos-divider)' }} placeholder="A1234" /></label><button disabled={busy} onClick={() => void verifyEmail()} className="cosmos-button min-h-12 rounded-xl px-4 text-sm font-black disabled:opacity-60">Verify</button><button disabled={busy} onClick={() => void resendVerification()} className="otya-quiet-button min-h-12 rounded-xl px-4 text-sm font-black disabled:opacity-60">Resend</button></div> : <Status text="Add a primary email from Account first" />}
+      <Card title="Email verification" detail={user ? user.email || 'No primary email' : 'Status unavailable'}>
+        {user?.is_verified ? <Status text="Verified" good /> : user?.email ? <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"><label className="grid gap-1.5"><span className="text-xs font-black otya-muted">Verification code</span><input value={emailCode} onChange={event => setEmailCode(event.target.value.toUpperCase())} autoComplete="one-time-code" inputMode="text" maxLength={5} className="min-h-12 rounded-xl border bg-transparent px-3.5 outline-none font-mono tracking-[.18em]" style={{ borderColor: 'var(--cosmos-divider)' }} placeholder="A1234" /></label><button disabled={busy} onClick={() => void verifyEmail()} className="cosmos-button min-h-12 rounded-xl px-4 text-sm font-black disabled:opacity-60">Verify</button><button disabled={busy} onClick={() => void resendVerification()} className="otya-quiet-button min-h-12 rounded-xl px-4 text-sm font-black disabled:opacity-60">Resend</button></div> : <Status text={user ? 'Add a primary email from Account first' : 'Account details unavailable'} />}
       </Card>
 
       <Card title="Two-step verification" detail={twoFactor === null ? 'Status unavailable' : twoFactor.enabled ? 'On' : 'Off'}>

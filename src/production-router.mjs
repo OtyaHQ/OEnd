@@ -236,12 +236,12 @@ async function routeOtyaRequest(request, env, ctx) {
     }
 
     if (host === SPACE_HOST) {
+      if (url.pathname === '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+        return privateSpaceRobotsResponse(request.method)
+      }
       // Public legal documents must remain available before account creation and sign-in.
       if ((request.method === 'GET' || request.method === 'HEAD') && /^\/(?:terms|privacy|delete-account)\/?$/.test(url.pathname)) {
         return redirectToHost(url, APP_HOST, url.pathname.replace(/\/?$/, '/'), 308)
-      }
-      if (url.pathname === '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
-        return privateSpaceRobotsResponse(request.method)
       }
       const consoleRoute = matchSpaceConsoleRoute(url.pathname)
       if (consoleRoute) {

@@ -1,17 +1,14 @@
 'use client'
 
+import { accountFetch } from '@/lib/browser-account-fetch'
+
 import { FormEvent, useEffect, useState } from 'react'
 
-const API = '/api/account-session'
 type User = { locale?: string | null; timezone?: string | null; country_code?: string | null }
 type Consent = { marketing_consent?: boolean | number | string }
 type ConsentPayload = { consent?: Consent; error?: string }
 
-async function accountFetch(path: string, init: RequestInit = {}) {
-  const headers = new Headers(init.headers)
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  return fetch(`${API}/${path}`, { ...init, headers, credentials: 'same-origin', cache: 'no-store' })
-}
+
 
 function consentEnabled(value: Consent['marketing_consent']): boolean {
   return value === true || value === 1 || value === '1'

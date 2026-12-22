@@ -40,5 +40,5 @@ test('account workspace makes sign-in methods discoverable without a duplicate l
   assert.match(layout, /<OtyaSpaceGate>\{children\}<\/OtyaSpaceGate>/)
   assert.match(chrome, /label: 'Sign-in methods', section: 'providers', fallback: '\/account\/sign-in-methods\/'/)
   assert.match(account, /title="Sign-in methods"/)
-  assert.match(account, /href=\{`\$\{base\}\/providers`\}/)
+  assert.ok(account.includes('href={base ? `\${base}/providers` : "/account/sign-in-methods/"}'))
 })
