@@ -17,7 +17,9 @@ test('Atlas uses existing membership response and hides private company tools fr
   assert.match(workspace, /\/api\/account-session\/workspace-access/)
   assert.doesNotMatch(workspace, /href="https:\/\/opoint\.otya\.site/)
 })
-test('retired media is no longer discoverable from the public customer site', () => {
-  assert.doesNotMatch(read('src/components/SiteFooter.tsx'), /Legacy Omy Play support/)
-  assert.match(read('src/production-router.mjs'), /isRetiredMediaPath\(url\.pathname\)/)
+test('legacy media recovery is discoverable only as support, without reactivating its APIs', () => {
+  const footer = read('src/components/SiteFooter.tsx')
+  assert.match(footer, /title: 'Support'[^\n]*\['Legacy Omy Play support', '\/omy-play'\]/)
+  assert.doesNotMatch(footer, /\/download\/omy-play|title: 'Services'[^\n]*Omy Play/)
+  assert.match(read('src/production-router.mjs'), /isRetiredMediaPath\(url\.pathname\) && !isPublicLegacyMediaPage\(request\)/)
 })
