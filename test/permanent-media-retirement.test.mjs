@@ -1,0 +1,30 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { isRetiredMediaPath, retiredMediaResponse } from '../src/lib/retired-media.mjs'
+const read = file => readFileSync(new URL('../'+file, import.meta.url), 'utf8')
+test('retired media paths return 410 without datastore, cache, redirects or account access', async () => {
+  for (const path of ['/omy-play','/v1/omy/health','/v1/omy-play/releases/latest','/api/omy-play/latest','/download/omy-play/','/download/otya-player','/music','/api/music/search','/apk/arm64','/latest','/api/version','/api/together/create','/api/admin/release-workflow/status']) {
+    assert.equal(isRetiredMediaPath(path),true,path)
+    const response=retiredMediaResponse(new Request('https://api.otya.site'+path))
+    assert.equal(response.status,410)
+    assert.equal(response.headers.get('cache-control'),'no-store')
+    assert.equal(response.headers.get('location'),null)
+    assert.equal((await response.json()).error,'product_retired')
+  }
+  const head=retiredMediaResponse(new Request('https://otya.site/omy-play',{method:'HEAD'}))
+  assert.equal(head.status,410);assert.equal(await head.text(),'')
+})
+test('shared identity, private Atlas and customer routes are not retired', () => {
+  for (const path of ['/','/apps','/shop','/help','/privacy','/delete-account','/v1/auth','/v1/webhooks/egosms','/v1/opoint/products','/api/opoint/v1/products','/api/admin/ai/status','/omy-player-other']) assert.equal(isRetiredMediaPath(path),false,path)
+  const router=read('src/production-router.mjs')
+  assert.ok(router.indexOf('if (isRetiredMediaPath(url.pathname))') < router.indexOf('return dispatchVersionedApiRequest(request, env)'))
+  assert.doesNotMatch(read('wrangler.toml'),/binding\s*=\s*"OMY_API"/)
+  const deploy=read('.github/workflows/deploy.yml')
+  assert.doesNotMatch(deploy,/deploy-omy:|\[DEPLOY-OMY\]|repository: OtyaHQ\/Omy|omy_play=true/)
+  assert.match(deploy,/check "https:\/\/otya\.site\/download\/omy-play" "\^410\$"/)
+})
+test('active pages use a wordmark and omit retired media links', () => {
+  for(const path of ['src/components/SiteNav.tsx','src/components/SiteFooter.tsx','src/app/apps/page.tsx','src/app/docs/page.tsx','src/app/status/page.tsx','src/app/press/page.tsx','src/app/official/page.tsx','src/app/not-found.tsx','src/components/AccountNotices.tsx']) assert.doesNotMatch(read(path),/href=["'][^"']*\/(?:omy-play|download\/omy-play)|https:\/\/otya\.site\/latest/)
+  for(const path of ['src/components/SiteNav.tsx','src/components/SiteFooter.tsx']) assert.match(read(path),/<OtyaWordmark \/>/)
+})

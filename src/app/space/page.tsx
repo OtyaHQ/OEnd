@@ -66,7 +66,6 @@ export default function SpaceHomePage() {
   const providersHref = spaceHref(user?.otya_id, 'providers', '/account/sign-in-methods/')
   const securityHref = spaceHref(user?.otya_id, 'security', '/account/security/')
   const devicesHref = spaceHref(user?.otya_id, 'devices', '/account/devices/')
-  const storageHref = spaceHref(user?.otya_id, 'storage', '/account/storage/')
   const settingsHref = spaceHref(user?.otya_id, 'settings', '/account/settings/')
 
   return <main className="px-4 sm:px-7 lg:px-10 py-7 sm:py-9 max-w-[1240px]">
@@ -129,16 +128,6 @@ export default function SpaceHomePage() {
         </div>
       </SpaceCard>
     </section>
-    <details className="mt-5 rounded-2xl border p-4" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
-      <summary className="min-h-11 cursor-pointer font-semibold leading-10">Legacy Omy Play data &amp; recovery</summary>
-      <div className="mt-2 space-y-3 text-sm leading-6 otya-muted">
-        <h2 className="text-base font-bold">Playlist recovery</h2>
-        <p>Existing Android installations can back up playlist names and saved media references to your private Google Drive app folder. Media files and Private files stay on your device.</p>
-        <p>Favorites and history: Device-first in v1. Space does not pretend local-only data is already cloud-synced.</p>
-        <p>Telegram is not connected to your account and cannot sign you in or verify your identity.</p>
-        <Link href={storageHref} className="inline-flex min-h-11 items-center font-bold underline">Review storage and recovery</Link>
-      </div>
-    </details>
   </main>
 }
 

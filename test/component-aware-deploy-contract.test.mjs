@@ -12,7 +12,7 @@ function jobBlock(name) {
   const next = /\n  [a-z][a-z0-9-]*:\n/.exec(rest)
   return workflow.slice(start, next ? start + 1 + next.index : workflow.length)
 }
-test('full OID, O, OEnd, Opoint and Omy Play validation runs before production authorization', () => {
+test('active OID, O, OEnd and Atlas validation runs before production authorization', () => {
   const validate = jobBlock('validate')
   assert.match(validate, /npm test/)
   assert.match(validate, /npm run build/)
@@ -20,8 +20,8 @@ test('full OID, O, OEnd, Opoint and Omy Play validation runs before production a
   assert.match(validate, /Validate auth worker/)
   assert.match(validate, /Validate O worker/)
   assert.match(validate, /Validate Opoint backend, security boundaries and dashboard build/)
-  assert.match(validate, /Verify Omy Play backend source and schema contract/)
-  assert.ok(jobBlock('deploy-omy').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
+  assert.doesNotMatch(validate, /Checkout Omy Play source|Verify Omy Play backend source/)
+  assert.doesNotMatch(workflow, /deploy-omy:/)
   assert.ok(workflow.indexOf('  authorize-deploy:\n') > workflow.indexOf('  validate:\n'))
 })
 test('superseded CI validations cancel but manual production rollouts cannot be canceled by new runs', () => {
@@ -38,18 +38,18 @@ test('production authorization is explicit, main-branch-only and exact-token gat
   assert.match(authorization, /github\.ref == 'refs\/heads\/main'/)
   assert.match(authorization, /test "\$TARGET_REF" = 'refs\/heads\/main'/)
   assert.match(authorization, /test "\$CONFIRM" = 'DEPLOY'/)
-  assert.match(authorization, /oid\|o\|oend\|opoint\|omy\|obackup\|all/)
+  assert.match(authorization, /oid\|o\|oend\|opoint\|obackup\|all/)
 })
 test('runtime component selection is explicit and dependency-aware', () => {
   const plan = jobBlock('plan-deploy')
-  for (const key of ['oid','o','oend','opoint','omy_play','obackup']) {
+  for (const key of ['oid','o','oend','opoint','obackup']) {
     assert.match(plan, new RegExp('^\\s*' + key + '=false$', 'm'))
     assert.ok(plan.includes(key + '=true'), key + ' must be selectable')
   }
   assert.match(plan, /case "\$COMPONENT" in/)
-  assert.match(plan, /all\)[\s\S]*oid=true[\s\S]*o=true[\s\S]*oend=true[\s\S]*opoint=true[\s\S]*omy_play=true/)
+  assert.match(plan, /all\)[\s\S]*oid=true[\s\S]*o=true[\s\S]*oend=true[\s\S]*opoint=true[\s\S]*obackup=true/)
   assert.ok(plan.includes('obackup) obackup=true'))
-  assert.match(plan, /omy\) o=true; oend=true; omy_play=true; obackup=true; any_runtime=true/)
+  assert.doesNotMatch(plan, /omy_play=true/)
   assert.ok(plan.includes('obackup=true'))
   assert.ok(plan.includes('o) obackup=true; o=true; any_runtime=true'))
   assert.ok(plan.includes('oend) obackup=true; oid=true; o=true; oend=true; any_runtime=true'))
@@ -90,20 +90,18 @@ test('O bootstraps against existing OEnd predecessor, OEnd deploys next, then O 
   assert.ok(o.includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-obackup]'))
   assert.ok(o.includes('wrangler deploy --config wrangler.toml'))
   assert.doesNotMatch(o, /service = "otya-core"/)
-  assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-omy\]/)
+  assert.match(oend, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o\]/)
   assert.match(finalO, /needs: \[validate, authorize-deploy, plan-deploy, deploy-o, deploy-oend\]/)
   assert.match(finalO, /service = "oend"/)
   assert.ok(finalO.includes("workers/scripts/o/subdomain"))
   assert.ok(finalO.includes(".result.enabled == false"))
   assert.ok(finalO.includes(".result.previews_enabled == false"))
 })
-test('Omy deploys before OEnd verifies its private binding and public compatibility routes', () => {
+test('OEnd no longer deploys or binds retired media; legacy paths are smoke-tested as gone', () => {
   assert.ok(jobBlock('deploy-opoint').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid, deploy-oend]'))
-  assert.ok(jobBlock('deploy-omy').includes('ref: ${{ needs.validate.outputs.omy_play_sha }}'))
-  assert.ok(jobBlock('deploy-omy').includes('needs: [validate, authorize-deploy, plan-deploy, deploy-oid]'))
   const oend = jobBlock('deploy-oend')
-  assert.ok(oend.includes('deploy-omy'))
-  assert.ok(oend.includes('assert_service OMY_API omy'))
+  assert.doesNotMatch(oend, /deploy-omy/)
+  assert.match(oend, /\.name != "OMY_API"/)
   assert.doesNotMatch(oend, /\/workers\/routes/, 'deployment identity must not require zone-level Worker Routes read permission')
   assert.doesNotMatch(oend, /route_payload=.*api\.otya\.site\/omy-play/, 'deployment verification must not rewrite the live compatibility route')
   const verify = jobBlock('verify-production')
@@ -113,7 +111,7 @@ test('Omy deploys before OEnd verifies its private binding and public compatibil
 })
 test('live verification remains behind selected deployment jobs and authorization', () => {
   const verify=jobBlock('verify-production')
-  assert.match(verify, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-omy, deploy-obackup\]/)
+  assert.match(verify, /needs: \[validate, authorize-deploy, plan-deploy, deploy-oid, deploy-o, deploy-oend, deploy-o-final, deploy-opoint, deploy-obackup\]/)
   assert.match(verify, /needs\.deploy-obackup\.result == 'success'/)
   assert.match(verify, /needs\.validate\.result == 'success'/)
   assert.match(verify, /needs\.authorize-deploy\.result == 'success'/)
@@ -122,14 +120,6 @@ test('live verification remains behind selected deployment jobs and authorizatio
 })
 
 
-test('Omy private hostname is verified from the Cloudflare subdomain endpoint', () => {
-  const job = jobBlock('deploy-omy')
-  assert.ok(job.includes('workers/scripts/omy'))
-  assert.ok(job.includes('"$base/subdomain"'))
-  assert.ok(job.includes('.result.enabled == false'))
-  assert.ok(job.includes('.result.previews_enabled == false'))
-  assert.ok(!job.includes('.result.workers_dev'))
-})
 
 
 test('O Worker manifest keeps standard and preview hostnames disabled at the top level', () => {

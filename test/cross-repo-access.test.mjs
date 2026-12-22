@@ -20,21 +20,21 @@ function fetcher({ token = '', patch = {}, ref = goodRef, denyBranch = false, ca
     return { ok: true, json: async () => ({ ...repo(name), ...patch }) }
   }
 }
-test('dedicated token proves access to both canonical refs before release', async () => {
+test('dedicated token proves access to the active canonical ref before release', async () => {
   const calls = []
   assert.deepEqual(await checkAccess('test-read-token', fetcher({ token: 'test-read-token', calls })), { ready: true, release_ready: true })
-  assert.equal(calls.length, 4)
+  assert.equal(calls.length, 2)
 })
 test('verified private repositories work only with a dedicated credential', async () => {
   const patch = { private: true, visibility: 'private' }
   assert.deepEqual(await checkAccess('test-read-token', fetcher({ token: 'test-read-token', patch })), { ready: true, release_ready: true })
   assert.deepEqual(await checkAccess('', fetcher({ patch })), closed)
 })
-test('both verified public repositories permit validation only', async () => {
+test('verified public Atlas repository permits validation only', async () => {
   assert.deepEqual(await checkAccess('', fetcher()), { ready: true, release_ready: false })
 })
 test('inconsistent visibility, archived, renamed, replaced or wrong default branch fails closed', async () => {
-  for (const patch of [{ private: true }, { visibility: 'private' }, { archived: true }, { full_name: 'other/Omy' },
+  for (const patch of [{ private: true }, { visibility: 'private' }, { archived: true }, { full_name: 'other/OPoint' },
     { id: 42 }, { owner: { id: 42 } }, { default_branch: 'dev' }]) {
     assert.deepEqual(await checkAccess('', fetcher({ patch })), closed)
     assert.deepEqual(await checkAccess('test-read-token', fetcher({ token: 'test-read-token', patch })), closed)
@@ -57,7 +57,7 @@ test('workflow preserves production authority and disables checkout credential p
   const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
   assert.ok(workflow.includes('cross_repo_ready: ${{ steps.cross_repo_access.outputs.release_ready }}'))
   assert.ok(workflow.includes("needs.validate.outputs.cross_repo_ready == 'true'"))
-  assert.equal(workflow.match(/token: \$\{\{ secrets\.OTYA_CROSS_REPO_READ_TOKEN \|\| github\.token \}\}/g)?.length, 2)
+  assert.equal(workflow.match(/token: \$\{\{ secrets\.OTYA_CROSS_REPO_READ_TOKEN \|\| github\.token \}\}/g)?.length, 1)
   assert.ok(workflow.includes('persist-credentials: false'))
 })
 
@@ -66,7 +66,6 @@ test('production checkouts use the dedicated read-only credential and exact vali
   const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
   for (const [job, repo, output, variable, path] of [
     ['deploy-opoint','OPoint','opoint_sha','OPOINT_SHA','release/OPoint'],
-    ['deploy-omy','Omy','omy_play_sha','OMY_SHA','Omy'],
   ]) {
     const start = workflow.indexOf('  ' + job + ':\n')
     assert.ok(start >= 0)

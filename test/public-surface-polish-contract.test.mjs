@@ -22,7 +22,7 @@ test('generic website loading stays quiet and does not expose the private assist
 test('404 and error fallbacks keep current public product language', () => {
   const notFound = read('src/app/not-found.tsx')
   const errorPage = read('src/app/error.tsx')
-  assert.match(notFound, /Download Omy Play/)
+  assert.match(notFound, /Customer services/)
   assert.ok(!notFound.includes('href="/ask"'))
   assert.doesNotMatch(notFound, />\s*(?:Open Next|Open O)\s*</i)
   assert.match(errorPage, /Try again/)

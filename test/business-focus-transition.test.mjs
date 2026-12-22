@@ -8,7 +8,7 @@ test('customer hub promotes actual business services without exposing private wo
   assert.match(publicPages, /Your Otya/)
   assert.match(publicPages, /Purchases and transactions are in person/)
   assert.doesNotMatch(publicPages, /\/admin\/ai|opoint\.otya\.site|\/download\/omy-play/)
-  assert.match(read('src/app/apps/page.tsx'), /Existing user information/)
+  assert.doesNotMatch(read('src/app/apps/page.tsx'), /Omy Play/)
 })
 test('Atlas uses existing membership response and hides private company tools from public accounts', () => {
   const workspace = read('src/components/WorkspaceDirectory.tsx')
@@ -17,8 +17,7 @@ test('Atlas uses existing membership response and hides private company tools fr
   assert.match(workspace, /\/api\/account-session\/workspace-access/)
   assert.doesNotMatch(workspace, /href="https:\/\/opoint\.otya\.site/)
 })
-test('legacy media support is intentionally preserved during the retirement notice', () => {
-  assert.match(read('src/app/omy-play/page.tsx'), /retirement notice/)
-  assert.match(read('src/app/download/omy-play/page.tsx'), /legacy recovery/)
-  assert.match(read('src/components/SiteFooter.tsx'), /Legacy Omy Play support/)
+test('retired media is no longer discoverable from the public customer site', () => {
+  assert.doesNotMatch(read('src/components/SiteFooter.tsx'), /Legacy Omy Play support/)
+  assert.match(read('src/production-router.mjs'), /isRetiredMediaPath\(url\.pathname\)/)
 })
