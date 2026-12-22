@@ -46,7 +46,14 @@ export default function HelpPage() {
 
         <section className="overflow-hidden rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/70 dark:bg-white/[.02]" aria-labelledby="quick-help">
           <h2 id="quick-help" className="sr-only">Quick help</h2>
-          {quickHelp.map(([title,text])=><details key={title} id={title.startsWith('Security')?'security':undefined} className="group border-b border-black/[.05] dark:border-white/[.07] last:border-b-0"><summary className="cursor-pointer list-none px-4 sm:px-5 py-4 flex items-center justify-between gap-4 font-black text-sm"><span>{title}</span><span className="otya-muted group-open:rotate-45 transition-transform">＋</span></summary><p className="px-4 sm:px-5 pb-5 text-sm leading-7 otya-muted">{text}</p></details>)}
+          {quickHelp.map(([title,text])=><details key={title} className="group border-b border-black/[.05] dark:border-white/[.07] last:border-b-0"><summary className="cursor-pointer list-none px-4 sm:px-5 py-4 flex items-center justify-between gap-4 font-black text-sm"><span>{title}</span><span className="otya-muted group-open:rotate-45 transition-transform">＋</span></summary><p className="px-4 sm:px-5 pb-5 text-sm leading-7 otya-muted">{text}</p></details>)}
+        </section>
+
+        <section id="security" className="mt-9" aria-labelledby="security-title">
+          <h2 id="security-title" className="text-xl font-black">Report a security vulnerability</h2>
+          <p className="mt-2 text-sm leading-6 otya-muted">Report concerns privately about Otya-operated products and services. Include the affected product or version, expected and observed behavior, safe reproduction steps, and a description of the impact. Share only non-sensitive evidence.</p>
+          <p className="mt-2 text-sm leading-6 otya-muted">Do not access data that is not yours, disrupt services, use social engineering, or publish credentials or unresolved vulnerabilities. Third-party services have their own reporting policies.</p>
+          <a href="mailto:support@otya.site?subject=Otya%20security%20report" className="mt-3 inline-flex font-bold text-sm underline underline-offset-4">Report privately to support@otya.site</a>
         </section>
 
         <section id="official-telegram" className="mt-9" aria-labelledby="official-telegram-title">
