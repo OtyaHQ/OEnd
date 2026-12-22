@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/operations-readiness.yml'
+      - 'scripts/verify-live-migration-ledger.mjs'
+      - 'migrations/**'
+      - 'auth-worker/migrations/**'
   schedule:
     - cron: '17 3 * * *'
 
@@ -49,15 +52,10 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
-          npx wrangler d1 migrations list DB --remote | tee /tmp/core-migrations.txt
-          pending_migrations="$(grep -A12 -F 'Migrations to be applied:' /tmp/core-migrations.txt | grep -Eo '[0-9]{4,8}_[A-Za-z0-9_-]+\.sql' || true)"
-          if [ -n "$pending_migrations" ]; then
-            echo 'ERROR: Core D1 has unapplied repository migrations:'
-            printf '%s\n' "$pending_migrations"
-            exit 1
-          fi
+          npx wrangler d1 execute DB --remote --command 'SELECT name FROM d1_migrations ORDER BY name' --json > /tmp/core-migrations.json
+          node scripts/verify-live-migration-ledger.mjs migrations /tmp/core-migrations.json
 
-      - name: Verify Auth D1 migration visibility
+      - name: Verify Auth D1 has no migration drift
         id: auth_migrations
         continue-on-error: true
         working-directory: auth-worker
@@ -66,13 +64,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           npm ci --ignore-scripts
-          npx wrangler d1 migrations list AUTH_DB --remote | tee /tmp/auth-migrations.txt
-          # Auth still has a preserved-schema repair path. Report drift here but
-          # do not auto-apply until that legacy repair path is fully retired.
-          if grep -Eq '[0-9]{8}_[A-Za-z0-9_-]+\.sql' /tmp/auth-migrations.txt; then
-            echo 'WARNING: Auth D1 has migration-ledger drift; inspect before changing the repair path.'
-          fi
+          npx wrangler d1 execute AUTH_DB --remote --command 'SELECT name FROM d1_migrations ORDER BY name' --json > /tmp/auth-migrations.json
+          node ../scripts/verify-live-migration-ledger.mjs migrations /tmp/auth-migrations.json
 
       - name: Verify OID consent schema and migration ledger
         id: oid_consent_schema
@@ -174,7 +169,7 @@ jobs:
             echo
             echo "- Repository migration layout: ${MIGRATION_LAYOUT}."
             echo "- Core production migration drift check: ${CORE_MIGRATIONS}."
-            echo "- Auth migration visibility check: ${AUTH_MIGRATIONS}."
+            echo "- Auth production migration drift check: ${AUTH_MIGRATIONS}."
             echo "- OID consent tables and migration ledger: ${OID_CONSENT_SCHEMA}."
             echo "- Canonical OEnd/OID/O D1 Time Travel availability: ${TIME_TRAVEL}."
             echo "- Opoint/Omy read-only diagnostics available: ${CROSS_REPO_DIAGNOSTICS}."
