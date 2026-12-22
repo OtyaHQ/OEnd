@@ -1,11 +1,11 @@
 # Otya architecture and operations source of truth
 
-**Architecture decisions reviewed:** 2026-12-21
+**Architecture decisions reviewed:** 2026-12-22
 **Purpose:** One navigation point for product ownership, client access, runtime architecture, identity, website delivery and operational controls.
 
 This index is the authoritative entry point for Otya architecture documentation. It reduces conflicting plans by assigning one document to each decision area. It is not a production-readiness certificate. Live inventory evidence must be refreshed and dated separately.
 
-> **Reviewed decision — 2026-12-21:** Four source repositories: OEnd, Omy, OPoint and .github. Only Omy Play is public software; OPoint and OWeb are for Otya's company. OWeb is not the corporate website.
+> **Current direction — 2026-12-22:** [One Otya brand and consolidation target](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md) supersedes previous product naming and repository-count targets. Otya is the public customer experience; Atlas is private company operations. Omy Play is being retired safely. Historical runtime and repository identifiers remain until cutover gates pass. Earlier snapshots below are retained for migration context.
 
 ## 1. Core decisions
 

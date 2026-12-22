@@ -28,7 +28,7 @@ test('the build creates exact local artwork before rendering the public website'
   for (const source of [mark, nav, footer]) {
     assert.doesNotMatch(source, /https:\/\/assets\.otya\.site\/brand\/otya\/v4/)
   }
-  assert.match(mark, /\/otya-product-opoint\.webp/)
+  assert.doesNotMatch(mark, /\/otya-product-(opoint|oid|ohub|otya-os)\.webp/)
   assert.match(nav, /src="\/otya-app-icon-192\.webp"/)
   assert.match(footer, /src="\/otya-app-icon-192\.webp"/)
   // The large duplicate corporate artwork stays in the approved asset inventory, not the visible footer.
