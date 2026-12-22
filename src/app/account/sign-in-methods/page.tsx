@@ -1,9 +1,10 @@
 'use client'
 
+import { accountFetch } from '@/lib/browser-account-fetch'
+
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 
-const API = '/api/account-session'
 const GOOGLE_WEB_CLIENT_ID = '82776565585-obr8k53b8n6djsggissv8qne81cm3u5u.apps.googleusercontent.com'
 
 type User = {
@@ -14,30 +15,28 @@ type User = {
 }
 
 type Identity = { provider: string; provider_username?: string | null }
-type Json = { error?: string; user?: User; identities?: Identity[] }
+type Json = { error?: string; user?: User; identities?: Identity[]; metadata_availability?: { identities?: boolean } }
 type GoogleCredentialResponse = { credential?: string }
 type GoogleApi = { accounts: { id: { initialize(input: { client_id: string; callback: (response: GoogleCredentialResponse) => void; auto_select?: boolean }): void; renderButton(element: HTMLElement, options: Record<string, unknown>): void } } }
 declare global { interface Window { google?: GoogleApi } }
 
-async function accountFetch(path: string, init: RequestInit = {}) {
-  const headers = new Headers(init.headers)
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  return fetch(`${API}/${path}`, { ...init, headers, credentials: 'same-origin', cache: 'no-store' })
-}
+
 
 export default function SignInMethodsPage() {
   const googleButtonRef = useRef<HTMLDivElement>(null)
+  const actionInFlight = useRef(false)
   const [user, setUser] = useState<User | null>(null)
   const [identities, setIdentities] = useState<Identity[]>([])
   const [primaryEmail, setPrimaryEmail] = useState('')
   const [emailCode, setEmailCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
   const google = identities.find(identity => identity.provider === 'google')
 
-  useEffect(() => { void loadAccount() }, [])
+  useEffect(() => { void loadAccount().catch(cause => setError((cause as Error).message)) }, [])
 
   useEffect(() => {
     if (!user || google) return
@@ -80,24 +79,29 @@ export default function SignInMethodsPage() {
   }, [user?.id, Boolean(google)])
 
   async function loadAccount() {
-    const response = await accountFetch('account')
-    const data = await response.json().catch(() => ({})) as Json
-    if (!response.ok || !data.user) {
-      setError(data.error || 'Could not load your OTYA account.')
-      return
-    }
-    setUser(data.user)
-    setIdentities(Array.isArray(data.identities) ? data.identities : [])
-    setPrimaryEmail(data.user.email || '')
+    setLoading(true); setError('')
+    try {
+      const response = await accountFetch('account')
+      const data = await response.json().catch(() => ({})) as Json
+      if (!response.ok || !data.user || !Array.isArray(data.identities) || data.metadata_availability?.identities === false) throw new Error(data.error || 'Could not load your Otya account.')
+      setUser(data.user)
+      setIdentities(data.identities)
+      setPrimaryEmail(data.user.email || '')
+    } catch (cause) {
+      setUser(null); setIdentities([])
+      throw cause
+    } finally { setLoading(false) }
   }
 
   async function action(task: () => Promise<string>) {
+    if (actionInFlight.current || !user || loading) return
+    actionInFlight.current = true
     setBusy(true)
     setError('')
     setNotice('')
     try { setNotice(await task()) }
     catch (cause) { setError((cause as Error).message) }
-    finally { setBusy(false) }
+    finally { actionInFlight.current = false; setBusy(false) }
   }
 
   async function addPrimaryEmail() {
@@ -153,7 +157,7 @@ export default function SignInMethodsPage() {
 
 
 
-  if (!user) return <main className="px-4 sm:px-7 lg:px-10 py-8 max-w-[900px]"><p className="text-sm otya-muted">Loading sign-in methods…</p>{error && <Notice error>{error}</Notice>}</main>
+  if (!user) return <main className="px-4 sm:px-7 lg:px-10 py-8 max-w-[900px]"><h1 className="text-2xl font-bold">Sign-in methods</h1>{loading ? <p role="status" className="text-sm otya-muted">Loading sign-in methods…</p> : <><Notice error>{error || 'Sign-in methods are unavailable.'}</Notice><button type="button" className="cosmos-button min-h-11 rounded-xl px-4 text-sm font-bold" onClick={() => void loadAccount().catch(cause => setError((cause as Error).message))}>Try again</button></>}</main>
 
   return <main className="px-4 sm:px-7 lg:px-10 py-8 max-w-[900px]">
     <div className="mb-7">

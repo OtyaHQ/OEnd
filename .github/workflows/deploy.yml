@@ -95,7 +95,7 @@ jobs:
         working-directory: ${{ runner.temp }}/otya-opoint-validation
         run: |
           set -euo pipefail
-          npm install --no-audit --no-fund --ignore-scripts
+          npm ci --no-audit --no-fund --ignore-scripts
           npm run check:worker
           npm run test:sale-fingerprint
           npm run test:sale-route-idempotency
@@ -616,7 +616,7 @@ jobs:
 
       - name: Install Opoint dependencies
         working-directory: ${{ runner.temp }}/otya-opoint-release
-        run: npm install --no-audit --no-fund --ignore-scripts
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: Test and validate Opoint release
         working-directory: ${{ runner.temp }}/otya-opoint-release
