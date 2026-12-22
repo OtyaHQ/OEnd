@@ -42,7 +42,8 @@ test('SEO, structured data and install manifests resolve to first-party approved
   const css = read('src/app/brand-overrides.css')
 
   assert.match(layout, /otya-app-icon\.webp/)
-  assert.match(layout, /otya-product-omy-play\.webp/)
+  assert.doesNotMatch(layout, /otya-product-omy-play\.webp/)
+  assert.match(read('src/components/OtyaBrandMark.tsx'), /otya-product-omy-play\.webp/)
   for (const icons of [manifest.icons, webmanifest.icons]) {
     assert.deepEqual(
       icons.map(icon => icon.src),
