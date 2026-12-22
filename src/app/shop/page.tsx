@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
+import { CUSTOMER_SERVICES as services } from '@/lib/customer-overview.mjs'
 
 const SITE_URL = 'https://otya.site'
 const MAP_URL = 'https://www.google.com/maps/search/?api=1&query=Old%20Market%2C%20Mbirizi%2C%20Lwengo%20District%2C%20Uganda'
@@ -35,24 +36,6 @@ const businessSchema = {
     addressCountry: 'UG',
   },
 }
-
-const services = [
-  {
-    title: 'Phones & accessories',
-    description: 'Visit the shop to ask about available phones, accessories and compatible items.',
-    detail: 'Availability is confirmed in person or by enquiry.',
-  },
-  {
-    title: 'Electronics',
-    description: 'Explore the electronics currently available at the physical shop.',
-    detail: 'Ask about a specific item before travelling.',
-  },
-  {
-    title: 'Mobile-money agency',
-    description: 'Access agency services at the shop in person.',
-    detail: 'Transactions are handled at the physical location, not through this website.',
-  },
-] as const
 
 export default function OtyaPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">

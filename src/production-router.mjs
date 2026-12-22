@@ -1,6 +1,7 @@
 import openNextWorker from '../.open-next/worker.js'
 import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
+import { CUSTOMER_OVERVIEW_PATH, customerOverview } from './lib/customer-overview.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
 import { handleOtyaMcpAuthorizationServerMetadataRequest, handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
 import { isRetiredMediaPath, retiredMediaResponse } from './lib/retired-media.mjs'
@@ -207,6 +208,9 @@ async function routeOtyaRequest(request, env, ctx) {
     if (host === API_HOST && url.pathname === '/mcp') {
       return handleOtyaMcpRequest(request, env)
     }
+
+    // Public customer information is owned by OEnd, not Atlas.
+    if (host === API_HOST && url.pathname === CUSTOMER_OVERVIEW_PATH) return customerOverview(request)
 
     // One versioned public API gateway; products are reached only by
     // private Cloudflare service bindings.

@@ -1,0 +1,64 @@
+name: Otya Client Android foundation CI
+on:
+  pull_request:
+    paths:
+      - 'apps/otya-client/**'
+      - 'src/lib/customer-overview.mjs'
+      - '.github/workflows/otya-client-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/otya-client/**'
+      - '.github/workflows/otya-client-ci.yml'
+permissions:
+  contents: read
+concurrency:
+  group: otya-client-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/otya-client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: false
+      - name: Generate temporary Android runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e android
+          runner="$(mktemp -d)"
+          trap 'rm -rf "$runner"' EXIT
+          flutter create --no-pub --org=com.otya --project-name=client --platforms=android "$runner/project"
+          cp -a "$runner/project/android" ./android
+          manifest=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="client"/android:label="Otya"/' "$manifest"
+          grep -q 'android:label="Otya"' "$manifest"
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          cp ../../public/otya-app-icon.webp android/app/src/main/res/drawable-nodpi/otya_launcher.webp
+          sed -i 's|@mipmap/ic_launcher|@drawable/otya_launcher|' "$manifest"
+          grep -q '@drawable/otya_launcher' "$manifest"
+          grep -Eq 'applicationId[[:space:]]*=[[:space:]]*"com.otya.client"' android/app/build.gradle.kts
+          bash ../o/scripts/prepare-android-toolchain.sh
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$manifest"
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Record dependency resolution for first lockfile review
+        run: cat pubspec.lock
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Build validation-only Android APK
+        run: flutter build apk --debug --no-pub
+      - name: Verify APK exists without publishing
+        run: test -s build/app/outputs/flutter-apk/app-debug.apk
