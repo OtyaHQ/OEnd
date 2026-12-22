@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
-test('Otya customer account prioritizes account/security and collapses legacy media recovery', () => {
+test('Otya customer account prioritizes account/security and removes media recovery from the account home', () => {
   const space = read('src/app/space/page.tsx')
-  assert.match(space, /<details[\s\S]*?<summary[^>]*>Legacy Omy Play data/)
+  assert.doesNotMatch(space, /Legacy Omy Play data/)
   assert.doesNotMatch(space, /<SpaceCard title="Omy Play/)
   assert.match(space, /<SpaceCard title="Account & security"/)
   assert.match(space, /<WorkspaceDirectory\s*\/>/)

@@ -20,7 +20,7 @@ test('OID and OEnd deployments verify the secret-store binding after deployment'
   assert.equal(deploy.split(bindingAssertion).length - 1, 2, 'OID and OEnd must both verify the dedicated binding')
   assert.match(deploy, /secret_name == "RESEND_WEBHOOK_SERVICE_TOKEN"/)
   assert.ok(deploy.includes('assert_service AUTH oid'))
-  assert.ok(deploy.includes('assert_service OMY_API omy'))
+  assert.ok(deploy.includes('.name != "OMY_API"'))
 })
 
 test('new webhook verification remains disabled until signed-delivery cutover is proven', () => {

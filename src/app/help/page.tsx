@@ -7,7 +7,7 @@ import { SITE_CONFIG } from '@/lib/constants'
 
 export const metadata: Metadata = {
   title: 'Help | Otya',
-  description: 'Help with Otya shop services, account access, safety and legacy Omy Play support.',
+  description: 'Help with Otya shop services, account access, safety and customer support.',
   alternates: { canonical: 'https://otya.site/help/' },
 }
 
@@ -17,11 +17,7 @@ const quickHelp = [
   ['I cannot sign in', 'Use your OTYA email and password, a passwordless email code, or Google if it is linked to your account. Telegram is used only for public announcements, release posts and event notifications; it cannot sign you in or send account verification codes.'],
   ['I did not receive a verification code', 'Registration sends one verification code automatically. Check spam or promotions first, then request a new code only if you still need one. When a newer code is issued, use that newest code.'],
   ['I did not receive a password-reset email', 'Request one fresh reset code and check spam or promotions. Avoid repeatedly requesting codes because only the newest valid reset request should be used.'],
-  ['Music or videos are missing in the Android app', 'Allow the media permissions requested by Android, then refresh or rescan the local library. Local media scanning does not require an OID.'],
-  ['Playback stops in the background', 'Omy Play uses Android media-session controls for playback. If playback is interrupted, review Android battery or background restrictions for Omy Play. Ordinary product or marketing notification permission is separate from starting local playback.'],
-  ['Send is not connecting', 'Keep both devices on the same Wi-Fi or hotspot and start Send from Me. Nearby Send is local-network only and does not require mobile data or a cloud relay.'],
-  ['How does Private work?', 'Private keeps supported local media inside Omy Play app-private storage until you restore it. Keep a separate backup of important files before moving or changing device storage.'],
-  ['Security and safe downloads', 'Install Omy Play only from the official download page. Never share passwords, one-time codes, recovery codes, API keys, secret tokens or signing credentials.'],
+  ['Security and account safety', 'Never share passwords, one-time codes, recovery codes, PINs or signing credentials. Use Otya links and contact support if you suspect impersonation.'],
 ] as const
 
 export default function HelpPage() {
@@ -47,7 +43,7 @@ export default function HelpPage() {
         </div>
 
         <section className="overflow-hidden rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/70 dark:bg-white/[.02]" aria-labelledby="quick-help">
-          <h2 id="quick-help" className="sr-only">Quick help, including legacy media support</h2>
+          <h2 id="quick-help" className="sr-only">Quick help</h2>
           {quickHelp.map(([title,text])=><details key={title} className="group border-b border-black/[.05] dark:border-white/[.07] last:border-b-0"><summary className="cursor-pointer list-none px-4 sm:px-5 py-4 flex items-center justify-between gap-4 font-black text-sm"><span>{title}</span><span className="otya-muted group-open:rotate-45 transition-transform">＋</span></summary><p className="px-4 sm:px-5 pb-5 text-sm leading-7 otya-muted">{text}</p></details>)}
         </section>
 

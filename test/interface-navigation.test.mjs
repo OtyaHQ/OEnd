@@ -11,7 +11,7 @@ test('public navigation groups links and avoids duplicate desktop sign-in', () =
   assert.ok(nav.includes("signedIn ? '' : 'sm:hidden'"))
   assert.ok(nav.includes('primaryLinks.map'))
   assert.ok(nav.includes("!['Developers', 'Journal'].includes(label)"))
-  assert.match(nav, /src="\/otya-app-icon-192\.webp"/)
+  assert.match(nav, /<OtyaWordmark \/>/)
   assert.doesNotMatch(nav, /src="\/otya-master-lockup\.webp"/)
 })
 

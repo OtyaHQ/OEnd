@@ -10,7 +10,7 @@ const accountLayout = read('src/app/account/layout.tsx')
 test('Space is the customer account home, not an owner console', () => {
   assert.match(space, /Your local Otya account space/)
   assert.match(space, /Manage account/)
-  assert.match(space, /Playlist recovery/)
+  assert.doesNotMatch(space, /Playlist recovery/)
   assert.doesNotMatch(space, /Open Next/)
   assert.match(accountLayout, /OtyaSpaceGate/)
 })
@@ -23,10 +23,8 @@ test('customer navigation has no browser owner controls', () => {
   assert.match(chrome, /label: 'Help & Docs'/)
 })
 
-test('Space remains honest about device-first media', () => {
-  assert.match(space, /Device-first in v1/)
-  assert.match(space, /Media files and Private files stay on your device/)
-  assert.match(space, /does not pretend local-only data is already cloud-synced/)
+test('Space account home no longer promotes the discontinued media product', () => {
+  assert.doesNotMatch(space, /Omy Play|Device-first in v1|Playlist recovery/)
 })
 
 

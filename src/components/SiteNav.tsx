@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { OtyaWordmark } from '@/components/OtyaWordmark'
 import { OTYA } from '@/lib/constants'
 import { signOutBrowser } from '@/lib/browser-sign-out.mjs'
 import { useEffect, useRef, useState } from 'react'
@@ -36,8 +37,7 @@ function SpaceGlyph() { return <svg viewBox="0 0 24 24" className="h-4 w-4" fill
 
 function Brand({ active = false, onClick }: { active?: boolean; onClick?: () => void }) {
   return <Link href={OTYA.website} onClick={onClick} className="inline-flex items-center gap-2 shrink-0" aria-label="Otya home — One ecosystem. Endless possibilities." aria-current={active ? 'page' : undefined}>
-    <img src="/otya-app-icon-192.webp" width={36} height={36} alt="" className="block h-9 w-9 shrink-0 rounded-xl object-contain" fetchPriority="high" />
-    <span className="text-[23px] font-extrabold tracking-[-.045em] leading-none text-[color:var(--cosmos-text-primary)]">Otya</span>
+    <OtyaWordmark />
   </Link>
 }
 

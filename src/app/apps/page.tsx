@@ -39,9 +39,6 @@ export default function ProductsPage() {
           <Link href="/help" className="otya-quiet-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Get help</Link>
         </article>
       </section>
-      <section className="otya-shell pb-8 text-sm otya-muted" aria-label="Legacy product support">
-        Omy Play is entering retirement. <Link href="/omy-play" className="font-semibold underline">Existing user information</Link>.
-      </section>
     </main>
     <SiteFooter />
   </div>

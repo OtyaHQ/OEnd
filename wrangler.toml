@@ -1,4 +1,4 @@
-# Canonical production topology: OID, O, OEnd, Opoint and Omy Play. Release only after full source validation and live security smoke checks.
+# Canonical active production topology: OID, O, OEnd and Atlas. Release only after full source validation and live security smoke checks.
 name = "oend"
 main = "src/production-router.mjs"
 compatibility_date = "2026-11-09"
@@ -120,8 +120,7 @@ dead_letter_queue = "oend-push-dlq"
 binding = "AI_QUEUE"
 queue   = "o-jobs"
 
-# Do not attach otya-release-events here yet. The dedicated idempotent release
-# intake handler must land and pass tests before the R2 event queue gets a consumer.
+# Retired media release event queues were removed; do not recreate.
 
 [[secrets_store_secrets]]
 binding = "RESEND_WEBHOOK_SERVICE_TOKEN"
@@ -150,8 +149,5 @@ crons = ["*/5 * * * *", "0 * * * *"]
 [[services]]
 binding = "OPOINT_API"
 service = "opoint"
-[[services]]
-binding = "OMY_API"
-service = "omy"
 # Staged cron migration: O now owns the legacy otya-next hourly, daily and weekly owner tasks.
 # Coordinated canonical rollout: OID, O, OEnd, OtyaPoint and Omy Play deployment checkpoint.

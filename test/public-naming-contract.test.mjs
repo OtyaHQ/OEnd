@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const constants=read('src/lib/constants.ts'), product=read('src/app/omy-play/page.tsx'), help=read('src/app/help/page.tsx'), admin=read('src/app/admin/ai/ConsoleClient.tsx')
 const publicVisible=constants+'\n'+product+'\n'+help
-test('public brand uses Otya and Omy Play with Send language', () => {
+test('public brand uses Otya and historical media terminology stays outside help', () => {
   assert.match(constants,/name: 'Otya'/)
   assert.match(constants,/player: 'Omy Play'/)
   assert.match(constants,/auth: 'OID'/)
@@ -12,7 +12,7 @@ test('public brand uses Otya and Omy Play with Send language', () => {
   assert.match(product,/Omy Play/)
   assert.match(product,/\['Send'/)
   assert.match(product,/>Help & support</)
-  assert.match(help,/Send is not connecting/)
+  assert.doesNotMatch(help,/Send is not connecting|Download Omy Play/)
   assert.match(help,/>OID</)
 })
 test('consumer surfaces do not expose owner assistant entry points', () => {
@@ -24,10 +24,10 @@ test('consumer surfaces do not expose owner assistant entry points', () => {
   assert.match(admin,/What should O handle\?/)
 })
 
-test('customer directory promotes real customer services and retains legacy support', () => {
+test('customer directory promotes real customer services without a retired media promotion', () => {
   const directory = read('src/app/apps/page.tsx')
   assert.match(directory, /Your Otya/)
-  assert.match(directory, /entering retirement/)
+  assert.doesNotMatch(directory, /Omy Play|entering retirement/)
   assert.match(directory, /OtyaBrandMark label="Otya"/)
   assert.doesNotMatch(directory, /otya-app-preview\.svg/)
   assert.doesNotMatch(directory, /nearby Transfer|space\.otya\.site\/admin\/ai|href="\/ask"/)

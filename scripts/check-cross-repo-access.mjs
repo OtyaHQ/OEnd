@@ -4,8 +4,7 @@ import { pathToFileURL } from 'node:url'
 
 const owner = 355338870
 export const repositories = {
-  'OtyaHQ/OPoint': 1423775629,
-  'OtyaHQ/Omy': 1261223500,
+  'OtyaHQ/Atlas-Otya': 1423775629,
 }
 
 export async function checkAccess(dedicatedToken, fetcher = fetch) {
@@ -49,6 +48,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!result.ready) {
     console.log('::notice::Cross-repository validation unavailable; configure the dedicated Contents: read token. Production remains blocked.')
   } else if (!result.release_ready) {
-    console.log('::notice::Both fixed repositories are verified public. Read-only CI validation enabled; coordinated production release still requires the dedicated read token.')
+    console.log('::notice::The active Atlas repository is verified public. Read-only CI validation enabled; coordinated production release still requires the dedicated read token.')
   }
 }

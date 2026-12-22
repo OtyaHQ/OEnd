@@ -5,25 +5,20 @@ import { SiteFooter } from '@/components/SiteFooter'
 
 export const metadata: Metadata = {
   title: 'Documentation | Otya',
-  description: 'Official documentation for Omy Play, Otya accounts, Space, security and supported Otya services.',
+  description: 'Official documentation for Otya accounts, shop services, security and support.',
   alternates: { canonical: 'https://otya.site/docs/' },
 }
 
 const sections = [
   {
     title: 'Get started',
-    description: 'Understand Omy Play, install safely and learn which features work without an account or internet connection.',
-    links: [['Omy Play overview', '/omy-play'], ['Download Omy Play', '/download/omy-play'], ['Help and troubleshooting', '/help']],
+    description: 'Discover Otya shop services, your account and trusted sources of help.',
+    links: [['Otya services', '/apps'], ['Visit the shop', '/shop'], ['Help and troubleshooting', '/help']],
   },
   {
     title: 'Account & Space',
     description: 'One Otya identity can use multiple sign-in methods. Space is the signed-in environment for account and security controls.',
     links: [['Sign in to Otya', 'https://space.otya.site/sign-in'], ['Open Space', 'https://space.otya.site'], ['Account help', '/help']],
-  },
-  {
-    title: 'Playback & local media',
-    description: 'Learn the product boundaries for local music, video, background playback, nearby Transfer and Private media.',
-    links: [['Music', '/music'], ['Omy Play', '/omy-play'], ['Troubleshooting', '/help']],
   },
   {
     title: 'Trust & operations',
@@ -54,8 +49,8 @@ export default function DocumentationPage() {
         </div>
 
         <div className="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-[24px] border border-black/[.06] dark:border-white/[.08] p-5 sm:p-6">
-          <div><div className="font-black">Still need help?</div><p className="mt-1 text-sm otya-muted">Use human support or ask Next from your Otya environment.</p></div>
-          <div className="flex flex-wrap gap-3"><Link href="/help" className="inline-flex min-h-10 items-center rounded-full border border-black/[.08] dark:border-white/[.10] px-4 text-sm font-black">Support</Link><Link href="https://space.otya.site/ask" className="cosmos-button inline-flex min-h-10 items-center rounded-full px-4 text-sm font-black">Open Next</Link></div>
+          <div><div className="font-black">Still need help?</div><p className="mt-1 text-sm otya-muted">Contact our human support team.</p></div>
+          <div className="flex flex-wrap gap-3"><Link href="/help" className="inline-flex min-h-10 items-center rounded-full border border-black/[.08] dark:border-white/[.10] px-4 text-sm font-black">Support</Link></div>
         </div>
       </section>
     </main>
