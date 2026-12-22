@@ -37,7 +37,6 @@ function loadSecurityScript(): Promise<void> {
   scriptPending = new Promise<void>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>('script[data-otya-turnstile]')
     const script = existing ?? document.createElement('script')
-    let timer: ReturnType<typeof setTimeout>
     const cleanup = () => {
       clearTimeout(timer)
       script.removeEventListener('load', ready)
@@ -53,7 +52,7 @@ function loadSecurityScript(): Promise<void> {
       cleanup()
       resolve()
     }
-    timer = setTimeout(failed, 15_000)
+    const timer = setTimeout(failed, 15_000)
     script.addEventListener('load', ready, { once: true })
     script.addEventListener('error', failed, { once: true })
     if (!existing) {
