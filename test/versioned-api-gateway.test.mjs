@@ -318,3 +318,54 @@ test('gateway adds Origin to Vary and preserves Vary wildcard', async () => {
     assert.equal(response.headers.get('vary'), expected)
   }
 })
+
+test('Atlas browser writes can preflight the scoped request headers and read retry guidance', async () => {
+  const origin = 'https://space.otya.site'
+  const url = 'https://api.otya.site/v1/opoint/products'
+  const preflight = await dispatchVersionedApiRequest(new Request(url, {
+    method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'authorization,content-type,idempotency-key,x-company-id' },
+  }), {})
+  assert.equal(preflight.status, 204)
+  assert.match(preflight.headers.get('access-control-allow-headers'), /idempotency-key/)
+  assert.match(preflight.headers.get('access-control-allow-headers'), /x-company-id/)
+  const response = await dispatchVersionedApiRequest(new Request(url, {
+    method: 'POST', headers: { Origin: origin, Authorization: 'Bearer test', 'Idempotency-Key': 'operation-123',
+      'x-company-id': 'company-123', Cookie: 'never=forward', 'Content-Type': 'application/json' }, body: '{}',
+  }), { OPOINT_API: { async fetch(request) {
+    assert.equal(request.headers.get('idempotency-key'), 'operation-123')
+    assert.equal(request.headers.get('x-company-id'), 'company-123')
+    assert.equal(request.headers.get('cookie'), null)
+    assert.equal(await request.text(), '{}')
+    return new Response('retry', { status: 429, headers: { 'Retry-After': '60' } })
+  } } })
+  assert.equal(response.status, 429)
+  assert.equal(response.headers.get('retry-after'), '60')
+  assert.match(response.headers.get('access-control-expose-headers'), /retry-after/)
+  assert.equal(response.headers.get('access-control-allow-origin'), origin)
+  const unrelated = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/auth/login', {
+    method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'x-company-id' },
+  }), {})
+  assert.equal(unrelated.status, 403)
+})
+
+test('gateway failures are readable only by approved browser origins', async () => {
+  for (const [path, method, status] of [
+    ['/v1/opoint/products', 'GET', 503],
+    ['/v1/system/private', 'GET', 404],
+    ['/v1/opoint/products', 'PUT', 503],
+    ['/v1/opoint/products', 'PROPFIND', 405],
+  ]) {
+    const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site' + path, {
+      method, headers: { Origin: 'https://space.otya.site' },
+    }), {})
+    assert.equal(response.status, status)
+    assert.equal(response.headers.get('access-control-allow-origin'), 'https://space.otya.site')
+    assert.match(response.headers.get('vary'), /Origin/i)
+  }
+  const denied = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/opoint/products', {
+    headers: { Origin: 'https://untrusted.example' },
+  }), {})
+  assert.equal(denied.status, 403)
+  assert.equal(denied.headers.get('access-control-allow-origin'), null)
+})

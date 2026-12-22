@@ -27,6 +27,7 @@ const ROUTES = Object.freeze([
 const ALLOWED_ORIGINS = new Set(['https://otya.site', 'https://space.otya.site', 'https://omy.otya.site'])
 const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'])
 const ALLOWED_HEADERS = new Set(['accept', 'authorization', 'content-type', 'x-request-id'])
+const OPOINT_HEADERS = new Set([...ALLOWED_HEADERS, 'idempotency-key', 'x-company-id'])
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store, max-age=0','x-content-type-options':'nosniff','x-otya-api-version':'1'}})
 function vary(headers, value) {
   const values = (headers.get('vary') || '').split(',').map(x => x.trim()).filter(Boolean)
@@ -45,20 +46,21 @@ export function resolveVersionedApiRoute(pathname) {
 function corsHeaders(origin) {
   const headers = new Headers({
     'access-control-allow-origin': origin,
-    'access-control-expose-headers': 'x-otya-request-id, x-request-id, x-otya-api-version',
+    'access-control-expose-headers': 'x-otya-request-id, x-request-id, x-otya-api-version, retry-after',
     'x-otya-api-version': '1',
   })
   vary(headers, 'Origin')
   return headers
 }
-function preflight(request, origin) {
+function preflight(request, origin, route) {
+  const allowedHeaders = route.binding === 'OPOINT_API' ? OPOINT_HEADERS : ALLOWED_HEADERS
   const method = (request.headers.get('access-control-request-method') || '').toUpperCase()
-  if (!ALLOWED_METHODS.has(method)) return json({ error: 'cors_method_not_allowed' }, 403)
+  if (!ALLOWED_METHODS.has(method)) return applyGatewayHeaders(json({ error: 'cors_method_not_allowed' }, 403), origin)
   const requestedHeaders = (request.headers.get('access-control-request-headers') || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean)
-  if (requestedHeaders.some(header => !ALLOWED_HEADERS.has(header))) return json({ error: 'cors_header_not_allowed' }, 403)
+  if (requestedHeaders.some(header => !allowedHeaders.has(header))) return applyGatewayHeaders(json({ error: 'cors_header_not_allowed' }, 403), origin)
   const headers = corsHeaders(origin)
   headers.set('access-control-allow-methods', [...ALLOWED_METHODS].join(', '))
-  headers.set('access-control-allow-headers', [...ALLOWED_HEADERS].join(', '))
+  headers.set('access-control-allow-headers', [...allowedHeaders].join(', '))
   headers.set('access-control-max-age', '600')
   headers.set('cache-control', 'private, no-store, max-age=0')
   return new Response(null, { status: 204, headers })
@@ -90,16 +92,17 @@ function applyGatewayHeaders(response, origin = '') {
 export async function dispatchVersionedApiRequest(request, env) {
   const incoming = new URL(request.url)
   const route = resolveVersionedApiRoute(incoming.pathname)
-  if (!route) return json({ error: 'api_route_not_found' }, 404)
   const origin = request.headers.get('origin') || ''
-  if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: 'origin_not_allowed' }, 403)
+  if (origin && !ALLOWED_ORIGINS.has(origin)) return applyGatewayHeaders(json({ error: 'origin_not_allowed' }, 403))
+  const reply = (error, status) => applyGatewayHeaders(json({ error }, status), origin)
+  if (!route) return reply('api_route_not_found', 404)
   if (request.method === 'OPTIONS') {
-    if (!origin) return json({ error: 'cors_origin_required' }, 400)
-    return preflight(request, origin)
+    if (!origin) return reply('cors_origin_required', 400)
+    return preflight(request, origin, route)
   }
-  if (!ALLOWED_METHODS.has(request.method)) return json({ error: 'method_not_allowed' }, 405)
+  if (!ALLOWED_METHODS.has(request.method)) return reply('method_not_allowed', 405)
   const binding = env?.[route.binding]
-  if (!binding?.fetch) return json({ error: 'service_unavailable' }, 503)
+  if (!binding?.fetch) return reply('service_unavailable', 503)
   const suffix = incoming.pathname.slice(route.prefix.length)
   const upstream = new URL(route.origin)
   upstream.pathname = route.upstreamPrefix + suffix
@@ -120,8 +123,7 @@ export async function dispatchVersionedApiRequest(request, env) {
     return applyGatewayHeaders(response, origin)
   } catch (error) {
     console.error('[otya-api-gateway]', route.binding, safeUpstreamErrorKind(error))
-    const response = json({ error: 'upstream_unavailable' }, 503)
-    return origin ? applyGatewayHeaders(response, origin) : response
+    return reply('upstream_unavailable', 503)
   }
 }
 

@@ -29,3 +29,22 @@ export function opointUpstreamPath(parts) {
   }
   return '/' + parts.map(part => encodeURIComponent(part)).join('/')
 }
+
+/** Only a confirmed invalid refresh credential ends the session. */
+export async function requestOpointSessionRefresh(auth, refreshToken) {
+  if (!refreshToken) return null
+  const response = await auth.fetch(new Request('https://auth/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+    signal: AbortSignal.timeout(8000),
+    redirect: 'manual',
+  }))
+  if (response.status === 401) return null
+  if (!response.ok) throw new Error('Identity refresh unavailable')
+  const data = await response.json()
+  const accessToken = typeof data?.access_token === 'string' ? data.access_token.trim() : ''
+  const rotatedRefresh = typeof data?.refresh_token === 'string' ? data.refresh_token.trim() : ''
+  if (!accessToken) throw new Error('Incomplete identity refresh response')
+  return { accessToken, ...(rotatedRefresh ? { refreshToken: rotatedRefresh } : {}) }
+}

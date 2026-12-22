@@ -6,3 +6,5 @@ export type OpointProxyPolicyInput = {
 }
 export function isAllowedOpointProxyRequest(input: OpointProxyPolicyInput): boolean
 export function opointUpstreamPath(parts: string[]): string | null
+
+export function requestOpointSessionRefresh(auth: { fetch(request: Request): Promise<Response> }, refreshToken: string): Promise<{ accessToken: string; refreshToken?: string } | null>
