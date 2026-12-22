@@ -210,7 +210,7 @@ export default function SignInPage() {
     const idToken = response.credential || ''
     if (!idToken) return setError('Google did not return a valid sign-in credential.')
     if (actionInFlight.current) return
-    if (!securityTokenRef.current) return setError('Complete the Cloudflare security check before continuing with Google.')
+    if (!securityTokenRef.current) return setError('Complete the security check before continuing with Google.')
     if (registration && (!terms || !privacy)) return setError('Accept the Terms and Privacy Policy before creating your account.')
     const securityToken = securityTokenRef.current
     actionInFlight.current = true
@@ -277,7 +277,7 @@ export default function SignInPage() {
     if (actionInFlight.current) return
     if (Date.now() < emailOtpRetryAt) return setError('Please wait before requesting another sign-in code. Your current code may still arrive.')
     if (!email.trim()) return setError('Enter your email address.')
-    if (!turnstileToken) return setError('Complete the Cloudflare security check before requesting a sign-in code.')
+    if (!turnstileToken) return setError('Complete the security check before requesting a sign-in code.')
     const securityToken = turnstileToken
     actionInFlight.current = true
     setBusy(true); setError(''); setNotice('')
@@ -323,7 +323,7 @@ export default function SignInPage() {
     if ((mode === 'twofactor' || (mode === 'email-otp' && emailFactorRequired)) && !secondFactor.trim()) return setError(useRecovery ? 'Enter a recovery code.' : 'Enter your authenticator code.')
     if (mode === 'reset' && (!otp.trim() || newPassword.length < 8)) return setError('Enter the reset code and a new password of at least 8 characters.')
     if (mode === 'reset' && newPassword !== confirmPassword) return setError('The new passwords do not match.')
-    if (securityMode && !turnstileToken) return setError('Complete the Cloudflare security check before continuing.')
+    if (securityMode && !turnstileToken) return setError('Complete the security check before continuing.')
 
     const protectedSubmit = securityMode
     const securityToken = protectedSubmit ? turnstileToken : ''
