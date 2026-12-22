@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 
 const source = readFileSync(new URL('../src/egosms.ts', import.meta.url), 'utf8')
-const { sendEgoSms, getEgoSmsLocalBalance, inspectEgoSmsReadiness, EgoSmsConfigurationError, EgoSmsOutcomeUnknownError, EgoSmsRejectedError } =
+const { sendEgoSms, getEgoSmsLocalBalance, inspectEgoSmsReadiness, handleEgoSmsReadinessRequest, EgoSmsConfigurationError, EgoSmsOutcomeUnknownError, EgoSmsRejectedError } =
   await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(source, { mode: 'transform' })).toString('base64'))
 const env = { EGOSMS_ENABLED: 'true', EGOSMS_WEBHOOK_PATH_TOKEN: { async get() { return 'a'.repeat(64) } }, EGOSMS_USERNAME: { async get() { return 'fixture-user' } }, EGOSMS_PASSWORD: { async get() { return 'fixture-pass' } } }
 const phone = '+256700111222'
@@ -180,3 +180,21 @@ test('readiness identifies the deadline without retrying or exposing an error me
   })
   assert.equal(calls, 1)
 })
+
+test('private readiness rejects missing/wrong token, only calls Balance and returns categories', async t => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    calls++;
+    assert.equal(JSON.parse(init.body).method, 'Balance');
+    return Response.json({ Status: 'OK', Balance: 1930, secret: 'not-returned' });
+  });
+  const privateEnv = { ...env, EGOSMS_MONITOR_ENABLED: 'true', EGOSMS_READINESS_SERVICE_TOKEN: 'b'.repeat(64) };
+  const url = 'https://oid/internal/communications/egosms-readiness';
+  assert.equal((await handleEgoSmsReadinessRequest(new Request(url), privateEnv)).status, 403);
+  assert.equal((await handleEgoSmsReadinessRequest(new Request(url, { headers: { 'x-otya-readiness-token': 'c'.repeat(64) } }), privateEnv)).status, 403);
+  assert.equal(calls, 0);
+  const valid = new Request(url, { headers: { 'x-otya-readiness-token': 'b'.repeat(64) } });
+  const result = await handleEgoSmsReadinessRequest(valid, privateEnv);
+  assert.deepEqual(await result.json(), { status: 'checked', provider: 'available', wallet: 'low', callbackFormat: 'valid', callbackStatus: 'valid', sendingEnabled: true });
+  assert.equal(calls, 1);
+});

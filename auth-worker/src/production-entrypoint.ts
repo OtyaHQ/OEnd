@@ -7,7 +7,7 @@ import { cleanupAccountEmailOtps } from './account-email-otp'
 import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
-import { inspectEgoSmsReadiness } from './egosms'
+import { inspectEgoSmsReadiness, handleEgoSmsReadinessRequest } from './egosms'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
@@ -660,6 +660,9 @@ export default {
 
     const mcpOauthResponse = await handleMcpOauthRequest(request, env)
     if (mcpOauthResponse) return audited(request, mcpOauthResponse, env)
+
+    const egoSmsReadinessResponse = await handleEgoSmsReadinessRequest(request, env)
+    if (egoSmsReadinessResponse) return egoSmsReadinessResponse
 
     const egoSmsWebhookResponse = await handleEgoSmsDeliveryWebhook(request, env)
     if (egoSmsWebhookResponse) return egoSmsWebhookResponse

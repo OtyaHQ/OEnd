@@ -22,13 +22,16 @@ test('shared MCP body reader cancels oversized chunks and rejects malformed UTF-
 })
 
 test('shared MCP policy permits only exact repositories, tool names and schemas', () => {
-  assert.equal(INTERNAL_MCP_TOOL_NAMES.length, 4)
+  assert.equal(INTERNAL_MCP_TOOL_NAMES.length, 5)
   assert.ok(Object.isFrozen(INTERNAL_GITHUB_REPOSITORIES))
+  assert.deepEqual(INTERNAL_GITHUB_REPOSITORIES, ['OtyaHQ/OEnd', 'OtyaHQ/Omy', 'OtyaHQ/OPoint', 'OtyaHQ/.github'])
   for (const repository of INTERNAL_GITHUB_REPOSITORIES) {
     assert.deepEqual(internalMcpArguments('otya_github_repository_summary', { repository }), { repository })
   }
   assert.equal(internalMcpArguments('otya_github_repository_summary', { repository: 'other/repo' }), null)
   assert.equal(internalMcpArguments('otya_github_repository_summary', { repository: 'OtyaHQ/OEnd', token: 'fixture' }), null)
+  assert.deepEqual(internalMcpArguments('otya_egosms_readiness', {}), {})
+  assert.equal(internalMcpArguments('otya_egosms_readiness', { recipient: 'fixture' }), null)
   assert.equal(internalMcpArguments('execute', {}), null)
 })
 
