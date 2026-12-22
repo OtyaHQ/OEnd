@@ -52,3 +52,17 @@ pull-request suite verifies code, not external credentials, delivery or deployme
 
 Owner handover, production schema changes, payment activation, public APK
 publication and sending tester invitations are separate approval points.
+
+## Follow-up verification
+
+- All four product modernization PRs were merged after 17 successful application
+  workflow runs. The production operations readiness workflow passed on main.
+- The isolated OID staging database received the two reviewed additive migrations
+  after checking the target binding, existing ledger, schema and recovery bookmark.
+  Post-check: seven migration records, seven new tables, two users before and after,
+  zero foreign-key violations. No production DB was migrated during this repair.
+- Production D1 recovery bookmarks were available for Core, OID, O AI, OPoint and
+  OMy. Existing Worker deployment versions were inspected before rollout.
+- Optional dedicated App Distribution credentials are passed from the production
+  GitHub environment through stdin to Wrangler only when present; absent values
+  leave existing Worker credentials unchanged. Do not use artificial credentials.
