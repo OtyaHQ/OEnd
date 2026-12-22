@@ -43,15 +43,20 @@ export interface EgoSmsAccepted {
   cost?: number;
 }
 
-export async function resolveEgoSmsSecret(value: EgoSmsSecret | undefined): Promise<string> {
-  if (typeof value === "string") return value.trim();
-  if (!value || typeof value.get !== "function") return "";
+type SecretState = "available" | "missing" | "empty" | "unavailable";
+async function inspectSecret(value: EgoSmsSecret | undefined): Promise<{ state: SecretState; value: string }> {
+  if (value === undefined || value === null) return { state: "missing", value: "" };
   try {
-    const resolved = await value.get();
-    return typeof resolved === "string" ? resolved.trim() : "";
+    const resolved = typeof value === "string" ? value : await value.get();
+    if (typeof resolved !== "string") return { state: "unavailable", value: "" };
+    const trimmed = resolved.trim();
+    return { state: trimmed ? "available" : "empty", value: trimmed };
   } catch {
-    return "";
+    return { state: "unavailable", value: "" };
   }
+}
+export async function resolveEgoSmsSecret(value: EgoSmsSecret | undefined): Promise<string> {
+  return (await inspectSecret(value)).value;
 }
 
 async function credentials(env: EgoSmsEnv): Promise<{ username: string; password: string }> {
@@ -209,17 +214,22 @@ export async function inspectEgoSmsReadiness(env: EgoSmsEnv): Promise<{
   provider: "available" | "rejected" | "unavailable";
   wallet: "funded" | "low" | "empty" | "unknown";
   callbackFormat: "valid" | "invalid";
+  callbackStatus: "valid" | "invalid-format" | Exclude<SecretState, "available">;
+  failureReason?: "configuration" | "provider-rejected" | "transport-or-response";
   sendingEnabled: boolean;
 } | null> {
   if (!(env.EGOSMS_MONITOR_ENABLED === true || env.EGOSMS_MONITOR_ENABLED === "true")) return null;
-  const callbackFormat = /^[a-f0-9]{64}$/.test(await resolveEgoSmsSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN)) ? "valid" : "invalid";
+  const callback = await inspectSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN);
+  const callbackFormat = /^[a-f0-9]{64}$/.test(callback.value) ? "valid" : "invalid";
+  const callbackStatus = callbackFormat === "valid" ? "valid" : callback.state === "available" ? "invalid-format" : callback.state;
   const sendingEnabled = env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === "true";
   try {
     const balance = await getEgoSmsLocalBalance(env);
     const wallet = balance === 0 ? "empty" : balance < 2000 ? "low" : "funded";
-    return { provider: "available", wallet, callbackFormat, sendingEnabled };
+    return { provider: "available", wallet, callbackFormat, callbackStatus, sendingEnabled };
   } catch (error) {
     const provider = error instanceof EgoSmsRejectedError ? "rejected" : "unavailable";
-    return { provider, wallet: "unknown", callbackFormat, sendingEnabled };
+    const failureReason = error instanceof EgoSmsConfigurationError ? "configuration" : provider === "rejected" ? "provider-rejected" : "transport-or-response";
+    return { provider, wallet: "unknown", callbackFormat, callbackStatus, failureReason, sendingEnabled };
   }
 }

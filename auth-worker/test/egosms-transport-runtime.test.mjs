@@ -113,9 +113,9 @@ test('readiness monitor is opt-in, does not send, and reports only privacy-minim
   assert.equal(calls, 0)
   const probe = { ...env, EGOSMS_ENABLED: 'false', EGOSMS_MONITOR_ENABLED: 'true', EGOSMS_WEBHOOK_PATH_TOKEN: 'a'.repeat(48) }
   for (const wallet of ['empty', 'low', 'funded']) {
-    assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'available', wallet, callbackFormat: 'invalid', sendingEnabled: false })
+    assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'available', wallet, callbackFormat: 'invalid', callbackStatus: 'invalid-format', sendingEnabled: false })
   }
-  assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'unavailable', wallet: 'unknown', callbackFormat: 'invalid', sendingEnabled: false })
+  assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'unavailable', wallet: 'unknown', callbackFormat: 'invalid', callbackStatus: 'invalid-format', failureReason: 'transport-or-response', sendingEnabled: false })
   assert.equal(calls, 4)
 })
 
@@ -125,6 +125,19 @@ test('readiness monitor distinguishes provider rejection without disclosing a re
     return Response.json({ Status: 'Failed', Message: 'fixture-sensitive-provider-response' })
   })
   assert.deepEqual(await inspectEgoSmsReadiness({ ...env, EGOSMS_MONITOR_ENABLED: true }), {
-    provider: 'rejected', wallet: 'unknown', callbackFormat: 'valid', sendingEnabled: true,
+    provider: 'rejected', wallet: 'unknown', callbackFormat: 'valid', callbackStatus: 'valid', failureReason: 'provider-rejected', sendingEnabled: true,
   })
+})
+
+
+test('readiness identifies inaccessible or empty bindings without exposing credentials or calling provider', async t => {
+  t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected provider call'))
+  for (const [binding, callbackStatus] of [
+    [undefined, 'missing'],
+    ['', 'empty'],
+    [{ async get() { throw new Error('fixture-private-error') } }, 'unavailable'],
+  ]) {
+    const result = await inspectEgoSmsReadiness({ ...env, EGOSMS_MONITOR_ENABLED: true, EGOSMS_USERNAME: binding, EGOSMS_WEBHOOK_PATH_TOKEN: binding })
+    assert.deepEqual(result, { provider: 'unavailable', wallet: 'unknown', callbackFormat: 'invalid', callbackStatus, failureReason: 'configuration', sendingEnabled: true })
+  }
 })
