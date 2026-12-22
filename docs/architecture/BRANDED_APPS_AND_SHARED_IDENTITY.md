@@ -4,7 +4,7 @@
 **Identity authority:** OID (Otya ID)  
 **API gateway:** OEnd  
 **Applies to:** Omy / Omy Play, Opoint, Otya Space, O and future first-party Otya apps  
-**Does not override:** Customer-owned standalone Opoint / OWeb installations
+**Scope:** OPoint and OWeb are internal, single-company software for Otya; Omy Play remains public. See [product boundaries](PRODUCT_BOUNDARIES_AND_PYTHON_STANDARD.md).
 
 ## 1. The central decision
 
@@ -23,7 +23,7 @@ A person should not have to learn a different identity system for every Otya app
 Each app presents its own sign-in and sign-up entry point in its own brand:
 
 - Omy / Omy Play shows Omy branding and offers **Continue with Otya ID**.
-- Opoint shows Opoint branding and offers **Continue with Otya ID**. The page explains that a valid Otya account is not the same as being a member of a company.
+- Opoint shows Opoint branding and offers **Continue with Otya ID**. The page explains that a valid Otya account is not the same as being an authorized member of Otya's company.
 - Otya Space shows the central account/security experience and linked apps.
 - O presents its owner-only sign-in and step-up ceremony. It must not look like an ordinary consumer app login or turn an ordinary Otya account into an owner account.
 - New first-party apps follow the same pattern.
@@ -65,7 +65,7 @@ Email addresses, public Otya IDs, Google subject IDs and approved future login a
 Product profiles remain separate from account credentials:
 
 - Omy display name, avatar, creator/artist/channel name and media preferences belong to Omy's profile.
-- Opoint company name, branch, staff role, employee number and business permissions belong to Opoint's tenant and membership records.
+- Opoint company name, branch, staff role, employee number and business permissions belong to OPoint's company and membership records.
 - Otya Space holds account settings, linked methods, sessions, security and consent management.
 - O-specific owner authority, trusted-device grants and step-up state remain separate privileged records.
 
@@ -129,11 +129,11 @@ Keep three trust categories separate.
 
 Never accept a normal OID account JWT as a substitute for an internal service credential, an owner grant or a resource-specific developer token.
 
-## 9. Standalone/customer-owned deployments
+## 9. Single-company OPoint and OWeb scope
 
-The current Otya-operated Opoint environment may use OID as its shared person identity authority. A customer-installed standalone Opoint/OWeb deployment is a different deployment profile: the customer controls its infrastructure, identity provider, domains, database and user sessions.
+OPoint and OWeb serve Otya's own company. OID is the shared person identity authority; OPoint remains authoritative for staff membership, branch and role permissions. Ordinary staff sign-in must never prompt for tenant creation, company setup, ownership or separate application enrollment.
 
-Do not force standalone customers to create an Otya account or depend on OID. The standalone deployment may use its own local identity or a customer-configured identity provider, while preserving the same product authorization contract.
+Existing company, staff, branch and financial records must be preserved. Any one-time empty-installation founder provisioning or verified ownership handover is a separately authorized administrative operation, not a routine sign-in step. Customer-owned installations and multi-company self-service onboarding are out of scope.
 
 ## 10. Shared engineering standards across the ecosystem
 
@@ -154,7 +154,7 @@ To make the ecosystem feel coherent without combining product databases or runti
 2. Finalize the first-party OID application registry and the generic Authorization Code + PKCE / OIDC contracts. The MCP-specific OAuth flow is not a substitute for this work.
 3. Implement and test a development-only OID authorization flow and app-branded identity screen. Keep production feature flags off.
 4. Integrate one browser app through its same-origin BFF and one native app through PKCE. Confirm both resolve to the same immutable OID user UUID.
-5. Migrate remaining first-party apps in controlled, backward-compatible releases. Keep product profiles, permissions and customer-owned deployments separate.
+5. Migrate remaining first-party apps in controlled, backward-compatible releases. Keep product profiles, permissions and company records separate from public Omy Play.
 6. Publish reusable design tokens, SDKs and API contracts after the actual implementation and tests support them.
 
 Acceptance tests must prove: one person can sign into multiple Otya apps without duplicate accounts; unverified or unlinked identities cannot be silently merged; exact callback matching and PKCE are mandatory; code replay and revoked sessions fail; a browser session cookie is not sent to another subdomain; Opoint membership is required for company access; Omy entitlement checks remain product-owned; O login cannot be obtained from ordinary account sign-in; and public developer clients cannot discover internal tools.
