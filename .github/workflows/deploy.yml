@@ -775,7 +775,7 @@ jobs:
           assert_redirect "https://www.otya.site/" "/"
           assert_redirect "https://docs.otya.site/" "/docs/"
           assert_redirect "https://status.otya.site/" "/status/"
-          check "https://otya.site/download" "^(200|301|302|307|308)$"
+          check "https://otya.site/download" "^410$"
           check "https://otya.site/download/omy-play" "^410$"
           check "https://otya.site/opoint" "^(200|301|302|307|308)$"
 

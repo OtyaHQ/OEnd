@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { isRetiredMediaPath, retiredMediaResponse } from '../src/lib/retired-media.mjs'
 const read = file => readFileSync(new URL('../'+file, import.meta.url), 'utf8')
 test('retired media paths return 410 without datastore, cache, redirects or account access', async () => {
-  for (const path of ['/omy-play','/v1/omy/health','/v1/omy-play/releases/latest','/api/omy-play/latest','/download/omy-play/','/download/otya-player','/music','/api/music/search','/apk/arm64','/latest','/api/version','/api/together/create','/api/admin/release-workflow/status']) {
+  for (const path of ['/omy-play','/v1/omy/health','/v1/omy-play/releases/latest','/api/omy-play/latest','/download/omy-play/','/download/otya-player','/download','/check-update','/api/app-config','/otya-player','/apps/otya-player','/api/push','/music','/api/music/search','/apk/arm64','/latest','/api/version','/api/together/create','/api/admin/release-workflow/status']) {
     assert.equal(isRetiredMediaPath(path),true,path)
     const response=retiredMediaResponse(new Request('https://api.otya.site'+path))
     assert.equal(response.status,410)

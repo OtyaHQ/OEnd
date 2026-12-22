@@ -59,8 +59,9 @@ test('Space robots is host-specific, plain text, and handles HEAD', async () => 
 test('sitemap lists only indexable canonical public pages, including support and deletion', () => {
   const sitemap = read('src/app/sitemap.ts')
   const paths = [...sitemap.matchAll(/url: `\$\{BASE\}([^\x60]+)`/g)].map(match => match[1])
-  assert.equal(paths.length, 17)
+  assert.equal(paths.length, 14)
   assert.equal(new Set(paths).size, paths.length)
+  for (const route of ['/omy-play/', '/music/', '/download/omy-play/']) assert.ok(!paths.includes(route), route)
   for (const route of ['/docs/', '/status/', '/delete-account/', '/company/', '/press/']) assert.ok(paths.includes(route), route)
   for (const path of paths) {
     assert.ok(path.endsWith('/'), path)
