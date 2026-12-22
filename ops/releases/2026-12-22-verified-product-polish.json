@@ -1,0 +1,39 @@
+{
+  "release": "verified-product-polish-and-readiness",
+  "date": "2026-12-22",
+  "ref": "main",
+  "scope": [
+    "oid",
+    "o",
+    "oend",
+    "opoint",
+    "omy",
+    "obackup"
+  ],
+  "reason": "Deploy the owner-approved Opoint workspace refinement and reconcile the six canonical Workers with reviewed Otya website, sign-in and communication-readiness improvements.",
+  "included": [
+    "OEnd #527: recoverable sign-in security checks; #528: sanitized SMS readiness diagnostics; #529: theme-aware public home and catalog.",
+    "OPoint #228: staff workspace visual consistency, safer error messages and responsive controls.",
+    "Omy #242: an independently reviewed shared theme change; the Worker rollout does not publish a native Android APK."
+  ],
+  "reviewed_source_heads": {
+    "oend_before_release_record": "c396b25e840ffccf6db69b9b44a32170961cc728",
+    "opoint": "201b22815fb53799b217cbd66deb83ee3c006421",
+    "omy": "40fceab4f55cc5da87dd713bdd4359b85297c749"
+  },
+  "safety": [
+    "Run full current-main and cross-repository release validation; record and deploy pinned Opoint and Omy source revisions through the existing production environment gate.",
+    "Preserve production D1 recovery primitives and all existing identity and business records. Apply only previously reviewed and verified migration contracts.",
+    "Do not activate SMS sending, payments, public MCP OAuth, private MCP, or App Check enforcement as part of this release.",
+    "No new APK publication, tester invitations, credential rotation or financial transactions.",
+    "Run canonical Worker binding, host ownership and live smoke tests after deployment; record actual results separately."
+  ],
+  "canonical_runtime": [
+    "o",
+    "obackup",
+    "oend",
+    "oid",
+    "omy",
+    "opoint"
+  ]
+}
