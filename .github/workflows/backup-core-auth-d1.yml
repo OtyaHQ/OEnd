@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$OTYA_CROSS_REPO_READ_TOKEN" || {
-            echo "::error::Missing OTYA_CROSS_REPO_READ_TOKEN with Contents: Read access to OtyaHQ/OPoint and OtyaHQ/Omy."
+            echo "::error::Missing OTYA_CROSS_REPO_READ_TOKEN with Contents: Read access to OtyaHQ/Atlas-Otya."
             exit 1
           }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || {
@@ -228,7 +228,7 @@ jobs:
       - name: Check out private Opoint source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: OtyaHQ/OPoint
+          repository: OtyaHQ/Atlas-Otya
           ref: main
           path: private/OPoint
           token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
@@ -280,18 +280,8 @@ jobs:
           test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
           echo "Verified full OtyaPoint D1 backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
 
-      - name: Check out private Omy source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: OtyaHQ/Omy
-          ref: main
-          path: private/Omy
-          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
-          persist-credentials: false
-
       - name: Export Omy Play production D1
         id: omy_play_export
-        working-directory: private/Omy
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
@@ -300,7 +290,7 @@ jobs:
           set -euo pipefail
           DATE_UTC="$(date -u +%F)"
           BACKUP_FILE="$RUNNER_TEMP/backup-omy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
-          npx --yes wrangler@4.175.0 d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config wrangler.omy-play-production.toml
+          npx --yes wrangler@4.175.0 d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           test -s "$BACKUP_FILE"
           BACKUP_BYTES="$(wc -c < "$BACKUP_FILE" | tr -d ' ')"
           test "$BACKUP_BYTES" -le 536870912
@@ -342,5 +332,5 @@ jobs:
         run: |
           set -euo pipefail
           find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name 'backup-*.sql' -o -name 'otyapoint-d1-*.sql' -o -name 'otya-core-verify-*.sql' -o -name 'otya-oid-verify-*.sql' -o -name 'otya-ai-verify-*.sql' -o -name 'legacy-core-verify-*.sql' -o -name 'legacy-auth-verify-*.sql' -o -name 'legacy-omy-verify-*.sql' -o -name 'otyapoint-verify-*.sql' -o -name 'omy-verify-*.sql' \) -delete
-          rm -rf "$GITHUB_WORKSPACE/private/OPoint" "$GITHUB_WORKSPACE/private/Omy"
+          rm -rf "$GITHUB_WORKSPACE/private/OPoint"
 

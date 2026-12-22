@@ -19,8 +19,8 @@ test("the manually dispatched D1 SQL export covers every production data owner",
   }
   assert.ok(workflow.includes('name: "opoint-prod-db"'));
   assert.ok(workflow.includes('id: "06ded416-1ae9-4f28-b50a-d408317ad60c"'));
-  assert.ok(workflow.includes("repository: OtyaHQ/OPoint"));
-  assert.ok(workflow.includes("repository: OtyaHQ/Omy"));
+  assert.ok(workflow.includes("repository: OtyaHQ/Atlas-Otya"));
+  assert.ok(!workflow.includes("repository: OtyaHQ/Omy"));
   assert.ok(workflow.includes("private/OPoint"));
   assert.equal(workflow.includes("${{ runner.temp }}/OtyaPoint"), false);
   for (const output of ["legacy_core_file", "legacy_auth_file", "legacy_omy_file"]) {
@@ -30,7 +30,7 @@ test("the manually dispatched D1 SQL export covers every production data owner",
   assert.ok(workflow.includes("secrets.OTYA_CROSS_REPO_READ_TOKEN"));
   assert.ok(workflow.includes("persist-credentials: false"));
   assert.equal(workflow.includes("Omy_Play.git"), false);
-  assert.ok(workflow.includes("wrangler.omy-play-production.toml"));
+  assert.ok(workflow.includes('d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"'));
 });
 
 test("backup exports require a dedicated D1 Edit token, not the deployment token", () => {
@@ -67,14 +67,15 @@ test("all OEnd Cloudflare workflows and D1 exports use the audited Wrangler base
 
 test("operations readiness uses verified read-only checkouts for diagnostics and requires dedicated authority", () => {
   assert.ok(readiness.includes("OTYA_CROSS_REPO_READ_TOKEN"));
-  assert.ok(readiness.includes("repository: OtyaHQ/OPoint"));
-  assert.ok(readiness.includes("repository: OtyaHQ/Omy"));
+  assert.ok(readiness.includes("repository: OtyaHQ/Atlas-Otya"));
+  assert.ok(!readiness.includes("repository: OtyaHQ/Omy"));
+  assert.ok(readiness.includes("d1 time-travel info omy-prod-db --config wrangler.obackup.toml"));
   assert.ok(readiness.includes("persist-credentials: false"));
   assert.equal(readiness.includes("Omy_Play.git"), false);
   assert.ok(readiness.includes("PRODUCT_TIME_TRAVEL"));
   assert.ok(readiness.includes("node scripts/check-cross-repo-access.mjs"));
-  assert.equal(readiness.match(/if: steps\.cross_repo_access\.outputs\.ready == 'true'/g)?.length, 3);
-  assert.equal(readiness.match(/token: \$\{\{ secrets\.OTYA_CROSS_REPO_READ_TOKEN \|\| github\.token \}\}/g)?.length, 2);
+  assert.equal(readiness.match(/if: steps\.cross_repo_access\.outputs\.ready == 'true'/g)?.length, 2);
+  assert.equal(readiness.match(/token: \$\{\{ secrets\.OTYA_CROSS_REPO_READ_TOKEN \|\| github\.token \}\}/g)?.length, 1);
   assert.ok(readiness.includes('CROSS_REPO_ACCESS: ${{ steps.cross_repo_access.outputs.release_ready }}'));
   assert.ok(readiness.includes('if [ "$CROSS_REPO_ACCESS" != true ] || [ "$CROSS_REPO_DIAGNOSTICS" != true ]; then'));
 

@@ -68,7 +68,7 @@ jobs:
         if: steps.cross_repo_access.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: OtyaHQ/OPoint
+          repository: OtyaHQ/Atlas-Otya
           ref: main
           token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN || github.token }}
           path: validation/OPoint
@@ -128,7 +128,6 @@ jobs:
           (
             contains(github.event.head_commit.message, '[DEPLOY-ALL]') ||
             contains(github.event.head_commit.message, '[DEPLOY-OEND]') ||
-
             contains(github.event.head_commit.message, '[DEPLOY-O]')
           )
         )
@@ -500,7 +499,7 @@ jobs:
           # The zone-level compatibility Worker Route is owner-managed and is not
           # mutated by this account-scoped deploy identity. verify-production below
           # checks that retired media endpoints return HTTP 410 after deployment.
-          echo "All six canonical hosts route to OEnd; OID, O, Opoint and Omy service bindings are canonical."
+          echo "All six canonical hosts route to OEnd; OID, O and Atlas service bindings are canonical."
 
   deploy-o-final:
     name: Finalize O with canonical OEnd binding
@@ -558,7 +557,7 @@ jobs:
       - name: Fetch the exact Opoint commit that passed validation
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: OtyaHQ/OPoint
+          repository: OtyaHQ/Atlas-Otya
           ref: ${{ needs.validate.outputs.opoint_sha }}
           token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
           path: release/OPoint

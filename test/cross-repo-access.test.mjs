@@ -65,7 +65,7 @@ test('workflow preserves production authority and disables checkout credential p
 test('production checkouts use the dedicated read-only credential and exact validated commit', () => {
   const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
   for (const [job, repo, output, variable, path] of [
-    ['deploy-opoint','OPoint','opoint_sha','OPOINT_SHA','release/OPoint'],
+    ['deploy-opoint','Atlas-Otya','opoint_sha','OPOINT_SHA','release/OPoint'],
   ]) {
     const start = workflow.indexOf('  ' + job + ':\n')
     assert.ok(start >= 0)
