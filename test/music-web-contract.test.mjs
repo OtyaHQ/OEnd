@@ -8,7 +8,7 @@ test('Otya navigation uses the approved brand mark and current public product ro
   const sync=read('scripts/sync-brand-assets.mjs')
   assert.match(nav,/Otya home — One ecosystem. Endless possibilities./)
   assert.doesNotMatch(nav,/PeterSmart Link/)
-  assert.match(nav,/\['Opoint shop', '\/shop'\]/)
+  assert.match(nav,/\['Otya shop', '\/shop'\]/)
   assert.match(nav,/\['Omy Play', '\/omy-play'\]/)
   assert.match(mark,/otya-app-icon\.webp/)
   assert.doesNotMatch(mark,/otya-mark-current\.png|otya-icon\.svg|otya-icon-dark\.svg|otya-ai\.svg/)

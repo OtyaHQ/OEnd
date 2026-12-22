@@ -6,17 +6,17 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 const SITE_URL = 'https://otya.site'
 const MAP_URL = 'https://www.google.com/maps/search/?api=1&query=Old%20Market%2C%20Mbirizi%2C%20Lwengo%20District%2C%20Uganda'
-const ENQUIRY_URL = 'mailto:support@otya.site?subject=Opoint%20shop%20enquiry'
+const ENQUIRY_URL = 'mailto:support@otya.site?subject=Otya%20shop%20enquiry'
 
 export const metadata: Metadata = {
-  title: 'Opoint | Physical shop in Mbirizi, Lwengo',
-  description: 'Visit Opoint in the Old Market area of Mbirizi, Lwengo, Uganda for phones and accessories, electronics, and mobile-money agency services.',
+  title: 'Otya | Physical shop in Mbirizi, Lwengo',
+  description: 'Visit Otya in the Old Market area of Mbirizi, Lwengo, Uganda for phones and accessories, electronics, and mobile-money agency services.',
   keywords: ['Otya', 'phones and accessories Mbirizi', 'electronics Mbirizi', 'mobile money agent Mbirizi', 'Old Market Mbirizi', 'Lwengo Uganda'],
   alternates: { canonical: `${SITE_URL}/shop/` },
   openGraph: {
     type: 'website',
     url: `${SITE_URL}/shop/`,
-    title: 'Opoint | Visit our physical shop',
+    title: 'Otya | Visit our physical shop',
     description: 'Phones and accessories, electronics, and mobile-money agency services in Mbirizi, Lwengo, Uganda.',
   },
 }
@@ -25,9 +25,9 @@ const businessSchema = {
   '@context': 'https://schema.org',
   '@type': 'RetailStore',
   '@id': `${SITE_URL}/shop#store`,
-  name: 'Opoint',
+  name: 'Otya',
   url: `${SITE_URL}/shop/`,
-  description: 'Opoint physical retail shop offering phones and accessories, electronics, and mobile-money agency services.',
+  description: 'Otya physical retail shop offering phones and accessories, electronics, and mobile-money agency services.',
   address: {
     '@type': 'PostalAddress',
     addressLocality: 'Mbirizi',
@@ -64,8 +64,8 @@ export default function OtyaPage() {
         <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_10%_12%,rgba(0,189,235,.12),transparent_30%),radial-gradient(circle_at_90%_18%,rgba(22,119,255,.12),transparent_32%)]" />
         <div className="otya-shell relative py-10 sm:py-14">
           <div className="max-w-[900px]">
-            <div className="inline-flex items-center gap-2 rounded-full border border-black/[.07] dark:border-white/[.10] bg-[color:var(--cosmos-surface)] px-4 py-2 text-xs font-black tracking-[.08em] uppercase otya-muted"><OtyaBrandMark product="opoint" size={26}/>Opoint · Physical shop</div>
-            <h1 className="mt-4 max-w-[850px] otya-catalog-title">Visit our shop in Mbirizi</h1>
+            <div className="inline-flex items-center gap-2 rounded-full border border-black/[.07] dark:border-white/[.10] bg-[color:var(--cosmos-surface)] px-4 py-2 text-xs font-black tracking-[.08em] uppercase otya-muted"><OtyaBrandMark label="Otya" size={26}/>Otya · Physical shop</div>
+            <h1 className="mt-4 max-w-[850px] otya-catalog-title">Visit Otya in Mbirizi</h1>
             <p className="mt-6 max-w-[720px] text-base sm:text-xl leading-8 otya-muted">Find phones, accessories, electronics and mobile-money agency services in the Old Market area of Mbirizi, Lwengo.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href={MAP_URL} target="_blank" rel="noopener noreferrer" className="cosmos-button inline-flex min-h-12 items-center rounded-full px-6 text-sm font-black">Find the shop area</a>
@@ -98,7 +98,7 @@ export default function OtyaPage() {
           <div>
             <div className="otya-kicker">Visit us</div>
             <h2 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.055em]">Find us in Mbirizi.</h2>
-            <p className="mt-4 max-w-[620px] text-sm sm:text-base leading-7 otya-muted">Opoint is in the Old Market area of Mbirizi, Lwengo District, Uganda. The map link opens the Old Market area as a landmark; it is not a verified door-to-door pin.</p>
+            <p className="mt-4 max-w-[620px] text-sm sm:text-base leading-7 otya-muted">Otya is in the Old Market area of Mbirizi, Lwengo District, Uganda. The map link opens the Old Market area as a landmark; it is not a verified door-to-door pin.</p>
             <div className="mt-6 rounded-[24px] border border-black/[.07] dark:border-white/[.09] bg-[color:var(--cosmos-surface)] p-5 sm:p-6">
               <div className="text-xs font-black uppercase tracking-[.12em] otya-muted">Shop location</div>
               <p className="mt-2 text-lg font-black">Old Market area</p>
@@ -121,7 +121,7 @@ export default function OtyaPage() {
           <div>
             <div className="otya-kicker">A physical-shop experience</div>
             <h2 className="mt-3 text-2xl sm:text-4xl font-black tracking-[-.05em]">This website helps you visit. It does not take online orders.</h2>
-            <p className="mt-4 max-w-[760px] text-sm sm:text-base leading-7 otya-muted">Browse the services, check the location and ask about availability. Purchases and mobile-money agency services are handled in person at Opoint. There is no online cart, checkout or online payment on this site.</p>
+            <p className="mt-4 max-w-[760px] text-sm sm:text-base leading-7 otya-muted">Browse the services, check the location and ask about availability. Purchases and mobile-money agency services are handled in person at Otya. There is no online cart, checkout or online payment on this site.</p>
           </div>
           <Link href="/apps" className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/[.10] dark:border-white/[.12] px-5 text-sm font-black">Explore Otya products</Link>
         </div>

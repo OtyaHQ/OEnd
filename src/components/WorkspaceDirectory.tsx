@@ -59,7 +59,7 @@ export function WorkspaceDirectory() {
     </div>
     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
       <a href="https://otya.site" className="inline-flex min-h-11 items-center">Otya corporate website ↗</a>
-      <a href="https://otya.site/shop" className="inline-flex min-h-11 items-center">Opoint physical shop ↗</a>
+      <a href="https://otya.site/shop" className="inline-flex min-h-11 items-center">Otya physical shop ↗</a>
     </div>
     {loading ? <p role="status" className="mt-3 text-sm otya-muted">Checking company application access…</p> :
       (!access || access.opoint === 'unavailable') && <div role="status" className="mt-3 flex flex-wrap items-center gap-3 text-sm otya-muted"><span>Company application access could not be fully checked.</span><button type="button" className="min-h-11 font-bold underline" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>}

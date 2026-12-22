@@ -3,7 +3,7 @@ import Link from 'next/link'
 import ThemeControl from '@/app/ThemeControl'
 
 const GROUPS = [
-  { title: 'Products', links: [['Omy Play', '/omy-play'], ['Download Omy Play', '/download/omy-play'], ['Opoint shop', '/shop'], ['OID & Space', 'https://space.otya.site']] },
+  { title: 'Products', links: [['Omy Play', '/omy-play'], ['Download Omy Play', '/download/omy-play'], ['Otya shop', '/shop'], ['OID & Space', 'https://space.otya.site']] },
   { title: 'Company', links: [['All products', '/apps'], ['About Otya', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
   { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog']] },
 ] as const

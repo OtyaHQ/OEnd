@@ -18,12 +18,11 @@ export const metadata: Metadata = {
     template: '%s | Otya',
   },
   description:
-    'Explore Otya digital products, account services, official support and Opoint physical shop services in Mbirizi, Lwengo, Uganda.',
+    'Explore Otya digital products, account services, official support and Otya physical shop services in Mbirizi, Lwengo, Uganda.',
   keywords: [
     'Otya',
     'Omy Play',
     'Otya Android',
-    'Opoint',
     'Otya ecosystem',
     'Mbirizi physical shop',
     'Lwengo mobile money agency',
@@ -59,7 +58,7 @@ export const metadata: Metadata = {
     siteName: 'Otya',
     title: 'Otya — One ecosystem. Endless possibilities.',
     description:
-      'Innovate, connect and grow with Otya digital products and real-world services, including Omy Play, OID and Opoint.',
+      'Innovate, connect and grow with Otya digital products and real-world services, including Omy Play, Otya Account and our physical shop.',
     images: [
       {
         url: 'https://otya.site/otya-release-card.jpg',

@@ -6,14 +6,14 @@ import { HomeStart } from '@/components/HomeStart'
 
 export const metadata: Metadata = {
   title: 'Otya — Digital products and real-world services',
-  description: 'Discover Otya digital products, secure account services and Opoint in-person shop services in Uganda.',
-  keywords: ['Otya', 'Opoint', 'Omy Play', 'Otya ecosystem', 'Mbirizi electronics shop', 'mobile money agency Mbirizi', 'Uganda technology'],
+  description: 'Discover Otya digital products, secure account services and Otya in-person shop services in Uganda.',
+  keywords: ['Otya', 'Omy Play', 'Otya ecosystem', 'Mbirizi electronics shop', 'mobile money agency Mbirizi', 'Uganda technology'],
   alternates: { canonical: 'https://otya.site/' },
   openGraph: {
     type: 'website',
     url: 'https://otya.site/',
     title: 'Otya — Digital products and real-world services',
-    description: 'Discover Otya products, account services and the Opoint shop in Mbirizi, Uganda.',
+    description: 'Discover Otya products, account services and the Otya shop in Mbirizi, Uganda.',
     images: [{ url: '/otya-release-card.jpg', width: 1200, height: 630, alt: 'Otya ecosystem' }],
   },
 }
@@ -27,9 +27,9 @@ export default function HomePage() {
         <div className="otya-shell">
           <div className="otya-welcome-panel">
             <div className="otya-welcome-copy">
-              <p className="otya-welcome-eyebrow">Built in Uganda</p>
+              <p className="otya-welcome-eyebrow">One ecosystem. Endless possibilities.</p>
               <h1>Digital products.<br/><span className="cosmos-gradient-text">Real-world services.</span></h1>
-              <p className="otya-welcome-summary">Enjoy music and video on your device, manage your Otya account or find our shop in Mbirizi.</p>
+              <p className="otya-welcome-summary">Built in Uganda for everyday life. Enjoy your media, manage your Otya Account or visit our shop in Mbirizi.</p>
               <div className="flex flex-wrap gap-3 mt-7">
                 <Link href="/apps" className="otya-welcome-primary">Explore products</Link>
                 <Link href="/download/omy-play" className="otya-welcome-secondary">Check Android release</Link>

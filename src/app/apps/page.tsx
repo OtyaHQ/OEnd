@@ -6,7 +6,7 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 export const metadata: Metadata = {
   title: 'Otya products and services',
-  description: 'Explore Omy Play, manage your Otya account and find our Opoint physical shop.',
+  description: 'Explore Omy Play, manage your Otya account and find our Otya physical shop.',
   alternates: { canonical: 'https://otya.site/apps/' },
 }
 
@@ -42,7 +42,7 @@ export default function ProductsPage() {
         <article data-otya-card className="otya-catalog-card flex flex-col gap-4 items-start">
           <div>
             <div className="otya-kicker">Physical shop · Mbirizi, Lwengo</div>
-            <div className="mt-3 flex items-center gap-3"><OtyaBrandMark product="opoint" size={44}/><h2 className="text-3xl sm:text-4xl font-black tracking-[-.055em]">Opoint</h2></div>
+            <div className="mt-3 flex items-center gap-3"><OtyaBrandMark label="Otya" size={44}/><h2 className="text-3xl sm:text-4xl font-black tracking-[-.055em]">Otya shop</h2></div>
             <p className="mt-4 max-w-[720px] text-sm sm:text-base leading-7 otya-muted">Phones and accessories, electronics, and mobile-money agency services at our physical shop in the Old Market area of Mbirizi. Check availability before visiting.</p>
             <p className="mt-4 text-xs otya-muted">In-person services only.</p>
           </div>

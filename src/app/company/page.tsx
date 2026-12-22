@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 const products = [
   { name: 'Omy Play', description: 'Public music and video player', icon: 'omy-play', href: '/omy-play' },
-  { name: 'Opoint shop', description: 'In-person retail and agency services', icon: 'opoint', href: '/shop' },
+  { name: 'Otya shop', description: 'In-person retail and agency services', icon: undefined, href: '/shop' },
   { name: 'Otya Account', description: 'Identity, security and connected applications', icon: 'oid', href: 'https://space.otya.site' },
 ] as const
 
@@ -83,7 +83,7 @@ export default function CompanyPage() {
           <div>
             <div className="otya-kicker">Based in Uganda</div>
             <h2 className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.055em]">Build locally. Design for real-world use.</h2>
-            <p className="mt-4 max-w-[680px] text-sm sm:text-base leading-7 otya-muted">Omy Play is designed around local media, offline use and direct device workflows. Our internal business systems help us run operations; they are not public software subscriptions.</p>
+            <p className="mt-4 max-w-[680px] text-sm sm:text-base leading-7 otya-muted">Omy Play is designed around local media, offline use and direct device workflows. Opoint helps our own staff run operations; it is not a public software subscription.</p>
           </div>
           <div className="rounded-[28px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-6 sm:p-8">
             <div className="text-sm font-black">Otya Holdings Limited</div>

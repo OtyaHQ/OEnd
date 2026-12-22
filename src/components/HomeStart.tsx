@@ -21,8 +21,8 @@ export function HomeStart() {
           <span className="otya-start-action inline-flex text-sm">Open Space <span aria-hidden="true" className="ml-1">→</span></span>
         </a>
         <Link href="/shop" className="otya-start-card">
-          <div className="flex items-center gap-3"><OtyaBrandMark product="opoint" size={40}/><p className="text-xs font-black otya-muted">Opoint · Physical shop</p></div>
-          <h3 className="mt-1 text-xl font-black tracking-[-.03em]">Visit the Opoint shop.</h3>
+          <div className="flex items-center gap-3"><OtyaBrandMark label="Otya" size={40}/><p className="text-xs font-black otya-muted">Otya · Physical shop</p></div>
+          <h3 className="mt-1 text-xl font-black tracking-[-.03em]">Visit the Otya shop.</h3>
           <p className="mt-2 text-sm leading-6 otya-muted">Phones, electronics and mobile-money agency services in Mbirizi’s Old Market area.</p>
           <span className="otya-start-action inline-flex text-sm">Shop location and services <span aria-hidden="true" className="ml-1">→</span></span>
         </Link>
