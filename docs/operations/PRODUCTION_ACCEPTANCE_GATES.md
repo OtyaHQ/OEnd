@@ -66,3 +66,12 @@ publication and sending tester invitations are separate approval points.
 - Optional dedicated App Distribution credentials are passed from the production
   GitHub environment through stdin to Wrangler only when present; absent values
   leave existing Worker credentials unchanged. Do not use artificial credentials.
+
+## Product polish and delivery follow-up — 22 December 2026
+
+- OEnd #527, #528 and #529 were merged and the scoped production rollouts passed their live smoke checks. The homepage respects the selected appearance mode; a failed sign-in challenge can be retried without bypassing verification.
+- OPoint #228 passed its PR and main-branch verification, including security and dependency checks. The reviewed workspace revision is awaiting the next six-Worker production rollout.
+- Omy #242 passed all PR checks and was merged. The Android release repair in #240 remains separate from Worker deployment and must pass its exact-head release validation, emulator and physical-device acceptance before any artifact is published.
+- The scheduled OID monitor reported a present but malformed callback credential and an inconclusive provider transport/response failure. Keep SMS disabled; verify the live Comms account, matching callback configuration and controlled delivery without logging credentials, callback tokens, exact balance or recipient identifiers.
+- The private and public MCP flags remain disabled. Verify provider permissions and an isolated OAuth client before production activation.
+- The release intent record in `ops/releases/2026-12-22-verified-product-polish.json` is not itself proof of deployment; rely on the actual workflow and live validation results.
