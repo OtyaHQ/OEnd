@@ -64,14 +64,14 @@ export default async function OmyPlayPage() {
   return <div className="min-h-screen flex flex-col otya-ambient" style={{ color: 'var(--cosmos-text-primary)' }}>
     <SiteNav />
     <main className="flex-1 pb-24 md:pb-0">
-      <aside className="otya-shell pt-6" aria-label="Product lifecycle"><div className="rounded-2xl border border-[color:var(--cosmos-divider)] p-5"><h2 className="text-xl font-bold">Omy Play retirement notice</h2><p className="mt-2 text-sm leading-6 otya-muted">Omy Play is entering retirement as Otya focuses on its customer and company services. Existing users should keep their local media and backups; existing downloads and account support remain available during this transition. Otya is a separate customer experience, not a media player update.</p><Link href="/help" className="mt-3 inline-flex min-h-11 items-center font-semibold underline">Get help with existing installations</Link></div></aside>
+      <aside className="otya-shell pt-6" aria-label="Product lifecycle"><div className="rounded-2xl border border-[color:var(--cosmos-divider)] p-5"><h2 className="text-xl font-bold">Omy Play retirement notice</h2><p className="mt-2 text-sm leading-6 otya-muted">Omy Play is entering retirement as Otya focuses on its customer and company services. Existing users should keep their local media and backups; account support remains available; historical Android downloads are subject to release recovery and verification. Otya is a separate customer experience, not a media player update.</p><Link href="/help" className="mt-3 inline-flex min-h-11 items-center font-semibold underline">Get help with existing installations</Link></div></aside>
       <section data-otya-enter className="otya-shell py-10 sm:py-14 grid lg:grid-cols-[.9fr_1.1fr] gap-9 lg:gap-14 items-center">
         <div>
           <div className="otya-kicker mb-4">Omy Play · Android · v{appVersion}</div>
           <h1 className="otya-catalog-title"><span className="sr-only">Omy Play: </span><span style={{ color: 'var(--cosmos-primary)' }}>Your media. Still yours.</span></h1>
           <p className="mt-5 max-w-xl text-base sm:text-lg otya-muted">Play music and videos on your Android device, even offline. Send supported media nearby and keep Private media protected. No account is needed for core playback.</p>
           <div className="mt-7 flex flex-col sm:flex-row gap-3">
-            <Link href="/download/omy-play" className="cosmos-button rounded-full px-6 py-3.5 text-sm font-extrabold text-center">Download Omy Play</Link>
+            <Link href="/download/omy-play" className="cosmos-button rounded-full px-6 py-3.5 text-sm font-extrabold text-center">Check Android availability</Link>
             <Link href="/help" className="otya-quiet-button rounded-full px-6 py-3.5 text-sm font-bold text-center">Help & support</Link>
           </div>
           <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm otya-muted"><span>Offline-first</span><span>Local music & video</span><span>Nearby Send</span><span>Sign-in optional</span></div>
@@ -97,7 +97,7 @@ export default async function OmyPlayPage() {
         </div>
         <div className="mt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t pt-6" style={{ borderColor: 'var(--cosmos-divider)' }}>
           <div><div className="font-extrabold">The internet is an enhancement, not a requirement.</div><div className="mt-1 text-sm otya-muted">Local playback, library access and nearby sending remain at the center of Omy Play.</div></div>
-          <Link href="/download/omy-play" className="cosmos-button rounded-full px-6 py-3 text-sm font-extrabold text-center shrink-0">Download Omy Play v{appVersion}</Link>
+          <Link href="/download/omy-play" className="cosmos-button rounded-full px-6 py-3 text-sm font-extrabold text-center shrink-0">Check Android availability</Link>
         </div>
       </section>
     </main>
