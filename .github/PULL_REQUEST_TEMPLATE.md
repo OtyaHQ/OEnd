@@ -13,6 +13,16 @@ Describe what changed and why.
 - [ ] Release/update system
 - [ ] Security
 
+
+## Product experience (when applicable)
+
+- [ ] Approved Otya branding, meaningful labels and actionable plain-language errors are used.
+- [ ] Small screens, enlarged text, light/dark appearance and assistive technology were checked where relevant.
+- [ ] Loading, empty, error, offline and unavailable states are clear and honest.
+- [ ] Public release claims and staff permissions accurately reflect verified availability; no new company provisioning.
+
+Record screenshots or test evidence, and note any unverified journeys.
+
 ## Production safety
 
 - [ ] No secret values are committed or logged.
