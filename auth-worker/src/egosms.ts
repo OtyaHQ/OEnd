@@ -34,9 +34,11 @@ export class EgoSmsConfigurationError extends Error {
 type EgoSmsFailureDetail = "network" | "deadline" | "http-error" | "response-size" | "response-format" | "response-read" | "unexpected-status" | "invalid-balance" | "missing-tracking" | "unknown";
 
 export class EgoSmsOutcomeUnknownError extends Error {
-  constructor(readonly detail: EgoSmsFailureDetail = "unknown") {
+  readonly detail: EgoSmsFailureDetail;
+  constructor(detail: EgoSmsFailureDetail = "unknown") {
     super("EgoSMS did not return a conclusive response");
     this.name = "EgoSmsOutcomeUnknownError";
+    this.detail = detail;
   }
 }
 
