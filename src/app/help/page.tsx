@@ -6,12 +6,14 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 import { SITE_CONFIG } from '@/lib/constants'
 
 export const metadata: Metadata = {
-  title: 'Help | Omy Play',
-  description: 'Quick help for Omy Play accounts, local music and video, Send, Private and Android playback.',
+  title: 'Help | Otya',
+  description: 'Help with Otya shop services, account access, safety and legacy Omy Play support.',
   alternates: { canonical: 'https://otya.site/help/' },
 }
 
 const quickHelp = [
+  ['Where can I visit Otya?', 'Our physical shop is in the Old Market area of Mbirizi, Lwengo District. See the shop page for services and directions.'],
+  ['Can I purchase or send money online?', 'Purchases and mobile-money agency transactions are handled in person at Otya. This customer website does not process payments or transfers. Never share your mobile-money PIN or transaction code.'],
   ['I cannot sign in', 'Use your OTYA email and password, a passwordless email code, or Google if it is linked to your account. Telegram is used only for public announcements, release posts and event notifications; it cannot sign you in or send account verification codes.'],
   ['I did not receive a verification code', 'Registration sends one verification code automatically. Check spam or promotions first, then request a new code only if you still need one. When a newer code is issued, use that newest code.'],
   ['I did not receive a password-reset email', 'Request one fresh reset code and check spam or promotions. Avoid repeatedly requesting codes because only the newest valid reset request should be used.'],
@@ -28,24 +30,24 @@ export default function HelpPage() {
     <main className="flex-1">
       <section className="otya-reading py-10 sm:py-14">
         <header className="mb-8">
-          <div className="text-[11px] font-black uppercase tracking-[.15em] otya-muted">Omy Play Help</div>
+          <div className="text-[11px] font-black uppercase tracking-[.15em] otya-muted">Otya support</div>
           <h1 className="mt-2 text-3xl sm:text-5xl font-black tracking-[-.055em]">How can we help?</h1>
-          <p className="mt-3 text-sm sm:text-base leading-6 otya-muted">Start with quick answers, your OID, or the official documentation.</p>
+          <p className="mt-3 text-sm sm:text-base leading-6 otya-muted">Start with shop services, account help or contact our team.</p>
         </header>
 
         <div className="grid sm:grid-cols-2 gap-3 mb-7">
-          <Link href="/sign-in" className="rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/75 dark:bg-white/[.025] p-5 min-h-28 flex flex-col justify-between">
+          <Link href="https://space.otya.site/sign-in" className="rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/75 dark:bg-white/[.025] p-5 min-h-28 flex flex-col justify-between">
             <OtyaBrandMark size={40}/>
             <span><strong className="block text-base">OID</strong><span className="text-xs otya-muted">Sign in, create an account or recover access</span></span>
           </Link>
           <Link href="https://otya.site/docs" className="rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/75 dark:bg-white/[.025] p-5 min-h-28 flex flex-col justify-between">
             <OtyaBrandMark size={40}/>
-            <span><strong className="block text-base">Documentation</strong><span className="text-xs otya-muted">Read official Otya setup, playback, Send and account guidance</span></span>
+            <span><strong className="block text-base">Documentation</strong><span className="text-xs otya-muted">Read official account and service guidance</span></span>
           </Link>
         </div>
 
         <section className="overflow-hidden rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/70 dark:bg-white/[.02]" aria-labelledby="quick-help">
-          <h2 id="quick-help" className="sr-only">Quick help</h2>
+          <h2 id="quick-help" className="sr-only">Quick help, including legacy media support</h2>
           {quickHelp.map(([title,text])=><details key={title} className="group border-b border-black/[.05] dark:border-white/[.07] last:border-b-0"><summary className="cursor-pointer list-none px-4 sm:px-5 py-4 flex items-center justify-between gap-4 font-black text-sm"><span>{title}</span><span className="otya-muted group-open:rotate-45 transition-transform">＋</span></summary><p className="px-4 sm:px-5 pb-5 text-sm leading-7 otya-muted">{text}</p></details>)}
         </section>
 

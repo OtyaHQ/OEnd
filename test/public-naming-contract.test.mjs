@@ -8,7 +8,7 @@ test('public brand uses Otya and Omy Play with Send language', () => {
   assert.match(constants,/name: 'Otya'/)
   assert.match(constants,/player: 'Omy Play'/)
   assert.match(constants,/auth: 'OID'/)
-  assert.match(constants,/nearby Send/)
+  assert.match(constants,/legacy media product entering retirement/)
   assert.match(product,/Omy Play/)
   assert.match(product,/\['Send'/)
   assert.match(product,/>Help & support</)
@@ -24,11 +24,11 @@ test('consumer surfaces do not expose owner assistant entry points', () => {
   assert.match(admin,/What should O handle\?/)
 })
 
-test('product directory promotes only the public media app and uses the local approved brand icon', () => {
+test('customer directory promotes real customer services and retains legacy support', () => {
   const directory = read('src/app/apps/page.tsx')
-  assert.match(directory, /public media app for people around the world/)
-  assert.match(directory, /nearby Send/)
-  assert.match(directory, /src="\/otya-product-omy-play\.webp"/)
+  assert.match(directory, /Your Otya/)
+  assert.match(directory, /entering retirement/)
+  assert.match(directory, /OtyaBrandMark label="Otya"/)
   assert.doesNotMatch(directory, /otya-app-preview\.svg/)
   assert.doesNotMatch(directory, /nearby Transfer|space\.otya\.site\/admin\/ai|href="\/ask"/)
   assert.match(directory, /href="\/shop"/)

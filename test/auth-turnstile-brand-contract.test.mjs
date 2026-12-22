@@ -106,8 +106,8 @@ test('website, install surfaces and build pipeline use one Otya mark and name', 
   const company = read('src/app/company/page.tsx')
   assert.match(company, /Otya Holdings Limited is the intended parent entity/)
   assert.match(company, /registration process/)
-  assert.match(layout, /Otya Transfer/)
-  assert.match(layout, /Watch Together/)
+  assert.doesNotMatch(layout, /Otya Transfer|Watch Together/)
+  assert.match(read('src/app/omy-play/page.tsx'), /retirement notice/)
   assert.doesNotMatch(component, /otya-mark-current\.png/)
 })
 

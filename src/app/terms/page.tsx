@@ -5,7 +5,7 @@ import { SiteFooter } from '@/components/SiteFooter'
 
 export const metadata: Metadata = {
   title: 'Terms | Otya',
-  description: 'Terms for using Otya Account, Omy Play, Opoint and connected services.',
+  description: 'Terms for using Otya Account, Omy Play, Otya shop and connected services.',
   alternates: { canonical: 'https://otya.site/terms/' },
 }
 
@@ -14,9 +14,9 @@ const SECTIONS = [
   ['Operator and legal identity', 'Otya is the public brand for the connected product family. The current individual operator/account holder for services still contracted in an individual capacity is Peter Katabira. Otya Holdings Limited is the intended parent entity and its URSB registration is in progress; it is not yet represented as an incorporated company or current merchant-account holder. Any move of merchant, settlement or provider accounts to the company will occur only after incorporation and the provider’s formal approval.'],
   ['Otya Account', 'One Otya Account may be used across connected Otya services. Product-specific data and permissions remain separately scoped. Core local playback in Omy Play does not require an account.'],
   ['Verification and sign-in', 'Otya sign-in and account verification use email OTP. Google may be linked as an additional sign-in method. Telegram is used only for public announcements, posts, product and release updates, and event notifications. It is not an identity, sign-in, account-linking, OTP, MFA or recovery channel.'],
-  ['Services', 'Otya’s public product family includes Omy Play for local music and video playback, nearby transfer and private media features; Opoint for physical retail and mobile-money agency services; and Otya Account for shared sign-in and account security. Additional features are made available only through official Otya channels.'],
+  ['Services', 'Otya provides customer services, the Otya shop for physical retail and mobile-money agency services, and Otya Account for shared sign-in and account security. Omy Play is a legacy media product entering retirement; its existing user terms remain applicable during the transition. Additional features are made available only through official Otya channels.'],
   ['Omy Play and local media', 'You are responsible for media you store, play, organize, transfer or process with Omy Play and for complying with applicable copyright, privacy and other laws. Omy Play does not obtain ownership of your local media merely because the app accesses it for a feature you choose. Core local playback does not require an account.'],
-  ['Opoint physical shop', 'Opoint is the physical shop in the Old Market area of Mbirizi, Lwengo District, Uganda. Purchases and mobile-money agency services are handled in person at the shop. The Otya website does not provide an online cart, checkout or online payment for these in-person services. Service availability and provider approval requirements may vary.'],
+  ['Otya physical shop', 'Otya is the public name of the physical shop in the Old Market area of Mbirizi, Lwengo District, Uganda. Purchases and mobile-money agency services are handled in person at the shop. The Otya website does not provide an online cart, checkout or online payment for these in-person services. Service availability and provider approval requirements may vary.'],
   ['Prohibited use', 'Do not use Otya for fraud, abuse, unauthorized access, unlawful distribution, copyright infringement, interference with service operation, malware delivery or attempts to obtain secrets or bypass security controls.'],
   ['Software and updates', 'Features, availability and requirements may change over time. Updates may improve security, compatibility, performance and functionality.'],
   ['Third-party services', 'Optional features may interact with services such as Google, Firebase, Resend, Cloudflare and Telegram. Telegram is limited to public announcements, posts, product and release updates, and event notifications; it is not used for account authentication or recovery. Provider terms and privacy practices may apply when you use the relevant integration.'],

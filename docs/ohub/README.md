@@ -48,7 +48,7 @@ Keep OHub focused on public product documentation, safe API examples, partner gu
 
 - **Otya** — umbrella brand for the connected ecosystem.
 - **OWeb** — private OPoint browser workspace for authorized Otya staff. No customer-owned distribution or company enrollment is planned.
-- **Opoint** — private business application for Otya workforce, retail, inventory and agency operations. The public Opoint shop is a physical service, not a public software product.
+- **Opoint** — private business application for Otya workforce, retail, inventory and agency operations. The public Otya shop is a physical service, not a public software product.
 - **Omy Play** — local-first media application.
 - **Otya OS** — unified platform and shared experience.
 - **O** — private owner-AI application.

@@ -10,7 +10,7 @@ export const OTYA = {
   noReplyEmail: 'noreply@otya.site',
   telegramChannel: 'https://t.me/otyaplayer',
   telegramSupport: 'https://t.me/OtyaPlayerBot',
-  description: 'Otya connects Omy Play, Opoint, OID and the wider Otya ecosystem, nearby Send, Private media, practical tools and one secure account. Core playback and nearby sharing remain local-first.',
+  description: 'Otya connects customers to shop services, account security and support with one secure account. Omy Play is a legacy media product entering retirement.',
 } as const;
 
 export const SITE_CONFIG = {

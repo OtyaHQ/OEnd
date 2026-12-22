@@ -11,9 +11,8 @@ type User = { name?: string; email?: string; avatar_url?: string }
 type Session = { authenticated?: boolean; user?: User }
 
 const publicLinks = [
-  ['Products', '/apps'],
-  ['Opoint shop', '/shop'],
-  ['Omy Play', '/omy-play'],
+  ['Otya app', '/apps'],
+  ['Otya shop', '/shop'],
   ['Developers', '/developers'],
   ['Company', '/company'],
   ['Journal', '/blog'],
@@ -161,7 +160,7 @@ export function SiteNav() {
         <div className="h-16 shrink-0 flex items-center px-4 border-b border-black/[.06] dark:border-white/[.08]"><Brand onClick={() => setMenuOpen(false)}/><button ref={closeMenuButton} onClick={() => setMenuOpen(false)} aria-label="Close menu" className="ml-auto h-11 w-11 shrink-0 grid place-items-center rounded-full"><CloseGlyph/></button></div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-sm">
           {signedIn && <a href="https://space.otya.site" onClick={() => setMenuOpen(false)} className="mb-4 flex items-center gap-3 rounded-2xl px-3 py-3 font-black bg-black/[.035] dark:bg-white/[.05]"><SpaceGlyph/>Open Space</a>}
-          {[{ title: 'Explore', links: publicLinks.slice(0, 3) }, { title: 'Company & support', links: publicLinks.slice(3) }].map(group => <nav key={group.title} aria-label={group.title} className="mb-4"><h2 className="px-3 pb-1 text-xs font-bold otya-muted">{group.title}</h2><div className="space-y-1">{group.links.map(([label, href]) => {
+          {[{ title: 'Explore', links: publicLinks.slice(0, 2) }, { title: 'Company & support', links: publicLinks.slice(2) }].map(group => <nav key={group.title} aria-label={group.title} className="mb-4"><h2 className="px-3 pb-1 text-xs font-bold otya-muted">{group.title}</h2><div className="space-y-1">{group.links.map(([label, href]) => {
             const active = pathname === href || pathname.startsWith(`${href}/`)
             return <Link key={href} href={href.startsWith('/') ? `${OTYA.website}${href}` : href} aria-current={active ? 'page' : undefined} onClick={() => setMenuOpen(false)} className={`block rounded-2xl px-3 py-3 font-bold hover:bg-black/[.045] dark:hover:bg-white/[.06] ${active ? 'bg-black/[.05] text-[color:var(--cosmos-text-primary)] dark:bg-white/[.07]' : ''}`}>{label}</Link>
           })}</div></nav>)}

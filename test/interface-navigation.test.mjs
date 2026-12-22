@@ -48,7 +48,7 @@ test('public catalog retains the three entry points and only uses the illustrati
   const start = read('src/components/HomeStart.tsx')
   assert.match(home, /otya-welcome-panel/)
   assert.match(home, /<HomeStart\s*\/>/)
-  for (const href of ['/omy-play', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(href))
+  for (const href of ['/help', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(href))
   assert.match(directory, /Products and services/)
   assert.doesNotMatch(home + directory, /otya-app-preview\.svg/)
   assert.match(product, /otya-app-preview\.svg/)

@@ -64,6 +64,7 @@ export default async function OmyPlayPage() {
   return <div className="min-h-screen flex flex-col otya-ambient" style={{ color: 'var(--cosmos-text-primary)' }}>
     <SiteNav />
     <main className="flex-1 pb-24 md:pb-0">
+      <aside className="otya-shell pt-6" aria-label="Product lifecycle"><div className="rounded-2xl border border-[color:var(--cosmos-divider)] p-5"><h2 className="text-xl font-bold">Omy Play retirement notice</h2><p className="mt-2 text-sm leading-6 otya-muted">Omy Play is entering retirement as Otya focuses on its customer and company services. Existing users should keep their local media and backups; existing downloads and account support remain available during this transition. Otya is a separate customer experience, not a media player update.</p><Link href="/help" className="mt-3 inline-flex min-h-11 items-center font-semibold underline">Get help with existing installations</Link></div></aside>
       <section data-otya-enter className="otya-shell py-10 sm:py-14 grid lg:grid-cols-[.9fr_1.1fr] gap-9 lg:gap-14 items-center">
         <div>
           <div className="otya-kicker mb-4">Omy Play · Android · v{appVersion}</div>

@@ -32,9 +32,9 @@
 .otya-public-hero { padding-block: clamp(16px, 3vw, 36px) 0; background: var(--cosmos-scaffold); }
 .otya-welcome-panel {
   display: grid; gap: clamp(24px, 4vw, 56px); align-items: center;
-  padding: clamp(22px, 5vw, 60px); border-radius: 24px;
+  padding: clamp(22px, 4.5vw, 56px); border-radius: 24px;
   background: var(--cosmos-surface);
-  background: radial-gradient(ellipse at 100% 0%, var(--cosmos-surface-elevated) 0%, transparent 66%), var(--cosmos-surface);
+  background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--cosmos-primary) 9%, var(--cosmos-surface)) 0%, transparent 68%), var(--cosmos-surface);
   border: 1px solid var(--cosmos-divider);
   color: var(--cosmos-text-primary);
 }
@@ -48,7 +48,7 @@
 .otya-welcome-secondary { background: var(--cosmos-surface); color: var(--cosmos-text-primary); border: 1px solid var(--cosmos-divider); }
 .otya-welcome-primary:hover { filter: brightness(1.06); }
 .otya-welcome-secondary:hover { border-color: var(--cosmos-primary); }
-.otya-welcome-product { min-width: 0; padding: clamp(18px, 3vw, 32px); border: 1px solid var(--cosmos-divider); background: var(--cosmos-surface); border-radius: 20px; }
+.otya-welcome-product { min-width: 0; padding: clamp(18px, 3vw, 32px); border: 1px solid var(--cosmos-divider); background: color-mix(in srgb, var(--cosmos-primary) 3%, var(--cosmos-surface)); border-radius: 20px; }
 .otya-welcome-icon { object-fit: contain; width: 64px; height: 64px; border-radius: 14px; }
 .otya-welcome-product-body { margin-top: 16px; }
 .otya-welcome-product h2 { margin-top: 7px; font-size: clamp(26px, 3.2vw, 40px); font-weight: 760; letter-spacing: -.04em; line-height: 1.16; }
