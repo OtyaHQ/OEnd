@@ -1,6 +1,6 @@
 # Otya End
 
-**OEnd** is the shared backend, identity integration and public customer web source for Otya. Otya is the public customer experience; **Atlas** is the private business operating system for Otya's own company. The OtyaHQ developer organization maintains both.
+**OEnd** is the shared backend, identity integration and public customer web source for Otya. Otya is the public customer experience; **Atlas** is the private business operating system for Otya's own company. These are the only two application products. OtyaHQ maintains both; O is an internal owner capability, not a third distributed product.
 
 OWeb is the historical implementation name for the private OPoint browser workspace (Atlas). It uses the existing OPoint API and a same-origin session/BFF, never direct database access. Omy Play is in controlled retirement, not an active product direction. The corporate website at otya.site remains on its existing OEnd asset route; it is separate from the private company workspace.
 
@@ -15,12 +15,12 @@ O, OWeb and OHub source and validation workflows reside in [`apps/o`](apps/o), [
 ## Product boundaries
 
 - **Otya** — public customer application, website and shop under one approved visual identity.
-- **OWeb** — private authenticated browser workspace for OPoint company staff; uses the same OID and OPoint authorization boundary.
+- **OWeb** — implementation name for the Atlas browser workspace, not a separate application product; uses the same OID and OPoint authorization boundary.
 - **Otya End** — backend-only API gateway, shared business/application services, integrations, notifications and service orchestration.
 - **OID** — shared person identity, account security and sessions.
 - **Atlas** (legacy Opoint runtime) — private retail, workforce, inventory and agency operations for Otya.
 - **Omy Play** — retired product direction; retain existing users’ local playback, recovery, privacy and compatibility during safe offboarding.
-- **O** — private owner-facing AI coordinator and intelligence workspace. Privileged execution stays server-side and approval-gated.
+- **O** — internal owner intelligence and AI service, with a target owner-only Atlas entry point. Keep the legacy owner client available for verified recovery during migration; no new standalone product distribution. Privileged execution stays server-side and approval-gated.
 - **OBackup** — isolated backup and recovery operations.
 - **OHub** — public developer and partner documentation. The corporate Otya website is separate from OWeb and remains served by the current OEnd asset path until its own source/runtime decision.
 

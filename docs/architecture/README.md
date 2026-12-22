@@ -5,7 +5,7 @@
 
 This index is the authoritative entry point for Otya architecture documentation. It reduces conflicting plans by assigning one document to each decision area. It is not a production-readiness certificate. Live inventory evidence must be refreshed and dated separately.
 
-> **Current direction — 2026-12-22:** [One Otya brand and consolidation target](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md) supersedes previous product naming and repository-count targets. Otya is the public customer experience; Atlas is private company operations. Omy Play is being retired safely. Historical runtime and repository identifiers remain until cutover gates pass. Earlier snapshots below are retained for migration context.
+> **Current direction — 2026-12-22:** [One Otya brand and consolidation target](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md) supersedes previous product naming and repository-count targets. Only Otya (public customers) and Atlas (private company operations) are application products. O is internal owner intelligence, with a separately authorized Atlas owner entry point as the migration target. Omy Play is being retired safely. Historical runtime and repository identifiers remain until cutover gates pass. Earlier snapshots below are retained for migration context.
 
 ## 1. Core decisions
 
@@ -13,7 +13,7 @@ This index is the authoritative entry point for Otya architecture documentation.
 2. OEnd owns the versioned gateway and shared integrations; its repository also hosts the corporate site, Space, OID, O, OWeb, OHub and OBackup sources.
 3. Browser clients use a same-origin BFF; native apps use the versioned public gateway. No client directly accesses databases or payment providers.
 4. Maintain one public API with product route groups; retain installed-client compatibility aliases until verified safe to retire.
-5. One identity, separate product permissions. Omy public signup cannot grant access to company operations.
+5. One identity, separate product permissions. Otya customer registration cannot grant access to company or owner operations.
 6. Retain independent service runtimes and data stores. Repository count is not a reason to merge security boundaries.
 7. Public corporate and OHub surfaces are informational; Omy local media is device-first.
 8. Production changes require targeted tests, recovery and post-change verification.
