@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import type { Metadata } from 'next'
 import { SiteNav } from '@/components/SiteNav'
 import { SiteFooter } from '@/components/SiteFooter'
@@ -82,7 +81,7 @@ export default function OtyaPage() {
             <div className="otya-kicker">What you can find</div>
             <h2 id="shop-services" className="mt-3 text-3xl sm:text-5xl font-black tracking-[-.055em]">Shop services</h2>
           </div>
-          <p className="max-w-[460px] text-sm sm:text-base leading-7 otya-muted">Visit the shop or contact us first to check current availability. We publish only the service categories currently offered here.</p>
+          <p className="max-w-[460px] text-sm sm:text-base leading-7 otya-muted">Visit the shop or contact us first to check current availability. Individual products and prices are not listed online yet. Ask us about a specific item.</p>
         </div>
         <div className="mt-8 grid md:grid-cols-3 gap-4">
           {services.map(service => <article key={service.title} className="otya-catalog-card">
@@ -120,10 +119,10 @@ export default function OtyaPage() {
         <div className="rounded-[30px] border border-black/[.07] dark:border-white/[.09] bg-[color:var(--cosmos-surface)] p-6 sm:p-9 lg:p-11 grid lg:grid-cols-[1fr_auto] gap-7 items-center">
           <div>
             <div className="otya-kicker">A physical-shop experience</div>
-            <h2 className="mt-3 text-2xl sm:text-4xl font-black tracking-[-.05em]">This website helps you visit. It does not take online orders.</h2>
-            <p className="mt-4 max-w-[760px] text-sm sm:text-base leading-7 otya-muted">Browse the services, check the location and ask about availability. Purchases and mobile-money agency services are handled in person at Otya. There is no online cart, checkout or online payment on this site.</p>
+            <h2 className="mt-3 text-2xl sm:text-4xl font-black tracking-[-.05em]">Shop in person. Manage your Otya account online.</h2>
+            <p className="mt-4 max-w-[760px] text-sm sm:text-base leading-7 otya-muted">Browse our services, check the location and ask about availability. Purchases and mobile-money agency services are handled in person at Otya. There is no online cart, checkout or online payment on this site.</p>
           </div>
-          <Link href="/apps" className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/[.10] dark:border-white/[.12] px-5 text-sm font-black">Explore Otya products</Link>
+          <a href="https://space.otya.site/account/" className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/[.10] dark:border-white/[.12] px-5 text-sm font-black">Open your Otya account</a>
         </div>
       </section>
     </main>
