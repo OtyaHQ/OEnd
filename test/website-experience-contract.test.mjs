@@ -1,25 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
-test('dedicated Omy Play page shows the labelled product-interface preview without repetition across the website', () => {
-  const asset = read('public/brand/otya-app-preview.svg')
+test('retired media pages provide static recovery information without advertisement or release requests', () => {
   const home = read('src/app/page.tsx')
-  const product = read('src/app/omy-play/page.tsx')
-
-  assert.ok(existsSync(new URL('../public/brand/otya-app-preview.svg', import.meta.url)))
-  for (const label of ['Video', 'Music', 'Me', 'Omy Play']) assert.ok(asset.includes(label), label)
-  for (const source of [product]) {
-    assert.match(source, /\/brand\/otya-app-preview\.svg/)
-    assert.match(source, /Illustrative interface preview/)
-    assert.match(source, /not an in-app screenshot/)
+  for (const path of ['src/app/omy-play/page.tsx', 'src/app/download/omy-play/page.tsx']) {
+    const page = read(path)
+    assert.match(page, /robots: \{ index: false, follow: true \}/)
+    assert.match(page, /discontinued/i)
+    assert.match(page, /local (media and )?backups/i)
+    assert.match(page, /href="\/help"/)
+    assert.doesNotMatch(page, /otya-app-preview|DownloadPageClient|getCloudflareContext|getKV|LATEST_BUILD_INFO|fetch\(/)
   }
   assert.doesNotMatch(home, /otya-app-preview\.svg/)
   assert.match(home, /otya-app-icon-192\.webp/)
   assert.doesNotMatch(home, /otya-product-omy-play\.webp/)
-  assert.match(product, /alt="Illustrative Omy Play interface/)
 })
 
 test('global social metadata describes the Otya umbrella website', () => {

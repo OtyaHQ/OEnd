@@ -3,7 +3,7 @@ import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
 import { handleOtyaMcpAuthorizationServerMetadataRequest, handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
-import { isRetiredMediaPath, retiredMediaResponse } from './lib/retired-media.mjs'
+import { isPublicLegacyMediaPage, isRetiredMediaPath, retiredMediaResponse } from './lib/retired-media.mjs'
 import { isSensitiveArtifactProbePath } from './lib/sensitive-artifact-probe.mjs'
 import { applyPrivateWebPolicy, privateSpaceRobotsResponse } from './lib/private-web-policy.mjs'
 export { OtyaReleaseWorkflow } from './telegram-entrypoint.mjs'
@@ -180,7 +180,7 @@ async function routeOtyaRequest(request, env, ctx) {
     // This keeps unsolicited artifact probes out of the expensive framework router.
     if (isSensitiveArtifactProbePath(url.pathname)) return json({ error: 'Not found' }, 404)
 
-    if (isRetiredMediaPath(url.pathname)) return retiredMediaResponse(request)
+    if (isRetiredMediaPath(url.pathname) && !isPublicLegacyMediaPage(request)) return retiredMediaResponse(request)
 
     // Canonical website origin: www, Docs and Status remain compatibility
     // hostnames but redirect permanently to paths on the apex.

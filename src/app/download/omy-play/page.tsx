@@ -1,43 +1,30 @@
 import type { Metadata } from 'next'
-import { DownloadPageClient } from './DownloadButtons'
+import Link from 'next/link'
+import { SiteNav } from '@/components/SiteNav'
+import { SiteFooter } from '@/components/SiteFooter'
 
 export const metadata: Metadata = {
-  title: 'Download Omy Play for Android',
-  description:
-    'Download the official Omy Play for Android from Otya. Play local music and video offline, use nearby Transfer, Private media and practical media tools.',
-  keywords: [
-    'download Omy Play',
-    'Omy Play Android',
-    'Omy Play APK',
-    'offline music player Android',
-    'offline video player Android',
-    'Omy Play',
-  ],
+  title: 'Omy Play legacy download support',
+  description: 'Help with existing installations of the discontinued Omy Play app.',
   alternates: { canonical: 'https://otya.site/download/omy-play/' },
-  openGraph: {
-    type: 'website',
-    url: 'https://otya.site/download/omy-play/',
-    title: 'Download Omy Play for Android',
-    description:
-      'Official Android download for Omy Play by Otya — local music and video, offline playback, nearby Transfer and Private media.',
-    images: [
-      {
-        url: '/otya-release-card.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'Omy Play for Android',
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Download Omy Play for Android',
-    description: 'Official Omy Play Android download from Otya.',
-    images: ['/otya-release-card.jpg'],
-  },
+  robots: { index: false, follow: true },
 }
 
 export default function DownloadOmyPlayPage() {
-  return <><aside aria-label="Product lifecycle" className="otya-shell py-4"><p className="rounded-xl border p-4 text-sm">Omy Play is entering retirement. Existing downloads are retained for legacy recovery; no new releases are planned. <a href="/help" className="underline">Get support</a>.</p></aside><DownloadPageClient /></>
+  return (
+    <div className="min-h-screen flex flex-col otya-ambient">
+      <SiteNav />
+      <main className="flex-1 otya-shell py-12 sm:py-16">
+        <section className="max-w-2xl modern-card p-6 sm:p-10">
+          <h1 className="otya-catalog-title">Omy Play legacy download support</h1>
+          <p className="mt-4 leading-relaxed otya-muted">Omy Play has been discontinued. No public download is offered on this page. Keep your existing installation and local backups. Contact Otya support for recovery assistance.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/help" className="cosmos-button rounded-full px-6 py-3 font-semibold">Get support</Link>
+            <Link href="/omy-play/" className="otya-quiet-button rounded-full px-6 py-3 font-semibold">Retirement information</Link>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
+  )
 }
-

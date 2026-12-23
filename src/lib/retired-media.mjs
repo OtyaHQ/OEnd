@@ -1,4 +1,12 @@
-// Definitive public retirement boundary. No retired request reaches a service or datastore.
+// Public recovery pages remain accessible; retired service APIs still never reach a datastore.
+const PUBLIC_RECOVERY_PAGES = new Set(['/omy-play', '/omy-play/', '/download/omy-play', '/download/omy-play/', '/download/otya-player']);
+
+export function isPublicLegacyMediaPage(request) {
+  const url = new URL(request.url);
+  return (url.hostname === 'otya.site' || url.hostname === 'www.otya.site')
+    && (request.method === 'GET' || request.method === 'HEAD')
+    && PUBLIC_RECOVERY_PAGES.has(url.pathname);
+}
 const PATHS = ['/omy-play', '/v1/omy', '/v1/omy-play', '/api/omy-play', '/api/omy', '/download/omy-play', '/download/otya-player', '/music', '/api/music', '/apk', '/latest', '/api/version', '/api/together', '/api/admin/release-workflow', '/check-update', '/api/app-config', '/otya-player', '/apps/otya-player', '/api/push'];
 export function isRetiredMediaPath(path) {
   if (typeof path !== 'string') return false;
