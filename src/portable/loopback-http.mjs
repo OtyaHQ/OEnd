@@ -28,7 +28,7 @@ export function loopbackHost(handler){
       const response=await handler(new Request(target,{method:req.method,headers,...(body.length?{body}: {})}));
       const payload=await boundedBody(response.body,MAX_RESPONSE);
       const out=new Headers({"content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; frame-ancestors 'none'"});
-      for(const key of ["access-control-allow-origin","access-control-allow-methods","access-control-allow-headers","access-control-expose-headers","access-control-max-age","vary","x-otya-api-version"]){const v=response.headers.get(key);if(v)out.set(key,v);}
+      for(const key of ["access-control-allow-origin","access-control-allow-methods","access-control-allow-headers","access-control-expose-headers","access-control-max-age","vary","x-otya-api-version","x-otya-customer-mode"]){const v=response.headers.get(key);if(v)out.set(key,v);}
       res.writeHead(response.status,Object.fromEntries(out));res.end(payload);
     }catch{if(!res.headersSent)res.writeHead(503,{"cache-control":"no-store","content-type":"application/json"});res.end('{"error":"service_unavailable"}');}
   });

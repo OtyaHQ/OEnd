@@ -14,8 +14,9 @@ export function privateRoot(directory){
   return path;
 }
 export const stackFiles=Object.freeze([["identity","oid-rehearsal.sqlite"],["mail","otya-mail.sqlite"],["records","otya-records.sqlite"]].map(Object.freeze));
-export async function openPortableCustomerStack({directory,witnessDirectory,keys,accounts=[],atlasOrigin}){
+export async function openPortableCustomerStack({directory,witnessDirectory,keys,accounts=[],atlasOrigin,listenPort=0}){
   const root=privateRoot(directory);
+  if(!Number.isInteger(listenPort)||listenPort<0||listenPort>65535||(listenPort>0&&listenPort<1024))throw new Error("Invalid private customer port");
   if(!keys||[keys.jwt,keys.identity,keys.mail,keys.records].some(k=>typeof k!=="string"||!/^[a-f0-9]{64}$/.test(k))||new Set([keys.jwt,keys.identity,keys.mail,keys.records]).size!==4)throw new Error("Separate keys required");
   const witness=privateRoot(witnessDirectory),release=acquireRecoveryAuthority(witness);
   let mail,records,runtime,oid,gateway,closing;
@@ -32,7 +33,7 @@ export async function openPortableCustomerStack({directory,witnessDirectory,keys
     runtime=await createSyntheticOidRuntime({directory:join(root,"identity"),jwtKey:keys.jwt,encryptionKey:keys.identity,accounts,mailTransport:mail.transport});
     oid=createOidLoopback(runtime);const oidOrigin=await oid.listen();
     gateway=createPortableGateway({oidOrigin,atlasOrigin:atlasOrigin??oidOrigin,records});
-    const origin=await gateway.listen();
+    const origin=await gateway.listen(listenPort);
     return Object.freeze({origin,mail,records,siteId,close});
   }catch(e){await close();throw e;}
 }

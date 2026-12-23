@@ -3,15 +3,16 @@
 // No public listener, cross-origin browser access, or customer notice publishing.
 const idPattern=/^[a-zA-Z0-9_-]{1,96}$/;
 const routePattern=/^\/v1\/customer\/(objects|notices)(?:\/([a-zA-Z0-9_-]{1,96}))?$/;
-const reply=(status,data)=>Response.json(data,{status,headers:{"cache-control":"private, no-store","x-otya-api-version":"1","x-content-type-options":"nosniff"}});
+const reply=(status,data)=>Response.json(data,{status,headers:{"cache-control":"private, no-store","x-otya-api-version":"1","x-otya-customer-mode":"synthetic-rehearsal","x-content-type-options":"nosniff"}});
 export function createCustomerRecordsHandler({records,verify}){
   return async request=>{
     const url=new URL(request.url),match=routePattern.exec(url.pathname);
-    if(!match)return reply(404,{error:"not_found"});
+    const capabilities=url.pathname==="/v1/customer/capabilities"&&request.method==="GET"&&!url.search;
+    if(!match&&!capabilities)return reply(404,{error:"not_found"});
     if(request.headers.has("origin"))return reply(403,{error:"origin_not_allowed"});
-    const [,kind,id]=match;
+    const [,kind,id]=match??[];
     const method=request.method;
-    if(!((kind==="objects"&&id&&["GET","POST"].includes(method))||(kind==="notices"&&((!id&&method==="GET")||(id&&method==="POST")))))return reply(404,{error:"not_found"});
+    if(!capabilities&&!((kind==="objects"&&id&&["GET","POST"].includes(method))||(kind==="notices"&&((!id&&method==="GET")||(id&&method==="POST")))))return reply(404,{error:"not_found"});
     const token=request.headers.get("authorization");
     if(!token?.startsWith("Bearer "))return reply(401,{error:"unauthorized"});
     let identity;
@@ -22,6 +23,7 @@ export function createCustomerRecordsHandler({records,verify}){
     try{user=await identity.json();}catch{return reply(503,{error:"identity_unavailable"});}
     if(user.ok!==true||typeof user.user_id!=="string"||!idPattern.test(user.user_id))return reply(503,{error:"identity_unavailable"});
     if(user.email_verified!==true)return reply(403,{error:"verified_identity_required"});
+    if(capabilities)return reply(200,{mode:"synthetic-rehearsal",objects:true,notices:true,maxObjectBytes:16384});
     const owner=user.user_id;
     if(kind==="objects"&&method==="GET"){
       if(url.search)return reply(400,{error:"invalid_query"});

@@ -1,3 +1,4 @@
+import { CustomerRecordsPanel } from '@/components/CustomerRecordsPanel'
 import { AccountNotices } from '@/components/AccountNotices'
 
 export default function NotificationsPage() {
@@ -6,5 +7,6 @@ export default function NotificationsPage() {
     <section className="rounded-2xl border p-5 sm:p-6" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
       <AccountNotices />
     </section>
+    <div className="mt-4"><CustomerRecordsPanel mode="notices" /></div>
   </main>
 }
