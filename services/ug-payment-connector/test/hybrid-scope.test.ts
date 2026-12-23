@@ -52,8 +52,11 @@ test("backup uses encrypted output only and removes partial output on dump failu
     assert.equal(spawnSync("bash", args, { env }).status, 0);
     const entries = readdirSync(out);
     assert.equal(entries.length, 1);
-    assert.deepEqual(readdirSync(join(out, entries[0])).sort(), ["SHA256SUMS", "connector.dump.gpg"]);
+    const entry = entries[0];
+    assert.ok(entry);
+    assert.deepEqual(readdirSync(join(out, entry)).sort(), ["SHA256SUMS", "connector.dump.gpg"]);
     assert.notEqual(spawnSync("bash", args, { env: { ...env, MOCK_DUMP_STATUS: "1" } }).status, 0);
     assert.deepEqual(readdirSync(out), entries);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+

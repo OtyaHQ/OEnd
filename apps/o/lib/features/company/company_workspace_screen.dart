@@ -114,7 +114,7 @@ class _CompanyWorkspaceScreenState extends State<CompanyWorkspaceScreen> {
                     child: TabBarView(
                       children: [
                         _OverviewTab(report: report, onRefresh: _refresh),
-                        _ProductsTab(report: report, onRefresh: _refresh),
+                        _ProductsTab(onRefresh: _refresh),
                         _OperationsTab(report: report, onRefresh: _refresh),
                         _ConnectionsTab(report: report, onRefresh: _refresh),
                       ],
@@ -349,9 +349,8 @@ class _OverviewTab extends StatelessWidget {
 }
 
 class _ProductsTab extends StatelessWidget {
-  const _ProductsTab({required this.report, required this.onRefresh});
+  const _ProductsTab({required this.onRefresh});
 
-  final Map<String, dynamic> report;
   final Future<void> Function() onRefresh;
 
   @override
@@ -375,13 +374,13 @@ class _ProductsTab extends StatelessWidget {
           const SizedBox(height: 16),
           const _ProductCard(
             name: 'Otya',
-            detail: 'Customer application for shop services, accounts and support.',
+            detail: 'Shop, customer accounts and support.',
             state: 'Customer application',
             icon: Icons.storefront_outlined,
           ),
           const _ProductCard(
             name: 'Atlas',
-            detail: 'Private retail, inventory, workforce and agency operations. Live shop records are not connected to this owner feed yet.',
+            detail: 'Retail, stock, staff and agency tools; not connected.',
             state: 'Not connected',
             icon: Icons.business_outlined,
             warning: true,
@@ -400,13 +399,13 @@ class _ProductsTab extends StatelessWidget {
           ),
           const _ProductCard(
             name: 'O',
-            detail: 'Private owner intelligence. Sensitive actions remain approval-gated.',
+            detail: 'Owner intelligence; sensitive actions need approval.',
             state: 'Internal service',
             icon: Icons.auto_awesome_rounded,
           ),
           const _ProductCard(
             name: 'OBackup',
-            detail: 'Backup and recovery operations. Recoverability requires verified restore evidence.',
+            detail: 'Recovery requires verified restore evidence.',
             state: 'Internal service',
             icon: Icons.backup_outlined,
           ),
@@ -1181,3 +1180,4 @@ String _timeLabel(Object? value) {
   if (date == null) return raw;
   return date.toString().split('.').first;
 }
+

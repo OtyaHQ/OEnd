@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'auth-worker/portable/**'
+      - 'auth-worker/src/**'
+      - 'auth-worker/migrations/**'
+      - 'auth-worker/test/portable-oid-runtime.test.mjs'
+      - 'src/portable/**'
+      - 'src/lib/api-gateway.mjs'
+      - 'src/lib/public-auth-policy.mjs'
+      - 'src/lib/mcp/transport.mjs'
       - 'src/lib/connector-status-client.mjs'
       - 'test/connector-status-client.test.mjs'
       - 'services/ug-payment-connector/src/security.ts'
@@ -14,6 +21,13 @@ on:
     branches: [main]
     paths:
       - 'auth-worker/portable/**'
+      - 'auth-worker/src/**'
+      - 'auth-worker/migrations/**'
+      - 'auth-worker/test/portable-oid-runtime.test.mjs'
+      - 'src/portable/**'
+      - 'src/lib/api-gateway.mjs'
+      - 'src/lib/public-auth-policy.mjs'
+      - 'src/lib/mcp/transport.mjs'
       - 'src/lib/connector-status-client.mjs'
       - 'test/connector-status-client.test.mjs'
       - 'services/ug-payment-connector/src/security.ts'
@@ -34,4 +48,5 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-      - run: node --test auth-worker/test/portable-identity-host.test.mjs test/connector-status-client.test.mjs
+      - run: node --test auth-worker/test/portable-identity-host.test.mjs auth-worker/test/portable-oid-runtime.test.mjs test/connector-status-client.test.mjs
+

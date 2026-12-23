@@ -8,7 +8,8 @@ test('public brand uses Otya and historical media terminology stays outside help
   assert.match(constants,/name: 'Otya'/)
   assert.match(constants,/player: 'Omy Play'/)
   assert.match(constants,/auth: 'OID'/)
-  assert.match(constants,/legacy media product entering retirement/)
+  assert.match(constants,/description: 'Otya connects customers to shop services, account security and support/)
+  assert.doesNotMatch(constants,/description: [^\n]*(?:Omy Play|retirement)/)
   assert.match(product,/Omy Play/)
   assert.doesNotMatch(product,/\['Send'|Download Omy Play/)
   assert.match(product,/>Get support</)
@@ -37,3 +38,4 @@ test('customer directory promotes real customer services without a retired media
   assert.match(directory, /href="\/help"/)
   assert.doesNotMatch(directory, /space\.otya\.site/)
 })
+

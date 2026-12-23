@@ -19,7 +19,7 @@ test('Atlas uses existing membership response and hides private company tools fr
 })
 test('legacy media recovery is discoverable only as support, without reactivating its APIs', () => {
   const footer = read('src/components/SiteFooter.tsx')
-  assert.match(footer, /title: 'Support'[^\n]*\['Legacy Omy Play support', '\/omy-play'\]/)
+  assert.match(footer, /title: 'Support'[^\n]*\['Legacy app support', '\/omy-play'\]/)
   assert.doesNotMatch(footer, /\/download\/omy-play|title: 'Services'[^\n]*Omy Play/)
   assert.match(read('src/production-router.mjs'), /isRetiredMediaPath\(url\.pathname\) && !isPublicLegacyMediaPage\(request\)/)
 })
@@ -33,3 +33,4 @@ test('public website does not offer customer account sign-in or session probing'
   assert.match(read('src/app/apps/page.tsx'), /verified customer-app download is not listed here yet/)
   assert.match(read('src/app/delete-account/page.tsx'), /Email deletion request/)
 })
+

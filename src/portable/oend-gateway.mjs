@@ -1,0 +1,31 @@
+// Uses the current OEnd versioned router, not a second route implementation.
+// Only the tested synthetic identity and Atlas read contracts are exposed.
+import { dispatchVersionedApiRequest } from "../lib/api-gateway.mjs";
+import { loopbackHost,privateRehearsalBinding } from "./loopback-http.mjs";
+const auth=new Set(["POST /auth/login","POST /auth/refresh","POST /auth/logout","GET /auth/verify","GET /auth/me","GET /auth/2fa/status","POST /auth/2fa/setup","POST /auth/2fa/enable","POST /auth/2fa/disable","POST /auth/2fa/recovery-codes","GET /auth/sessions","DELETE /auth/sessions","POST /auth/sessions/revoke-all"]);
+const atlas=new Set(["GET /v1/capabilities","GET /v1/me","GET /v1/branches","GET /v1/products","GET /v1/overview","GET /v1/ledger/entries"]);
+const permitted=(set,method,path)=>set.has(method+" "+path);
+export function createOidLoopback(runtime){
+  return loopbackHost(request=>{
+    const url=new URL(request.url);
+    if(url.search||!permitted(auth,request.method,url.pathname))return Response.json({error:"route_not_available"},{status:404});
+    return runtime.fetch(new Request("https://oid.internal"+url.pathname,request));
+  });
+}
+export function createPortableGateway({oidOrigin,atlasOrigin}){
+  const AUTH=privateRehearsalBinding({origin:oidOrigin,authority:"https://oid.internal",permit:(m,p)=>permitted(auth,m,p)});
+  const OPOINT_API=privateRehearsalBinding({origin:atlasOrigin,authority:"https://opoint.internal",permit:(m,p)=>permitted(atlas,m,p)});
+  return loopbackHost(request=>{
+    const path=new URL(request.url).pathname;
+    if(request.method==="OPTIONS"){
+      const m=request.headers.get("access-control-request-method")||"";
+      if(!isAllowed(m,path))return Response.json({error:"route_not_available"},{status:404});
+    }else if(!isAllowed(request.method,path))return Response.json({error:"route_not_available"},{status:404});
+    return dispatchVersionedApiRequest(request,{AUTH,OPOINT_API});
+  });
+}
+function isAllowed(method,path){
+  if(path.startsWith("/v1/auth/"))return permitted(auth,method,path.slice(3));
+  if(path.startsWith("/v1/opoint/"))return permitted(atlas,method,"/v1"+path.slice("/v1/opoint".length));
+  return false;
+}
