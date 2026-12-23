@@ -1,5 +1,8 @@
 name: Otya Client Android foundation CI
 on:
+  push:
+    branches: [main]
+    paths: ['apps/otya-client/**', '.github/workflows/otya-client-ci.yml']
   pull_request:
     branches: [main]
     paths: ['apps/otya-client/**', '.github/workflows/otya-client-ci.yml']
