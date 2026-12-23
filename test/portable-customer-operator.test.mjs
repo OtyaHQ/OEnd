@@ -10,8 +10,8 @@ import {openPortableCustomerStack} from "../src/portable/customer-stack.mjs";
 const key=()=>randomBytes(32).toString("hex");
 test("operator reads private key files, requires explicit mail confirmation, and performs cold backup and restore",async()=>{
   const root=mkdtempSync(join(tmpdir(),"otya-operator-"));
-  const [directory,standby,witnessDirectory,one,two]=["primary","standby","witness","one","two"].map(x=>join(root,x));
-  for(const dir of [directory,witnessDirectory,one,two])mkdirSync(dir,{mode:0o700});
+  const [directory,standby,witnessDirectory,one,two,scratchDirectory]=["primary","standby","witness","one","two","scratch"].map(x=>join(root,x));
+  for(const dir of [directory,witnessDirectory,one,two,scratchDirectory])mkdirSync(dir,{mode:0o700});
   const keys={jwt:key(),identity:key(),mail:key(),records:key()},keyFile=join(root,"archive-key"),configFile=join(root,"config.json");
   writeFileSync(keyFile,key(),{mode:0o600});
   const configure=value=>writeFileSync(configFile,JSON.stringify(value),{mode:0o600});
@@ -35,6 +35,11 @@ test("operator reads private key files, requires explicit mail confirmation, and
     chmodSync(keyFile,0o600);
     const backup=await runPortableOperator("backup",configFile);
     assert.equal(backup.copies,2);
+    configure({directories:[one,two],scratchDirectory,keyFile,digest:backup.digest});
+    assert.deepEqual(await runPortableOperator("backup-verify",configFile),{...backup,restoreVerified:true});
+    configure({directories:[one,two],scratchDirectory,keyFile,digest:"0".repeat(64)});
+    await assert.rejects(runPortableOperator("backup-verify",configFile));
+
     configure({directory:standby,witnessDirectory,keyFile,backupDirectory:two,digest:backup.digest});
     const restored=await runPortableOperator("restore",configFile);
     configure({directory:standby,witnessDirectory,expectedActiveSite:active,digest:backup.digest});

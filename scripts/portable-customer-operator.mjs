@@ -2,12 +2,13 @@
 // This deliberately does not start or stop production systems.
 import {readOperatorPrivateFile,readOperatorKey} from "../src/portable/operator-private-file.mjs";
 import {pathToFileURL} from "node:url";
-import {backupStoppedCustomerStack,restoreCustomerBackup} from "../src/portable/customer-backup-vault.mjs";
+import {backupStoppedCustomerStack,restoreCustomerBackup,verifyCustomerBackup} from "../src/portable/customer-backup-vault.mjs";
 import {promoteCustomerStandby} from "../src/portable/customer-stack-recovery.mjs";
 import {drainOwnedMail,recordOwnedMailDelivery,inspectOwnedMail} from "../src/portable/mail-relay-operator.mjs";
 import {publishStoppedCustomerNotice} from "../src/portable/customer-notice-operator.mjs";
 const fields=Object.freeze({
   backup:["directory","witnessDirectory","keyFile","directories"],
+  "backup-verify":["directories","scratchDirectory","keyFile","digest"],
   restore:["directory","witnessDirectory","keyFile","backupDirectory","digest"],
   promote:["directory","witnessDirectory","expectedActiveSite","digest"],
   "mail-drain":["directory","keyFile","limit"],
@@ -26,11 +27,12 @@ export async function runPortableOperator(command,configPath,{confirmLocalMta=fa
       if(!Array.isArray(config[field])||config[field].some(path=>typeof path!=="string"||!path.startsWith("/")))throw new Error("Absolute backup directories required");
     }else if(field!=="limit"&&typeof config[field]!=="string")throw new Error("Invalid operator setting");
   }
-  for(const field of ["directory","witnessDirectory","backupDirectory"])if(config[field]!==undefined&&!config[field].startsWith("/"))throw new Error("Absolute directory required");
+  for(const field of ["directory","witnessDirectory","backupDirectory","scratchDirectory"])if(config[field]!==undefined&&!config[field].startsWith("/"))throw new Error("Absolute directory required");
   if(command==="mail-drain"&&!confirmLocalMta)throw new Error("Explicit local MTA confirmation required");
   const key=config.keyFile===undefined?undefined:readOperatorKey(config.keyFile);
   switch(command){
     case "backup":return backupStoppedCustomerStack({...config,key});
+    case "backup-verify":return verifyCustomerBackup({...config,key});
     case "restore":return {siteId:restoreCustomerBackup({...config,key})};
     case "promote":return {siteId:promoteCustomerStandby(config)};
     case "mail-drain":return drainOwnedMail({...config,key});

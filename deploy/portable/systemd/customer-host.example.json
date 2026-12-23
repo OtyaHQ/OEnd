@@ -1,0 +1,11 @@
+{
+  "directory": "/var/lib/otya/customer",
+  "witnessDirectory": "/var/lib/otya/witness",
+  "port": 8190,
+  "keyFiles": {
+    "jwt": "/etc/otya/keys/jwt",
+    "identity": "/etc/otya/keys/identity",
+    "mail": "/etc/otya/keys/mail",
+    "records": "/etc/otya/keys/records"
+  }
+}

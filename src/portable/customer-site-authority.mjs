@@ -5,6 +5,7 @@ import {randomUUID} from "node:crypto";
 import {join} from "node:path";
 const sitePattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const digestPattern=/^[0-9a-f]{64}$/;
+const validFileDigests=value=>Array.isArray(value)&&value.length===3&&value.every(d=>typeof d==="string"&&digestPattern.test(d));
 function read(path){
   let fd;
   try{fd=openSync(path,constants.O_RDONLY|constants.O_NOFOLLOW);}catch(e){if(e.code==="ENOENT")return null;throw e;}
@@ -23,7 +24,7 @@ function write(folder,name,data){
 }
 function site(folder){
   const value=read(join(folder,"customer-site.json"));
-  if(value&&(!sitePattern.test(value.id)||value.version!==1||(value.restoredFrom!==null&&!digestPattern.test(value.restoredFrom))))throw new Error("Invalid site identity");
+  if(value&&(!sitePattern.test(value.id)||value.version!==1||(value.restoredFrom!==null&&!digestPattern.test(value.restoredFrom))||(value.fileDigests!==undefined&&!validFileDigests(value.fileDigests))))throw new Error("Invalid site identity");
   return value;
 }
 function selected(witness){
@@ -41,15 +42,18 @@ export function selectCustomerSite(folder,witness){
   if(!active)write(witness,"customer-active-site.json",{version:1,id:local.id,generation:1});
   return local.id;
 }
-export function markRestoredCustomerSite(folder,digest){
-  if(!digestPattern.test(digest)||site(folder))throw new Error("Invalid restored site");
-  const local={version:1,id:randomUUID(),restoredFrom:digest};
+export function markRestoredCustomerSite(folder,digest,fileDigests){
+  if(!digestPattern.test(digest)||!validFileDigests(fileDigests)||site(folder))throw new Error("Invalid restored site");
+  const local={version:1,id:randomUUID(),restoredFrom:digest,fileDigests};
   write(folder,"customer-site.json",local);
   return local.id;
 }
-export function promoteRestoredCustomerSite(folder,witness,{expectedActiveSite,digest}){
+export function promoteRestoredCustomerSite(folder,witness,{expectedActiveSite,digest,fileDigests}){
   const active=selected(witness),local=site(folder);
   if(!active||active.id!==expectedActiveSite||!local||local.id===active.id||local.restoredFrom!==digest||active.latestSnapshot!==digest||!digestPattern.test(digest))throw new Error("Standby promotion precondition failed");
+  // The active site can change legitimately, but an inactive restored candidate
+  // must still match the exact bytes verified at restore time.
+  if(!validFileDigests(local.fileDigests)||!validFileDigests(fileDigests)||!local.fileDigests.every((d,i)=>d===fileDigests[i]))throw new Error("Standby integrity precondition failed; restore again");
   if(active.generation===Number.MAX_SAFE_INTEGER)throw new Error("Site generation exhausted");
   write(witness,"customer-active-site.json",{version:1,id:local.id,generation:active.generation+1});
   return local.id;

@@ -15,6 +15,7 @@ function readPrivate(file){
   const fd=openSync(file,constants.O_RDONLY|constants.O_NOFOLLOW);
   try{const s=fstatSync(fd);if(!s.isFile()||s.uid!==process.getuid()||(s.mode&0o077)||s.size>max)throw new Error("Unsafe backup source");return readFileSync(fd);}finally{closeSync(fd);}
 }
+function fileDigests(root){return stackFiles.map(([dir,name])=>hash(readPrivate(join(root,dir,name))));}
 function validateRoot(root){
   for(const [dir,name] of stackFiles){
     const folder=join(root,dir);
@@ -69,7 +70,7 @@ export function restoreCustomerStack({directory,witnessDirectory,key,archive,dig
       offset+=sizes[i];
     }
     validateRoot(root);
-    return markRestoredCustomerSite(root,digest);
+    return markRestoredCustomerSite(root,digest,fileDigests(root));
   }catch(e){if(created)rmSync(directory,{recursive:true,force:true});throw e;}
   finally{release();}
 }
@@ -80,6 +81,6 @@ export function restoreCustomerStack({directory,witnessDirectory,key,archive,dig
 // using a different witness.
 export function promoteCustomerStandby({directory,witnessDirectory,expectedActiveSite,digest}){
   const witness=privateRoot(witnessDirectory),release=acquireRecoveryAuthority(witness);
-  try{const root=privateRoot(directory);validateRoot(root);return promoteRestoredCustomerSite(root,witness,{expectedActiveSite,digest});}
+  try{const root=privateRoot(directory);validateRoot(root);return promoteRestoredCustomerSite(root,witness,{expectedActiveSite,digest,fileDigests:fileDigests(root)});}
   finally{release();}
 }

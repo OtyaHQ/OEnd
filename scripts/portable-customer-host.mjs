@@ -20,12 +20,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
     if(process.argv.length!==3)throw new Error("Private host config required");
     const stack=await openConfiguredCustomerHost(process.argv[2]);
-    console.log(JSON.stringify({mode:"synthetic-rehearsal",origin:stack.origin,siteId:stack.siteId}));
     const shutdown=async()=>{
       try{await stack.close();}
       catch{console.error("Customer host shutdown failed; confirm all writers are stopped before clearing witness.");process.exitCode=1;}
     };
     process.once("SIGINT",()=>void shutdown());
     process.once("SIGTERM",()=>void shutdown());
+    // Publish readiness only after graceful shutdown handlers are installed.
+    console.log(JSON.stringify({mode:"synthetic-rehearsal",origin:stack.origin,siteId:stack.siteId}));
   }catch{console.error("Customer host startup failed; inspect private configuration and witness.");process.exitCode=1;}
 }
