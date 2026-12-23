@@ -2,7 +2,7 @@
 // exclusively from the current OID verifier, never request-supplied identity.
 // No public listener, cross-origin browser access, or customer notice publishing.
 const idPattern=/^[a-zA-Z0-9_-]{1,96}$/;
-const routePattern=/^\/v1\/customer\/(objects|notices)(?:\/([a-zA-Z0-9_-]{1,96}))?$/;
+const routePattern=/^\/v1\/customer\/(objects|notices|receipts)(?:\/([a-zA-Z0-9_-]{1,96}))?$/;
 const reply=(status,data)=>Response.json(data,{status,headers:{"cache-control":"private, no-store","x-otya-api-version":"1","x-otya-customer-mode":"synthetic-rehearsal","x-content-type-options":"nosniff"}});
 export function createCustomerRecordsHandler({records,verify}){
   return async request=>{
@@ -12,7 +12,7 @@ export function createCustomerRecordsHandler({records,verify}){
     if(request.headers.has("origin"))return reply(403,{error:"origin_not_allowed"});
     const [,kind,id]=match??[];
     const method=request.method;
-    if(!capabilities&&!((kind==="objects"&&((!id&&method==="GET")||(id&&["GET","POST","DELETE"].includes(method))))||(kind==="notices"&&((!id&&method==="GET")||(id&&method==="POST")))))return reply(404,{error:"not_found"});
+    if(!capabilities&&!((kind==="objects"&&((!id&&method==="GET")||(id&&["GET","POST","DELETE"].includes(method))))||(kind==="receipts"&&!id&&method==="GET")||(kind==="notices"&&((!id&&method==="GET")||(id&&method==="POST")))))return reply(404,{error:"not_found"});
     const token=request.headers.get("authorization");
     if(!token?.startsWith("Bearer "))return reply(401,{error:"unauthorized"});
     let identity;
@@ -23,7 +23,7 @@ export function createCustomerRecordsHandler({records,verify}){
     try{user=await identity.json();}catch{return reply(503,{error:"identity_unavailable"});}
     if(user.ok!==true||typeof user.user_id!=="string"||!idPattern.test(user.user_id))return reply(503,{error:"identity_unavailable"});
     if(user.email_verified!==true)return reply(403,{error:"verified_identity_required"});
-    if(capabilities)return reply(200,{mode:"synthetic-rehearsal",objects:true,notices:true,maxObjectBytes:16384});
+    if(capabilities)return reply(200,{mode:"synthetic-rehearsal",objects:true,notices:true,receipts:true,maxObjectBytes:16384});
     const owner=user.user_id;
     if(kind==="objects"&&!id){
       if([...url.searchParams.keys()].some(k=>k!=="after")||url.searchParams.getAll("after").length>1)return reply(400,{error:"invalid_query"});
@@ -53,11 +53,12 @@ export function createCustomerRecordsHandler({records,verify}){
       try{records.putObject(owner,id,decoded);}catch(e){if(e.message==="Record idempotency conflict")return reply(409,{error:"object_conflict"});throw e;}
       return reply(200,{id});
     }
-    if(kind==="notices"&&method==="GET"){
+    if((kind==="notices"||kind==="receipts")&&method==="GET"){
       if([...url.searchParams.keys()].some(k=>k!=="after")||url.searchParams.getAll("after").length>1)return reply(400,{error:"invalid_query"});
       const after=url.searchParams.get("after")??"";
       if(after&&!idPattern.test(after))return reply(400,{error:"invalid_query"});
-      return reply(200,{notices:records.listNotices(owner,{after,limit:25})});
+      const rows=kind==="notices"?records.listNotices(owner,{after,limit:26}):records.listReceipts(owner,{after,limit:26});
+      return reply(200,{[kind]:rows.slice(0,25),nextCursor:rows.length>25?rows[24].id:null});
     }
     if(url.search||request.body)return reply(400,{error:"invalid_notice_request"});
     return records.markRead(owner,id)?reply(200,{id,read:true}):reply(404,{error:"not_found"});

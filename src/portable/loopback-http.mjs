@@ -2,7 +2,7 @@
 // external service routing, or automatic retries.
 import { createServer } from "node:http";
 const MAX_BODY=32768, MAX_RESPONSE=1048576;
-const allowedHeaders=["authorization","content-type","accept","origin","access-control-request-method","access-control-request-headers","x-company-id","x-branch-id","x-request-id"];
+const allowedHeaders=["authorization","content-type","accept","origin","access-control-request-method","access-control-request-headers","x-company-id","x-branch-id","x-request-id","idempotency-key"];
 const error=(status,message)=>Response.json({error:message},{status,headers:{"cache-control":"no-store"}});
 async function boundedBody(stream,cap){
   if(!stream)return new Uint8Array();

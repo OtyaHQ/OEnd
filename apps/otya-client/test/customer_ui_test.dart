@@ -15,6 +15,10 @@ void main() {
           return {'ok': true, 'access_token': 'renewed'};
         case CustomerOperation.profile:
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
+        case CustomerOperation.receipts:
+          return {'receipts': []};
+        case CustomerOperation.storage:
+          return {'objects': []};
         case CustomerOperation.notices:
           return {'notices': [{'text': 'Your customer notice'}]};
         case CustomerOperation.logout:
@@ -22,6 +26,7 @@ void main() {
       }
     });
     await tester.pumpWidget(OtyaClient(account: account));
+    await tester.pumpAndSettle();
     expect(find.text('Welcome to Otya'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'customer@example.test');
     await tester.tap(find.text('Request sign-in code'));
@@ -34,7 +39,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your customer notice'), findsOneWidget);
     expect(find.text('Atlas'), findsNothing);
-    await tester.ensureVisible(find.text('Sign out'));
+    await tester.scrollUntilVisible(find.text('Sign out'), 150);
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(account.signedIn, isFalse);

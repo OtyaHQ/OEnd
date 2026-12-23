@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'customer_api.dart';
+import 'session_store.dart';
 
 void main() {
   const origin = String.fromEnvironment('OTYA_API_ORIGIN', defaultValue: 'https://api.otya.site');
-  runApp(OtyaClient(account: CustomerAccount(CustomerHttp(origin).call)));
+  runApp(OtyaClient(account: CustomerAccount(CustomerHttp(origin).call, store: const AndroidCustomerSessionStore())));
 }
 
 class OtyaClient extends StatelessWidget {
@@ -37,6 +38,19 @@ class _CustomerHomeState extends State<CustomerHome> {
   String message = '';
   Map<String, dynamic>? profile;
   List<String>? notices;
+  List<Map<String,dynamic>>? receipts;
+  List<Map<String,dynamic>>? storage;
+  bool moreReceipts=false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) perform(() async {
+        if (await widget.account.restoreSession()) await loadProfile();
+      });
+    });
+  }
 
   @override
   void dispose() {
@@ -84,6 +98,23 @@ class _CustomerHomeState extends State<CustomerHome> {
         .map((item) => item['text']).whereType<String>().toList();
   }
 
+  Future<void> loadReceipts() async {
+    final data = await widget.account.receipts();
+    if (!mounted) return;
+    final items = data['receipts'];
+    if (items is! List || !items.every((item)=>item is Map<String,dynamic>)) throw const CustomerFailure(503);
+    receipts = items.cast<Map<String,dynamic>>();
+    moreReceipts = data['nextCursor'] is String;
+  }
+
+  Future<void> loadStorage() async {
+    final data = await widget.account.storage();
+    if (!mounted) return;
+    final items = data['objects'];
+    if (items is! List || !items.every((item)=>item is Map<String,dynamic>)) throw const CustomerFailure(503);
+    storage=items.cast<Map<String,dynamic>>();
+  }
+
   @override
   Widget build(BuildContext context) {
     final signedIn = widget.account.signedIn;
@@ -96,6 +127,7 @@ class _CustomerHomeState extends State<CustomerHome> {
           const SizedBox(height: 16),
           if (!signedIn) ...[
             const Text('Sign in to your customer account with an email code.'),
+            TextButton(onPressed: busy ? null : () => perform(() async { if (await widget.account.restoreSession()) await loadProfile(); }), child: const Text('Restore saved session')),
             TextField(controller: email, enabled: !busy && !sent, keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(labelText: 'Email')),
             if (!sent) FilledButton(
@@ -125,7 +157,7 @@ class _CustomerHomeState extends State<CustomerHome> {
                 if (!mounted) return;
                 code.clear(); factor.clear(); email.clear();
                 sent = mfa = recovery = false;
-                profile = null; notices = null;
+                profile = null; notices = null; receipts = null; storage = null;
                 await loadProfile();
               }), child: const Text('Sign in')),
               TextButton(onPressed: busy ? null : () => setState(() { sent = mfa = recovery = false; code.clear(); factor.clear(); message = ''; }),
@@ -141,10 +173,29 @@ class _CustomerHomeState extends State<CustomerHome> {
               if (notices!.isEmpty) const Text('No messages found.'),
               for (final notice in notices!) ListTile(title: Text(notice)),
             ],
+            const SizedBox(height: 20),
+            Text('Purchase receipts', style: Theme.of(context).textTheme.titleLarge),
+            OutlinedButton(onPressed: busy ? null : () => perform(loadReceipts), child: const Text('View receipts')),
+            if (receipts != null) ...[
+              if (receipts!.isEmpty) const Text('No shared receipts found.'),
+              for (final receipt in receipts!) ListTile(
+                title: Text((receipt['receiptNumber'] ?? '').toString()),
+                subtitle: Text('UGX ${receipt['totalAmount']} · Recorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
+              ),
+              if (moreReceipts) const Text('First page of shared receipts. Contact support for additional records.'),
+              const Text('Receipt copies reflect the sale at capture, not current refund or settlement status.'),
+            ],
+            const SizedBox(height: 20),
+            Text('Private storage', style: Theme.of(context).textTheme.titleLarge),
+            OutlinedButton(onPressed: busy ? null : () => perform(loadStorage), child: const Text('View stored records')),
+            if (storage != null) ...[
+              if(storage!.isEmpty) const Text('No stored records found.'),
+              for(final item in storage!) ListTile(title:Text((item['id']??'').toString()),subtitle:Text('${item['bytes']} bytes')),
+            ],
             FilledButton(onPressed: busy ? null : () => perform(() async {
-              profile = null; notices = null;
+              profile = null; notices = null; receipts = null; storage = null;
               try { await widget.account.signOut(); }
-              on CustomerFailure { message = 'Signed out on this device. Server revocation could not be confirmed.'; }
+              on CustomerFailure catch (error) { message = error.code == 'LOGOUT_NOT_CONFIRMED' || error.code == 'SECURE_STORAGE_UNAVAILABLE' ? 'Sign-out storage cleanup could not be confirmed. Contact support if the saved session returns.' : 'Signed out on this device. Server revocation could not be confirmed.'; }
             }), child: const Text('Sign out')),
           ],
           if (busy) const LinearProgressIndicator(),

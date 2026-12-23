@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'session_store.dart';
 
 enum CustomerOperation {
   requestCode('POST', '/v1/auth/login/otp/request'),
@@ -8,7 +9,9 @@ enum CustomerOperation {
   profile('GET', '/v1/auth/me'),
   refresh('POST', '/v1/auth/refresh'),
   logout('POST', '/v1/auth/logout'),
-  notices('GET', '/v1/customer/notices');
+  notices('GET', '/v1/customer/notices'),
+  receipts('GET', '/v1/customer/receipts'),
+  storage('GET', '/v1/customer/objects');
 
   const CustomerOperation(this.method, this.path);
   final String method;
@@ -98,7 +101,8 @@ class CustomerHttp {
 }
 
 class CustomerAccount {
-  CustomerAccount(this._transport);
+  CustomerAccount(this._transport, {CustomerSessionStore? store}) : _store = store;
+  final CustomerSessionStore? _store;
   final CustomerTransport _transport;
   String? _access;
   String? _refresh;
@@ -130,12 +134,46 @@ class CustomerAccount {
       throw const CustomerFailure(503);
     }
     if (_generation != generation) throw const CustomerFailure(401);
+    try { await _store?.write(refresh); }
+    catch (_) {
+      try { await _transport(CustomerOperation.logout, body: {'refresh_token': refresh}); } catch (_) {}
+      throw const CustomerFailure(503, 'SECURE_STORAGE_UNAVAILABLE');
+    }
+    if (_generation != generation) {
+      await _store?.clear();
+      throw const CustomerFailure(401);
+    }
     _access = access;
     _refresh = refresh;
   }
 
+  Future<bool> restoreSession() async {
+    if (signedIn || _store == null) return signedIn;
+    final generation = ++_generation;
+    String? saved;
+    try { saved = await _store.read(); }
+    catch (_) { throw const CustomerFailure(503, 'SECURE_STORAGE_UNAVAILABLE'); }
+    if (saved == null || saved.isEmpty) return false;
+    if (saved.length > 8192 || saved.contains(RegExp(r'[\s]'))) {
+      try { await _store.clear(); }
+      catch (_) { throw const CustomerFailure(503, 'SECURE_STORAGE_UNAVAILABLE'); }
+      return false;
+    }
+    if (_generation != generation) return false;
+    _refresh = saved;
+    try {
+      await _renewOnce(generation, saved);
+      return signedIn;
+    } on CustomerFailure catch (error) {
+      if ([401, 403].contains(error.status)) return false;
+      rethrow;
+    }
+  }
+
   Future<Map<String, dynamic>> profile() => _authorized(CustomerOperation.profile);
   Future<Map<String, dynamic>> notices() => _authorized(CustomerOperation.notices);
+  Future<Map<String, dynamic>> receipts() => _authorized(CustomerOperation.receipts);
+  Future<Map<String, dynamic>> storage() => _authorized(CustomerOperation.storage);
 
   Future<String> _renew(int generation, String refresh) async {
     try {
@@ -154,6 +192,7 @@ class CustomerAccount {
         _access = null;
         _refresh = null;
         _generation++;
+        try { await _store?.clear(); } catch (_) {}
       }
       rethrow;
     }
@@ -192,6 +231,7 @@ class CustomerAccount {
           _access = null;
           _refresh = null;
           _generation++;
+          try { await _store?.clear(); } catch (_) {}
         }
         rethrow;
       }
@@ -206,8 +246,15 @@ class CustomerAccount {
     _refreshing = null;
     _access = null;
     _refresh = null;
+    bool localCleared = true;
+    try { await _store?.clear(); } catch (_) { localCleared = false; }
     if (refresh != null) {
-      await _transport(CustomerOperation.logout, body: {'refresh_token': refresh});
+      try { await _transport(CustomerOperation.logout, body: {'refresh_token': refresh}); }
+      on CustomerFailure {
+        if (!localCleared) throw const CustomerFailure(503, 'LOGOUT_NOT_CONFIRMED');
+        rethrow;
+      }
     }
+    if (!localCleared) throw const CustomerFailure(503, 'SECURE_STORAGE_UNAVAILABLE');
   }
 }

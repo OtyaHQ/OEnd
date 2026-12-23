@@ -1,8 +1,47 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otya_client/customer_api.dart';
+import 'package:otya_client/session_store.dart';
+
+class MemorySessionStore implements CustomerSessionStore {
+  String? saved;
+  @override
+  Future<String?> read() async => saved;
+  @override
+  Future<void> write(String refreshToken) async { saved = refreshToken; }
+  @override
+  Future<void> clear() async { saved = null; }
+}
 
 void main() {
+  test('persist only refresh, restore through OID and clear on logout or invalid token', () async {
+    final store = MemorySessionStore();
+    Future<Map<String, dynamic>> transport(CustomerOperation operation, {Map<String, String>? body, String? token}) async {
+      if (operation == CustomerOperation.verifyCode) {
+        return {'ok': true, 'access_token': 'access', 'refresh_token': 'refresh'};
+      }
+      if (operation == CustomerOperation.refresh) {
+        if (body?['refresh_token'] != 'refresh') throw const CustomerFailure(401);
+        return {'ok': true, 'access_token': 'renewed'};
+      }
+      if (operation == CustomerOperation.logout) return {'ok': true};
+      expect(token, 'renewed');
+      return {'ok': true};
+    }
+    final first = CustomerAccount(transport, store: store);
+    await first.signIn('customer@example.test', 'A1234');
+    expect(store.saved, 'refresh');
+    final reopened = CustomerAccount(transport, store: store);
+    expect(await reopened.restoreSession(), true);
+    expect((await reopened.receipts())['ok'], true);
+    await reopened.signOut();
+    expect(store.saved, isNull);
+    expect(reopened.signedIn, false);
+    store.saved = 'revoked';
+    expect(await CustomerAccount(transport, store: store).restoreSession(), false);
+    expect(store.saved, isNull);
+  });
+
   test('customer operations never include business or owner routes', () {
     expect(CustomerOperation.values.every((o) =>
         o.path.startsWith('/v1/auth/') || o.path.startsWith('/v1/customer/')), isTrue);
@@ -31,6 +70,10 @@ void main() {
         case CustomerOperation.profile:
           expect(token, 'access');
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
+        case CustomerOperation.receipts:
+          return {'receipts': []};
+        case CustomerOperation.storage:
+          return {'objects': []};
         case CustomerOperation.notices:
           expect(token, 'access');
           return {'notices': []};

@@ -295,7 +295,7 @@ const businessViews = [
   { label: "Staff directory", path: "staff", fields: [["Name", "display_name"], ["Role", "role_key"], ["Branch", "branch_name"], ["Status", "membership_status"]], limit: 250, managementOnly: true },
 ];
 
-function createBusinessWorkspace(root, config, memberships) {
+function createBusinessWorkspace(root, config, memberships, branchManagementEnabled=false) {
   const section = element("section", "business-workspace");
   section.append(element("h3", "", "Business workspace"));
   const companyLabel = element("label", "auth-label", "Company");
@@ -397,6 +397,38 @@ function createBusinessWorkspace(root, config, memberships) {
     note.textContent = member?.company_status === "SETUP"
       ? "Operational readiness review is pending. Ask the Otya owner about enabled operations."
       : "Select a view to see current business records.";
+    if(branchManagementEnabled&&["OWNER","ADMIN"].includes(member?.role_key)){
+      const add=element("button","secondary-button","Create branch");
+      add.type="button";
+      add.addEventListener("click",()=>{
+        const version=++generation;
+        const form=element("form","auth-form");
+        const inputs={};
+        for(const [key,label,max] of [["branchCode","Branch code",16],["name","Branch name",100],["reason","Reason for creation",300]]){
+          const field=element("input","auth-input");field.id="branch-"+key;field.required=true;field.maxLength=max;
+          const caption=element("label","auth-label",label);caption.htmlFor=field.id;
+          inputs[key]=field;form.append(caption,field);
+        }
+        const submit=element("button","primary-button","Create branch");submit.type="submit";
+        const status=element("p","helper-copy");status.setAttribute("aria-live","polite");
+        form.append(submit,status);results.replaceChildren(form);
+        let key=crypto.randomUUID(),previous="";
+        form.addEventListener("submit",async event=>{
+          event.preventDefault();if(submit.disabled)return;
+          const payload={companyId:company.value,...Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]))};
+          const body=JSON.stringify(payload);if(previous&&previous!==body)key=crypto.randomUUID();previous=body;
+          submit.disabled=true;Object.values(inputs).forEach(v=>v.disabled=true);
+          try{
+            const {response,body:reply}=await requestJson("/api/opoint/branches",{method:"POST",headers:{"content-type":"application/json","idempotency-key":key},body});
+            if(version!==generation)return;
+            status.textContent=response.ok&&reply.data?.branch?"Branch created. Open Branches to verify.": "Creation not confirmed. Retry unchanged for the same request.";
+            if(response.ok&&reply.data?.branch){submit.textContent="Branch created";return;}
+          }catch{status.textContent="Result unknown. Retry unchanged to avoid duplicate creation.";}
+          finally{if(submit.textContent!=="Branch created"){submit.disabled=false;Object.values(inputs).forEach(v=>v.disabled=false);}}
+        });
+      });
+      controls.append(add);
+    }
     for (const view of businessViews) {
       if (view.managementOnly && !["OWNER", "ADMIN"].includes(member?.role_key)) continue;
       const button = element("button", "secondary-button", view.label);
@@ -454,8 +486,8 @@ function renderAuthenticated(root, config, session) {
     panel.append(list);
   }
 
-  if (memberships.length) panel.append(createBusinessWorkspace(root, config, memberships));
-  panel.append(element("p", "helper-copy", "Read-only workspace. Stock movements, sales, payments and staff changes remain in the approved Atlas application."));
+  if (memberships.length) panel.append(createBusinessWorkspace(root, config, memberships,session.branchManagementEnabled===true));
+  panel.append(element("p", "helper-copy", session.branchManagementEnabled?"Synthetic branch-management rehearsal. Cash, stock, sales and payment writes are disabled.":"Read-only workspace. Stock movements, sales, payments and staff changes remain in the approved Atlas application."));
 
   const logout = element("button", "secondary-button", "Sign out");
   logout.id = "security";

@@ -48,7 +48,7 @@ test("operator reads private key files, requires explicit mail confirmation, and
     const client=createCustomerAccountClient(stack.origin);
     const signed=await client.request("signIn",{body:{identifier:account.otyaId,password:account.password}});
     assert.equal(signed.status,200);
-    assert.deepEqual((await client.request("listNotices",{token:signed.data.access_token})).data,{notices:[{id:notice.id,text:notice.text,read:false}]});
+    assert.deepEqual((await client.request("listNotices",{token:signed.data.access_token})).data,{notices:[{id:notice.id,text:notice.text,read:false}],nextCursor:null});
     await stack.close();stack=null;
     configure({directory:join(root,"unused"),keyFile});
     await assert.rejects(runPortableOperator("mail-drain",configFile),/confirmation/);

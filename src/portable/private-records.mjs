@@ -17,7 +17,7 @@ export function openPrivateRecords(directory,{key}={}){
   const db=new DatabaseSync(file);
   const hash=(value)=>createHmac("sha256",secret).update(value).digest("hex");
   try{
-    db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS record_key (id INTEGER PRIMARY KEY CHECK(id=1),check_value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS records (owner TEXT NOT NULL,kind TEXT NOT NULL,id TEXT NOT NULL,digest TEXT NOT NULL,iv BLOB NOT NULL,tag BLOB NOT NULL,data BLOB NOT NULL,seen INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(owner,kind,id)); CREATE TABLE IF NOT EXISTS object_tombstones (owner TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(owner,id))");
+    db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS record_key (id INTEGER PRIMARY KEY CHECK(id=1),check_value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS records (owner TEXT NOT NULL,kind TEXT NOT NULL,id TEXT NOT NULL,digest TEXT NOT NULL,iv BLOB NOT NULL,tag BLOB NOT NULL,data BLOB NOT NULL,seen INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(owner,kind,id)); CREATE UNIQUE INDEX IF NOT EXISTS receipt_owner_unique ON records(id) WHERE kind='receipt'; CREATE TABLE IF NOT EXISTS object_tombstones (owner TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(owner,id))");
     db.prepare("INSERT OR IGNORE INTO record_key VALUES(1,?)").run(hash("otya-records-v1"));
     if(db.prepare("SELECT check_value FROM record_key WHERE id=1").get().check_value!==hash("otya-records-v1"))throw new Error("Incorrect records key");
   }catch(e){db.close();throw e;}
@@ -37,7 +37,7 @@ export function openPrivateRecords(directory,{key}={}){
     try{
       if(kind==="object"&&db.prepare("SELECT 1 FROM object_tombstones WHERE owner=? AND id=?").get(o,id))throw new Error("Record idempotency conflict");
       db.prepare("INSERT OR IGNORE INTO records(owner,kind,id,digest,iv,tag,data) VALUES(?,?,?,?,?,?,?)").run(o,kind,id,digest,iv,cipher.getAuthTag(),encrypted);
-      if(db.prepare("SELECT digest FROM records WHERE owner=? AND kind=? AND id=?").get(o,kind,id).digest!==digest)throw new Error("Record idempotency conflict");
+      if(db.prepare("SELECT digest FROM records WHERE owner=? AND kind=? AND id=?").get(o,kind,id)?.digest!==digest)throw new Error("Record idempotency conflict");
       db.exec("COMMIT");return id;
     }catch(e){db.exec("ROLLBACK");throw e;}
   }
@@ -59,6 +59,19 @@ export function openPrivateRecords(directory,{key}={}){
         }
         db.exec("COMMIT");return Boolean(existing||deleted);
       }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+    publishReceipt(owner,receipt){
+      if(!receipt||typeof receipt!=="object"||!identifier.test(receipt.id||"")||typeof receipt.receiptNumber!=="string"||receipt.receiptNumber.length>128||
+        receipt.currency!=="UGX"||!Number.isSafeInteger(receipt.totalAmount)||receipt.totalAmount<0||
+        receipt.statusAtCapture!=="COMPLETED"||typeof receipt.completedAt!=="string"||!receipt.completedAt||
+        typeof receipt.capturedAt!=="string"||!Number.isFinite(Date.parse(receipt.capturedAt)))throw new Error("Invalid receipt projection");
+      const {id,receiptNumber,currency,totalAmount,statusAtCapture,completedAt,capturedAt}=receipt;
+      return put(owner,"receipt",id,Buffer.from(JSON.stringify({id,receiptNumber,currency,totalAmount,statusAtCapture,completedAt,capturedAt})));
+    },
+    getReceipt(owner,id){const r=db.prepare("SELECT * FROM records WHERE owner=? AND kind='receipt' AND id=?").get(scope(owner,id),id);return r?JSON.parse(decode(r).toString("utf8")):null;},
+    listReceipts(owner,{after="",limit=25}={}){
+      if(typeof after!=="string"||(after&&!identifier.test(after))||!Number.isInteger(limit)||limit<1||limit>100)throw new Error("Invalid pagination");
+      return db.prepare("SELECT * FROM records WHERE owner=? AND kind='receipt' AND id>? ORDER BY id LIMIT ?").all(scope(owner),after,limit).map(row=>JSON.parse(decode(row).toString("utf8")));
     },
     publishNotice(owner,id,text){
       if(typeof text!=="string"||!text.trim()||Buffer.byteLength(text)>4096)throw new Error("Invalid notice");

@@ -169,6 +169,7 @@ async function handleSession(request, env) {
     authenticated: true,
     user: result.session.identity,
     memberships: result.session.memberships,
+    ...(env.ATLAS_BRANCH_MANAGEMENT_ENABLED==="true"?{branchManagementEnabled:true}:{}),
   }, 200, result.session.cookieHeaders);
 }
 
@@ -278,6 +279,30 @@ async function proxyOpointGet(request, env, targetPath) {
   }
 }
 
+async function createBranch(request,env){
+  if(env.ATLAS_BRANCH_MANAGEMENT_ENABLED!=="true")return responseError("route_not_found",404);
+  if(!hasSameOrigin(request))return responseError("same_origin_required",403);
+  const parsed=await readJsonBody(request);
+  if("error" in parsed)return responseError(parsed.error,parsed.status);
+  const {companyId,branchCode,name,reason}=parsed.value;
+  if(![companyId,branchCode,name,reason].every(v=>typeof v==="string")||Object.keys(parsed.value).some(k=>!["companyId","branchCode","name","reason"].includes(k)))return responseError("invalid_branch_request");
+  const key=request.headers.get("idempotency-key")||"";
+  if(!/^[A-Za-z0-9._:-]{8,128}$/.test(key))return responseError("idempotency_key_required");
+  const result=await getOtyaSession(request,env);
+  if("error" in result)return jsonResponse({ok:false,error:result.error},result.status,result.cookieHeaders);
+  if(!result.authenticated)return jsonResponse({ok:false,error:"authentication_required"},401,result.cookieHeaders);
+  const session=result.session;
+  if(!session.memberships.some(m=>m.company_id===companyId&&["OWNER","ADMIN"].includes(m.role_key)))return jsonResponse({ok:false,error:"company_access_denied"},403,session.cookieHeaders);
+  try{
+    const upstream=await env.OPOINT_API.fetch(new Request("https://opoint/v1/branches",{method:"POST",headers:{
+      "authorization":"Bearer "+session.accessToken,"content-type":"application/json","x-company-id":companyId,"idempotency-key":key},
+      body:JSON.stringify({branchCode,name,reason}),signal:AbortSignal.timeout(8000)}));
+    const text=await readBoundedResponseText(upstream,65536);
+    if(text===null)return jsonResponse({ok:false,error:"company_response_invalid"},502,session.cookieHeaders);
+    return jsonResponse(JSON.parse(text),upstream.status,session.cookieHeaders);
+  }catch{return jsonResponse({ok:false,error:"company_service_unavailable"},503,session.cookieHeaders);}
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -295,6 +320,7 @@ export default {
     if (method === "POST" && url.pathname === "/api/logout") {
       return handleLogout(request, env);
     }
+    if (method === "POST" && url.pathname === "/api/opoint/branches") return createBranch(request,env);
     if (method === "GET" && OPOINT_GET_ROUTES.has(url.pathname)) {
       return proxyOpointGet(request, env, OPOINT_GET_ROUTES.get(url.pathname));
     }

@@ -45,8 +45,8 @@ test("customer app contract uses real OID, independent records and notices, and 
     assert.equal((await client.request("getObject",{token:owner,id:"doc"})).status,404);
     assert.equal((await client.request("putObject",{token:owner,id:"doc",body:{data}})).status,409);
     records.publishNotice("synthetic-owner","notice-a","Synthetic notice");
-    assert.deepEqual((await client.request("listNotices",{token:other})).data,{notices:[]});
-    assert.deepEqual((await client.request("listNotices",{token:owner})).data,{notices:[{id:"notice-a",text:"Synthetic notice",read:false}]});
+    assert.deepEqual((await client.request("listNotices",{token:other})).data,{notices:[],nextCursor:null});
+    assert.deepEqual((await client.request("listNotices",{token:owner})).data,{notices:[{id:"notice-a",text:"Synthetic notice",read:false}],nextCursor:null});
     assert.equal((await client.request("markNoticeRead",{token:other,id:"notice-a"})).status,404);
     assert.equal((await client.request("markNoticeRead",{token:owner,id:"notice-a"})).status,200);
     assert.equal((await client.request("listNotices",{token:owner})).data.notices[0].read,true);
