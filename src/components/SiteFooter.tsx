@@ -4,7 +4,7 @@ import { OtyaWordmark } from '@/components/OtyaWordmark'
 import ThemeControl from '@/app/ThemeControl'
 
 const GROUPS = [
-  { title: 'Services', links: [['Otya app', '/apps'], ['Otya shop', '/shop'], ['Your account', 'https://space.otya.site']] },
+  { title: 'Services', links: [['Otya app', '/apps'], ['Otya shop', '/shop']] },
   { title: 'Company', links: [['About Otya', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
   { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog']] },
 ] as const

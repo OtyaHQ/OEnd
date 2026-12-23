@@ -29,7 +29,7 @@ test('global social metadata describes the Otya umbrella website', () => {
   assert.doesNotMatch(layout, /title: 'Otya — Offline Music & Video for Android'/)
 })
 
-test('public navigation exposes active pages and keyboard dismissal for account menus', () => {
+test('public navigation exposes active pages and keyboard dismissal for navigation', () => {
   const nav = read('src/components/SiteNav.tsx')
   assert.match(nav, /usePathname/)
   assert.match(nav, /aria-current={active \? 'page' : undefined}/)
@@ -53,7 +53,7 @@ test('corporate homepage reflects the approved Otya brand and gives equal access
   assert.match(home, /Open Otya/)
   assert.doesNotMatch(home, /\/download\/omy-play/)
   assert.match(start, /md:grid-cols-3/)
-  for (const route of ['/help', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(route), route)
+  for (const route of ['/help', '/apps', '/shop']) assert.ok(start.includes(route), route)
   for (const token of ['#08265C', '#0758CF', '#087F8C', '#F6F9FD']) assert.ok(css.includes(token), token)
   assert.match(css, /\.otya-start-card/)
 })
@@ -66,8 +66,8 @@ test('mobile navigation uses the same breakpoint for dismissal and visibility an
   assert.match(nav, /min-h-0 flex-1 overflow-y-auto overscroll-contain/)
   assert.match(nav, /closeMenuButton\.current\?\.focus\(\)/)
   assert.match(nav, /tabIndex=\{-1\} aria-hidden="true"/)
-  assert.match(nav, /aria-expanded=\{signedIn \? accountOpen : undefined\}/)
+  assert.doesNotMatch(nav, /account-session|space\.otya\.site|Sign in/)
   assert.match(nav, /getClientRects\(\)\.length/)
-  assert.match(nav, /disabled=\{isSigningOut\}/)
+  assert.match(nav, /aria-expanded=\{menuOpen\}/)
 })
 

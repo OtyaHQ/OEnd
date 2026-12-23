@@ -37,7 +37,7 @@ test('account workspace endpoint uses only verified identity, private binding an
   const view = readFileSync(new URL('../src/components/WorkspaceDirectory.tsx', import.meta.url), 'utf8')
   assert.match(route, /isWorkspaceProbe && request.method !== 'GET'/)
   assert.match(route, /if \(isWorkspaceProbe\) \{/)
-  assert.match(route, /user: data.user/)
+  assert.match(route, /staffAccess\(data.user, accessToken\)/)
   assert.match(route, /ownerEmails: adminEmails\(bindings\)/)
   assert.match(route, /point: bindings.OPOINT_API/)
   assert.match(route, /workspace \}, \{ headers: \{ 'Cache-Control': 'private, no-store'/)

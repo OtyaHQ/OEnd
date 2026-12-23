@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const products = [
   { name: 'Otya app', description: 'Customer services and support', icon: undefined, href: '/apps' },
   { name: 'Otya shop', description: 'In-person retail and agency services', icon: undefined, href: '/shop' },
-  { name: 'Otya Account', description: 'Identity, security and connected applications', icon: 'oid', href: 'https://space.otya.site' },
+  { name: 'Otya for Android', description: 'Customer application and account access', icon: 'oid', href: '/apps' },
 ] as const
 
 const principles = [

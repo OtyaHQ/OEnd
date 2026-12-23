@@ -6,7 +6,7 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 export const metadata: Metadata = {
   title: 'Otya — Customer services',
-  description: 'Discover Otya shop services, manage your account and contact support.',
+  description: 'Discover Otya shop services, learn about the Android app and contact support.',
   alternates: { canonical: 'https://otya.site/apps/' },
 }
 
@@ -18,14 +18,13 @@ export default function ProductsPage() {
         <div className="max-w-[820px]">
           <OtyaBrandMark label="Otya" size={64}/>
           <h1 className="otya-catalog-title mt-5">Your Otya.</h1>
-          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">Our shop, your account and support. Everything you need to connect with Otya in one place.</p>
-          <a href="https://space.otya.site/sign-in" className="cosmos-button mt-6 inline-flex min-h-12 items-center rounded-full px-6 text-sm font-bold">Sign in to your account</a>
+          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">Discover our shop, the Android application and support.</p>
         </div>
       </section>
       <section className="otya-shell pb-8" aria-labelledby="android-release-heading">
         <article className="otya-catalog-card">
           <h2 id="android-release-heading" className="text-2xl font-bold">Otya for Android</h2>
-          <p className="mt-2 text-sm leading-7 otya-muted">The customer application is planned. A verified Android release is not available yet. You can continue using our web services and your Otya Account.</p>
+          <p className="mt-2 text-sm leading-7 otya-muted">The customer application is planned. A verified Android release is not available yet. The website provides shop information and support; customer sign-in will be inside the Android application.</p>
         </article>
       </section>
       <section className="otya-shell pb-12 sm:pb-16 grid gap-4 md:grid-cols-3" aria-label="Products and services">
@@ -36,8 +35,7 @@ export default function ProductsPage() {
         </article>
         <article className="otya-catalog-card flex flex-col gap-3 items-start">
           <h2 className="text-2xl font-bold">Your account</h2>
-          <p className="text-sm leading-7 otya-muted flex-1">Manage your identity, security, devices and connected applications using your existing Otya Account. Company applications appear only when your account has the required access.</p>
-          <a href="https://space.otya.site" className="otya-quiet-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Open account</a>
+          <p className="text-sm leading-7 otya-muted flex-1">Customer accounts are accessed inside the Otya Android application, not through this website.</p>
         </article>
         <article className="otya-catalog-card flex flex-col gap-3 items-start">
           <h2 className="text-2xl font-bold">Help &amp; support</h2>

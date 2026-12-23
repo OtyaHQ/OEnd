@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
+import { resolveStaffWebAccess } from '@/lib/staff-web-policy.mjs'
+import { adminEmails } from '@/lib/admin_auth'
 import { isAllowedSameOriginBrowserRequest } from '@/lib/browser-origin-policy.mjs'
 
 export const dynamic = 'force-dynamic'
@@ -182,6 +184,20 @@ export async function GET(request: NextRequest) {
     }))
     if (account.ok) profile = await decode(account)
   } catch {}
+
+  const { env } = await getCloudflareContext({ async: true })
+  const bindings = env as Record<string, unknown>
+  const staff = await resolveStaffWebAccess({
+    user: profile.user,
+    accessToken,
+    ownerEmails: adminEmails(bindings),
+    point: bindings.OPOINT_API as AuthBinding | undefined,
+  })
+  if (!staff) {
+    const response = NextResponse.json({ ok: true, authenticated: false }, { headers: { 'Cache-Control': 'private, no-store' } })
+    clearSessionCookies(response)
+    return response
+  }
 
   const profileUser = profile.user
   if (!profileUser || typeof profileUser !== 'object' || Array.isArray(profileUser)) {

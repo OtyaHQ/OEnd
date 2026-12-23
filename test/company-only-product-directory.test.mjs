@@ -7,8 +7,8 @@ test('public product and company pages lead to real consumer destinations, not a
   const apps = read('src/app/apps/page.tsx')
   const company = read('src/app/company/page.tsx')
   for (const page of [apps, company]) {
-    for (const url of ['/shop', 'https://space.otya.site']) assert.ok(page.includes(url), url)
-    assert.doesNotMatch(page, /space\.otya\.site\/admin\/ai|opoint\.otya\.site/)
+    for (const url of ['/shop']) assert.ok(page.includes(url), url)
+    assert.doesNotMatch(page, /space\.otya\.site|opoint\.otya\.site/)
   }
   assert.match(company, /not public software subscriptions/)
   assert.doesNotMatch(company, /name: 'Otya OS'/)

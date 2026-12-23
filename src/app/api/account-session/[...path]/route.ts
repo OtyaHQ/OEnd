@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 
-import { resolveWorkspaceAccess } from '@/lib/workspace-access.mjs'
+import { resolveStaffWebAccess } from '@/lib/staff-web-policy.mjs'
 import { adminEmails } from '@/lib/admin_auth'
 import { verifyTurnstileToken } from '@/lib/turnstile'
 import { isAllowedSameOriginBrowserRequest } from '@/lib/browser-origin-policy.mjs'
@@ -165,6 +165,41 @@ async function refreshBrowserSession(auth: AuthBinding, request: NextRequest): P
   return accessToken ? { accessToken, refreshToken: rotatedRefresh } : null
 }
 
+async function staffAccess(user: unknown, accessToken: string) {
+  const { env } = await getCloudflareContext({ async: true })
+  const bindings = env as Record<string, unknown>
+  return resolveStaffWebAccess({
+    user, ownerEmails: adminEmails(bindings),
+    point: bindings.OPOINT_API as AuthBinding | undefined, accessToken,
+  })
+}
+
+async function staffTokenAllowed(auth: AuthBinding, accessToken: string) {
+  try {
+    const profile = await auth.fetch(new Request('https://auth/auth/account', {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    }))
+    return profile.ok && Boolean(await staffAccess((await decode(profile)).user, accessToken))
+  } catch { return false }
+}
+
+async function denyStaffSession(auth: AuthBinding, refreshToken?: string) {
+  if (refreshToken) {
+    try {
+      await auth.fetch(new Request('https://auth/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      }))
+    } catch {}
+  }
+  const response = sessionJson({ error: 'This private workspace is for authorized Otya staff only.', code: 'STAFF_ACCESS_REQUIRED' }, {
+    status: 403, headers: { 'Cache-Control': 'private, no-store' },
+  })
+  clearSessionCookies(response)
+  return response
+}
+
 async function proxyBrowserAccount(request: NextRequest, context: { params: Promise<{ path: string[] }> }): Promise<Response> {
   if (!isAllowedSameOriginBrowserRequest({
     method: request.method,
@@ -187,10 +222,11 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
   if (!suffix) return sessionJson({ error: 'Account route is required' }, { status: 400 })
 
   const first = parts[0] ?? ''
-  // Only the exact login/register/google endpoints create a browser session.
+  // Only the exact staff sign-in endpoints create a browser session.
   // Nested routes such as google/link are protected account actions and must
   // receive the current OTYA access token rather than being treated as sign-in.
-  const sessionCreatingEntry = ['login', 'register', 'google', 'login/otp/verify'].includes(suffix)
+  if (suffix === 'register') return sessionJson({ error: 'Customer registration belongs in the Otya Android application.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
+  const sessionCreatingEntry = ['login', 'google', 'login/otp/verify'].includes(suffix)
   const publicAction = ['forgot-password', 'reset-password'].includes(first) || suffix === 'login/otp/request'
   const isLogout = first === 'logout'
   const isSessionProbe = first === 'session'
@@ -225,15 +261,9 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
       return sessionJson({ ok: false, error: data.error || 'Could not verify OTYA account session' }, { status: upstream.status })
     }
     const data = await decode(upstream)
+    const workspace = await staffAccess(data.user, accessToken)
+    if (!workspace) return denyStaffSession(auth)
     if (isWorkspaceProbe) {
-      const { env } = await getCloudflareContext({ async: true })
-      const bindings = env as Record<string, unknown>
-      const workspace = await resolveWorkspaceAccess({
-        user: data.user,
-        ownerEmails: adminEmails(bindings),
-        point: bindings.OPOINT_API as AuthBinding | undefined,
-        accessToken,
-      })
       const response = sessionJson({ ok: true, authenticated: true, workspace }, { headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
       setSessionCookies(response, accessToken, refreshed?.refreshToken)
       return response
@@ -261,6 +291,7 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
     const accessToken = typeof data.access_token === 'string' ? data.access_token : ''
     const refreshToken = typeof data.refresh_token === 'string' ? data.refresh_token : ''
     if (!accessToken || !refreshToken) return sessionJson({ error: 'Authentication service did not create a complete session' }, { status: 502, headers: { 'Cache-Control': 'no-store' } })
+    if (!await staffAccess(data.user, accessToken)) return denyStaffSession(auth, refreshToken)
     const response = sessionJson(sanitizedAuthPayload(data), { status: upstream.status })
     setSessionCookies(response, accessToken, refreshToken)
     response.headers.set('Cache-Control', 'no-store')
@@ -291,6 +322,7 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
     return response
   }
 
+  if (!await staffTokenAllowed(auth, accessToken)) return denyStaffSession(auth)
   let upstream = await authFetch(auth, suffix, request, {
     accessToken,
     body: requestBody,
@@ -300,6 +332,7 @@ async function proxyBrowserAccount(request: NextRequest, context: { params: Prom
     refreshed = await refreshBrowserSession(auth, request)
     if (refreshed) {
       accessToken = refreshed.accessToken
+      if (!await staffTokenAllowed(auth, accessToken)) return denyStaffSession(auth)
       upstream = await authFetch(auth, suffix, request, {
         accessToken,
         body: requestBody,

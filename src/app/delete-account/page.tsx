@@ -30,7 +30,6 @@ export default function DeleteAccountPage() {
         </div>
         <div className="mt-5 flex flex-wrap gap-3">
           <a href={deletionEmail} className="cosmos-button min-h-11 inline-flex items-center justify-center rounded-xl px-5 text-sm font-black">Email deletion request</a>
-          <Link href="https://space.otya.site/account" className="min-h-11 inline-flex items-center justify-center rounded-xl border px-5 text-sm font-black" style={{ borderColor: 'var(--cosmos-divider)' }}>Open Otya Space</Link>
         </div>
       </section>
 
