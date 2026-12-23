@@ -94,3 +94,66 @@ test("owned relay submission is single attempt, ambiguity is terminal, and local
     await assert.rejects(submit({...example,subject:"x\nBcc: other@example.org"}),/Invalid/);
   }finally{box?.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test("real OID internal business and support mail routes use the owned transport without Resend",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"otya-business-mail-"));let box;
+  try{
+    const {loadIdentityWorker}=await import("../auth-worker/portable/load-worker.mjs");
+    const worker=await loadIdentityWorker();
+    box=openMailOutbox(dir,{key:key()});
+    const serviceToken=key(),ownerToken=key();
+    const env={
+      AUTH_KV:{async get(){return null;},async put(){},async delete(){}},
+      AUTH_DB:{prepare(sql){assert.match(sql,/SELECT email,name,is_verified FROM users WHERE id =/);return {bind(id){assert.equal(id,"synthetic-staff");return {async first(){return {email:"synthetic-staff@local.invalid",name:"Test Staff",is_verified:1};}};}};}},
+      AUTH_JWT_SECRET:key(),OTYA_EMAIL_TRANSPORT:box.transport, OPOINT_INVITE_SERVICE_TOKEN:serviceToken,
+      OTYA_O_MAIL_SERVICE_TOKEN:ownerToken,ADMIN_EMAILS:"synthetic-admin@local.invalid,synthetic-owner@local.invalid"
+    };
+    const post=(path,body,service="opoint",token=serviceToken,settings=env)=>worker.fetch(new Request("https://oid.internal"+path,{method:"POST",headers:{"content-type":"application/json","x-otya-service":service,"x-otya-service-token":token},body:JSON.stringify(body)}),settings);
+    const invitation={invitationId:"fixture",email:"synthetic-invite@local.invalid",role:"CASHIER",token:key(),expiresAt:new Date(Date.now()+3600000).toISOString()};
+    const invite="/internal/notifications/opoint/staff-invitation";
+    // The exact canonical invitation path is imported by production code.
+    const {isOpointStaffInvitationPath}=await import("../auth-worker/src/opoint-staff-invitation.ts");
+    assert.equal(isOpointStaffInvitationPath(invite),true);
+    assert.equal((await post(invite,invitation,"opoint","bad")).status,403);
+    assert.equal((await post(invite,invitation)).status,202);
+    assert.equal((await post(invite,invitation)).status,202);
+    const event={identitySubject:"synthetic-staff",eventKey:"event-fixture",eventType:"MEMBERSHIP_ACTIVATED",role:"CASHIER",status:"ACTIVE",companyName:"Synthetic Company",email:"synthetic-untrusted@local.invalid"};
+    assert.equal((await post("/internal/notifications/opoint/account-event",event)).status,202);
+    const report={subject:"Synthetic report",text:"Synthetic operations report",idempotencyKey:"fixture-report"};
+    assert.equal((await post("/internal/notifications/o/ops-report",report,"o",ownerToken)).status,202);
+    const reply={to:"synthetic-support@local.invalid",subject:"Synthetic reply",text:"Synthetic support response",messageId:"<fixture@local.invalid>",idempotencyKey:"fixture-reply"};
+    assert.equal((await post("/internal/notifications/o/support-reply",reply,"o",ownerToken)).status,202);
+    assert.equal((await post("/internal/notifications/o/support-reply",{...reply,messageId:"<bad>\nBcc: injected@local.invalid>"},"o",ownerToken)).status,400);
+    const inbox=box.syntheticInbox();
+    assert.equal(inbox.length,4);
+    assert.deepEqual(inbox.find(x=>x.subject.includes("membership update")).to,["synthetic-staff@local.invalid"]);
+    assert.deepEqual(inbox.find(x=>x.subject===report.subject).to,["synthetic-admin@local.invalid","synthetic-owner@local.invalid"]);
+    assert.deepEqual(inbox.find(x=>x.subject===reply.subject).headers,{"In-Reply-To":reply.messageId,References:reply.messageId});
+    // A configured transport failure must never try the hosted provider.
+    const failing={...env,RESEND_API_KEY:"fixture-not-a-real-key",OTYA_EMAIL_TRANSPORT:{async send(){throw new Error("ambiguous");}}};
+    const oldFetch=globalThis.fetch;let externalCalls=0;
+    try{globalThis.fetch=async()=>{externalCalls++;throw new Error("Unexpected external call");};assert.equal((await post("/internal/notifications/o/ops-report",report,"o",ownerToken,failing)).status,502);assert.equal(externalCalls,0);}
+    finally{globalThis.fetch=oldFetch;}
+  }finally{box?.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test("local MTA accepts only fixed sender, bounded recipients and exact safe reply headers",async()=>{
+  const sent=[];
+  const submit=createSendmailSubmitter({start(command,args,options){
+    assert.equal(command,"/usr/sbin/sendmail");assert.equal(options.shell,false);
+    const child=new EventEmitter();let message="";
+    child.kill=()=>{};child.stdin=new Writable({write(chunk,_encoding,callback){message+=chunk.toString();callback();}});
+    child.stdin.on("finish",()=>{sent.push({args,message});child.emit("close",0);});return child;
+  }});
+  const multi={...example,to:["synthetic-first@local.invalid","synthetic-second@local.invalid"]};
+  assert.equal(await submit(multi),true);
+  assert.match(sent[0].message,/To: synthetic-first@local.invalid,\n synthetic-second@local.invalid/);
+  const reply={...example,from:"Otya Support <support@otya.site>",headers:{"In-Reply-To":"<fixture@local.invalid>",References:"<fixture@local.invalid>"}};
+  assert.equal(await submit(reply),true);
+  assert.deepEqual(sent[1].args,["-i","-t","-f","support@otya.site"]);
+  assert.match(sent[1].message,/In-Reply-To: <fixture@local.invalid>\nReferences: <fixture@local.invalid>/);
+  await assert.rejects(submit({...reply,headers:{...reply.headers,Bcc:"injected@local.invalid"}}),/Invalid/);
+  await assert.rejects(submit({...reply,headers:{"In-Reply-To":"<x\0y>",References:"<x\0y>"}}),/Invalid/);
+  await assert.rejects(submit({...multi,to:Array.from({length:11},(_,i)=>"synthetic-"+i+"@local.invalid")}),/Invalid/);
+  assert.equal(sent.length,2);
+});

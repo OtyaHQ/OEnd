@@ -12,12 +12,18 @@ const singleLine=value=>typeof value==="string"&&value.length>0&&!/[\r\n\0]/.tes
 const maxAge=5*60*1000;
 const messageId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 function validate(email,syntheticOnly){
-  if(!singleLine(email.from)||!/^Otya <noreply@otya\.site>$/.test(email.from)||!singleLine(email.subject)||email.subject.length>200||
-     !Array.isArray(email.to)||email.to.length!==1||!address.test(email.to[0])||email.to[0].length>254||
-     (syntheticOnly&&!synthetic.test(email.to[0]))||typeof email.text!=="string"||Buffer.byteLength(email.text)>32768||
-     !singleLine(email.idempotencyKey)||email.idempotencyKey.length>256||email.headers)throw new Error("Invalid transactional email");
+  if(!singleLine(email.from)||!["Otya <noreply@otya.site>","Otya Support <support@otya.site>"].includes(email.from)||!singleLine(email.subject)||email.subject.length>200||
+     !Array.isArray(email.to)||email.to.length<1||email.to.length>10||new Set(email.to).size!==email.to.length||email.to.some(value=>typeof value!=="string"||!address.test(value)||value.length>254||(syntheticOnly&&!synthetic.test(value)))||typeof email.text!=="string"||Buffer.byteLength(email.text)>32768||
+     !singleLine(email.idempotencyKey)||email.idempotencyKey.length>256)throw new Error("Invalid transactional email");
   if(email.replyTo!==undefined&&(!singleLine(email.replyTo)||!address.test(email.replyTo)))throw new Error("Invalid reply-to");
-  return {from:email.from,to:email.to,subject:email.subject,text:email.text,replyTo:email.replyTo??"support@otya.site"};
+  let headers;
+  if(email.headers!==undefined){
+    const h=email.headers;
+    if(!h||typeof h!=="object"||Object.keys(h).length!==2||typeof h["In-Reply-To"]!=="string"||!/^<[^<>\s\x00-\x1f\x7f]{1,480}>$/.test(h["In-Reply-To"])||h.References!==h["In-Reply-To"]||email.from!=="Otya Support <support@otya.site>"||email.to.length!==1)throw new Error("Invalid reply headers");
+    headers={"In-Reply-To":h["In-Reply-To"],References:h.References};
+  }
+  if(email.from==="Otya Support <support@otya.site>"&&!headers)throw new Error("Support reply headers required");
+  return {from:email.from,to:email.to,subject:email.subject,text:email.text,replyTo:email.replyTo??"support@otya.site",...(headers?{headers}:{})};
 }
 export function openMailOutbox(directory,{key,syntheticOnly=true,now=Date.now}={}){
   if(typeof key!=="string"||! /^(?:[a-f0-9]{64})$/.test(key))throw new Error("A separate 32-byte email outbox key is required");
@@ -123,11 +129,11 @@ export function createSendmailSubmitter({start=spawn}={}){
     const v=validate({...email,idempotencyKey:"owned-mta-submission"},false);
     const body=v.text.replaceAll("\r\n","\n").replaceAll("\r","\n");
     const subject="=?UTF-8?B?"+Buffer.from(v.subject).toString("base64")+"?=";
-    const message=["From: "+v.from,"To: "+v.to[0],"Reply-To: "+v.replyTo,"Subject: "+subject,"Message-ID: <"+id+"@otya.site>","MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",Buffer.from(body).toString("base64").match(/.{1,76}/g)?.join("\n")??""].join("\n")+"\n";
+    const message=["From: "+v.from,"To: "+v.to.join(",\n "),"Reply-To: "+v.replyTo,"Subject: "+subject,"Message-ID: <"+id+"@otya.site>",...(v.headers?["In-Reply-To: "+v.headers["In-Reply-To"],"References: "+v.headers.References]:[]),"MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",Buffer.from(body).toString("base64").match(/.{1,76}/g)?.join("\n")??""].join("\n")+"\n";
     return new Promise(resolve=>{
       let settled=false;
       const finish=ok=>{if(!settled){settled=true;clearTimeout(timer);resolve(ok);}};
-      const child=start("/usr/sbin/sendmail",["-i","-t","-f","noreply@otya.site"],{stdio:["pipe","ignore","ignore"],shell:false});
+      const child=start("/usr/sbin/sendmail",["-i","-t","-f",v.from==="Otya Support <support@otya.site>"?"support@otya.site":"noreply@otya.site"],{stdio:["pipe","ignore","ignore"],shell:false});
       const timer=setTimeout(()=>{child.kill("SIGKILL");finish(false);},10000);
       child.once("error",()=>finish(false));child.once("close",code=>finish(code===0));
       child.stdin.on("error",()=>finish(false));child.stdin.end(message);

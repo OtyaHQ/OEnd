@@ -11,6 +11,7 @@ interface Database {
 interface OpointAccountNotificationEnv {
   AUTH_DB?: Database
   RESEND_API_KEY?: string
+  OTYA_EMAIL_TRANSPORT?: Parameters<typeof sendResendEmail>[2]
   OPOINT_INVITE_SERVICE_TOKEN?: SecretBinding
 }
 
@@ -121,7 +122,7 @@ export async function handleOpointStaffAccountEvent(
     || !(await matchesServiceToken(request.headers.get('x-otya-service-token') || '', expectedToken))) {
     return json({ error: 'Service not allowed' }, 403)
   }
-  if (!env.AUTH_DB || !env.RESEND_API_KEY) return json({ error: 'Email service unavailable' }, 503)
+  if (!env.AUTH_DB || (!env.RESEND_API_KEY && !env.OTYA_EMAIL_TRANSPORT)) return json({ error: 'Email service unavailable' }, 503)
 
   const body = await readObject(request, 4096)
   if (!body) return json({ error: 'Invalid account event' }, 400)
@@ -175,7 +176,7 @@ export async function handleOpointStaffAccountEvent(
         { name: 'product', value: 'opoint' },
         { name: 'kind', value: 'account-event' },
       ],
-    })
+    }, env.OTYA_EMAIL_TRANSPORT)
     return json({ accepted: true, emailId }, 202)
   } catch (error) {
     console.error('[auth/opoint-email] account notice failed:', error instanceof Error ? error.name : 'UnknownError')
