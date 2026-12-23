@@ -7,8 +7,8 @@ test('public product and company pages lead to real consumer destinations, not a
   const apps = read('src/app/apps/page.tsx')
   const company = read('src/app/company/page.tsx')
   for (const page of [apps, company]) {
-    for (const url of ['/shop', 'https://space.otya.site']) assert.ok(page.includes(url), url)
-    assert.doesNotMatch(page, /space\.otya\.site\/admin\/ai|opoint\.otya\.site/)
+    for (const url of ['/shop']) assert.ok(page.includes(url), url)
+    assert.doesNotMatch(page, /space\.otya\.site|opoint\.otya\.site/)
   }
   assert.match(company, /not public software subscriptions/)
   assert.doesNotMatch(company, /name: 'Otya OS'/)
@@ -20,8 +20,9 @@ test('company account prioritizes private tools without bypassing the membership
   assert.match(view, /access\?\.owner \|\| access\?\.opoint === 'active'/)
   assert.equal((view.match(/title="Atlas"/g) ?? []).length, 1)
   assert.doesNotMatch(view, /title="OWeb"/)
-  assert.match(view, /channelNote="Browser \(OWeb\): not published yet/)
+  assert.match(view, /channelNote="Web workspace only/)
   assert.match(view, /product="opoint" title="Atlas"/)
+  assert.doesNotMatch(view, /Use your installed company app|Use your installed O app/)
   assert.match(view, /ai=\{title === 'O'\}/)
   assert.doesNotMatch(view, /href="https:\/\/opoint\.otya\.site/)
 })

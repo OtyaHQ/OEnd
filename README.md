@@ -1,6 +1,6 @@
 # Otya End
 
-**OEnd** is the shared backend, identity integration and public customer web source for Otya. Otya is the public customer experience; **Atlas** is the private business operating system for Otya's own company. These are the only two application products. OtyaHQ maintains both; O is an internal owner capability, not a third distributed product.
+**OEnd** is the shared backend, identity integration and public customer web source for Otya. Otya is the public customer experience; **Atlas** is the private business operating system for Otya's own company. These are the only two application products. Otya Client is the sole planned new Android APK; Atlas is web-only. OtyaHQ maintains both; O is an internal owner capability, not a third distributed product.
 
 OWeb is the historical implementation name for the private OPoint browser workspace (Atlas). It uses the existing OPoint API and a same-origin session/BFF, never direct database access. Omy Play is in controlled retirement, not an active product direction. The corporate website at otya.site remains on its existing OEnd asset route; it is separate from the private company workspace.
 
@@ -10,7 +10,7 @@ OEnd owns the public API gateway at `api.otya.site`, identity/product integratio
 
 ## Three-active-repository target
 
-O, OWeb and OHub source and validation workflows reside in [`apps/o`](apps/o), [`apps/oweb`](apps/oweb) and [`docs/ohub`](docs/ohub) respectively. This source consolidation does not change runtime ownership, deployed endpoints, data boundaries or active release channels. Keep OEnd, OPoint (Atlas) and .github active; archive Omy after compatibility, retention and recovery gates. The earlier [four-repository migration and cutover gates](docs/architecture/REPOSITORY_CONSOLIDATION.md) remain historical implementation context. See [single-brand and consolidation direction](docs/architecture/OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md).
+O, OWeb and OHub source and validation workflows reside in [`apps/o`](apps/o), [`apps/oweb`](apps/oweb) and [`docs/ohub`](docs/ohub) respectively. This source consolidation does not change runtime ownership, deployed endpoints, data boundaries or active release channels. Keep OEnd, Atlas-Otya and .github active; archive Omy after compatibility, retention and recovery gates. The earlier [four-repository migration and cutover gates](docs/architecture/REPOSITORY_CONSOLIDATION.md) remain historical implementation context. See [single-brand and consolidation direction](docs/architecture/OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md).
 
 ## Product boundaries
 
@@ -29,7 +29,7 @@ Legacy repository slugs, API paths and resource identifiers may remain where req
 ## Client access contract
 
 - OPoint browser users call same-origin OWeb routes. Its BFF may call OEnd privately through a Cloudflare Service Binding.
-- Native Otya apps use `https://api.otya.site/v1/*`.
+- The future Otya Client APK uses `https://api.otya.site/v1/*`.
 - OEnd routes approved requests to private OID and product services. Public OID signup is not company enrollment.
 - Product Workers, databases, object storage, email services and payment providers are never called directly from browser code.
 - The public API uses one versioned contract and product route groups, rather than separate API hosts for every product.

@@ -14,11 +14,11 @@ test('public Status uses canonical Otya naming and exposes safe service meaning'
 test('public Help teaches the current one-account and verification flow', () => {
   const help=read('src/app/help/page.tsx')
   assert.match(help,/title: 'Help \| Otya'/)
-  assert.match(help,/Use your OTYA email and password, a passwordless email code, or Google/)
+  assert.match(help,/Customer sign-in is intended for the Otya Android application/)
   assert.match(help,/Registration sends one verification code automatically/)
   assert.match(help,/request a new code only if you still need one/)
   assert.match(help,/Telegram is used only for public announcements/)
-  assert.match(help,/OID/)
+  assert.match(help,/Otya for Android/)
   assert.match(help,/Contact Otya/)
   assert.doesNotMatch(help,/use Resend only|Telegram sign-in is not shown until/i)
 })

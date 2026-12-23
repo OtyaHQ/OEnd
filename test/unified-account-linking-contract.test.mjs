@@ -29,7 +29,7 @@ test('Otya Space exposes one sign-in-method manager for email and Google', () =>
 })
 
 test('Google linking stays a protected account action instead of a session-creating login', () => {
-  assert.ok(proxy.includes("const sessionCreatingEntry = ['login', 'register', 'google', 'login/otp/verify'].includes(suffix)"))
+  assert.ok(proxy.includes("const sessionCreatingEntry = ['login', 'google', 'login/otp/verify'].includes(suffix)"))
   assert.match(proxy, /if \(options\.accessToken\) headers\.set\('Authorization', `Bearer \$\{options\.accessToken\}`\)/)
   assert.ok(!proxy.includes("['login', 'register', 'google', 'login/otp/verify'].includes(first)"))
   assert.match(proxy, /'login\/otp\/request'/)

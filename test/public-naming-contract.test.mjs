@@ -13,7 +13,7 @@ test('public brand uses Otya and historical media terminology stays outside help
   assert.match(product,/\['Send'/)
   assert.match(product,/>Help & support</)
   assert.doesNotMatch(help,/Send is not connecting|Download Omy Play/)
-  assert.match(help,/>OID</)
+  assert.match(help,/>Otya for Android</)
 })
 test('consumer surfaces do not expose owner assistant entry points', () => {
   assert.doesNotMatch(product,/href="\/ask"/)
@@ -32,5 +32,5 @@ test('customer directory promotes real customer services without a retired media
   assert.doesNotMatch(directory, /otya-app-preview\.svg/)
   assert.doesNotMatch(directory, /nearby Transfer|space\.otya\.site\/admin\/ai|href="\/ask"/)
   assert.match(directory, /href="\/shop"/)
-  assert.match(directory, /href="https:\/\/space\.otya\.site"/)
+  assert.doesNotMatch(directory, /href="https:\/\/space\.otya\.site/)
 })

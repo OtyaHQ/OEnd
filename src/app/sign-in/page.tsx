@@ -220,8 +220,7 @@ export default function SignInPage() {
       const data = await result.json().catch(() => ({})) as Json
       if (!result.ok) {
         if (result.status === 428 || data.code === 'LEGAL_ACCEPTANCE_REQUIRED') {
-          setMode('register')
-          throw new Error('This Google account is new to Otya. Accept the Terms and Privacy Policy, then use Google again.')
+          throw new Error('This private workspace requires an existing authorized staff account. Contact Otya if you need access.')
         }
         throw new Error(data.error || 'Google Sign-In failed.')
       }
@@ -430,7 +429,7 @@ export default function SignInPage() {
     finally { actionInFlight.current = false; if (protectedSubmit) resetSecurityChallenge(); setBusy(false) }
   }
 
-  const title = mode === 'register' ? 'Create your Otya account' : mode === 'email-otp' ? 'Sign in with an email code' : mode === 'verify' ? 'Verify your email' : mode === 'twofactor' ? 'Confirm it’s you' : mode === 'forgot' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : mode === 'owner-otp' ? 'Confirm owner access' : mode === 'owner-totp' ? 'Confirm owner identity' : mode === 'owner' ? 'Owner access' : 'Sign in to Otya'
+  const title = mode === 'register' ? 'Create your Otya account' : mode === 'email-otp' ? 'Sign in with an email code' : mode === 'verify' ? 'Verify your email' : mode === 'twofactor' ? 'Confirm it’s you' : mode === 'forgot' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : mode === 'owner-otp' ? 'Confirm owner access' : mode === 'owner-totp' ? 'Confirm owner identity' : mode === 'owner' ? 'Owner access' : 'Staff sign-in'
   const subtitle = mode === 'email-otp' ? `Enter the 5-character sign-in code sent to ${email || 'your email'}. If your account needs another security check, we will guide you.` : mode === 'verify' ? `Enter the 5-character code sent to ${email || 'your email'}.` : mode === 'twofactor' ? 'Use your authenticator or a recovery code.' : mode === 'forgot' ? 'Enter your email to request a reset code.' : mode === 'reset' ? 'Enter the code from your email and choose a new password.' : mode === 'owner-otp' ? 'This is the same Otya account. Enter the fresh code sent to its verified owner email.' : mode === 'owner-totp' ? 'Complete owner verification with your authenticator app or a one-time recovery code.' : mode === 'owner' ? 'Admin is a role inside this Otya account, not a second account.' : registration ? 'Create one account for Otya.' : 'One account opens your Otya Space.'
 
   return <main className="otya-auth-page min-h-screen text-[color:var(--cosmos-text-primary)] grid place-items-center px-4 py-5 sm:py-8">
@@ -438,7 +437,7 @@ export default function SignInPage() {
       <div className="flex items-center justify-between gap-3 mb-5"><ThemeControl compact /><Link href="https://otya.site/help" className="text-sm font-bold otya-muted">Help</Link></div>
       <Link href="https://otya.site" aria-label="Otya home" className="inline-flex items-center gap-2.5 mb-8"><OtyaBrandMark size={40} /><span><span className="block font-black text-[15px] tracking-[-.03em]">Otya</span><span className="block text-[11px] otya-muted">Otya Space</span></span></Link>
       <div className="otya-auth-card rounded-[20px] border p-5 sm:p-7">
-        <div className="mb-2 text-xs font-semibold otya-muted">{ownerMode ? (mode === 'owner-otp' ? 'Owner verification · 1 of 2' : mode === 'owner-totp' ? 'Owner verification · 2 of 2' : 'Private company access') : 'Otya Account'}</div>
+        <div className="mb-2 text-xs font-semibold otya-muted">{ownerMode ? (mode === 'owner-otp' ? 'Owner verification · 1 of 2' : mode === 'owner-totp' ? 'Owner verification · 2 of 2' : 'Private company access') : 'Private staff access'}</div>
         <h1 className="text-3xl font-bold tracking-[-.045em]">{title}</h1>
         <p className="mt-2 mb-4 text-sm leading-6 otya-muted">{subtitle}</p>
         {error && <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/[.07] px-4 py-3 mb-4 text-sm text-[color:var(--cosmos-error)]">{error}</div>}
@@ -461,7 +460,7 @@ export default function SignInPage() {
         </form>}
 
         {!ownerMode && <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-bold otya-muted">
-          {mode === 'signin' && <><button type="button" onClick={() => switchMode('register')}>Create account</button><button type="button" onClick={() => switchMode('forgot')}>Forgot password?</button><button type="button" disabled={busy || emailOtpWait > 0} onClick={() => void requestEmailLoginOtp()}>{emailOtpWait > 0 ? `Wait ${emailOtpWait}s to request a code` : 'Email me a sign-in code'}</button></>}
+          {mode === 'signin' && <><button type="button" onClick={() => switchMode('forgot')}>Forgot password?</button><button type="button" disabled={busy || emailOtpWait > 0} onClick={() => void requestEmailLoginOtp()}>{emailOtpWait > 0 ? `Wait ${emailOtpWait}s to request a code` : 'Email me a sign-in code'}</button></>}
           {mode === 'register' && <button type="button" onClick={() => switchMode('signin')}>Already have an account?</button>}
           {mode === 'verify' && <><button type="button" disabled={busy} onClick={() => void resendVerification()}>Resend code</button><button type="button" onClick={() => switchMode('signin')}>Back to sign in</button></>}
           {mode === 'email-otp' && <><button type="button" disabled={busy || emailOtpWait > 0} onClick={() => void requestEmailLoginOtp(true)}>{emailOtpWait > 0 ? `Send a new code in ${emailOtpWait}s` : 'Send a new sign-in code'}</button><button type="button" onClick={() => switchMode('signin')}>Back to sign in</button></>}

@@ -38,21 +38,20 @@ export function WorkspaceDirectory() {
       {(access?.owner || access?.opoint === 'active') && <section aria-labelledby="company-tools-heading">
         <h3 id="company-tools-heading" className="mb-3 text-base font-bold">Company workspace</h3>
         <ProductCard product="opoint" title="Atlas" status={access.opoint === 'active' ? 'Company membership active' : access.opoint === 'unavailable' ? 'Membership status unavailable' : 'Membership required'}
-          detail={access.opoint === 'active' ? 'Retail, inventory, finance and workforce tools. Open your installed company app with the same account.' : 'Company business data remains restricted to active company members. Contact your company administrator if access is missing.'}
-          channelNote="Browser (OWeb): not published yet. Available only after the authenticated company browser release is verified."
-          action={access.opoint === 'active' ? 'Use your installed company app' : undefined} />
+          detail={access.opoint === 'active' ? 'Retail, inventory, finance and workforce tools for authorized company staff.' : 'Company business data remains restricted to active company members. Contact your company administrator if access is missing.'}
+          channelNote="Web workspace only. Access will be offered here after the authenticated browser release is verified." />
       </section>}
       {access?.owner && <section aria-labelledby="owner-tools-heading">
         <h3 id="owner-tools-heading" className="mb-3 text-base font-bold">Owner tools</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-      {access?.owner && <ProductCard title="O" status="Private · Owner" detail="Company oversight, system operations and approvals in the private owner app. Trusted-device and authenticator verification remain required." action="Use your installed O app" />}
-      {access?.owner && <ProductCard title="OEnd" status="Private · Platform services" detail="Identity, integrations and shared backend services. Use the owner app for approved platform operations; direct backend administration is not available from this directory." action="Managed through O" />}
+      {access?.owner && <ProductCard title="O" status="Private · Owner" detail="Company oversight, system operations and approvals. The owner-only Atlas entry point is pending verification; trusted-device and authenticator checks remain required." />}
+      {access?.owner && <ProductCard title="OEnd" status="Private · Platform services" detail="Identity, integrations and shared backend services. Owner-only controls require separate authorization; direct backend administration is not available from this directory."  />}
         </div>
       </section>}
       <section aria-labelledby="personal-apps-heading">
         <h3 id="personal-apps-heading" className="mb-3 text-base font-bold">Customer services &amp; support</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-      <ProductCard title="Otya" status="Customer services" detail="Shop services, account information and customer support." href="https://otya.site/apps" action="Open Otya" />
+      <ProductCard title="Otya" status="Customer services" detail="Shop services, account information and customer support. The Otya Android application is planned; no verified APK is available yet." href="https://otya.site/apps" action="Open Otya" />
       <ProductCard product="ohub" title="OHub" status="Public documentation" detail="Product guides, help and ecosystem documentation." href="https://otya.site/docs" action="Open documentation" />
         </div>
       </section>
