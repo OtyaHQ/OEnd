@@ -5,6 +5,7 @@ import {EventEmitter} from "node:events";
 import {Writable} from "node:stream";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
+import {DatabaseSync} from "node:sqlite";
 import {randomBytes} from "node:crypto";
 import {openMailOutbox,createSendmailSubmitter} from "../src/portable/mail-outbox.mjs";
 import {createSyntheticOidRuntime} from "../auth-worker/portable/runtime.mjs";
@@ -27,6 +28,11 @@ test("encrypted durable local email queue deduplicates and never delivers synthe
     box=openMailOutbox(dir,{key:secret,now:()=>now});
     assert.equal(box.syntheticInbox()[0].text,example.text);
     assert.equal(readFileSync(join(dir,"otya-mail.sqlite")).includes(Buffer.from(example.text)),false);
+    box.close();box=null;
+    const tamper=new DatabaseSync(join(dir,"otya-mail.sqlite"));
+    try{tamper.exec("UPDATE portable_mail SET tag=substr(tag,1,12)");}finally{tamper.close();}
+    box=openMailOutbox(dir,{key:secret,now:()=>now});
+    assert.throws(()=>box.syntheticInbox(),/authentication tag length/i);
     now+=300001;assert.equal(box.syntheticInbox().length,0);assert.equal(box.purgeExpiredPayloads(),1);
   }finally{box?.close();rmSync(dir,{recursive:true,force:true});}
 });

@@ -23,14 +23,14 @@ export function openPrivateRecords(directory,{key}={}){
   }catch(e){db.close();throw e;}
   function scope(owner,id){if(!identifier.test(owner)||typeof owner!=="string"||(id!==undefined&&(typeof id!=="string"||!identifier.test(id))))throw new Error("Invalid record scope");return hash("owner:"+owner);}
   function decode(row){
-    const d=createDecipheriv("aes-256-gcm",secret,row.iv);
+    const d=createDecipheriv("aes-256-gcm",secret,row.iv,{authTagLength:16});
     d.setAAD(Buffer.from([row.owner,row.kind,row.id].join(":")));d.setAuthTag(row.tag);
     return Buffer.concat([d.update(row.data),d.final()]);
   }
   function put(owner,kind,id,data){
     const o=scope(owner,id);
     if(!Buffer.isBuffer(data)||data.length>1048576)throw new Error("Record must be a buffer up to 1 MiB");
-    const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",secret,iv),digest=hash(data);
+    const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",secret,iv,{authTagLength:16}),digest=hash(data);
     cipher.setAAD(Buffer.from([o,kind,id].join(":")));
     const encrypted=Buffer.concat([cipher.update(data),cipher.final()]);
     db.prepare("INSERT OR IGNORE INTO records(owner,kind,id,digest,iv,tag,data) VALUES(?,?,?,?,?,?,?)").run(o,kind,id,digest,iv,cipher.getAuthTag(),encrypted);

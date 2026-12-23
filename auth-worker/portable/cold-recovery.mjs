@@ -38,7 +38,7 @@ export function snapshotSyntheticIdentity({directory,witnessDirectory,key}){
     const file=stopped(directory),s=statSync(file);
     if(realpathSync(file)!==file||!s.isFile()||s.uid!==process.getuid()||(s.mode&0o077)||s.size>MAX)throw new Error("Unsafe recovery source");
     verifySynthetic(file);
-    const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",k,iv);
+    const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",k,iv,{authTagLength:16});
     cipher.setAAD(Buffer.from("otya-synthetic-oid-v1"));
     const payload=Buffer.concat([cipher.update(readFileSync(file)),cipher.final()]);
     const archive=Buffer.concat([iv,cipher.getAuthTag(),payload]);
@@ -48,7 +48,7 @@ export function snapshotSyntheticIdentity({directory,witnessDirectory,key}){
 export function restoreSyntheticIdentity({directory,witnessDirectory,key,archive,digest}){
   const k=secret(key);
   if(!Buffer.isBuffer(archive)||archive.length<29||archive.length>MAX+28||sha(archive)!==digest)throw new Error("Recovery digest mismatch");
-  const d=createDecipheriv("aes-256-gcm",k,archive.subarray(0,12));d.setAuthTag(archive.subarray(12,28));d.setAAD(Buffer.from("otya-synthetic-oid-v1"));
+  const d=createDecipheriv("aes-256-gcm",k,archive.subarray(0,12),{authTagLength:16});d.setAuthTag(archive.subarray(12,28));d.setAAD(Buffer.from("otya-synthetic-oid-v1"));
   const data=Buffer.concat([d.update(archive.subarray(28)),d.final()]);
   const release=acquireRecoveryAuthority(witnessDirectory);
   try{

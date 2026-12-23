@@ -1,0 +1,52 @@
+// Private customer records API for the portable rehearsal. Scope is derived
+// exclusively from the current OID verifier, never request-supplied identity.
+// No public listener, cross-origin browser access, or customer notice publishing.
+const idPattern=/^[a-zA-Z0-9_-]{1,96}$/;
+const routePattern=/^\/v1\/customer\/(objects|notices)(?:\/([a-zA-Z0-9_-]{1,96}))?$/;
+const reply=(status,data)=>Response.json(data,{status,headers:{"cache-control":"private, no-store","x-otya-api-version":"1","x-content-type-options":"nosniff"}});
+export function createCustomerRecordsHandler({records,verify}){
+  return async request=>{
+    const url=new URL(request.url),match=routePattern.exec(url.pathname);
+    if(!match)return reply(404,{error:"not_found"});
+    if(request.headers.has("origin"))return reply(403,{error:"origin_not_allowed"});
+    const [,kind,id]=match;
+    const method=request.method;
+    if(!((kind==="objects"&&id&&["GET","POST"].includes(method))||(kind==="notices"&&((!id&&method==="GET")||(id&&method==="POST")))))return reply(404,{error:"not_found"});
+    const token=request.headers.get("authorization");
+    if(!token?.startsWith("Bearer "))return reply(401,{error:"unauthorized"});
+    let identity;
+    try{identity=await verify(token);}catch{return reply(503,{error:"identity_unavailable"});}
+    if(identity.status===401||identity.status===403)return reply(401,{error:"unauthorized"});
+    if(!identity.ok)return reply(503,{error:"identity_unavailable"});
+    let user;
+    try{user=await identity.json();}catch{return reply(503,{error:"identity_unavailable"});}
+    if(user.ok!==true||typeof user.user_id!=="string"||!idPattern.test(user.user_id))return reply(503,{error:"identity_unavailable"});
+    if(user.email_verified!==true)return reply(403,{error:"verified_identity_required"});
+    const owner=user.user_id;
+    if(kind==="objects"&&method==="GET"){
+      if(url.search)return reply(400,{error:"invalid_query"});
+      const data=records.getObject(owner,id);
+      if(data===null)return reply(404,{error:"not_found"});
+      if(data.length>16384)return reply(413,{error:"object_too_large"});
+      return reply(200,{id,data:data.toString("base64")});
+    }
+    if(kind==="objects"&&method==="POST"){
+      if(url.search||request.headers.get("content-type")!=="application/json")return reply(400,{error:"invalid_object"});
+      let body;
+      try{body=await request.json();}catch{return reply(400,{error:"invalid_object"});}
+      if(!body||Object.keys(body).length!==1||typeof body.data!=="string"||body.data.length>21848)return reply(400,{error:"invalid_object"});
+      const decoded=Buffer.from(body.data,"base64");
+      if(decoded.length>16384||decoded.toString("base64")!==body.data)return reply(400,{error:"invalid_object"});
+      try{records.putObject(owner,id,decoded);}catch(e){if(e.message==="Record idempotency conflict")return reply(409,{error:"object_conflict"});throw e;}
+      return reply(200,{id});
+    }
+    if(kind==="notices"&&method==="GET"){
+      if([...url.searchParams.keys()].some(k=>k!=="after")||url.searchParams.getAll("after").length>1)return reply(400,{error:"invalid_query"});
+      const after=url.searchParams.get("after")??"";
+      if(after&&!idPattern.test(after))return reply(400,{error:"invalid_query"});
+      return reply(200,{notices:records.listNotices(owner,{after,limit:25})});
+    }
+    if(url.search||request.body)return reply(400,{error:"invalid_notice_request"});
+    return records.markRead(owner,id)?reply(200,{id,read:true}):reply(404,{error:"not_found"});
+  };
+}

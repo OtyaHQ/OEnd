@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtempSync,mkdirSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {randomBytes} from "node:crypto";
+import {openPortableCustomerStack} from "../src/portable/customer-stack.mjs";
+import {snapshotCustomerStack,restoreCustomerStack} from "../src/portable/customer-stack-recovery.mjs";
+import {createCustomerAccountClient} from "../src/portable/customer-account-client.mjs";
+const key=()=>randomBytes(32).toString("hex");
+test("cold customer stack restoration retains identity, outbox, objects and notices",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"otya-stack-")),primary=join(root,"primary"),standby=join(root,"standby"),witnessDirectory=join(root,"witness");
+  for(const d of [primary,witnessDirectory])mkdirSync(d,{mode:0o700});
+  const keys={jwt:key(),identity:key(),mail:key(),records:key()},backupKey=key();
+  const account={id:"synthetic-stack",email:"synthetic-stack@local.invalid",otyaId:"3id12345",password:"synthetic-stack-password"};
+  let stack;
+  try{
+    stack=await openPortableCustomerStack({directory:primary,witnessDirectory,keys,accounts:[account]});
+    const client=createCustomerAccountClient(stack.origin),signed=await client.request("signIn",{body:{identifier:account.otyaId,password:account.password}});assert.equal(signed.status,200);
+    const token=signed.data.access_token,data=Buffer.from("synthetic stack file").toString("base64");
+    assert.equal((await client.request("putObject",{id:"doc",token,body:{data}})).status,200);
+    stack.records.publishNotice(account.id,"n1","Synthetic stack notice");
+    await stack.mail.transport.send({from:"Otya <noreply@otya.site>",to:[account.email],subject:"Synthetic stack message",text:"synthetic stack message",idempotencyKey:"stack-mail"});
+    assert.throws(()=>snapshotCustomerStack({directory:primary,witnessDirectory,key:backupKey}),/EEXIST/);
+    await stack.close();stack=null;
+    const snapshot=snapshotCustomerStack({directory:primary,witnessDirectory,key:backupKey});
+    assert.equal(snapshot.archive.includes(Buffer.from("synthetic stack notice")),false);
+    assert.throws(()=>restoreCustomerStack({directory:standby,witnessDirectory,key:key(),...snapshot}));
+    restoreCustomerStack({directory:standby,witnessDirectory,key:backupKey,...snapshot});
+    assert.throws(()=>restoreCustomerStack({directory:standby,witnessDirectory,key:backupKey,...snapshot}),/EEXIST/);
+    stack=await openPortableCustomerStack({directory:standby,witnessDirectory,keys});
+    const recovered=createCustomerAccountClient(stack.origin);
+    const refresh=await recovered.request("refresh",{body:{refresh_token:signed.data.refresh_token}});
+    assert.equal(refresh.status,200);
+    assert.deepEqual((await recovered.request("getObject",{id:"doc",token:refresh.data.access_token})).data,{id:"doc",data});
+    assert.equal((await recovered.request("listNotices",{token:refresh.data.access_token})).data.notices[0].text,"Synthetic stack notice");
+    assert.ok(stack.mail.syntheticInbox().some(x=>x.subject==="Synthetic stack message"));
+    await assert.rejects(openPortableCustomerStack({directory:primary,witnessDirectory,keys}),/EEXIST/);
+  }finally{await stack?.close();rmSync(root,{recursive:true,force:true});}
+});

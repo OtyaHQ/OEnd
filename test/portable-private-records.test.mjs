@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,rmSync,readFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {DatabaseSync} from "node:sqlite";
 import {randomBytes} from "node:crypto";
 import {openPrivateRecords} from "../src/portable/private-records.mjs";
 test("owned encrypted objects and in-app notices survive reboot without cross-account access",()=>{
@@ -28,5 +29,10 @@ test("owned encrypted objects and in-app notices survive reboot without cross-ac
     assert.deepEqual(records.getObject("owner-one","doc"),data);
     assert.deepEqual(records.listNotices("owner-one"),[{id:"msg",text:"synthetic private notification",read:true}]);
     assert.deepEqual(records.listNotices("owner-one",{after:"msg"}),[]);
+    records.close();records=null;
+    const tamper=new DatabaseSync(join(directory,"otya-records.sqlite"));
+    try{tamper.exec("UPDATE records SET tag=substr(tag,1,12) WHERE kind='object'");}finally{tamper.close();}
+    records=openPrivateRecords(directory,{key});
+    assert.throws(()=>records.getObject("owner-one","doc"),/authentication tag length/i);
   }finally{records?.close();rmSync(directory,{recursive:true,force:true});}
 });

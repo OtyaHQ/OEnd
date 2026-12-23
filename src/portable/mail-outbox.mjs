@@ -38,13 +38,13 @@ export function openMailOutbox(directory,{key,syntheticOnly=true,now=Date.now}={
   }catch(e){db.close();throw e;}
   const keyed=(purpose,value)=>createHmac("sha256",secret).update(purpose+"\0"+value).digest("hex");
   function decrypt(row){
-    const d=createDecipheriv("aes-256-gcm",secret,row.iv);d.setAAD(Buffer.from(row.id));d.setAuthTag(row.tag);
+    const d=createDecipheriv("aes-256-gcm",secret,row.iv,{authTagLength:16});d.setAAD(Buffer.from(row.id));d.setAuthTag(row.tag);
     return JSON.parse(Buffer.concat([d.update(row.payload),d.final()]).toString("utf8"));
   }
   const transport=Object.freeze({
     async send(email){
       const payload=JSON.stringify(validate(email,syntheticOnly)),idem=keyed("idempotency",email.idempotencyKey),digest=keyed("payload",payload);
-      const id=randomUUID(),iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",secret,iv);cipher.setAAD(Buffer.from(id));
+      const id=randomUUID(),iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",secret,iv,{authTagLength:16});cipher.setAAD(Buffer.from(id));
       const encrypted=Buffer.concat([cipher.update(payload,"utf8"),cipher.final()]);
       db.prepare("INSERT OR IGNORE INTO portable_mail VALUES(?,?,?,?,?,?,'queued',?)").run(id,idem,digest,iv,cipher.getAuthTag(),encrypted,now()+maxAge);
       const row=db.prepare("SELECT id,digest,state,expires FROM portable_mail WHERE idem=?").get(idem);

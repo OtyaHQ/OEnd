@@ -1,5 +1,6 @@
 // Uses the current OEnd versioned router, not a second route implementation.
 // Only the tested synthetic identity and Atlas read contracts are exposed.
+import { createCustomerRecordsHandler } from "./customer-records-api.mjs";
 import { dispatchVersionedApiRequest } from "../lib/api-gateway.mjs";
 import { loopbackHost,privateRehearsalBinding } from "./loopback-http.mjs";
 const auth=new Set(["POST /auth/register","POST /auth/login/otp/request","POST /auth/login/otp/verify","POST /auth/forgot-password","POST /auth/reset-password","POST /auth/send-verification","POST /auth/verify-email","POST /auth/login","POST /auth/refresh","POST /auth/logout","GET /auth/verify","GET /auth/me","GET /auth/2fa/status","POST /auth/2fa/setup","POST /auth/2fa/enable","POST /auth/2fa/disable","POST /auth/2fa/recovery-codes","GET /auth/sessions","DELETE /auth/sessions","POST /auth/sessions/revoke-all"]);
@@ -12,11 +13,13 @@ export function createOidLoopback(runtime){
     return runtime.fetch(new Request("https://oid.internal"+url.pathname,request));
   });
 }
-export function createPortableGateway({oidOrigin,atlasOrigin}){
+export function createPortableGateway({oidOrigin,atlasOrigin,records}){
   const AUTH=privateRehearsalBinding({origin:oidOrigin,authority:"https://oid.internal",permit:(m,p)=>permitted(auth,m,p)});
   const OPOINT_API=privateRehearsalBinding({origin:atlasOrigin,authority:"https://opoint.internal",permit:(m,p)=>permitted(atlas,m,p)});
+  const customerRecords=records?createCustomerRecordsHandler({records,verify:authorization=>AUTH.fetch(new Request("https://oid.internal/auth/verify",{headers:{authorization}}))}):null;
   return loopbackHost(request=>{
     const path=new URL(request.url).pathname;
+    if(customerRecords&&path.startsWith("/v1/customer/"))return customerRecords(request);
     if(request.method==="OPTIONS"){
       const m=request.headers.get("access-control-request-method")||"";
       if(!isAllowed(m,path))return Response.json({error:"route_not_available"},{status:404});

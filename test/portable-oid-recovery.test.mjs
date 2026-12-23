@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,mkdirSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {randomBytes} from "node:crypto";
+import {createHash,randomBytes} from "node:crypto";
 import {createSyntheticOidRuntime} from "../auth-worker/portable/runtime.mjs";
 import {snapshotSyntheticIdentity,restoreSyntheticIdentity} from "../auth-worker/portable/cold-recovery.mjs";
 const key=()=>randomBytes(32).toString("hex");
@@ -26,6 +26,8 @@ test("cold standby restores real OID session and refuses simultaneous writers or
     const args={directory:standby,witnessDirectory,key:backupKey,...backup};
     assert.throws(()=>restoreSyntheticIdentity({...args,digest:"bad"}),/digest/);
     assert.throws(()=>restoreSyntheticIdentity({...args,key:key()}));
+    const tampered=Buffer.from(backup.archive);tampered[12]^=1;
+    assert.throws(()=>restoreSyntheticIdentity({...args,archive:tampered,digest:createHash("sha256").update(tampered).digest("hex")}));
     restoreSyntheticIdentity(args);
     assert.throws(()=>restoreSyntheticIdentity(args),/EEXIST/);
     runtime=await createSyntheticOidRuntime({...keys,directory:standby});
