@@ -1,4 +1,6 @@
 import { generateOtp, verifyJwt } from './crypto'
+import { readBoundedJsonObject } from './bounded-json'
+import { TERMS_VERSION, PRIVACY_VERSION } from './consent'
 import { getUserById, type D1Database, type D1Statement } from './db'
 import { EgoSmsConfigurationError, EgoSmsRejectedError, resolveEgoSmsSecret, sendEgoSms, UGANDA_E164_PHONE_RE, type EgoSmsEnv } from './egosms'
 
@@ -11,6 +13,7 @@ export interface SecurePhoneEnv extends EgoSmsEnv {
   AUTH_JWT_SECRET: string
   AUTH_EDGE_RATE_LIMITER?: RateLimitBinding
   OPOINT_PHONE_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  CLIENT_PHONE_ONBOARDING_ENABLED?: string | boolean
 }
 
 const OTP_TTL_SECONDS = 10 * 60
@@ -197,8 +200,7 @@ export async function handleEgoSmsDeliveryWebhook(
   }
 }
 
-async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
-  const path = new URL(request.url).pathname
+async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, path: string): Promise<Response | null> {
   if (path !== '/auth/phone/request' && path !== '/auth/phone/verify') return null
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   if (!(await burstAllowed(request, env, path))) return json({ error: 'Too many requests. Try again shortly.' }, 429)
@@ -210,8 +212,8 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
   }
 
   if (path === '/auth/phone/request') {
-    let body: { phone_number?: unknown }
-    try { body = await request.json() as typeof body } catch { return json({ error: 'Invalid JSON body' }, 400) }
+    const body = await readBoundedJsonObject(request, 2048)
+    if (!body) return json({ error: 'Invalid JSON body' }, 400)
     const phone = typeof body.phone_number === 'string' ? body.phone_number.trim() : ''
     if (!UGANDA_E164_PHONE_RE.test(phone)) return json({ error: 'Enter a valid Uganda phone number in +256 format.' }, 400)
     if (user.phone_verified_at && user.phone_number === phone) return json({ ok: true, status: 'already_verified' })
@@ -295,8 +297,8 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
     }
   }
 
-  let body: { otp?: unknown }
-  try { body = await request.json() as typeof body } catch { return json({ error: 'Invalid JSON body' }, 400) }
+  const body = await readBoundedJsonObject(request, 2048)
+  if (!body) return json({ error: 'Invalid JSON body' }, 400)
   const code = typeof body.otp === 'string' ? body.otp.trim().toUpperCase() : ''
   if (!CODE_RE.test(code)) return json({ error: 'Invalid or expired verification code.' }, 401)
   const challenge = await env.AUTH_DB.prepare(`
@@ -357,12 +359,47 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
   }
 }
 
+function customerPhoneEnabled(env: SecurePhoneEnv): boolean {
+  return (env.CLIENT_PHONE_ONBOARDING_ENABLED === true || env.CLIENT_PHONE_ONBOARDING_ENABLED === 'true')
+    && (env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === 'true')
+}
+
+async function handleCustomerPhoneOnboarding(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
+  const url = new URL(request.url)
+  const path = url.pathname
+  if (path === '/auth/client/onboarding/config') {
+    if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405)
+    return json({ ok: true, registration_enabled: customerPhoneEnabled(env), terms_version: TERMS_VERSION, privacy_version: PRIVACY_VERSION })
+  }
+  const routes = new Map([
+    ['/auth/client/phone/request', '/auth/phone/request'],
+    ['/auth/client/phone/verify', '/auth/phone/verify'],
+  ])
+  if (path !== '/auth/client/onboarding/status' && !routes.has(path)) return null
+  if (request.method !== (routes.has(path) ? 'POST' : 'GET')) return json({ error: 'Method not allowed' }, 405)
+  const user = await userForRequest(request, env)
+  if (!user) return json({ error: 'Sign in to Otya first.' }, 401)
+  const emailVerified = user.is_verified === 1
+  const phoneVerified = Boolean(user.phone_number && user.phone_verified_at)
+  if (path === '/auth/client/onboarding/status') {
+    return json({ ok: true, user_id: user.id, email_verified: emailVerified, phone_verified: phoneVerified,
+      ready: emailVerified && phoneVerified, phone_onboarding_enabled: customerPhoneEnabled(env) })
+  }
+  if (!emailVerified) return json({ error: 'Verify your email before verifying your phone.' }, 403)
+  if (!customerPhoneEnabled(env)) return json({ error: 'Customer phone verification is not available yet.' }, 503)
+  return handleSecurePhoneRequest(request, env, routes.get(path)!)
+}
+
 /**
- * Phone verification is an Opoint-only capability. Public shared OID paths
- * are retired; Opoint calls the private service-binding paths only after its
+ * Shared phone verification is separately scoped: customer onboarding is
+ * opt-in and feature-gated; existing private Opoint routes are unchanged.
+ * The former generic public OID phone paths remain retired.
+ * Opoint calls the private service-binding paths only after its
  * API has verified an active company membership.
  */
 export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
+  const clientResponse = await handleCustomerPhoneOnboarding(request, env)
+  if (clientResponse) return clientResponse
   const url = new URL(request.url)
   const publicPaths = new Set(['/auth/phone/request', '/auth/phone/verify'])
   if (publicPaths.has(url.pathname)) {
@@ -385,12 +422,5 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
     return json({ error: 'Service not allowed' }, 403)
   }
 
-  url.pathname = targetPath
-  const forwarded = new Request(url.toString(), {
-    method: 'POST',
-    headers: request.headers,
-    body: await request.arrayBuffer(),
-    signal: request.signal,
-  })
-  return handleSecurePhoneRequest(forwarded, env)
+  return handleSecurePhoneRequest(request, env, targetPath)
 }

@@ -13,9 +13,9 @@ const dir = mkdtempSync(join(tmpdir(), 'otya-otp-runtime-'))
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 let phone, cryptoModule
 try {
-  for (const name of ['crypto', 'db', 'egosms', 'secure-phone']) {
+  for (const name of ['crypto', 'db', 'egosms', 'consent', 'bounded-json', 'secure-phone']) {
     const code = stripTypeScriptTypes(read(`src/${name}.ts`))
-      .replace(/from (['"])\.\/(crypto|db|egosms)\1/g, (_, q, p) => `from ${q}./${p}.mjs${q}`)
+      .replace(/from (['"])\.\/(crypto|db|egosms|consent|bounded-json)\1/g, (_, q, p) => `from ${q}./${p}.mjs${q}`)
     writeFileSync(join(dir, name + '.mjs'), code)
   }
   phone = await import(pathToFileURL(join(dir, 'secure-phone.mjs')).href)
@@ -24,7 +24,7 @@ try {
 
 function database() {
   const sql = new DatabaseSync(':memory:')
-  sql.exec('PRAGMA foreign_keys = ON; CREATE TABLE users (id TEXT PRIMARY KEY, phone_number TEXT, phone_verified_at TEXT, phone_verification_method TEXT, updated_at TEXT); INSERT INTO users(id) VALUES (\'synthetic-user\');')
+  sql.exec('PRAGMA foreign_keys = ON; CREATE TABLE users (id TEXT PRIMARY KEY, phone_number TEXT, phone_verified_at TEXT, phone_verification_method TEXT, updated_at TEXT, is_verified INTEGER DEFAULT 0); INSERT INTO users(id) VALUES (\'synthetic-user\');')
   sql.exec(read('migrations/20261125_phone_verification_challenges.sql'))
   const db = {
     prepare(query) {
@@ -74,11 +74,11 @@ async function fixture() {
     sent.push({ code, count: payload.msgdata.length })
     return Response.json({ Status: 'OK', MsgFollowUpUniqueCode: 'synthetic-tracking', Cost: 35 })
   }
-  function request(path, body, headers = {}) {
+  function request(path, body, headers = {}, method = 'POST') {
     return phone.handleSecurePhoneRoute(new Request('https://synthetic.invalid' + path, {
-      method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + jwt,
+      method, headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + jwt,
         'x-otya-service': 'opoint', 'x-otya-service-token': env.OPOINT_PHONE_SERVICE_TOKEN, ...headers },
-      body: JSON.stringify(body),
+      ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
     }), env)
   }
   function delivery(status, token = env.EGOSMS_WEBHOOK_PATH_TOKEN, number = recipient.slice(1)) {
@@ -165,5 +165,29 @@ test('concurrent phone resend requests preserve the accepted challenge and send 
     assert.equal(f.sent.length, 1)
     assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 1)
     assert.equal((await f.request('/internal/opoint/phone/verify', { otp: f.code() })).status, 200)
+  } finally { f.close() }
+})
+
+test('customer onboarding shares verification safely, opt-in and identity-bound', async () => {
+  const f = await fixture()
+  try {
+    const config = await (await f.request('/auth/client/onboarding/config', null, {}, 'GET')).json()
+    assert.equal(config.registration_enabled, false)
+    assert.equal((await f.request('/auth/client/phone/request', { phone_number: f.recipient }, { Authorization: 'Bearer invalid' })).status, 401)
+    f.env.CLIENT_PHONE_ONBOARDING_ENABLED = true
+    assert.equal((await f.request('/auth/client/phone/request', { phone_number: f.recipient })).status, 403)
+    f.sql.exec("UPDATE users SET is_verified=1 WHERE id='synthetic-user'")
+    f.env.CLIENT_PHONE_ONBOARDING_ENABLED = false
+    assert.equal((await f.request('/auth/client/phone/request', { phone_number: f.recipient })).status, 503)
+    f.env.CLIENT_PHONE_ONBOARDING_ENABLED = true
+    const noStaffHeaders = { 'x-otya-service': '', 'x-otya-service-token': '' }
+    assert.equal((await f.request('/auth/client/phone/request', { phone_number: f.recipient }, noStaffHeaders)).status, 202)
+    assert.equal(f.sent.length, 1)
+    assert.equal((await f.request('/auth/client/phone/verify', { otp: f.code() }, noStaffHeaders)).status, 200)
+    const status = await (await f.request('/auth/client/onboarding/status', null, noStaffHeaders, 'GET')).json()
+    assert.equal(status.ready, true)
+    assert.equal(status.user_id, "synthetic-user")
+    assert.equal(status.phone_verified, true)
+    assert.equal('phone_number' in status, false)
   } finally { f.close() }
 })

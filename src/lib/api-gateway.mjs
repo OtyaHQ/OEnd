@@ -7,6 +7,7 @@ const OMY_SERVICE = Object.freeze({ binding: 'OMY_API', origin: 'https://omy.int
 const ROUTES = Object.freeze([
   { prefix: '/v1/webhooks/egosms', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/internal/webhooks/egosms', exact: true },
   { prefix: '/v1/auth', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/auth' },
+  { prefix: '/v1/client/receipts', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1/client/receipts', exact: true },
   { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
 
   // Canonical and compatibility groups use the same product route map.
@@ -36,6 +37,8 @@ function vary(headers, value) {
 }
 export function resolveVersionedApiRoute(pathname) {
   if (typeof pathname !== 'string') return null
+  // Customer APIs use the canonical /v1/client namespace, not staff API aliases.
+  if (pathname === '/v1/opoint/client' || pathname.startsWith('/v1/opoint/client/')) return null
   if ((pathname === '/v1/auth' || pathname.startsWith('/v1/auth/'))
     && restrictedPublicAuthPath(pathname.slice('/v1'.length))) return null
   return ROUTES.find(route => route.exact
@@ -105,6 +108,12 @@ export async function dispatchVersionedApiRequest(request, env) {
   upstream.pathname = route.upstreamPrefix + suffix
   upstream.search = incoming.search
   const headers = externalServiceHeaders(request.headers)
+  // Customer history has no caller-selected company, staff, or phone scope.
+  if (upstream.pathname === '/v1/client/receipts' && route.binding === 'OPOINT_API') {
+    for (const name of [...headers.keys()]) {
+      if (!['authorization', 'accept', 'content-type', 'x-request-id'].includes(name)) headers.delete(name)
+    }
+  }
   // Public API requests are bearer-token based; browser cookies are not forwarded.
   headers.delete('cookie')
   headers.set('x-forwarded-host', incoming.hostname)

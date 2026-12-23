@@ -8,6 +8,8 @@ import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from '.
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
 import { inspectEgoSmsReadiness } from './egosms'
+import { handleAccountSecurityActivity } from './account-security-activity'
+import { handleClientReceiptRecipient, type ClientReceiptEnv } from './client-receipt-recipient'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
@@ -29,7 +31,7 @@ interface GoogleTokenPayload {
   picture?: string
 }
 
-type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & {
+type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & ClientReceiptEnv & {
   GOOGLE_CLIENT_ID?: string
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
@@ -692,6 +694,12 @@ export default {
 
     const secureAccountResponse = await handleSecureAccountRoute(request, env)
     if (secureAccountResponse) return audited(request, secureAccountResponse, env)
+
+    const activityResponse = await handleAccountSecurityActivity(request, env)
+    if (activityResponse) return activityResponse
+
+    const clientReceiptResponse = await handleClientReceiptRecipient(request, env)
+    if (clientReceiptResponse) return clientReceiptResponse
 
     const securePhoneResponse = await handleSecurePhoneRoute(request, env)
     if (securePhoneResponse) return audited(request, securePhoneResponse, env)

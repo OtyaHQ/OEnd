@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { CUSTOMER_SERVICES } from '../src/lib/customer-overview.mjs'
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
 test('Otya is discoverable from customer navigation, home, products and footer', () => {
@@ -27,9 +28,11 @@ test('Otya is discoverable from customer navigation, home, products and footer',
 
 test('public Otya shop page describes the real physical store', () => {
   const page = read('src/app/shop/page.tsx')
-  for (const value of ['Otya', 'Old Market area', 'Mbirizi', 'Lwengo District', 'Phones & accessories', 'Electronics', 'Mobile-money agency', 'support@otya.site']) {
+  for (const value of ['Otya', 'Old Market area', 'Mbirizi', 'Lwengo District', 'support@otya.site']) {
     assert.ok(page.includes(value), value)
   }
+  assert.deepEqual(CUSTOMER_SERVICES.map(service => service.title), ['Phones & accessories', 'Electronics', 'Mobile-money agency'])
+  assert.match(page, /CUSTOMER_SERVICES as services/)
   assert.match(page, /google\.com\/maps\/search/)
   assert.match(page, /There is no online cart, checkout or online payment/)
   assert.match(page, /Purchases and mobile-money agency services are handled in person at Otya/)

@@ -782,6 +782,8 @@ jobs:
           check "https://otya.site/api/auth/telegram/status" "^410$"
           check "https://api.otya.site/v1/opoint/products" "^401$"
           check "https://api.otya.site/v1/omy-play/health" "^410$"
+          check "https://api.otya.site/v1/client/receipt-pairing" "^404$"
+          check "https://api.otya.site/internal/atlas/receipt-recipient" "^404$"
           check "https://api.otya.site/v1/omy/releases/latest" "^410$"
           check "https://api.otya.site/v1/omy-play/releases/latest" "^410$"
           check "https://api.otya.site/omy-play/health" "^410$"

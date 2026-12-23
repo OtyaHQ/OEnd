@@ -9,6 +9,10 @@ This document defines the Otya ecosystem public API entry point and compatibilit
 
 > **OWeb scope update — 2026-12-21:** OWeb is the private OPoint browser workspace for Otya's own company. It uses a same-origin BFF with OEnd/OID and OPoint behind private Service Bindings. There is no customer-hosted product or company self-registration profile. The corporate `otya.site` website remains separate and on its current OEnd asset path. See the [architecture index](README.md).
 
+## Customer client foundation — 2026-12-22
+
+`GET /v1/client/overview` is a read-only OEnd-owned public service catalogue contract (review branch, not production availability). `HEAD` and bounded approved-origin preflight are supported. The response shares the website's public service descriptions, identifies in-person service and explicitly reports online transactions as unavailable. No company, identity, stock, staff or financial data is queried. The new native application uses the same versioned host; authenticated requests and customer-specific receipts require separate ownership-scoped API contracts. Do not reuse retired media release or configuration paths.
+
 ## 1. One public API
 
 Otya uses one public API hostname: `api.otya.site`.

@@ -83,6 +83,7 @@ namespace_id = "2001"
   period = 60
 
 [vars]
+CLIENT_AUTOMATIC_RECEIPTS_ENABLED = "false"
 CORS_ORIGIN = "https://otya.site"
 GOOGLE_CLIENT_ID = "82776565585-77b1t8epvmn3mpdvstdg1rtprlju4suv.apps.googleusercontent.com"
 GOOGLE_WEB_CLIENT_ID = "82776565585-obr8k53b8n6djsggissv8qne81cm3u5u.apps.googleusercontent.com"

@@ -9,6 +9,12 @@ type User = { email?: string | null; is_verified?: boolean | number; otya_id?: s
 type TwoFactor = { enabled: boolean; recovery_codes_remaining: number; available: boolean }
 type Setup = { secret: string; otpauth_uri: string }
 type Json = Record<string, unknown>
+const eventLabels: Record<string,string> = {
+  registration:'Account registered',password_login:'Password sign-in',email_otp_login_verified:'Email code sign-in',
+  google_login:'Google sign-in',email_verification:'Email verified',password_reset:'Password changed',
+  google_link:'Google account linked',logout:'Sign-out',phone_verified:'Phone verified',client_phone_verified:'Phone verified',
+}
+type SecurityActivity={event:string;occurredAt:string}
 
 
 
@@ -24,11 +30,14 @@ export default function SecurityPage() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [activity,setActivity]=useState<SecurityActivity[]|null>(null)
+  const [activityError,setActivityError]=useState(false)
+  const [activityBusy,setActivityBusy]=useState(false)
 
   useEffect(() => { void load().catch(cause => setError((cause as Error).message)) }, [])
 
   async function load() {
-    setUser(null); setTwoFactor(null)
+    setUser(null); setTwoFactor(null); setActivity(null)
     const [accountResponse, factorResponse] = await Promise.all([
       accountFetch('account'),
       accountFetch('2fa/status').catch(() => null),
@@ -36,10 +45,23 @@ export default function SecurityPage() {
     const account = await accountResponse.json().catch(() => ({})) as { user?: User; error?: string }
     if (!accountResponse.ok || !account.user) throw new Error(account.error || 'Could not load security settings.')
     setUser(account.user)
+    if(account.user.is_verified) void loadActivity()
+    else setActivityError(false)
     if (!factorResponse?.ok) throw new Error('Authenticator status is temporarily unavailable. Reload before changing security settings.')
     const factor = await factorResponse.json().catch(() => null) as TwoFactor | null
     if (!factor || typeof factor.enabled !== 'boolean' || typeof factor.available !== 'boolean' || !Number.isInteger(factor.recovery_codes_remaining)) throw new Error('Authenticator status is temporarily unavailable. Try again before changing two-step verification.')
     setTwoFactor(factor)
+  }
+
+  async function loadActivity() {
+    setActivityBusy(true);setActivity(null);setActivityError(false)
+    try {
+      const response=await accountFetch('account/security/activity')
+      const data=await response.json().catch(()=>null)
+      if(!response.ok||data?.coverage!=='account_linked_success_events_only'||!Array.isArray(data.events)||data.events.length>50||
+        !data.events.every((e:SecurityActivity)=>e&&typeof e.event==='string'&&Object.hasOwn(eventLabels,e.event)&&typeof e.occurredAt==='string'&&Number.isFinite(Date.parse(e.occurredAt))))throw Error('Unavailable')
+      setActivity(data.events)
+    } catch {setActivityError(true)} finally {setActivityBusy(false)}
   }
 
   async function run(task: () => Promise<string>) {
@@ -137,6 +159,14 @@ export default function SecurityPage() {
         {twoFactor?.enabled && !signInAgain && <div className="grid gap-3"><Status text={`${twoFactor.recovery_codes_remaining} recovery code${twoFactor.recovery_codes_remaining === 1 ? '' : 's'} remaining`} good/><CodeField value={authCode} onChange={setAuthCode}/><button disabled={busy} onClick={() => void disableTwoFactor()} className="otya-quiet-button min-h-11 rounded-xl px-4 text-sm font-black disabled:opacity-60">Turn off</button></div>}
         {recoveryCodes.length > 0 && <div className="mt-4 rounded-2xl border p-4" style={{ borderColor: 'var(--cosmos-divider)' }}><div className="font-black">Save these recovery codes now</div><div className="mt-3 grid grid-cols-2 gap-2 font-mono text-sm">{recoveryCodes.map(code => <div key={code}>{code}</div>)}</div></div>}
         {signInAgain && <div className="mt-4 space-y-2 text-sm"><p>Recovery codes are shown only here. After saving them, sign out and sign in again using this same account. Return to the O owner app to trust your phone.</p><button type="button" disabled={busy} onClick={() => void signInAfterEnrollment()} className="cosmos-button min-h-11 rounded-xl px-4 font-black disabled:opacity-60">I saved my codes — sign in again</button></div>}
+      </Card>
+      <Card title="Recent security activity">
+        <p className="text-sm otya-muted">Successful events linked to this account, not a complete log of every access attempt.</p>
+        {activityBusy&&<p role="status">Loading activity…</p>}
+        {activityError&&<p role="alert">Activity could not be verified. Try again before relying on this record.</p>}
+        {user?.is_verified&&<button type="button" disabled={activityBusy} onClick={()=>void loadActivity()} className="otya-quiet-button min-h-11 mt-3 rounded-xl px-4 text-sm font-black">Refresh activity</button>}
+        {activity?.length===0&&<p className="mt-4">No linked security events available.</p>}
+        {activity&&<div className="mt-3 grid gap-3">{activity.map((event,i)=><div key={event.occurredAt+event.event+i} className="rounded-xl border p-3" style={{borderColor:'var(--cosmos-divider)'}}><strong>{eventLabels[event.event]}</strong><div className="text-sm otya-muted">{new Date(event.occurredAt).toLocaleString()}</div></div>)}</div>}
       </Card>
     </section>
   </main>
