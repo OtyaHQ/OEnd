@@ -27,3 +27,12 @@ test('both web session routes check staff membership before setting authenticate
   assert.match(probe, /if \(!staff\) \{/)
   assert.match(route, /suffix === 'register'/)
 })
+
+test('staff sign-in does not offer registration or forward Google provisioning consent', () => {
+  const page = readFileSync(new URL('../src/app/sign-in/page.tsx', import.meta.url), 'utf8')
+  const route = readFileSync(new URL('../src/app/api/account-session/[...path]/route.ts', import.meta.url), 'utf8')
+  assert.doesNotMatch(page, /switchMode\('register'\)|setMode\('register'\)/)
+  assert.match(page, /Private staff access/)
+  assert.match(route, /if \(suffix === 'google'\) \{/)
+  assert.match(route, /'terms_accepted', 'terms_version', 'privacy_accepted', 'privacy_version', 'marketing_consent'/)
+})

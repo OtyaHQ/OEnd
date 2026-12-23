@@ -147,6 +147,11 @@ async function protectedBrowserBody(request: NextRequest, suffix: string): Promi
   if (!verification.ok) return securityFailure(verification)
 
   delete body.turnstile_token
+  // Existing Google accounts may sign in, but this browser proxy must never
+  // forward legal acceptance for creation of a new public customer identity.
+  if (suffix === 'google') {
+    for (const key of ['terms_accepted', 'terms_version', 'privacy_accepted', 'privacy_version', 'marketing_consent']) delete body[key]
+  }
   return JSON.stringify(body)
 }
 
