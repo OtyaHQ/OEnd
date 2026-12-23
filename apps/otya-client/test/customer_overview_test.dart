@@ -26,7 +26,7 @@ void main() {
   testWidgets('customer home renders server catalogue', (tester) async {
     await tester.pumpWidget(OtyaApp(loadOverview: () async => CustomerOverview.fromJson(valid)));
     await tester.pumpAndSettle();
-    expect(find.text('Open your Otya Account'), findsOneWidget);
+    expect(find.text('Sign in to Otya'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Phones'), 100);
     expect(find.text('Phones'), findsOneWidget);
     expect(find.text('Services are provided in person.'), findsOneWidget);

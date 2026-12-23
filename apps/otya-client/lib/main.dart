@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'customer_overview.dart';
+import 'client_auth.dart';
+import 'native_sign_in.dart';
 
 void main() => runApp(const OtyaApp());
 
 class OtyaApp extends StatelessWidget {
-  const OtyaApp({super.key, this.loadOverview = fetchCustomerOverview});
+  const OtyaApp({super.key, this.loadOverview = fetchCustomerOverview, this.auth = const OtyaAuth()});
   final Future<CustomerOverview> Function() loadOverview;
+  final ClientAuth auth;
 
   @override
   Widget build(BuildContext context) {
@@ -19,14 +22,15 @@ class OtyaApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1677FF)),
         useMaterial3: true,
       ),
-      home: CustomerHome(loadOverview: loadOverview),
+      home: CustomerHome(loadOverview: loadOverview, auth: auth),
     );
   }
 }
 
 class CustomerHome extends StatefulWidget {
-  const CustomerHome({super.key, required this.loadOverview});
+  const CustomerHome({super.key, required this.loadOverview, required this.auth});
   final Future<CustomerOverview> Function() loadOverview;
+  final ClientAuth auth;
 
   @override
   State<CustomerHome> createState() => _CustomerHomeState();
@@ -34,6 +38,31 @@ class CustomerHome extends StatefulWidget {
 
 class _CustomerHomeState extends State<CustomerHome> {
   late Future<CustomerOverview> overview = widget.loadOverview();
+
+  ClientSession? session;
+  bool signingOut = false;
+
+  Future<void> signIn() async {
+    final result = await Navigator.of(context).push<ClientSession>(
+      MaterialPageRoute(builder: (_) => NativeSignIn(auth: widget.auth)),
+    );
+    if (mounted && result != null) setState(() => session = result);
+  }
+
+  Future<void> signOut() async {
+    final current = session;
+    if (current == null || signingOut) return;
+    setState(() { session = null; signingOut = true; });
+    try {
+      await widget.auth.logout(current);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Signed out on this device. Remote session revocation could not be confirmed.')),
+      );
+    } finally {
+      if (mounted) setState(() => signingOut = false);
+    }
+  }
 
   Future<void> openWebsite(String url) async {
     try {
@@ -62,10 +91,12 @@ class _CustomerHomeState extends State<CustomerHome> {
             const SizedBox(height: 8),
             const Text('Discover shop services, manage your account and get help.'),
             const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () => openWebsite('https://space.otya.site/sign-in'),
-              child: const Text('Open your Otya Account'),
-            ),
+            if (session == null)
+              FilledButton(onPressed: signingOut ? null : signIn, child: const Text('Sign in to Otya'))
+            else ...[
+              Text('Signed in as ${session!.email}'),
+              OutlinedButton(onPressed: signOut, child: const Text('Sign out')),
+            ],
             OutlinedButton(
               onPressed: () => openWebsite('https://otya.site/help'),
               child: const Text('Get help'),
