@@ -203,7 +203,19 @@ async function postEmail(apiKey: string, payload: Record<string, unknown>, idemp
 
 function fallbackPayload(email:ResendEmail):Record<string,unknown>{return{from:email.from.replaceAll('OTYA','Otya'),to:email.to,subject:email.subject.replaceAll('OTYA','Otya'),text:email.text.replaceAll('OTYA','Otya'),html:renderEmailHtml(email.subject.replaceAll('OTYA','Otya'),email.text.replaceAll('OTYA','Otya')),reply_to:email.replyTo??OTYA_SUPPORT_EMAIL,...(email.headers?{headers:email.headers}:{}),...(email.tags?{tags:email.tags}:{})}}
 
-export async function sendResendEmail(apiKey:string|undefined,email:ResendEmail):Promise<string>{
+/** Explicitly configured server-side transport; never selected from a request. */
+export interface OtyaEmailTransport {
+  send(email: ResendEmail & { idempotencyKey: string }): Promise<string>
+}
+
+export async function sendResendEmail(apiKey:string|undefined,email:ResendEmail,transport?:OtyaEmailTransport):Promise<string>{
+  if (transport) {
+    const idempotencyKey = email.idempotencyKey ?? crypto.randomUUID()
+    if (!idempotencyKey.trim() || idempotencyKey.length > 256) throw new Error('Invalid email idempotency key')
+    const id = await transport.send({ ...email, idempotencyKey })
+    if (typeof id !== 'string' || !id.trim() || id.length > 256) throw new Error('Email acceptance not confirmed')
+    return id
+  }
   if(!apiKey)throw new Error('RESEND_API_KEY is not configured')
   const requestKey = email.idempotencyKey ?? crypto.randomUUID()
   if (requestKey.length > 256 || !requestKey.trim()) throw new Error('Invalid Resend idempotency key')
@@ -230,3 +242,4 @@ export async function sendResendEmail(apiKey:string|undefined,email:ResendEmail)
     : `fallback:${Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(requestKey)))).map(byte => byte.toString(16).padStart(2, '0')).join('')}`
   const data=await postEmail(apiKey,fallbackPayload(email),fallbackKey);return data.id!
 }
+

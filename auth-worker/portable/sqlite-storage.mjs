@@ -25,7 +25,10 @@ export function openIdentityStorage(directory, { now = Date.now } = {}) {
     if (objects===0) sqlite.exec("CREATE TABLE _otya_rehearsal_marker (version INTEGER PRIMARY KEY CHECK(version=1)); INSERT INTO _otya_rehearsal_marker VALUES(1); CREATE TABLE _otya_rehearsal_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER);");
     if (sqlite.prepare("SELECT version FROM _otya_rehearsal_marker").get()?.version!==1) throw new Error("Not a synthetic rehearsal database");
     if(sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name='users' AND type='table'").get()){
-      for(const {id} of sqlite.prepare("SELECT id FROM users").iterate()) if(!syntheticId.test(id)) throw new Error("Non-synthetic account present");
+      for(const {id,email} of sqlite.prepare("SELECT id,email FROM users").iterate()) {
+        const allowedEmail=typeof email==="string" && /^synthetic-[a-z0-9-]+@local\.invalid$/.test(email);
+        if(!allowedEmail||(!syntheticId.test(id)&&! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)))throw new Error("Non-synthetic account present");
+      }
     }
   } catch(e) { sqlite?.close(); closeSync(fd); unlinkSync(lock); throw e; }
   let closed=false;

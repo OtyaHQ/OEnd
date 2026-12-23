@@ -2,7 +2,7 @@
 // Only the tested synthetic identity and Atlas read contracts are exposed.
 import { dispatchVersionedApiRequest } from "../lib/api-gateway.mjs";
 import { loopbackHost,privateRehearsalBinding } from "./loopback-http.mjs";
-const auth=new Set(["POST /auth/login","POST /auth/refresh","POST /auth/logout","GET /auth/verify","GET /auth/me","GET /auth/2fa/status","POST /auth/2fa/setup","POST /auth/2fa/enable","POST /auth/2fa/disable","POST /auth/2fa/recovery-codes","GET /auth/sessions","DELETE /auth/sessions","POST /auth/sessions/revoke-all"]);
+const auth=new Set(["POST /auth/register","POST /auth/login/otp/request","POST /auth/login/otp/verify","POST /auth/forgot-password","POST /auth/reset-password","POST /auth/send-verification","POST /auth/verify-email","POST /auth/login","POST /auth/refresh","POST /auth/logout","GET /auth/verify","GET /auth/me","GET /auth/2fa/status","POST /auth/2fa/setup","POST /auth/2fa/enable","POST /auth/2fa/disable","POST /auth/2fa/recovery-codes","GET /auth/sessions","DELETE /auth/sessions","POST /auth/sessions/revoke-all"]);
 const atlas=new Set(["GET /v1/capabilities","GET /v1/me","GET /v1/branches","GET /v1/products","GET /v1/overview","GET /v1/ledger/entries"]);
 const permitted=(set,method,path)=>set.has(method+" "+path);
 export function createOidLoopback(runtime){

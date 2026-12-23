@@ -1,6 +1,7 @@
 // Real OID production handler, isolated synthetic state and no external
 // delivery credentials. This is an executable compatibility rehearsal only.
 import { readFileSync } from "node:fs";
+import { acquireRecoveryAuthority } from "./cold-recovery.mjs";
 import { openIdentityStorage } from "./sqlite-storage.mjs";
 import { loadIdentityWorker } from "./load-worker.mjs";
 import { SCHEMA_SQL } from "../src/db.ts";
@@ -11,11 +12,14 @@ const routes=new Set([
   "GET /auth/2fa/status","POST /auth/2fa/setup","POST /auth/2fa/enable","POST /auth/2fa/disable",
   "POST /auth/2fa/recovery-codes","GET /auth/sessions","DELETE /auth/sessions","POST /auth/sessions/revoke-all"
 ]);
+const emailRoutes=new Set(["POST /auth/register","POST /auth/login/otp/request","POST /auth/login/otp/verify","POST /auth/forgot-password","POST /auth/reset-password","POST /auth/send-verification","POST /auth/verify-email"]);
 const bad=(code,error)=>Response.json({error},{status:code,headers:{"cache-control":"no-store"}});
 
-export async function createSyntheticOidRuntime({directory, jwtKey, encryptionKey, accounts=[]}){
+export async function createSyntheticOidRuntime({directory, jwtKey, encryptionKey, accounts=[], mailTransport, witnessDirectory}){
   if([jwtKey,encryptionKey].some(k=>typeof k!=="string"||! /^[0-9a-f]{64}$/.test(k))||jwtKey===encryptionKey)throw new Error("Separate synthetic 32-byte hex keys required");
-  const storage=openIdentityStorage(directory);
+  const release=witnessDirectory?acquireRecoveryAuthority(witnessDirectory):()=>{};
+  let storage;
+  try{storage=openIdentityStorage(directory);}catch(e){release();throw e;}
   try {
     const {sqlite,DB,KV}=storage;
     const initialized=sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name='users' AND type='table'").get();
@@ -36,14 +40,20 @@ export async function createSyntheticOidRuntime({directory, jwtKey, encryptionKe
       }catch(e){sqlite.exec("ROLLBACK");throw e;}
     }else if(accounts.length){throw new Error("Cannot seed an existing rehearsal database");}
     const worker=await loadIdentityWorker();
-    const env=Object.freeze({AUTH_DB:DB,AUTH_KV:KV,AUTH_JWT_SECRET:jwtKey,ACCOUNT_ENCRYPTION_KEY:encryptionKey,CORS_ORIGIN:"https://otya.site",OTYA_MCP_OAUTH_ENABLED:"false"});
+    const env=Object.freeze({AUTH_DB:DB,AUTH_KV:KV,AUTH_JWT_SECRET:jwtKey,ACCOUNT_ENCRYPTION_KEY:encryptionKey,CORS_ORIGIN:"https://otya.site",OTYA_MCP_OAUTH_ENABLED:"false",...(mailTransport?{OTYA_EMAIL_TRANSPORT:mailTransport}:{})});
     // The existing KV auth code uses read/modify/write. Serialize requests in
     // this single-process rehearsal; this is not a distributed lock or fix to production KV.
     let tail=Promise.resolve(), pending=0, closing=false;
     return Object.freeze({
       async fetch(request){
         const url=new URL(request.url);
-        if(url.origin!=="https://oid.internal"||url.search||!routes.has(request.method+" "+url.pathname))return bad(404,"route_not_available");
+        const route=request.method+" "+url.pathname;
+        if(url.origin!=="https://oid.internal"||url.search||(!routes.has(route)&&!(mailTransport&&emailRoutes.has(route))))return bad(404,"route_not_available");
+        if(route==="POST /auth/register"){
+          let data;
+          try{data=await request.clone().json();}catch{return bad(400,"invalid_registration");}
+          if(typeof data?.email!=="string"||!/^synthetic-[a-z0-9-]+@local\.invalid$/.test(data.email))return bad(400,"synthetic_email_required");
+        }
         if(closing||pending>=32)return bad(503,"identity_unavailable");
         pending++;
         const result=tail.then(async()=>{
@@ -58,7 +68,7 @@ export async function createSyntheticOidRuntime({directory, jwtKey, encryptionKe
         tail=result.then(()=>{},()=>{});
         return result;
       },
-      async close(){closing=true;await tail;storage.close();}
+      async close(){closing=true;await tail;try{storage.close();}finally{release();}}
     });
-  }catch(e){storage.close();throw e;}
+  }catch(e){try{storage.close();}finally{release();}throw e;}
 }

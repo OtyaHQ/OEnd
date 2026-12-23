@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { randomBytes } from "node:crypto";
 import { createSyntheticOidRuntime } from "../auth-worker/portable/runtime.mjs";
+import { createCustomerAccountClient } from "../src/portable/customer-account-client.mjs";
 import { createOidLoopback,createPortableGateway } from "../src/portable/oend-gateway.mjs";
 
 test("real OEnd route dispatcher, production OID handler and Atlas HTTP backend work together without cloud bindings",{skip:!process.env.ATLAS_SOURCE_ROOT},async()=>{
@@ -39,6 +40,13 @@ test("real OEnd route dispatcher, production OID handler and Atlas HTTP backend 
     assert.equal(signedIn.headers.get("x-otya-api-version"),"1");
     assert.match(signedIn.headers.get("cache-control"),/no-store/);
     const session=await signedIn.json();
+    const client=createCustomerAccountClient(origin);
+    const customer=await client.request("signIn",{body:{identifier:"3id12345",password}});
+    assert.equal(customer.status,200);
+    assert.equal((await client.request("profile",{token:customer.data.access_token})).status,200);
+    assert.equal((await client.request("refresh",{body:{refresh_token:customer.data.refresh_token}})).status,200);
+    await assert.rejects(client.request("https://untrusted.invalid"),/Unknown/);
+    assert.throws(()=>createCustomerAccountClient("https://untrusted.invalid"),/loopback/);
     const other=await login(origin,"/v1/auth/login","3id54321");assert.equal(other.status,200);
     const otherToken=(await other.json()).access_token;
     const read=(path,access=session.access_token,headers={})=>fetch(origin+path,{headers:{authorization:"Bearer "+access,"x-company-id":company.id,"x-branch-id":branch.id,...headers}});

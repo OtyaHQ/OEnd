@@ -77,7 +77,7 @@ test("production OID verification returns controlled 503 on identity lookup outa
   const worker=await loadIdentityWorker(),{jwtKey}=keys(),now=Math.floor(Date.now()/1000);
   const token=await signJwt({sub:owner.id,email:owner.email,iat:now,exp:now+600},jwtKey);
   const request=()=>new Request("https://oid.internal/auth/verify",{headers:{authorization:"Bearer "+token}});
-  const environment={AUTH_JWT_SECRET:jwtKey,AUTH_KV:{},AUTH_DB:{prepare(sql){
+  const environment={AUTH_JWT_SECRET:jwtKey,AUTH_KV:{},AUTH_DB:{prepare(_sql){
     return {async all(){return {results:[]};},bind(){return {async first(){throw new Error("synthetic database outage");}};}};
   }}};
   const unavailable=await worker.fetch(request(),environment);

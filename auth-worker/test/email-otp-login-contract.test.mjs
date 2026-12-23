@@ -27,7 +27,7 @@ test('OTP request does not reveal whether an account exists', () => {
   assert.match(auth, /noreply@otya\.site/)
   assert.match(auth, /only the newest code works/)
   assert.match(handler, /jsonOk\(\{ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE \}, env, 202, req\)/)
-  assert.match(handler, /if \(!user\?\.email \|\| \(!env\.RESEND_API_KEY && !env\.EMAIL\)\)/)
+  assert.match(handler, /if \(!user\?\.email \|\| \(!env\.RESEND_API_KEY && !env\.OTYA_EMAIL_TRANSPORT && !env\.EMAIL\)\)/)
   assert.match(handler, /sendResendEmail\(env\.RESEND_API_KEY/)
   assert.match(handler, /idempotencyKey: `otya:sign-in-otp:\$\{challengeId\}`/)
   assert.match(handler, /Keep the ten-minute challenge pending/)

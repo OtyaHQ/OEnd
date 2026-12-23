@@ -25,6 +25,7 @@ export interface SecureOtpEnv {
   AUTH_JWT_SECRET: string
   AUTH_EDGE_RATE_LIMITER?: RateLimitBinding
   RESEND_API_KEY?: string
+  OTYA_EMAIL_TRANSPORT?: Parameters<typeof sendResendEmail>[2]
 }
 
 const SEND_WINDOW_TTL = 60 * 60
@@ -170,7 +171,7 @@ async function sendCode(env: SecureOtpEnv, to: string, subject: string, purpose:
     skipTemplate: true,
     idempotencyKey,
     tags: [{ name: 'category', value: 'account-security' }, { name: 'purpose', value: purpose === 'password-reset' ? 'password-reset' : 'email-verification' }],
-  })
+  }, env.OTYA_EMAIL_TRANSPORT)
 }
 
 export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv): Promise<Response | null> {
@@ -252,7 +253,7 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
   if (path === '/auth/send-verification') {
     if (!user.email) return json({ error: 'Add an email address to your OTYA Account before verifying email.', code: 'EMAIL_REQUIRED' }, 400)
     if (user.is_verified) return json({ ok: true, message: 'Email already verified.' })
-    if (!env.RESEND_API_KEY) return json({ error: 'Email verification is temporarily unavailable. Try again later.' }, 503)
+    if (!env.RESEND_API_KEY && !env.OTYA_EMAIL_TRANSPORT) return json({ error: 'Email verification is temporarily unavailable. Try again later.' }, 503)
     if (!(await bump(env, `secure_otp_send:verify:${user.id}`, MAX_SENDS, SEND_WINDOW_TTL))) {
       return json({ error: 'Too many verification codes requested. Try again later.' }, 429)
     }

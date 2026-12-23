@@ -78,6 +78,7 @@ interface Env {
   EMAIL?:                   { send(msg: EmailMessage): Promise<void> }
   PRODUCTION_EMAIL_OTP?:    boolean
   RESEND_API_KEY?:           string
+  OTYA_EMAIL_TRANSPORT?: Parameters<typeof sendResendEmail>[2]
   AUTH_JWT_SECRET:          string
   GOOGLE_CLIENT_ID?:        string
   PREVERIFIED_GOOGLE_PAYLOAD?: GoogleTokenPayload
@@ -682,7 +683,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
   const user = await getUserByEmail(env.AUTH_DB, email)
   // Production deliberately disables the legacy EMAIL binding. Use the same
   // server-side Resend transport as password reset and verification instead.
-  if (!user?.email || (!env.RESEND_API_KEY && !env.EMAIL)) {
+  if (!user?.email || (!env.RESEND_API_KEY && !env.OTYA_EMAIL_TRANSPORT && !env.EMAIL)) {
     return jsonOk({ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE }, env, 202, req)
   }
 
@@ -719,7 +720,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
         '— Otya',
       ].join('\n'),
     }
-    if (env.RESEND_API_KEY) {
+    if (env.RESEND_API_KEY || env.OTYA_EMAIL_TRANSPORT) {
       await sendResendEmail(env.RESEND_API_KEY, {
         ...message,
         idempotencyKey: `otya:sign-in-otp:${challengeId}`,
@@ -727,7 +728,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
           { name: 'category', value: 'account-security' },
           { name: 'purpose', value: 'sign-in-otp' },
         ],
-      })
+      }, env.OTYA_EMAIL_TRANSPORT)
     } else if (env.EMAIL) {
       // Retained for local/test environments that still provide the legacy binding.
       await env.EMAIL.send({

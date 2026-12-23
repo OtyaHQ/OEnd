@@ -1,0 +1,103 @@
+// Independent, encrypted local durable email acceptance store. An operator
+// owns the volume and key; no automatic cross-provider fallback or retry of
+// an ambiguous submission. Not a production MTA or proof of delivery.
+import { DatabaseSync } from "node:sqlite";
+import { createCipheriv,createDecipheriv,createHmac,randomBytes,randomUUID } from "node:crypto";
+import { openSync,closeSync,statSync,realpathSync,existsSync } from "node:fs";
+import { join } from "node:path";
+import { spawn } from "node:child_process";
+const address=/^[A-Za-z0-9.!_+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+const synthetic=/^synthetic-[a-z0-9-]+@local\.invalid$/;
+const singleLine=value=>typeof value==="string"&&value.length>0&&!/[\r\n\0]/.test(value);
+const maxAge=5*60*1000;
+function validate(email,syntheticOnly){
+  if(!singleLine(email.from)||!/^Otya <noreply@otya\.site>$/.test(email.from)||!singleLine(email.subject)||email.subject.length>200||
+     !Array.isArray(email.to)||email.to.length!==1||!address.test(email.to[0])||email.to[0].length>254||
+     (syntheticOnly&&!synthetic.test(email.to[0]))||typeof email.text!=="string"||Buffer.byteLength(email.text)>32768||
+     !singleLine(email.idempotencyKey)||email.idempotencyKey.length>256||email.headers)throw new Error("Invalid transactional email");
+  if(email.replyTo!==undefined&&(!singleLine(email.replyTo)||!address.test(email.replyTo)))throw new Error("Invalid reply-to");
+  return {from:email.from,to:email.to,subject:email.subject,text:email.text,replyTo:email.replyTo??"support@otya.site"};
+}
+export function openMailOutbox(directory,{key,syntheticOnly=true,now=Date.now}={}){
+  if(typeof key!=="string"||! /^(?:[a-f0-9]{64})$/.test(key))throw new Error("A separate 32-byte email outbox key is required");
+  const secret=Buffer.from(key,"hex"),root=realpathSync(directory),info=statSync(root);
+  if(!info.isDirectory()||info.uid!==process.getuid()||(info.mode&0o077))throw new Error("Private operator-owned mail directory required");
+  const file=join(root,"otya-mail.sqlite");
+  if(existsSync(file)){
+    const s=statSync(file);if(realpathSync(file)!==file||!s.isFile()||s.uid!==process.getuid()||(s.mode&0o077))throw new Error("Unsafe mail database");
+  }else closeSync(openSync(file,"wx",0o600));
+  const db=new DatabaseSync(file);
+  db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS portable_mail(id TEXT PRIMARY KEY,idem TEXT UNIQUE NOT NULL,digest TEXT NOT NULL,iv BLOB NOT NULL,tag BLOB NOT NULL,payload BLOB NOT NULL,state TEXT NOT NULL CHECK(state IN ('queued','submitting','accepted','unknown','expired')),expires INTEGER NOT NULL)");
+  try {
+    db.exec("CREATE TABLE IF NOT EXISTS portable_mail_mode (id INTEGER PRIMARY KEY CHECK(id=1),mode TEXT NOT NULL,key_check TEXT NOT NULL)");
+    const check=createHmac("sha256",secret).update("otya-mail-key-v1").digest("hex");
+    db.prepare("INSERT OR IGNORE INTO portable_mail_mode VALUES(1,?,?)").run(syntheticOnly?"synthetic":"relay",check);
+    const configuration=db.prepare("SELECT mode,key_check FROM portable_mail_mode WHERE id=1").get();
+    if(configuration.key_check!==check)throw new Error("Incorrect mail key");
+    if(configuration.mode!==(syntheticOnly?"synthetic":"relay"))throw new Error("Mail mode cannot change");
+  }catch(e){db.close();throw e;}
+  const keyed=(purpose,value)=>createHmac("sha256",secret).update(purpose+"\0"+value).digest("hex");
+  function decrypt(row){
+    const d=createDecipheriv("aes-256-gcm",secret,row.iv);d.setAAD(Buffer.from(row.id));d.setAuthTag(row.tag);
+    return JSON.parse(Buffer.concat([d.update(row.payload),d.final()]).toString("utf8"));
+  }
+  const transport=Object.freeze({
+    async send(email){
+      const payload=JSON.stringify(validate(email,syntheticOnly)),idem=keyed("idempotency",email.idempotencyKey),digest=keyed("payload",payload);
+      const id=randomUUID(),iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",secret,iv);cipher.setAAD(Buffer.from(id));
+      const encrypted=Buffer.concat([cipher.update(payload,"utf8"),cipher.final()]);
+      db.prepare("INSERT OR IGNORE INTO portable_mail VALUES(?,?,?,?,?,?,'queued',?)").run(id,idem,digest,iv,cipher.getAuthTag(),encrypted,now()+maxAge);
+      const row=db.prepare("SELECT id,digest,state,expires FROM portable_mail WHERE idem=?").get(idem);
+      if(row.digest!==digest)throw new Error("Email idempotency conflict");
+      if(row.state==="unknown"||row.state==="submitting"||row.state==="expired"||(row.state==="queued"&&row.expires<=now()))throw new Error("Email acceptance uncertain or expired");
+      return row.id;
+    }
+  });
+  return Object.freeze({
+    transport,
+    // Test-only inbox; no public endpoint and no plaintext on disk.
+    syntheticInbox(){if(!syntheticOnly)throw new Error("Synthetic inbox disabled");return db.prepare("SELECT * FROM portable_mail WHERE state='queued' AND expires>? ORDER BY rowid").all(now()).map(row=>({id:row.id,...decrypt(row)}));},
+    async submitOne(submitter){
+      if(syntheticOnly)throw new Error("Synthetic email can never be delivered");
+      db.exec("BEGIN IMMEDIATE");
+      let row;
+      try {
+        db.prepare("UPDATE portable_mail SET state='expired',payload=x'',iv=x'',tag=x'' WHERE state='queued' AND expires<=?").run(now());
+        row=db.prepare("SELECT * FROM portable_mail WHERE state='queued' AND expires>? ORDER BY rowid LIMIT 1").get(now());
+        if(row)db.prepare("UPDATE portable_mail SET state='submitting' WHERE id=?").run(row.id);
+        db.exec("COMMIT");
+      }catch(e){try{db.exec("ROLLBACK");}catch{}throw e;}
+      if(!row)return null;
+      let accepted=false;
+      try{accepted=(await submitter(decrypt(row)))===true;}catch{ /* ambiguous: no resend */ }
+      const state=accepted?"accepted":"unknown";
+      db.prepare("UPDATE portable_mail SET state=?,payload=x'',iv=x'',tag=x'' WHERE id=? AND state='submitting'").run(state,row.id);
+      return {id:row.id,state};
+    },
+    // Explicit operator reconciliation only. Never transitions back to queued.
+    markInterruptedUnknown(){return Number(db.prepare("UPDATE portable_mail SET state='unknown',payload=x'',iv=x'',tag=x'' WHERE state='submitting'").run().changes);},
+    purgeExpiredPayloads(){return Number(db.prepare("UPDATE portable_mail SET state='expired',payload=x'',iv=x'',tag=x'' WHERE state='queued' AND expires<=?").run(now()).changes);},
+    close(){db.close();}
+  });
+}
+
+// Standard sendmail-compatible local MTA interface. No shell; no DNS, SMTP or
+// credentials managed here. A successful exit is local MTA acceptance only.
+// The operator must configure a trusted MTA, DNS authentication and TLS.
+export function createSendmailSubmitter(executable="/usr/sbin/sendmail"){
+  if(typeof executable!=="string"||!executable.startsWith("/")||executable.includes("\0"))throw new Error("Absolute MTA path required");
+  return async email=>{
+    const v=validate({...email,idempotencyKey:"owned-mta-submission"},false);
+    const body=v.text.replaceAll("\r\n","\n").replaceAll("\r","\n");
+    const subject="=?UTF-8?B?"+Buffer.from(v.subject).toString("base64")+"?=";
+    const message=["From: "+v.from,"To: "+v.to[0],"Reply-To: "+v.replyTo,"Subject: "+subject,"MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",Buffer.from(body).toString("base64").match(/.{1,76}/g)?.join("\n")??""].join("\n")+"\n";
+    return new Promise(resolve=>{
+      let settled=false;
+      const finish=ok=>{if(!settled){settled=true;clearTimeout(timer);resolve(ok);}};
+      const child=spawn(executable,["-i","-t","-f","noreply@otya.site"],{stdio:["pipe","ignore","ignore"],shell:false});
+      const timer=setTimeout(()=>{child.kill("SIGKILL");finish(false);},10000);
+      child.once("error",()=>finish(false));child.once("close",code=>finish(code===0));
+      child.stdin.on("error",()=>finish(false));child.stdin.end(message);
+    });
+  };
+}
