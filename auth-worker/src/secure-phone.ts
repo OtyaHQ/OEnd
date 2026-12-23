@@ -401,7 +401,7 @@ async function handleCustomerPhoneOnboarding(request: Request, env: SecurePhoneE
   const emailVerified = user.is_verified === 1
   const phoneVerified = Boolean(user.phone_number && user.phone_verified_at)
   if (path === '/auth/client/onboarding/status') {
-    return json({ ok: true, email_verified: emailVerified, phone_verified: phoneVerified,
+    return json({ ok: true, user_id: user.id, email_verified: emailVerified, phone_verified: phoneVerified,
       ready: emailVerified && phoneVerified, phone_onboarding_enabled: customerPhoneEnabled(env) })
   }
   if (!emailVerified) return json({ error: 'Verify your email before verifying your phone.' }, 403)

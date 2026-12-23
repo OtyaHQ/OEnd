@@ -186,6 +186,7 @@ test('customer onboarding shares verification safely, opt-in and identity-bound'
     assert.equal((await f.request('/auth/client/phone/verify', { otp: f.code() }, noStaffHeaders)).status, 200)
     const status = await (await f.request('/auth/client/onboarding/status', null, noStaffHeaders, 'GET')).json()
     assert.equal(status.ready, true)
+    assert.equal(status.user_id, "synthetic-user")
     assert.equal(status.phone_verified, true)
     assert.equal('phone_number' in status, false)
   } finally { f.close() }
