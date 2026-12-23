@@ -6,7 +6,7 @@ import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 export const metadata: Metadata = {
   title: 'Otya — Customer services',
-  description: 'Discover Otya shop services, manage your account and contact support.',
+  description: 'Learn about the Otya customer application, physical shop and support.',
   alternates: { canonical: 'https://otya.site/apps/' },
 }
 
@@ -18,20 +18,19 @@ export default function ProductsPage() {
         <div className="max-w-[820px]">
           <OtyaBrandMark label="Otya" size={64}/>
           <h1 className="otya-catalog-title mt-5">Your Otya.</h1>
-          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">Our shop, your account and support. Everything you need to connect with Otya in one place.</p>
-          <a href="https://space.otya.site/sign-in" className="cosmos-button mt-6 inline-flex min-h-12 items-center rounded-full px-6 text-sm font-bold">Sign in to your account</a>
+          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">The Otya customer application is intended to bring product information, your own purchases and receipts into one place. This page provides app information only.</p>
         </div>
       </section>
-      <section className="otya-shell pb-12 sm:pb-16 grid gap-4 md:grid-cols-3" aria-label="Products and services">
+      <section className="otya-shell pb-12 sm:pb-16 grid gap-4 md:grid-cols-3" aria-label="App and shop information">
         <article className="otya-catalog-card flex flex-col gap-3 items-start">
           <h2 className="text-2xl font-bold">Shop &amp; services</h2>
           <p className="text-sm leading-7 otya-muted flex-1">Find phones, accessories, electronics and mobile-money agency services at our physical shop in Mbirizi, Lwengo. Purchases and transactions are in person.</p>
           <Link href="/shop" className="cosmos-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Visit the shop</Link>
         </article>
         <article className="otya-catalog-card flex flex-col gap-3 items-start">
-          <h2 className="text-2xl font-bold">Your account</h2>
-          <p className="text-sm leading-7 otya-muted flex-1">Manage your identity, security, devices and connected applications using your existing Otya Account. Company applications appear only when your account has the required access.</p>
-          <a href="https://space.otya.site" className="otya-quiet-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Open account</a>
+          <h2 className="text-2xl font-bold">App availability</h2>
+          <p className="text-sm leading-7 otya-muted flex-1">A verified customer-app download is not listed here yet. Contact Otya for availability; use only an official published release.</p>
+          <Link href="/help" className="otya-quiet-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Contact support</Link>
         </article>
         <article className="otya-catalog-card flex flex-col gap-3 items-start">
           <h2 className="text-2xl font-bold">Help &amp; support</h2>
