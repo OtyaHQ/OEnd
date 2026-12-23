@@ -5,8 +5,8 @@ import { SiteFooter } from '@/components/SiteFooter'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 
 export const metadata: Metadata = {
-  title: 'Otya — Customer services',
-  description: 'Learn about the Otya customer application, physical shop and support.',
+  title: 'Otya Client — App information and downloads',
+  description: 'Information and approved downloads for Otya Client, the customer application.',
   alternates: { canonical: 'https://otya.site/apps/' },
 }
 
@@ -17,8 +17,8 @@ export default function ProductsPage() {
       <section className="otya-shell py-10 sm:py-14">
         <div className="max-w-[820px]">
           <OtyaBrandMark label="Otya" size={64}/>
-          <h1 className="otya-catalog-title mt-5">Your Otya.</h1>
-          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">The Otya customer application is intended to bring product information, your own purchases and receipts into one place. This page provides app information only.</p>
+          <h1 className="otya-catalog-title mt-5">Otya Client</h1>
+          <p className="mt-4 max-w-[680px] text-base sm:text-lg leading-7 otya-muted">Otya Client is the customer application for Otya. Account access, personal messages and future purchase and receipt features belong in the application. This website provides information and official downloads only.</p>
         </div>
       </section>
       <section className="otya-shell pb-12 sm:pb-16 grid gap-4 md:grid-cols-3" aria-label="App and shop information">
@@ -29,7 +29,7 @@ export default function ProductsPage() {
         </article>
         <article className="otya-catalog-card flex flex-col gap-3 items-start">
           <h2 className="text-2xl font-bold">App availability</h2>
-          <p className="text-sm leading-7 otya-muted flex-1">A verified customer-app download is not listed here yet. Contact Otya for availability; use only an official published release.</p>
+          <p className="text-sm leading-7 otya-muted flex-1">A verified Otya Client download is not available yet. Contact Otya for availability; use only an official published release.</p>
           <Link href="/help" className="otya-quiet-button inline-flex min-h-11 items-center rounded-full px-5 text-sm font-bold">Contact support</Link>
         </article>
         <article className="otya-catalog-card flex flex-col gap-3 items-start">

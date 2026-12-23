@@ -1,6 +1,13 @@
 // Public recovery pages remain accessible; retired service APIs still never reach a datastore.
 const PUBLIC_RECOVERY_PAGES = new Set(['/omy-play', '/omy-play/', '/download/omy-play', '/download/omy-play/', '/download/otya-player']);
 
+export function isPublicClientDownloadPage(request) {
+  const url = new URL(request.url);
+  return (url.hostname === 'otya.site' || url.hostname === 'www.otya.site')
+    && (request.method === 'GET' || request.method === 'HEAD')
+    && !url.search && ['/download', '/download/'].includes(url.pathname);
+}
+
 export function isPublicLegacyMediaPage(request) {
   const url = new URL(request.url);
   return (url.hostname === 'otya.site' || url.hostname === 'www.otya.site')

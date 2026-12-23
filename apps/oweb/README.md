@@ -1,6 +1,6 @@
-# OWeb
+# Atlas Web (OWeb compatibility name)
 
-**OWeb is the authenticated browser workspace for Otya’s own OPoint installation.**
+**OWeb is the authenticated browser workspace for Otya’s own OPoint installation.** Atlas Web is the private website for authorized staff and management.
 
 Production scope (2026-12-21): company-only via OID and active OPoint company membership. The former `customer_owned` profile is retired and rejected by runtime configuration. Do not publish tenant registration or standalone customer distributions.
 
@@ -8,8 +8,8 @@ It is the browser client people use to access an Opoint business installation fr
 
 ## One product, separate clients
 
-- **Opoint Android** is the native mobile client.
-- **OWeb** is the browser client for the same Opoint installation and versioned API.
+- **Opoint Android** is a historical private staff-client foundation, not Otya Client or an active distributed product.
+- **Atlas Web (OWeb)** is the canonical staff browser client for the same Opoint installation and versioned API.
 - A native Windows/macOS/Linux Opoint desktop application is a separate deliverable and is not included in this repository.
 
 OWeb is not the public Otya corporate website, a website builder, a public marketing portal or a shared multi-customer SaaS. The corporate website remains on its current OEnd asset route. OHub is the public developer and partner documentation repository.

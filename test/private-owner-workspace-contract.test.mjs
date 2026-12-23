@@ -31,7 +31,7 @@ test('owner AI APIs require sign-in, administrator role and an elevated session'
 
 test('public navigation does not advertise an anonymous assistant chat', () => {
   const site = readFileSync(new URL('../src/app/apps/page.tsx', import.meta.url), 'utf8')
-  assert.match(site, /verified customer-app download is not listed here yet/)
+  assert.match(site, /verified Otya Client download is not available yet/)
   assert.doesNotMatch(site, /space\.otya\.site/)
   assert.doesNotMatch(site, /space\.otya\.site\/admin\/ai/)
   assert.doesNotMatch(site, /href="\/ask"/)

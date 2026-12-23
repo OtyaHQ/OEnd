@@ -29,7 +29,7 @@ test('consumer surfaces do not expose owner assistant entry points', () => {
 
 test('customer directory promotes real customer services without a retired media promotion', () => {
   const directory = read('src/app/apps/page.tsx')
-  assert.match(directory, /Your Otya/)
+  assert.match(directory, /Otya Client/)
   assert.doesNotMatch(directory, /Omy Play|entering retirement/)
   assert.match(directory, /OtyaBrandMark label="Otya"/)
   assert.doesNotMatch(directory, /otya-app-preview\.svg/)

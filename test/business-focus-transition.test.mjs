@@ -5,7 +5,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 
 test('customer hub promotes actual business services without exposing private workspace or media downloads', () => {
   const publicPages = ['src/app/page.tsx', 'src/components/HomeStart.tsx', 'src/components/SiteNav.tsx', 'src/app/apps/page.tsx'].map(read).join('\n')
-  assert.match(publicPages, /Your Otya/)
+  assert.match(publicPages, /Otya Client/)
   assert.match(publicPages, /Purchases and transactions are in person/)
   assert.doesNotMatch(publicPages, /\/admin\/ai|opoint\.otya\.site|\/download\/omy-play/)
   assert.doesNotMatch(read('src/app/apps/page.tsx'), /Omy Play/)
@@ -30,7 +30,7 @@ test('public website does not offer customer account sign-in or session probing'
   for (const path of paths) {
     assert.doesNotMatch(read(path), /space\.otya\.site|\/api\/account-session\/session|signOutBrowser/, path)
   }
-  assert.match(read('src/app/apps/page.tsx'), /verified customer-app download is not listed here yet/)
+  assert.match(read('src/app/apps/page.tsx'), /verified Otya Client download is not available yet/)
   assert.match(read('src/app/delete-account/page.tsx'), /Email deletion request/)
 })
 

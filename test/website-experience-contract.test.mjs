@@ -47,7 +47,7 @@ test('corporate homepage reflects the approved Otya brand and gives equal access
   const css = read('src/app/globals.css')
   assert.match(home, /Digital products\.<br\/>/)
   assert.match(home, /Real-world services\./)
-  assert.match(home, /About the Otya app/)
+  assert.match(home, /Otya Client information & downloads/)
   assert.doesNotMatch(home, /\/download\/omy-play/)
   assert.match(start, /md:grid-cols-3/)
   for (const route of ['/help', '/apps', '/shop']) assert.ok(start.includes(route), route)

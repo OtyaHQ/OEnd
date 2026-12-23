@@ -31,7 +31,7 @@ export default function HomePage() {
               <h1>Digital products.<br/><span className="cosmos-gradient-text">Real-world services.</span></h1>
               <p className="otya-welcome-summary">Built in Uganda for everyday life. Learn about our shop, services and customer application.</p>
               <div className="flex flex-wrap gap-3 mt-7">
-                <Link href="/apps" className="otya-welcome-primary">About the Otya app</Link>
+                <Link href="/apps" className="otya-welcome-primary">Otya Client information & downloads</Link>
                 <Link href="/shop" className="otya-welcome-secondary">Visit our shop</Link>
               </div>
             </div>

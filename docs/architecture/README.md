@@ -9,13 +9,13 @@ This index is the authoritative entry point for Otya architecture documentation.
 
 ## 1. Core decisions
 
-1. OWeb is the private company browser workspace, using OID identity and OPoint company/branch permissions.
+1. Atlas Web (historical implementation name OWeb) is the private staff and management website, using OID identity and OPoint company/branch permissions.
 2. OEnd owns the versioned gateway and shared integrations; its repository also hosts the corporate site, Space, OID, O, OWeb, OHub and OBackup sources.
 3. Browser clients use a same-origin BFF; native apps use the versioned public gateway. No client directly accesses databases or payment providers.
 4. Maintain one public API with product route groups; retain installed-client compatibility aliases until verified safe to retire.
 5. One identity, separate product permissions. Otya customer registration cannot grant access to company or owner operations.
 6. Retain independent service runtimes and data stores. Repository count is not a reason to merge security boundaries.
-7. Public corporate and OHub surfaces are informational; Omy local media is device-first.
+7. Otya Client (`apps/otya-client`) is the customer application; the public corporate website provides information, support and approved downloads. OHub is documentation. Retired media remains compatibility/recovery only.
 8. Production changes require targeted tests, recovery and post-change verification.
 
 

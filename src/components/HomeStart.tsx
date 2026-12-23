@@ -15,10 +15,10 @@ export function HomeStart() {
           <span className="otya-start-action inline-flex text-sm">Get support <span aria-hidden="true" className="ml-1">→</span></span>
         </Link>
         <Link href="/apps" className="otya-start-card">
-          <div className="flex items-center gap-3"><OtyaBrandMark label="Otya app" size={40}/><p className="text-xs font-black otya-muted">Otya app</p></div>
-          <h3 className="mt-1 text-xl font-black tracking-[-.03em]">Learn about the Otya app.</h3>
+          <div className="flex items-center gap-3"><OtyaBrandMark label="Otya Client" size={40}/><p className="text-xs font-black otya-muted">Otya Client</p></div>
+          <h3 className="mt-1 text-xl font-black tracking-[-.03em]">Learn about the Otya Client.</h3>
           <p className="mt-2 text-sm leading-6 otya-muted">Find information about the customer application and its availability.</p>
-          <span className="otya-start-action inline-flex text-sm">App information <span aria-hidden="true" className="ml-1">→</span></span>
+          <span className="otya-start-action inline-flex text-sm">App information and downloads <span aria-hidden="true" className="ml-1">→</span></span>
         </Link>
         <Link href="/shop" className="otya-start-card">
           <div className="flex items-center gap-3"><OtyaBrandMark label="Otya" size={40}/><p className="text-xs font-black otya-muted">Otya · Physical shop</p></div>
