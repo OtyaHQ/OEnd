@@ -32,3 +32,32 @@ Do not merge the original draft branches and the consolidation branch indiscrimi
 - Confirm MTN/Airtel provider contracts, real connectivity, settlement and unique transaction/idempotency semantics. Activate only after separate authorization.
 - Prove data backup and restore with encrypted copies in separate failure domains and signed release evidence; define RPO/RTO, single-writer fencing, failback and secret custody.
 - Run complete CI (including Flutter and all migration/financial invariants) against the candidate; no unattended deploy or production migration.
+
+## Local independent SQL archive
+
+On an operator-owned encrypted removable drive or separately administered server volume, create a private directory (0700). Use the canonical database name, expected byte count and SHA-256 from a separately trusted backup manifest. The following uses placeholders; substitute reviewed values and existing directories.
+
+```sh
+python3 scripts/local_recovery_archive.py publish --vault /mnt/private/archive \
+  --database otya-id-db --source /private/snapshot.sql --sha256 REVIEWED_SHA256 \
+  --bytes REVIEWED_BYTE_COUNT --acknowledge-encrypted-volume
+python3 scripts/local_recovery_archive.py recover --vault /mnt/private/archive \
+  --database otya-id-db --output /private/restore.sql --sha256 REVIEWED_SHA256 \
+  --bytes REVIEWED_BYTE_COUNT --acknowledge-encrypted-volume
+```
+
+This checks size and SHA-256, stages privately, refuses symlinks and overwrites, and publishes verified bytes without network or database imports. This is not encryption software, tamper-proof storage, or proof of physical separation. Encrypt and isolate the disk separately, retain the digest independently, and rehearse database imports separately. Keep more than one geographically separated copy.
+
+## Optional container-based contract rehearsal
+
+The provided Dockerfile is a **test runner**, not an application deployment. Build once on an approved environment with the base image available; record and pin its reviewed content digest and export/cache the image for disconnected use. The base tag in this source is not an immutable digest. A Docker engine was unavailable for local validation; the equivalent shell runner was tested on Node 24.
+
+```sh
+docker build -t otya-portable-rehearsal -f deploy/portable/Dockerfile deploy/portable
+docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
+  --mount type=bind,source=/absolute/path/OEnd,target=/workspace/OEnd,readonly \
+  --mount type=bind,source=/absolute/path/Atlas-Otya,target=/workspace/Atlas-Otya,readonly \
+  otya-portable-rehearsal
+```
+
+Use reviewed source directories readable by the image's non-root user. Do not mount production data, keys, Docker socket or credentials; do not publish any ports. Network-none permits loopback within the container. The test runner generates its own temporary synthetic data and deletes it.
