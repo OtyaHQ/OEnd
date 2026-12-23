@@ -22,7 +22,7 @@ test('the public download information route is narrow and never reactivates reti
 test('Otya Client only declares identity and customer operations, separate from Atlas Web',()=>{
   const client=read('apps/otya-client/lib/customer_api.dart')
   const operations=[...client.matchAll(/\('(?:GET|POST)', '(\/v1\/[^']+)'\)/g)].map(m=>m[1])
-  assert.deepEqual(operations,['/v1/auth/login/otp/request','/v1/auth/login/otp/verify','/v1/auth/me','/v1/auth/logout','/v1/customer/notices'])
+  assert.deepEqual(operations,['/v1/auth/login/otp/request','/v1/auth/login/otp/verify','/v1/auth/me','/v1/auth/refresh','/v1/auth/logout','/v1/customer/notices'])
   assert.match(client,/request.followRedirects = false/)
   assert.match(client,/_origin.scheme != 'https'/)
   assert.doesNotMatch(client,/badCertificateCallback|\/v1\/opoint|localStorage/)

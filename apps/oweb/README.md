@@ -75,3 +75,25 @@ The current UI confirms identity and memberships and provides scoped read-only v
 Company staff access, business workflows and restore readiness still need production acceptance. Signed packages, upgrade/rollback, backup/restore and production custom-domain routing are also unfinished. No production Worker route or deployment is configured by this code change.
 
 On GitHub Actions, each successful static build also creates an unsigned preview archive named `oweb-static-preview-<commit-sha>` with seven-day retention. It is a short-lived review artifact, not a signed production release or customer installer.
+
+## Independent HTTPS rehearsal
+
+`portable/https-host.mjs` runs the exact Atlas Web UI and BFF on Node 24
+without a Cloudflare account. It also offers a separate customer-only HTTPS
+listener aligned with the Android app's API allowlist. Each listener requires
+a trusted TLS certificate for 127.0.0.1. Never disable certificate checks.
+
+Create private mode-0600 JSON configs with absolute mode-0600 TLS key and
+certificate paths (`keyFile`, `certFile`) and an optional `port`. Set
+`mode: "atlas"` with the existing synthetic `oidOrigin` and `atlasOrigin`,
+or `mode: "customer"` with the existing synthetic `gatewayOrigin`.
+
+```sh
+node apps/oweb/portable/https-host.mjs --synthetic-rehearsal /absolute/private/https.json
+```
+
+Listeners remain loopback-only. The real company membership and role gates
+protect the staff management overview, branches, products, directory and
+personal assignments. Customer OTP, profile, notices, refresh and logout
+never route into staff or owner APIs. All Atlas writes remain disabled in
+this rehearsal; no real financial or customer data may be used.

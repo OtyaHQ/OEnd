@@ -21,3 +21,10 @@ a temporary directory, tests the app, then builds an unsigned/debug-only APK.
 No customer download may be published until dependency lock, release signing,
 physical-device tests, backend integration and explicitly approved distribution
 are complete. Existing retired APK endpoints are not Otya Client releases.
+
+Expired access sessions now renew once for safe reads using the existing OID
+refresh endpoint. Concurrent renewals share one request; sign-out prevents a
+late response from restoring the session. Tokens still remain in memory.
+Android Keystore persistence, release signing and production customer API
+activation remain separate gates. The private HTTPS rehearsal uses the same
+versioned routes and validates certificates; it does not publish an APK.

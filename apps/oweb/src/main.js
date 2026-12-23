@@ -288,6 +288,7 @@ function membershipName(membership) {
 }
 
 const businessViews = [
+  { label: "Business overview", path: "overview", fields: [["Metric", "metric"], ["Value", "value"]], limit: 10, managementOnly: true },
   { label: "Branches", path: "branches", fields: [["Branch", "name"], ["Code", "branch_code"], ["District", "district"], ["Status", "status"]], limit: 100 },
   { label: "Product catalog", path: "products", fields: [["Product", "name"], ["SKU", "sku"], ["Unit", "unit_of_measure"], ["Status", "status"]], limit: 100 },
   { label: "My assignments", path: "workforce/my-assignments", fields: [["Branch", "branch_name"], ["Work area", "work_area"], ["Duty", "duty_role"], ["Status", "status"]], limit: 100 },
@@ -334,6 +335,19 @@ function createBusinessWorkspace(root, config, memberships) {
           ? "This view is not available with your current company permissions."
           : friendlyError(body.error)));
         return;
+      }
+      if (view.path === "overview") {
+        const source = body.data;
+        const values = [
+          ["Products", source?.products?.total],
+          ["Active products", source?.products?.active],
+          ["Sales", source?.sales?.total],
+          ["Completed sales (UGX)", source?.sales?.completedAmountUGX],
+        ];
+        if (!values.every(([, value]) => Number.isSafeInteger(value) && value >= 0)) {
+          throw new Error("invalid_company_response");
+        }
+        body.data = values.map(([metric, value]) => ({ metric, value }));
       }
       if (!Array.isArray(body.data) || !body.data.every(row => row && typeof row === "object" && !Array.isArray(row))) {
         throw new Error("invalid_company_response");

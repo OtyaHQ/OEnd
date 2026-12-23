@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otya_client/customer_api.dart';
 import 'package:otya_client/main.dart';
@@ -11,6 +11,8 @@ void main() {
           return {'ok': true};
         case CustomerOperation.verifyCode:
           return {'ok': true, 'access_token': 'fixture', 'refresh_token': 'fixture-refresh'};
+        case CustomerOperation.refresh:
+          return {'ok': true, 'access_token': 'renewed'};
         case CustomerOperation.profile:
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
         case CustomerOperation.notices:
@@ -32,6 +34,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your customer notice'), findsOneWidget);
     expect(find.text('Atlas'), findsNothing);
+    await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(account.signedIn, isFalse);

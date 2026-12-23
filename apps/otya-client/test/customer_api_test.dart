@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otya_client/customer_api.dart';
 
@@ -25,6 +26,8 @@ void main() {
           }
           expect(body?['totp_code'], '123456');
           return {'ok': true, 'access_token': 'access', 'refresh_token': 'refresh'};
+        case CustomerOperation.refresh:
+          return {'ok': true, 'access_token': 'renewed'};
         case CustomerOperation.profile:
           expect(token, 'access');
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
@@ -47,5 +50,52 @@ void main() {
     expect(account.signedIn, isFalse);
     await expectLater(account.profile(), throwsA(isA<CustomerFailure>()));
     expect(calls.last, CustomerOperation.logout);
+  });
+
+  test('expired access renews once for concurrent safe reads', () async {
+    var refreshCalls = 0;
+    final pending = Completer<Map<String, dynamic>>();
+    final account = CustomerAccount((operation, {body, token}) async {
+      if (operation == CustomerOperation.verifyCode) {
+        return {'ok': true, 'access_token': 'old', 'refresh_token': 'refresh'};
+      }
+      if (operation == CustomerOperation.refresh) {
+        refreshCalls++;
+        expect(body, {'refresh_token': 'refresh'});
+        return pending.future;
+      }
+      if (token == 'old') throw const CustomerFailure(401);
+      expect(token, 'new');
+      return {'ok': true};
+    });
+    await account.signIn('customer@example.test', 'A1234');
+    final a = account.profile();
+    final b = account.notices();
+    await Future<void>.delayed(Duration.zero);
+    expect(refreshCalls, 1);
+    pending.complete({'ok': true, 'access_token': 'new'});
+    expect((await a)['ok'], true);
+    expect((await b)['ok'], true);
+    expect(refreshCalls, 1);
+  });
+
+  test('sign out while refresh is outstanding cannot restore a session', () async {
+    final pending = Completer<Map<String, dynamic>>();
+    final account = CustomerAccount((operation, {body, token}) async {
+      if (operation == CustomerOperation.verifyCode) {
+        return {'ok': true, 'access_token': 'old', 'refresh_token': 'refresh'};
+      }
+      if (operation == CustomerOperation.refresh) return pending.future;
+      if (operation == CustomerOperation.logout) return {'ok': true};
+      throw const CustomerFailure(401);
+    });
+    await account.signIn('customer@example.test', 'A1234');
+    final profile = account.profile();
+    final failure = expectLater(profile, throwsA(isA<CustomerFailure>()));
+    await Future<void>.delayed(Duration.zero);
+    await account.signOut();
+    pending.complete({'ok': true, 'access_token': 'new'});
+    await failure;
+    expect(account.signedIn, false);
   });
 }

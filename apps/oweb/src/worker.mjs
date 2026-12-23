@@ -14,6 +14,7 @@ const GENERIC_OTP_MESSAGE =
   "If an Otya account exists for that email, a sign-in code has been sent.";
 
 const OPOINT_GET_ROUTES = new Map([
+  ["/api/opoint/overview", "/v1/overview"],
   ["/api/opoint/branches", "/v1/branches"],
   ["/api/opoint/products", "/v1/products"],
   ["/api/opoint/staff", "/v1/staff"],
@@ -222,8 +223,8 @@ async function proxyOpointGet(request, env, targetPath) {
   if (!membership) {
     return jsonResponse({ ok: false, error: "company_access_denied" }, 403, cookieHeaders);
   }
-  if (targetPath === "/v1/staff" && !["OWNER", "ADMIN"].includes(membership.role_key)) {
-    return jsonResponse({ ok: false, error: "staff_directory_forbidden" }, 403, cookieHeaders);
+  if (["/v1/staff", "/v1/overview"].includes(targetPath) && !["OWNER", "ADMIN"].includes(membership.role_key)) {
+    return jsonResponse({ ok: false, error: targetPath === "/v1/staff" ? "staff_directory_forbidden" : "management_overview_forbidden" }, 403, cookieHeaders);
   }
   const target = new URL(`https://opoint${targetPath}`);
   const assignments = targetPath === "/v1/me/work-assignments";
