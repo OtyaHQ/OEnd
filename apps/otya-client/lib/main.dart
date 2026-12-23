@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'customer_overview.dart';
 import 'client_auth.dart';
 import 'native_sign_in.dart';
+import 'native_registration.dart';
+import 'o_support.dart';
 
 void main() => runApp(const OtyaApp());
 
@@ -45,6 +47,13 @@ class _CustomerHomeState extends State<CustomerHome> {
   Future<void> signIn() async {
     final result = await Navigator.of(context).push<ClientSession>(
       MaterialPageRoute(builder: (_) => NativeSignIn(auth: widget.auth)),
+    );
+    if (mounted && result != null) setState(() => session = result);
+  }
+
+  Future<void> register() async {
+    final result = await Navigator.of(context).push<ClientSession>(
+      MaterialPageRoute(builder: (_) => const NativeRegistration()),
     );
     if (mounted && result != null) setState(() => session = result);
   }
@@ -91,14 +100,15 @@ class _CustomerHomeState extends State<CustomerHome> {
             const SizedBox(height: 8),
             const Text('Discover shop services, manage your account and get help.'),
             const SizedBox(height: 20),
-            if (session == null)
-              FilledButton(onPressed: signingOut ? null : signIn, child: const Text('Sign in to Otya'))
-            else ...[
+            if (session == null) ...[
+              FilledButton(onPressed: signingOut ? null : signIn, child: const Text('Sign in to Otya')),
+              TextButton(onPressed: signingOut ? null : register, child: const Text('Create an optional account')),
+            ] else ...[
               Text('Signed in as ${session!.email}'),
               OutlinedButton(onPressed: signOut, child: const Text('Sign out')),
             ],
             OutlinedButton(
-              onPressed: () => openWebsite('https://otya.site/help'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OSupport())),
               child: const Text('Get help'),
             ),
             OutlinedButton(

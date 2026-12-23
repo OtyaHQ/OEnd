@@ -24,15 +24,16 @@ class OtyaAuth implements ClientAuth {
   const OtyaAuth();
 
   Future<Map<String, dynamic>> _post(
-      String path, Map<String, String> body) async {
+      String path, Map<String, dynamic> body, {String method = 'POST', String? token}) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     Future<Map<String, dynamic>> send() async {
-      final request = await client.postUrl(
+      final request = await client.openUrl(method,
           Uri.parse('https://api.otya.site/v1/auth/$path'));
       request.followRedirects = false;
       request.headers.contentType = ContentType.json;
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      request.write(jsonEncode(body));
+      if (token != null) request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      if (method != 'GET') request.write(jsonEncode(body));
       final response = await request.close();
       if (response.headers.contentType?.mimeType != 'application/json') {
         throw const AuthFailure('UNAVAILABLE');
@@ -100,6 +101,44 @@ class OtyaAuth implements ClientAuth {
       throw const AuthFailure('UNAVAILABLE');
     }
     return ClientSession(email, refresh, access);
+  }
+
+  Future<Map<String, dynamic>> registrationConfig() =>
+      _post('client/onboarding/config', {}, method: 'GET');
+
+  Future<ClientSession> register(String name, String email, String password,
+      String termsVersion, String privacyVersion) async {
+    final result = await _post('register', {
+      'name': name, 'email': email, 'password': password,
+      'terms_accepted': true, 'privacy_accepted': true,
+      'terms_version': termsVersion, 'privacy_version': privacyVersion,
+      'marketing_consent': false,
+    });
+    final user = result['user'];
+    final access = result['access_token'];
+    final refresh = result['refresh_token'];
+    if (user is! Map<String, dynamic> || user['email'] != email ||
+        access is! String || access.isEmpty || refresh is! String || refresh.isEmpty) {
+      throw const AuthFailure('UNAVAILABLE');
+    }
+    return ClientSession(email, refresh, access);
+  }
+
+  Future<void> verifyEmail(ClientSession session, String code) async {
+    await _post('verify-email', {'otp': code}, token: session.accessToken);
+  }
+
+  Future<void> requestPhone(ClientSession session, String phone) async {
+    await _post('client/phone/request', {'phone_number': phone}, token: session.accessToken);
+  }
+
+  Future<void> verifyPhone(ClientSession session, String code) async {
+    await _post('client/phone/verify', {'otp': code}, token: session.accessToken);
+  }
+
+  Future<bool> ready(ClientSession session) async {
+    final status = await _post('client/onboarding/status', {}, method: 'GET', token: session.accessToken);
+    return status['ready'] == true;
   }
 
   @override

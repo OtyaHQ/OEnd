@@ -29,6 +29,7 @@ export default function HelpPage() {
           <div className="text-[11px] font-black uppercase tracking-[.15em] otya-muted">Otya support</div>
           <h1 className="mt-2 text-3xl sm:text-5xl font-black tracking-[-.055em]">How can we help?</h1>
           <p className="mt-3 text-sm sm:text-base leading-6 otya-muted">Start with shop services, account help or contact our team.</p>
+          <Link href="/help/o/" className="cosmos-button mt-4 inline-flex rounded-full px-5 py-3 font-bold">O support — no account needed</Link>
         </header>
 
         <div className="grid sm:grid-cols-2 gap-3 mb-7">
