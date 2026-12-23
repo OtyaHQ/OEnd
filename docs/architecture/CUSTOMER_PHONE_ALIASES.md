@@ -1,0 +1,5 @@
+# Multiple verified numbers, one customer identity
+
+Use the existing immutable OID identity as the customer key. The legacy primary phone field remains unchanged. The proposed secondary phone registry requires an independent consumed proof tied to the exact identity, challenge and number; primary and secondary numbers share a uniqueness boundary. A phone number alone is never evidence of transaction ownership. Do not create duplicate accounts for customers who use multiple SIMs or wallets.
+
+The proposal is intentionally outside deployed migrations. The server-only helper verifies an HMAC-bound code and attaches the alias atomically, checks attempts and expiry and rejects reuse. It does not send messages or expose an API. Before release: integrate with the existing customer SMS provider, global send limits, verified session, alias listing/removal, number recycling/recovery, notification and privacy/deletion/retention workflows. Customer phone verification remains disabled until staged and real delivery is qualified. No identity photos or unnecessary customer data should be requested. Existing customers and legacy Omy Play records are preserved.
