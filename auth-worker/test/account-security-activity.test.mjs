@@ -29,7 +29,8 @@ test('real security activity returns only authenticated account-linked allowlist
   db.exec("INSERT INTO auth_security_events(event_type,user_id,status,http_status,request_id) VALUES ('admin_sensitive_route','a','success',200,'secret'),('password_login',NULL,'denied',401,'secret'),('password_login','a','denied',401,'secret')")
   const base='https://oid.invalid/auth/account/security/activity'
   const call=async(sub='a',suffix='',method='GET',token)=>handle(new Request(base+suffix,{method,headers:{authorization:'Bearer '+(token??await jwt(sub))}}),env)
-  let r=await call(),body=await r.json()
+  const r=await call()
+  let body=await r.json()
   assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);assert.equal(body.coverage,'account_linked_success_events_only')
   assert.deepEqual(body.events.map(x=>x.event),['google_login','password_login'])
   assert.ok(!JSON.stringify(body).includes('secret'));assert.equal(db.prepare("SELECT COUNT(*) AS n FROM auth_security_events WHERE request_id='private-personal-string'").get().n,0)
