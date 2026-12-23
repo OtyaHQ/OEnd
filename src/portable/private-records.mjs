@@ -4,6 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {createCipheriv,createDecipheriv,createHmac,randomBytes} from "node:crypto";
 import {statSync,realpathSync,existsSync,openSync,closeSync} from "node:fs";
 import {join} from "node:path";
+export const PRIVATE_OBJECT_LIMITS=Object.freeze({active:512,bytes:8*1024*1024,lifetimeIds:4096});
 const identifier=/^[a-zA-Z0-9_-]{1,96}$/;
 export function openPrivateRecords(directory,{key}={}){
   if(typeof key!=="string"||!/^[a-f0-9]{64}$/.test(key))throw new Error("Separate records key required");
@@ -36,6 +37,13 @@ export function openPrivateRecords(directory,{key}={}){
     db.exec("BEGIN IMMEDIATE");
     try{
       if(kind==="object"&&db.prepare("SELECT 1 FROM object_tombstones WHERE owner=? AND id=?").get(o,id))throw new Error("Record idempotency conflict");
+      // Existing exact replays remain possible even when at capacity. New objects
+      // check count and encrypted byte length in the same write transaction.
+      if(kind==="object"&&!db.prepare("SELECT 1 FROM records WHERE owner=? AND kind='object' AND id=?").get(o,id)){
+        const active=db.prepare("SELECT count(*) AS n,coalesce(sum(length(data)),0) AS bytes FROM records WHERE owner=? AND kind='object'").get(o);
+        const deleted=db.prepare("SELECT count(*) AS n FROM object_tombstones WHERE owner=?").get(o).n;
+        if(active.n>=PRIVATE_OBJECT_LIMITS.active||active.bytes+data.length>PRIVATE_OBJECT_LIMITS.bytes||active.n+deleted>=PRIVATE_OBJECT_LIMITS.lifetimeIds)throw new Error("Private object quota exceeded");
+      }
       db.prepare("INSERT OR IGNORE INTO records(owner,kind,id,digest,iv,tag,data) VALUES(?,?,?,?,?,?,?)").run(o,kind,id,digest,iv,cipher.getAuthTag(),encrypted);
       if(db.prepare("SELECT digest FROM records WHERE owner=? AND kind=? AND id=?").get(o,kind,id)?.digest!==digest)throw new Error("Record idempotency conflict");
       db.exec("COMMIT");return id;

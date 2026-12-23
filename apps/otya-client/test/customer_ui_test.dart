@@ -5,7 +5,7 @@ import 'package:otya_client/main.dart';
 
 void main() {
   testWidgets('customer sign-in, own profile and messages; no staff workspace', (tester) async {
-    final account = CustomerAccount((operation, {body, token}) async {
+    final account = CustomerAccount((operation, {body, token, after, recordId}) async {
       switch (operation) {
         case CustomerOperation.requestCode:
           return {'ok': true};
@@ -17,6 +17,11 @@ void main() {
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
         case CustomerOperation.receipts:
           return {'receipts': []};
+        case CustomerOperation.readObject:
+        case CustomerOperation.createObject:
+        case CustomerOperation.deleteObject:
+        case CustomerOperation.markNotice:
+          return {'ok': true};
         case CustomerOperation.storage:
           return {'objects': []};
         case CustomerOperation.notices:

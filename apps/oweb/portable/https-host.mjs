@@ -27,18 +27,18 @@ async function bounded(stream,max){
   return Buffer.concat(chunks);
 }
 // Shared private TLS adapter. Callers supply an explicit handler and header allowlist.
-export function createPrivateHttpsHost({key,cert,handler,headersAllowed,maxBody=2048}){
+export function createPrivateHttpsHost({key,cert,handler,headersAllowed,maxBody=2048,allowDelete=false}){
   const server=createServer({key,cert,minVersion:"TLSv1.2",maxHeaderSize:16384,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
     try{
       const host="127.0.0.1:"+server.address().port;
       if(req.socket.remoteAddress!=="127.0.0.1"||req.headersDistinct.host?.length!==1||req.headers.host!==host){res.writeHead(403,security);res.end();return;}
-      if(!req.url?.startsWith("/")||req.url.startsWith("//")||req.url.length>2048||/[\\#]/.test(req.url)||!["GET","POST"].includes(req.method)){res.writeHead(400,security);res.end();return;}
+      if(!req.url?.startsWith("/")||req.url.startsWith("//")||req.url.length>2048||/[\\#]/.test(req.url)||!(["GET","POST"].includes(req.method)||(allowDelete&&req.method==="DELETE"))){res.writeHead(400,security);res.end();return;}
       const target=new URL(req.url,"https://"+host);
       if(target.pathname!==req.url.split("?")[0]||req.headers["transfer-encoding"]||Number(req.headers["content-length"]||0)>maxBody){res.writeHead(400,security);res.end();return;}
       const headers=new Headers();
       for(const name of headersAllowed){const values=req.headersDistinct[name];if(values?.length>1)throw new Error("duplicate header");if(values?.length===1)headers.set(name,values[0]);}
       const body=await bounded(req,maxBody);
-      if(req.method==="GET"&&body.length){res.writeHead(400,security);res.end();return;}
+      if(["GET","DELETE"].includes(req.method)&&body.length){res.writeHead(400,security);res.end();return;}
       const response=await handler(new Request(target,{method:req.method,headers,...(body.length?{body}:{})}));
       const payload=await bounded(response.body,2*1024*1024);
       const out={...security,"content-type":response.headers.get("content-type")||"application/json"};
@@ -77,8 +77,8 @@ export function createPortableAtlasWeb({oidOrigin,atlasOrigin,key,cert,branchMan
 // Separate customer-only HTTPS entry point. Never expose Atlas or owner routes.
 const customerRoutes=new Set(["POST /v1/auth/login/otp/request","POST /v1/auth/login/otp/verify","GET /v1/auth/me","POST /v1/auth/refresh","POST /v1/auth/logout","GET /v1/customer/notices","GET /v1/customer/receipts","GET /v1/customer/objects"]);
 export function createPortableCustomerHttps({gatewayOrigin,key,cert}){
-  const binding=privateRehearsalBinding({origin:gatewayOrigin,authority:"https://customer.internal",permit:(m,p)=>customerRoutes.has(m+" "+p)});
-  return createPrivateHttpsHost({key,cert,headersAllowed:["authorization","content-type","accept","origin"],handler:request=>{
+  const binding=privateRehearsalBinding({origin:gatewayOrigin,authority:"https://customer.internal",permit:(m,p)=>customerRoutes.has(m+" "+p)||(["GET","POST","DELETE"].includes(m)&&/^\/v1\/customer\/objects\/[A-Za-z0-9_-]{1,96}$/.test(p))||(m==="POST"&&/^\/v1\/customer\/notices\/[A-Za-z0-9_-]{1,96}$/.test(p))});
+  return createPrivateHttpsHost({key,cert,headersAllowed:["authorization","content-type","accept","origin"],maxBody:32768,allowDelete:true,handler:request=>{
     if(request.headers.has("origin"))return Response.json({error:"origin_not_allowed"},{status:403});
     const url=new URL(request.url);
     return binding.fetch(new Request("https://customer.internal"+url.pathname+url.search,request));

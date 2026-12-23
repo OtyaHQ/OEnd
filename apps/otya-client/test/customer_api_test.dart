@@ -14,9 +14,38 @@ class MemorySessionStore implements CustomerSessionStore {
 }
 
 void main() {
+  test('record selectors cannot escape the allowlist and writes are never replayed', () async {
+    final origin = Uri.parse('https://gateway.example');
+    expect(CustomerOperation.receipts.target(origin, after: 'next-1').toString(), 'https://gateway.example/v1/customer/receipts?after=next-1');
+    expect(CustomerOperation.readObject.target(origin, recordId: 'note-1').path, '/v1/customer/objects/note-1');
+    expect(() => CustomerOperation.readObject.target(origin, recordId: '../staff'), throwsA(isA<CustomerFailure>()));
+    expect(() => CustomerOperation.profile.target(origin, after: 'next'), throwsA(isA<CustomerFailure>()));
+    var writes = 0;
+    final account = CustomerAccount((operation, {body, token, after, recordId}) async {
+      if (operation == CustomerOperation.verifyCode) return {'ok': true, 'access_token': 'old', 'refresh_token': 'refresh'};
+      if (operation == CustomerOperation.refresh) return {'ok': true, 'access_token': 'new'};
+      if (operation == CustomerOperation.createObject) {
+        writes++;
+        expect(recordId, 'note-1');
+        expect(body, {'data': 'aGk='});
+        if (token == 'old') throw const CustomerFailure(401);
+        return {'id': recordId};
+      }
+      expect(after, 'next-1');
+      return {'receipts': []};
+    });
+    await account.signIn('customer@example.test', 'A1234');
+    await expectLater(account.createObject('note-1', 'hi'), throwsA(isA<CustomerFailure>()));
+    expect(writes, 1);
+    expect((await account.createObject('note-1', 'hi'))['id'], 'note-1');
+    expect(writes, 2);
+    await account.receipts(after: 'next-1');
+  });
+
+
   test('persist only refresh, restore through OID and clear on logout or invalid token', () async {
     final store = MemorySessionStore();
-    Future<Map<String, dynamic>> transport(CustomerOperation operation, {Map<String, String>? body, String? token}) async {
+    Future<Map<String, dynamic>> transport(CustomerOperation operation, {Map<String, String>? body, String? token, String? after, String? recordId}) async {
       if (operation == CustomerOperation.verifyCode) {
         return {'ok': true, 'access_token': 'access', 'refresh_token': 'refresh'};
       }
@@ -53,7 +82,7 @@ void main() {
 
   test('email MFA, profile and logout use scoped operations with memory only', () async {
     final calls = <CustomerOperation>[];
-    final account = CustomerAccount((operation, {body, token}) async {
+    final account = CustomerAccount((operation, {body, token, after, recordId}) async {
       calls.add(operation);
       switch (operation) {
         case CustomerOperation.requestCode:
@@ -72,6 +101,11 @@ void main() {
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
         case CustomerOperation.receipts:
           return {'receipts': []};
+        case CustomerOperation.readObject:
+        case CustomerOperation.createObject:
+        case CustomerOperation.deleteObject:
+        case CustomerOperation.markNotice:
+          return {'ok': true};
         case CustomerOperation.storage:
           return {'objects': []};
         case CustomerOperation.notices:
@@ -98,7 +132,7 @@ void main() {
   test('expired access renews once for concurrent safe reads', () async {
     var refreshCalls = 0;
     final pending = Completer<Map<String, dynamic>>();
-    final account = CustomerAccount((operation, {body, token}) async {
+    final account = CustomerAccount((operation, {body, token, after, recordId}) async {
       if (operation == CustomerOperation.verifyCode) {
         return {'ok': true, 'access_token': 'old', 'refresh_token': 'refresh'};
       }
@@ -124,7 +158,7 @@ void main() {
 
   test('sign out while refresh is outstanding cannot restore a session', () async {
     final pending = Completer<Map<String, dynamic>>();
-    final account = CustomerAccount((operation, {body, token}) async {
+    final account = CustomerAccount((operation, {body, token, after, recordId}) async {
       if (operation == CustomerOperation.verifyCode) {
         return {'ok': true, 'access_token': 'old', 'refresh_token': 'refresh'};
       }

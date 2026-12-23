@@ -117,6 +117,26 @@ test("real Atlas Web and Otya customer HTTPS surfaces share OID without cloud se
     assert.equal((await client("/v1/customer/receipts",{method:"POST",body:projected,auth})).status,404);
     records.putObject(customer,"customer-document",Buffer.from("synthetic"));
     assert.equal((await client("/v1/customer/objects",{auth})).json.objects[0].id,"customer-document");
+    const ownPath="/v1/customer/objects/native-note";
+    const payload={data:Buffer.from("Private text saved by customer").toString("base64")};
+    assert.equal((await client(ownPath,{method:"POST",body:payload,auth})).status,200);
+    assert.deepEqual((await client(ownPath,{auth})).json,{id:"native-note",...payload});
+    assert.equal((await client(ownPath,{auth:visitorToken})).status,404);
+    assert.equal((await client(ownPath,{method:"DELETE",auth:visitorToken})).status,404);
+    assert.equal((await client(ownPath,{method:"POST",body:{data:"YQ=="},auth})).status,409);
+    assert.equal((await client("/v1/customer/notices/customer-notice",{method:"POST",auth:visitorToken})).status,404);
+    assert.equal((await client("/v1/customer/notices/customer-notice",{method:"POST",auth})).status,200);
+    assert.equal((await client("/v1/customer/notices",{auth})).json.notices[0].read,true);
+    assert.equal((await client(ownPath,{method:"DELETE",auth})).status,200);
+    assert.equal((await client(ownPath,{auth})).status,404);
+    assert.equal((await client(ownPath,{method:"POST",body:payload,auth})).status,409);
+    for(let i=0;i<26;i++)records.putObject(customer,"page-"+String(i).padStart(2,"0"),Buffer.from("synthetic"));
+    const firstPage=(await client("/v1/customer/objects",{auth})).json;
+    assert.equal(firstPage.objects.length,25);assert.ok(firstPage.nextCursor);
+    const following=(await client("/v1/customer/objects?after="+firstPage.nextCursor,{auth})).json;
+    assert.equal(following.objects.length,2);assert.equal(following.nextCursor,null);
+    assert.equal((await client("/v1/customer/objects?after=../bad",{auth})).status,400);
+
     const notices=await client("/v1/customer/notices",{auth});assert.equal(notices.status,200);assert.deepEqual(notices.json.notices.map(x=>x.id),["customer-notice"]);
     assert.equal((await client("/v1/opoint/staff?companyId="+company.id,{auth})).status,404);
     const renew=await client("/v1/auth/refresh",{method:"POST",body:{refresh_token:signed.json.refresh_token}});assert.equal(renew.status,200);

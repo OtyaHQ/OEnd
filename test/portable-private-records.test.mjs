@@ -36,3 +36,23 @@ test("owned encrypted objects and in-app notices survive reboot without cross-ac
     assert.throws(()=>records.getObject("owner-one","doc"),/authentication tag length/i);
   }finally{records?.close();rmSync(directory,{recursive:true,force:true});}
 });
+
+test("object quotas are owner scoped, durable and preserve exact retries",()=>{
+  const directory=mkdtempSync(join(tmpdir(),"otya-record-quota-")),key=randomBytes(32).toString("hex");
+  let records;
+  try{
+    records=openPrivateRecords(directory,{key});
+    const megabyte=Buffer.alloc(1024*1024,23);
+    for(let i=0;i<8;i++)records.putObject("owner-one","large-"+i,megabyte);
+    assert.throws(()=>records.putObject("owner-one","extra",Buffer.from("x")),/quota/);
+    assert.equal(records.putObject("owner-one","large-0",megabyte),"large-0");
+    assert.equal(records.putObject("owner-two","extra",Buffer.from("x")),"extra");
+    records.close();records=openPrivateRecords(directory,{key});
+    assert.throws(()=>records.putObject("owner-one","extra",Buffer.from("x")),/quota/);
+    assert.equal(records.deleteObject("owner-one","large-0"),true);
+    assert.equal(records.putObject("owner-one","extra",Buffer.from("x")),"extra");
+    assert.throws(()=>records.putObject("owner-one","large-0",megabyte),/conflict/);
+    for(let i=0;i<512;i++)records.putObject("owner-three","record-"+i,Buffer.alloc(0));
+    assert.throws(()=>records.putObject("owner-three","extra",Buffer.alloc(0)),/quota/);
+  }finally{records?.close();rmSync(directory,{recursive:true,force:true});}
+});

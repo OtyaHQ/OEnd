@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'customer_api.dart';
 import 'session_store.dart';
@@ -37,10 +38,21 @@ class _CustomerHomeState extends State<CustomerHome> {
   bool busy = false;
   String message = '';
   Map<String, dynamic>? profile;
-  List<String>? notices;
+  List<Map<String,dynamic>>? notices;
   List<Map<String,dynamic>>? receipts;
   List<Map<String,dynamic>>? storage;
-  bool moreReceipts=false;
+  String? noticeCursor, receiptCursor, storageCursor;
+  String? openedRecord;
+  String? openedText;
+  final recordId = TextEditingController();
+  final recordText = TextEditingController();
+
+  void clearRecords() {
+    profile = null; notices = null; receipts = null; storage = null;
+    noticeCursor = receiptCursor = storageCursor = null;
+    openedRecord = openedText = null;
+    recordId.clear(); recordText.clear();
+  }
 
   @override
   void initState() {
@@ -57,6 +69,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     email.dispose();
     code.dispose();
     factor.dispose();
+    recordId.dispose(); recordText.dispose();
     super.dispose();
   }
 
@@ -72,13 +85,21 @@ class _CustomerHomeState extends State<CustomerHome> {
         message = 'Enter your authenticator or recovery code.';
       } else if (failure.status == 429) {
         message = 'Too many attempts. Please wait before trying again.';
+      } else if (failure.code == 'RETRY_EXPLICITLY') {
+        message = 'Session renewed. Check the current record before retrying the action.';
+      } else if (failure.status == 409) {
+        message = 'The record conflicts with an existing or deleted record. Choose a new record ID.';
+      } else if (failure.status == 507) {
+        message = 'Private storage is at its limit. Contact support or remove records you no longer need.';
+      } else if (failure.status == 400) {
+        message = 'Check the record ID and content.';
       } else if (failure.status == 401) {
         message = 'Sign-in or session verification failed. Please try again.';
       } else {
         message = 'This service is currently unavailable. Please try again later.';
       }
     } finally {
-      if (mounted) setState(() { busy = false; });
+      if (mounted) setState(() { busy = false; if (!widget.account.signedIn) clearRecords(); });
     }
   }
 
@@ -89,30 +110,70 @@ class _CustomerHomeState extends State<CustomerHome> {
     profile = user is Map<String, dynamic> ? user : null;
   }
 
-  Future<void> loadNotices() async {
-    final data = await widget.account.notices();
-    if (!mounted) return;
-    final items = data['notices'];
-    if (items is! List) throw const CustomerFailure(503);
-    notices = items.whereType<Map<String, dynamic>>()
-        .map((item) => item['text']).whereType<String>().toList();
+  List<Map<String,dynamic>> page(Map<String,dynamic> data, String key) {
+    final items = data[key];
+    if (items is! List || !items.every((item)=>item is Map<String,dynamic>)) throw const CustomerFailure(503);
+    return items.cast<Map<String,dynamic>>();
   }
 
-  Future<void> loadReceipts() async {
-    final data = await widget.account.receipts();
-    if (!mounted) return;
-    final items = data['receipts'];
-    if (items is! List || !items.every((item)=>item is Map<String,dynamic>)) throw const CustomerFailure(503);
-    receipts = items.cast<Map<String,dynamic>>();
-    moreReceipts = data['nextCursor'] is String;
+  String? cursor(Map<String,dynamic> data) {
+    final value = data['nextCursor'];
+    if (value == null) return null;
+    if (value is! String || !RegExp(r'^[a-zA-Z0-9_-]{1,96}$').hasMatch(value)) throw const CustomerFailure(503);
+    return value;
   }
 
-  Future<void> loadStorage() async {
-    final data = await widget.account.storage();
+  Future<void> loadNotices({String? after}) async {
+    final data = await widget.account.notices(after: after);
     if (!mounted) return;
-    final items = data['objects'];
-    if (items is! List || !items.every((item)=>item is Map<String,dynamic>)) throw const CustomerFailure(503);
-    storage=items.cast<Map<String,dynamic>>();
+    notices = page(data, 'notices');
+    noticeCursor = cursor(data);
+  }
+
+  Future<void> loadReceipts({String? after}) async {
+    final data = await widget.account.receipts(after: after);
+    if (!mounted) return;
+    receipts = page(data, 'receipts');
+    receiptCursor = cursor(data);
+  }
+
+  Future<void> loadStorage({String? after}) async {
+    final data = await widget.account.storage(after: after);
+    if (!mounted) return;
+    storage = page(data, 'objects');
+    storageCursor = cursor(data);
+    openedRecord = openedText = null;
+  }
+
+  Future<void> openRecord(String id) async {
+    openedRecord = openedText = null;
+    final result = await widget.account.readObject(id);
+    if (!mounted) return;
+    if (result['id'] != id || result['data'] is! String) throw const CustomerFailure(503);
+    try {
+      final bytes = base64Decode(result['data'] as String);
+      if (bytes.length > 16384) throw const FormatException('Record too large');
+      openedText = utf8.decode(bytes);
+    } on FormatException {
+      openedText = 'This record cannot be displayed as text.';
+    }
+    openedRecord = id;
+  }
+
+  Future<void> confirmDelete(String id) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete private record?'),
+      content: Text('Delete $id? This action cannot be undone here.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    await perform(() async {
+      await widget.account.deleteObject(id);
+      await loadStorage();
+    });
   }
 
   @override
@@ -157,7 +218,7 @@ class _CustomerHomeState extends State<CustomerHome> {
                 if (!mounted) return;
                 code.clear(); factor.clear(); email.clear();
                 sent = mfa = recovery = false;
-                profile = null; notices = null; receipts = null; storage = null;
+                clearRecords();
                 await loadProfile();
               }), child: const Text('Sign in')),
               TextButton(onPressed: busy ? null : () => setState(() { sent = mfa = recovery = false; code.clear(); factor.clear(); message = ''; }),
@@ -168,32 +229,60 @@ class _CustomerHomeState extends State<CustomerHome> {
             OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
             const SizedBox(height: 20),
             Text('Messages', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton(onPressed: busy ? null : () => perform(loadNotices), child: const Text('Check messages')),
+            OutlinedButton(onPressed: busy ? null : () => perform(() => loadNotices()), child: const Text('Check messages')),
             if (notices != null) ...[
               if (notices!.isEmpty) const Text('No messages found.'),
-              for (final notice in notices!) ListTile(title: Text(notice)),
+              for (final notice in notices!) ListTile(
+                title: Text((notice['text'] ?? '').toString()),
+                subtitle: Text(notice['read'] == true ? 'Read' : 'Unread'),
+                trailing: notice['read'] == true || notice['id'] is! String ? null : TextButton(
+                  onPressed: busy ? null : () => perform(() async {
+                    await widget.account.markNotice(notice['id'] as String);
+                    if (mounted) notice['read'] = true;
+                  }), child: const Text('Mark read')),
+              ),
+              if (noticeCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadNotices(after: noticeCursor)), child: const Text('Next messages')),
             ],
             const SizedBox(height: 20),
             Text('Purchase receipts', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton(onPressed: busy ? null : () => perform(loadReceipts), child: const Text('View receipts')),
+            OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('View receipts')),
             if (receipts != null) ...[
               if (receipts!.isEmpty) const Text('No shared receipts found.'),
               for (final receipt in receipts!) ListTile(
                 title: Text((receipt['receiptNumber'] ?? '').toString()),
                 subtitle: Text('UGX ${receipt['totalAmount']} · Recorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
               ),
-              if (moreReceipts) const Text('First page of shared receipts. Contact support for additional records.'),
+              if (receiptCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)), child: const Text('Next receipts')),
               const Text('Receipt copies reflect the sale at capture, not current refund or settlement status.'),
             ],
             const SizedBox(height: 20),
             Text('Private storage', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton(onPressed: busy ? null : () => perform(loadStorage), child: const Text('View stored records')),
+            OutlinedButton(onPressed: busy ? null : () => perform(() => loadStorage()), child: const Text('View stored records')),
             if (storage != null) ...[
               if(storage!.isEmpty) const Text('No stored records found.'),
-              for(final item in storage!) ListTile(title:Text((item['id']??'').toString()),subtitle:Text('${item['bytes']} bytes')),
+              for(final item in storage!) ListTile(
+                title:Text((item['id']??'').toString()),subtitle:Text('${item['bytes']} bytes'),
+                onTap: busy || item['id'] is! String ? null : () => perform(() => openRecord(item['id'] as String)),
+                trailing: item['id'] is! String ? null : TextButton(onPressed: busy ? null : () => confirmDelete(item['id'] as String), child: const Text('Delete')),
+              ),
+              if (storageCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadStorage(after: storageCursor)), child: const Text('Next records')),
+              if (openedRecord != null) ...[
+                Text(openedRecord!, style: Theme.of(context).textTheme.titleMedium),
+                Text(openedText ?? ''),
+                TextButton(onPressed: busy ? null : () => setState(() { openedRecord = openedText = null; }), child: const Text('Close record')),
+              ],
+              TextField(controller: recordId, enabled: !busy, maxLength: 96, decoration: const InputDecoration(labelText: 'New record ID')),
+              TextField(controller: recordText, enabled: !busy, maxLines: 3, maxLength: 4096, decoration: const InputDecoration(labelText: 'Private text')),
+              OutlinedButton(onPressed: busy ? null : () => perform(() async {
+                await widget.account.createObject(recordId.text.trim(), recordText.text);
+                if (!mounted) return;
+                recordId.clear(); recordText.clear();
+                await loadStorage();
+                message = 'Private record saved.';
+              }), child: const Text('Save private text')),
             ],
             FilledButton(onPressed: busy ? null : () => perform(() async {
-              profile = null; notices = null; receipts = null; storage = null;
+              clearRecords();
               try { await widget.account.signOut(); }
               on CustomerFailure catch (error) { message = error.code == 'LOGOUT_NOT_CONFIRMED' || error.code == 'SECURE_STORAGE_UNAVAILABLE' ? 'Sign-out storage cleanup could not be confirmed. Contact support if the saved session returns.' : 'Signed out on this device. Server revocation could not be confirmed.'; }
             }), child: const Text('Sign out')),

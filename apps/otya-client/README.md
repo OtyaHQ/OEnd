@@ -6,7 +6,7 @@ This source is not a staff app, owner console or replacement for the public webs
 
 The initial client implements existing OID email OTP sign-in, authenticator/recovery
 code handling, account profile, customer notices (when the gateway exposes them),
-and sign-out with server revocation. Refresh tokens can persist in Android Keystore-backed storage; access tokens remain in memory. The synthetic portable runtime provides notices, receipt snapshots and a private object index; no payment, storage upload/download, or offline settlement is claimed. Production customer records require separate release gates.
+and sign-out with server revocation. Refresh tokens can persist in Android Keystore-backed storage; access tokens remain in memory. The synthetic portable runtime provides notices, receipt snapshots and a private object index; customer-scoped text record creation, opening, deletion, notice read status and cursor navigation are supported in rehearsal. No payment, arbitrary file picker or offline settlement is claimed. Production customer records require separate release gates.
 
 Build-time `OTYA_API_ORIGIN` selects an HTTPS OEnd gateway, defaulting to
 `https://api.otya.site`. No arbitrary URL calls, direct database access, Atlas API,

@@ -11,11 +11,28 @@ enum CustomerOperation {
   logout('POST', '/v1/auth/logout'),
   notices('GET', '/v1/customer/notices'),
   receipts('GET', '/v1/customer/receipts'),
-  storage('GET', '/v1/customer/objects');
+  storage('GET', '/v1/customer/objects'),
+  readObject('GET', '/v1/customer/objects'),
+  createObject('POST', '/v1/customer/objects'),
+  deleteObject('DELETE', '/v1/customer/objects'),
+  markNotice('POST', '/v1/customer/notices');
 
   const CustomerOperation(this.method, this.path);
   final String method;
   final String path;
+
+  Uri target(Uri origin, {String? after, String? recordId}) {
+    final item = [readObject, createObject, deleteObject, markNotice].contains(this);
+    final list = [notices, receipts, storage].contains(this);
+    final valid = RegExp(r'^[a-zA-Z0-9_-]{1,96}$');
+    if (item != (recordId != null) ||
+        (recordId != null && !valid.hasMatch(recordId)) ||
+        (after != null && (!list || !valid.hasMatch(after)))) {
+      throw const CustomerFailure(400, 'INVALID_RECORD_SELECTOR');
+    }
+    return origin.replace(path: item ? '$path/$recordId' : path,
+        queryParameters: after == null ? null : {'after': after});
+  }
 }
 
 class CustomerFailure implements Exception {
@@ -28,6 +45,8 @@ typedef CustomerTransport = Future<Map<String, dynamic>> Function(
   CustomerOperation operation, {
   Map<String, String>? body,
   String? token,
+  String? after,
+  String? recordId,
 });
 
 class CustomerHttp {
@@ -48,10 +67,12 @@ class CustomerHttp {
     CustomerOperation operation, {
     Map<String, String>? body,
     String? token,
+    String? after,
+    String? recordId,
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
-      return await _perform(client, operation, body, token)
+      return await _perform(client, operation, body, token, after, recordId)
           .timeout(const Duration(seconds: 20));
     } on CustomerFailure {
       rethrow;
@@ -67,10 +88,12 @@ class CustomerHttp {
     CustomerOperation operation,
     Map<String, String>? body,
     String? token,
+    String? after,
+    String? recordId,
   ) async {
     final request = await client.openUrl(
       operation.method,
-      _origin.replace(path: operation.path),
+      operation.target(_origin, after: after, recordId: recordId),
     );
     request.followRedirects = false;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
@@ -78,8 +101,12 @@ class CustomerHttp {
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     }
     if (body != null) {
-      request.headers.contentType = ContentType.json;
-      request.write(jsonEncode(body));
+      final bytes = utf8.encode(jsonEncode(body));
+      request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      request.contentLength = bytes.length;
+      request.add(bytes);
+    } else {
+      request.contentLength = 0;
     }
     final response = await request.close();
     if (response.isRedirect) throw const CustomerFailure(503);
@@ -171,9 +198,17 @@ class CustomerAccount {
   }
 
   Future<Map<String, dynamic>> profile() => _authorized(CustomerOperation.profile);
-  Future<Map<String, dynamic>> notices() => _authorized(CustomerOperation.notices);
-  Future<Map<String, dynamic>> receipts() => _authorized(CustomerOperation.receipts);
-  Future<Map<String, dynamic>> storage() => _authorized(CustomerOperation.storage);
+  Future<Map<String, dynamic>> notices({String? after}) => _authorized(CustomerOperation.notices, after: after);
+  Future<Map<String, dynamic>> receipts({String? after}) => _authorized(CustomerOperation.receipts, after: after);
+  Future<Map<String, dynamic>> storage({String? after}) => _authorized(CustomerOperation.storage, after: after);
+  Future<Map<String, dynamic>> readObject(String id) => _authorized(CustomerOperation.readObject, recordId: id);
+  Future<Map<String, dynamic>> createObject(String id, String text) {
+    final data = utf8.encode(text);
+    if (data.isEmpty || data.length > 16384) throw const CustomerFailure(400, 'INVALID_OBJECT');
+    return _authorized(CustomerOperation.createObject, recordId: id, body: {'data': base64Encode(data)});
+  }
+  Future<Map<String, dynamic>> deleteObject(String id) => _authorized(CustomerOperation.deleteObject, recordId: id);
+  Future<Map<String, dynamic>> markNotice(String id) => _authorized(CustomerOperation.markNotice, recordId: id);
 
   Future<String> _renew(int generation, String refresh) async {
     try {
@@ -208,22 +243,27 @@ class CustomerAccount {
     }
   }
 
-  Future<Map<String, dynamic>> _authorized(CustomerOperation operation) async {
+  Future<Map<String, dynamic>> _authorized(CustomerOperation operation, {String? after, String? recordId, Map<String, String>? body}) async {
+    operation.target(Uri.parse("https://placeholder.invalid"), after: after, recordId: recordId);
     final access = _access;
     final refresh = _refresh;
     final generation = _generation;
     if (access == null || refresh == null) throw const CustomerFailure(401);
     try {
-      final result = await _transport(operation, token: access);
+      final result = await _transport(operation, token: access, after: after, recordId: recordId, body: body);
       if (_generation != generation) throw const CustomerFailure(401);
       return result;
     } on CustomerFailure catch (error) {
       if (error.status != 401 || _generation != generation) rethrow;
-      // Only safe GETs can reach here. Never replay OTP or writes.
+      // Renew but never automatically replay a mutation.
+      if (operation.method != 'GET') {
+        await _renewOnce(generation, refresh);
+        throw const CustomerFailure(409, 'RETRY_EXPLICITLY');
+      }
       final renewed = _access != access ? _access! : await _renewOnce(generation, refresh);
       if (_generation != generation) throw const CustomerFailure(401);
       try {
-        final result = await _transport(operation, token: renewed);
+        final result = await _transport(operation, token: renewed, after: after, recordId: recordId, body: body);
         if (_generation != generation) throw const CustomerFailure(401);
         return result;
       } on CustomerFailure catch (retryError) {

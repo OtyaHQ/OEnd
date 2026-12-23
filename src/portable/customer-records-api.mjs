@@ -50,7 +50,7 @@ export function createCustomerRecordsHandler({records,verify}){
       if(!body||Object.keys(body).length!==1||typeof body.data!=="string"||body.data.length>21848)return reply(400,{error:"invalid_object"});
       const decoded=Buffer.from(body.data,"base64");
       if(decoded.length>16384||decoded.toString("base64")!==body.data)return reply(400,{error:"invalid_object"});
-      try{records.putObject(owner,id,decoded);}catch(e){if(e.message==="Record idempotency conflict")return reply(409,{error:"object_conflict"});throw e;}
+      try{records.putObject(owner,id,decoded);}catch(e){if(e.message==="Record idempotency conflict")return reply(409,{error:"object_conflict"});if(e.message==="Private object quota exceeded")return reply(507,{error:"storage_quota_exceeded"});throw e;}
       return reply(200,{id});
     }
     if((kind==="notices"||kind==="receipts")&&method==="GET"){
