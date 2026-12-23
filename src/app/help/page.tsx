@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 const quickHelp = [
   ['Where can I visit Otya?', 'Our physical shop is in the Old Market area of Mbirizi, Lwengo District. See the shop page for services and directions.'],
-  ['Can I purchase or send money online?', 'Purchases and mobile-money agency transactions are handled in person at Otya. This customer website does not process payments or transfers. Never share your mobile-money PIN or transaction code.'],
+  ['Can I purchase or send money online?', 'Purchases and mobile-money agency transactions are handled in person at Otya. This information website does not process payments or transfers. Never share your mobile-money PIN or transaction code.'],
   ['I cannot sign in', 'Use your OTYA email and password, a passwordless email code, or Google if it is linked to your account. Telegram is used only for public announcements, release posts and event notifications; it cannot sign you in or send account verification codes.'],
   ['I did not receive a verification code', 'Registration sends one verification code automatically. Check spam or promotions first, then request a new code only if you still need one. When a newer code is issued, use that newest code.'],
   ['I did not receive a password-reset email', 'Request one fresh reset code and check spam or promotions. Avoid repeatedly requesting codes because only the newest valid reset request should be used.'],
@@ -32,9 +32,9 @@ export default function HelpPage() {
         </header>
 
         <div className="grid sm:grid-cols-2 gap-3 mb-7">
-          <Link href="https://space.otya.site/sign-in" className="rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/75 dark:bg-white/[.025] p-5 min-h-28 flex flex-col justify-between">
+          <Link href="mailto:support@otya.site?subject=Otya%20account%20help" className="rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/75 dark:bg-white/[.025] p-5 min-h-28 flex flex-col justify-between">
             <OtyaBrandMark size={40}/>
-            <span><strong className="block text-base">OID</strong><span className="text-xs otya-muted">Sign in, create an account or recover access</span></span>
+            <span><strong className="block text-base">Account support</strong><span className="text-xs otya-muted">Contact support for account access or recovery</span></span>
           </Link>
           <Link href="https://otya.site/docs" className="rounded-[24px] border border-black/[.06] dark:border-white/[.08] bg-white/75 dark:bg-white/[.025] p-5 min-h-28 flex flex-col justify-between">
             <OtyaBrandMark size={40}/>
