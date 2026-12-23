@@ -1,0 +1,33 @@
+name: Offsite recovery contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/offsite_recovery.py'
+      - 'test/test_offsite_recovery.py'
+      - 'wrangler.obackup.toml'
+      - '.github/workflows/offsite-recovery-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/offsite_recovery.py'
+      - 'test/test_offsite_recovery.py'
+      - 'wrangler.obackup.toml'
+      - '.github/workflows/offsite-recovery-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mock-only recovery checks (no AWS or Cloudflare credentials)
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m unittest discover -s test -p test_offsite_recovery.py -v
