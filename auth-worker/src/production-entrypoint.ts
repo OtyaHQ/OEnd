@@ -8,6 +8,7 @@ import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from '.
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
 import { inspectEgoSmsReadiness } from './egosms'
+import { handleAccountSecurityActivity } from './account-security-activity'
 import { handleClientReceiptRecipient, type ClientReceiptEnv } from './client-receipt-recipient'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
@@ -693,6 +694,9 @@ export default {
 
     const secureAccountResponse = await handleSecureAccountRoute(request, env)
     if (secureAccountResponse) return audited(request, secureAccountResponse, env)
+
+    const activityResponse = await handleAccountSecurityActivity(request, env)
+    if (activityResponse) return activityResponse
 
     const clientReceiptResponse = await handleClientReceiptRecipient(request, env)
     if (clientReceiptResponse) return clientReceiptResponse

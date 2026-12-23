@@ -9,6 +9,7 @@ import 'native_sign_in.dart';
 import 'native_registration.dart';
 import 'o_support.dart';
 import 'customer_receipts.dart';
+import 'account_security_activity.dart';
 
 void main() => runApp(const OtyaApp());
 
@@ -117,6 +118,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               Text('Signed in as ${session!.email}'),
               TextButton(onPressed: completeVerification, child: const Text('Complete phone verification')),
               OutlinedButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CustomerReceipts(session: session!))), child: const Text('My Otya receipts')),
+              OutlinedButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountSecurityActivityPage(session: session!))), child: const Text('Account security activity')),
               OutlinedButton(onPressed: signOut, child: const Text('Sign out')),
             ],
             OutlinedButton(

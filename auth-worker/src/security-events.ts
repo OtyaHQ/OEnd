@@ -17,28 +17,23 @@ const DIRECT_EVENT_TYPES: Record<string, string> = {
   '/auth/verify-email': 'email_verification',
   '/auth/delete-account': 'account_deletion',
   '/auth/google/link': 'google_link',
+  '/internal/opoint/phone/verify': 'phone_verified',
+  '/auth/client/phone/verify': 'client_phone_verified',
 }
 
-function safeSuffix(value: string): string {
-  return value
-    .replace(/^\/+|\/+$/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '_')
-    .slice(0, 64)
-}
-
+const ADMIN_EVENT_SUFFIXES = new Set(['start','verify-otp','verify-totp','consume','mobile-grant','verify-grant','revoke-grant'])
 export function authSecurityEventType(pathname: string): string | null {
   const direct = DIRECT_EVENT_TYPES[pathname]
   if (direct) return direct
 
   if (pathname.startsWith('/auth/admin/')) {
-    const suffix = safeSuffix(pathname.slice('/auth/admin/'.length))
-    return suffix ? `admin_${suffix}` : 'admin_auth'
+    const suffix = pathname.slice('/auth/admin/'.length)
+    return ADMIN_EVENT_SUFFIXES.has(suffix) ? `admin_${suffix.replace(/-/g,'_')}` : 'admin_auth'
   }
 
   if (pathname.startsWith('/auth/telegram/')) {
-    const suffix = safeSuffix(pathname.slice('/auth/telegram/'.length))
-    return suffix ? `telegram_${suffix}` : 'telegram_auth'
+    // Retired Telegram paths are classified without retaining caller text.
+    return 'telegram_auth'
   }
 
   return null
@@ -59,11 +54,11 @@ async function responseUserId(response: Response): Promise<string | null> {
 
   try {
     const data = await response.clone().json() as Record<string, unknown>
-    if (typeof data.user_id === 'string' && data.user_id) return data.user_id
+    if (typeof data.user_id === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(data.user_id)) return data.user_id
     const user = data.user
     if (user && typeof user === 'object' && !Array.isArray(user)) {
       const id = (user as Record<string, unknown>).id
-      if (typeof id === 'string' && id) return id
+      if (typeof id === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(id)) return id
     }
   } catch {
     // Security logging must never alter an otherwise valid auth response.
@@ -88,7 +83,8 @@ export async function recordAuthSecurityEvent(
 
   try {
     const userId = await responseUserId(response)
-    const requestId = (request.headers.get('cf-ray') ?? '').trim().slice(0, 128) || null
+    const incomingRay = (request.headers.get('cf-ray') ?? '').trim()
+    const requestId = /^[a-f0-9]{16,32}-[A-Z]{3}$/.test(incomingRay) ? incomingRay : null
     await env.AUTH_DB.prepare(`
       INSERT INTO auth_security_events (
         event_type, user_id, status, http_status, request_id
@@ -101,7 +97,7 @@ export async function recordAuthSecurityEvent(
       requestId,
     ).run()
   } catch (error) {
-    console.error('[auth/security-events] Could not persist security evidence:', (error as Error)?.message)
+    console.error('[auth/security-events] Could not persist security evidence:', error instanceof Error ? 'StorageError' : 'UnknownError')
   }
 }
 
