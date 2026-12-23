@@ -61,3 +61,7 @@ docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,mode=177
 ```
 
 Use reviewed source directories readable by the image's non-root user. Do not mount production data, keys, Docker socket or credentials; do not publish any ports. Network-none permits loopback within the container. The test runner generates its own temporary synthetic data and deletes it.
+
+## Portable mobile-money status transport
+
+The private OEnd status client uses standard Web Crypto and fetch with explicit approved origin, independent internal secret/HMAC key, per-request nonce, no redirects and bounded responses. The test checks interoperability with the connector's actual signing verifier over local HTTP. Only MTN/Airtel collection or disbursement observations are accepted; wrong provider/reference, malformed response, timeout or missing operation remain unknown. This does not prove settlement, write a ledger entry or authorize retries. No public route or production gateway wiring is included. Actual provider credentials, contracts and sandbox acceptance are still required.

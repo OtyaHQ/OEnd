@@ -1,4 +1,4 @@
-# Otya Uganda Payment and Messaging Connector
+# Otya Uganda Mobile-Money Connector
 
 **Status: fail-closed foundation. Not certified for live collections, payouts or SMS.**
 
@@ -14,13 +14,13 @@ Oweb / native apps
         v
 api.otya.site (OEnd)
   - OID authentication
-  - Opoint company/branch/financial authorization
+  - Atlas company/branch/financial authorization
   - payment intent, business limits and audit
   - canonical financial status
         |
         | private Worker-to-service connection
         v
-Cloudflare Workers VPC / Tunnel
+Approved private transport (current: Workers VPC / Tunnel)
         |
         v
 EC2 connector
@@ -28,16 +28,14 @@ EC2 connector
         |
         +--> MTN MoMo Uganda
         +--> Airtel Money Uganda
-        +--> Interswitch, only after Uganda merchant approval
-        +--> Africa's Talking / EgoSMS
         |
         +--> dedicated PostgreSQL execution store
         +--> private Redis queue
 ~~~
 
-OEnd authenticates the person and creates the financial intent. Opoint decides company membership, branch scope and financial permission and remains the authoritative ledger for Opoint transactions. The connector executes only an approved provider instruction. It does not own wallet balances, business permissions, settlement ledgers or customer account state.
+OEnd authenticates the person and creates the financial intent. Atlas decides company membership, branch scope and financial permission and remains the authoritative ledger for Atlas transactions. The connector executes only an approved provider instruction. It does not own wallet balances, business permissions, settlement ledgers or customer account state.
 
-The provider callback URL should remain under the single public API hostname, for example api.otya.site/v1/webhooks/payments/mtn. OEnd receives the provider request and forwards the exact raw body and provider authentication headers to the connector through the private Worker-to-service path. The connector's webhook handlers are not intended to create another public API hostname. OEnd's forwarding implementation and Workers VPC binding remain integration gates.
+The provider callback URL should remain under the single public API hostname, for example api.otya.site/v1/webhooks/payments/mtn. OEnd receives the provider request and forwards the exact raw body and provider authentication headers to the connector through the private Worker-to-service path. The connector's webhook handlers are not intended to create another public API hostname. Cloudflare transport is the current planned ingress, not a requirement in the application code; future company-owned ingress must preserve private routing, TLS, authentication and replay protection. OEnd's forwarding implementation and Workers VPC binding remain integration gates.
 
 ## Why EC2 and an Elastic IP
 
@@ -75,7 +73,7 @@ PostgreSQL is the durable connector execution store. reference_id is unique acro
 
 Redis/BullMQ is queue orchestration, not the financial source of truth. The transactional outbox is committed with an operation so the worker can recover after a Redis or process outage. A timeout after provider submission remains unknown until an authenticated status inquiry establishes the outcome. Never issue a second payout just because the first request timed out.
 
-Opoint must also enforce its own unique ledger reference. Connector idempotency does not replace Opoint ledger idempotency.
+Atlas must also enforce its own unique ledger reference. Connector idempotency does not replace Atlas ledger idempotency.
 
 ### Payload protection
 
@@ -225,8 +223,12 @@ If direct-origin mode is deliberately selected instead, configure Nginx HTTPS wi
 - Callback receipt triggers authenticated status inquiry; reference, provider transaction ID, amount, currency, recipient and merchant account all match.
 - Unknown outcomes are reconciled and never blindly retried.
 - Signed callback to OEnd is implemented and retried idempotently.
-- Opoint ledger idempotency and daily provider/ledger settlement reconciliation pass.
+- Atlas ledger idempotency and daily provider/ledger settlement reconciliation pass.
 - Sandbox certification, restore test, alerting, incident and rollback runbooks accepted.
 - Live flags enabled one provider and operation type at a time under explicit approval.
 
 This package is not production-ready until these gates are complete. No AWS resource, Elastic IP, Tunnel, DNS, provider secret, provider adapter or live money movement is provisioned by this source change.
+
+## Portable status transport (not activated)
+
+OEnd includes a private status-only client in `src/lib/connector-status-client.mjs` using standard fetch and Web Crypto. It signs the existing GET operation-status route, uses one fresh nonce, validates the returned provider and reference, and treats missing, invalid or unavailable observations as unknown. The contract test uses the actual connector signature verifier. It is not connected to the gateway or ledger and cannot initiate or retry a payment. Provider-verified status and reconciliation remain mandatory.
