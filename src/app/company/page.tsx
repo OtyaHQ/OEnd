@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const products = [
   { name: 'Otya app', description: 'Customer services and support', icon: undefined, href: '/apps' },
   { name: 'Otya shop', description: 'In-person retail and agency services', icon: undefined, href: '/shop' },
-  { name: 'Otya Account', description: 'Identity, security and connected applications', icon: 'oid', href: 'https://space.otya.site' },
+  { name: 'Support', description: 'Contact and official help', icon: undefined, href: '/help' },
 ] as const
 
 const principles = [
@@ -36,7 +36,7 @@ export default function CompanyPage() {
         </div>
       </section>
 
-      <section className="otya-shell py-10 sm:py-14" aria-label="Otya ecosystem products">
+      <section className="otya-shell py-10 sm:py-14" aria-label="Otya services and information">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {products.map((product) => <Link href={product.href} key={product.name} data-otya-card className="rounded-[22px] border border-black/[.06] dark:border-white/[.08] bg-[color:var(--cosmos-surface)] p-4 sm:p-5 flex flex-col items-center text-center">
             <OtyaBrandMark product={product.icon} label={product.name} size={64}/>
@@ -89,7 +89,7 @@ export default function CompanyPage() {
             <div className="text-sm font-black">Otya Holdings Limited</div>
             <p className="mt-2 text-xs leading-6 otya-muted">Intended parent entity · URSB registration in progress. Until incorporation and formal account transfers are complete, provider and merchant accounts remain with their verified individual holders.</p>
             <div className="mt-4 grid gap-3 text-sm">
-              <Link href="/apps" className="font-bold">Products →</Link>
+              <Link href="/apps" className="font-bold">App information →</Link>
               <Link href="/developers" className="font-bold">Developer resources →</Link>
               <Link href="https://otya.site/docs" className="font-bold">Documentation →</Link>
               <Link href="/contact" className="font-bold">Contact →</Link>
