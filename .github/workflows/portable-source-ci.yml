@@ -1,0 +1,24 @@
+name: Portable source recovery checks
+on:
+  pull_request:
+    paths:
+      - 'scripts/portable_source_release.py'
+      - 'test/test_portable_source_release.py'
+      - '.github/workflows/portable-source-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/portable_source_release.py'
+      - 'test/test_portable_source_release.py'
+      - '.github/workflows/portable-source-ci.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-source-kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s test -p 'test_portable_source_release.py' -v

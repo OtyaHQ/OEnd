@@ -34,3 +34,9 @@ export const config = schema.parse(process.env);
 if (config.NODE_ENV === "production" && config.HOST !== "127.0.0.1") {
   throw new Error("Production connector must bind to loopback behind Cloudflare Tunnel.");
 }
+
+// AWS is reserved for Uganda mobile-money adapters. Legacy messaging and biller
+// code is retained for review, but cannot be enabled on this runtime.
+if (config.SMS_ENABLED || config.WEBHOOK_INTERSWITCH_MODE !== "disabled") {
+  throw new Error("AWS connector is restricted to MTN and Airtel; SMS and Interswitch must stay disabled.");
+}

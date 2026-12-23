@@ -112,7 +112,7 @@ test("an incomplete authenticated session is not treated as signed out", async (
   const { root, context } = browser(async () => reply({ ok: true, authenticated: true }));
   await context.loadSession(root, {});
   assert.equal(formIn(root), undefined);
-  assert.equal(root.querySelectorAll("h1")[0].textContent, "OPoint services are unavailable");
+  assert.equal(root.querySelectorAll("h1")[0].textContent, "Atlas services are unavailable");
 });
 
 test("two-step verification is progressive and preserves the pending email code", async () => {

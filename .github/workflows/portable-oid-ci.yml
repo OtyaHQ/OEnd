@@ -1,0 +1,31 @@
+name: Portable OID identity rehearsal
+on:
+  pull_request:
+    paths:
+      - 'auth-worker/portable/**'
+      - 'auth-worker/src/crypto.ts'
+      - 'auth-worker/src/db.ts'
+      - 'auth-worker/test/portable-identity-host.test.mjs'
+      - '.github/workflows/portable-oid-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'auth-worker/portable/**'
+      - 'auth-worker/src/crypto.ts'
+      - 'auth-worker/src/db.ts'
+      - 'auth-worker/test/portable-identity-host.test.mjs'
+      - '.github/workflows/portable-oid-ci.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: node --test auth-worker/test/portable-identity-host.test.mjs

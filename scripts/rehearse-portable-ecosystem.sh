@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# No deployment, credentials, cloud API calls or production data.
+set -euo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+if [[ $# != 1 || ! -d "$1/backend/portable" ]]; then
+  echo "Usage: bash scripts/rehearse-portable-ecosystem.sh /path/to/reviewed/Atlas-Otya" >&2
+  exit 2
+fi
+ATLAS_SOURCE_ROOT="$(cd -- "$1" && pwd -P)"
+export ATLAS_SOURCE_ROOT
+cd "$ROOT"
+node --test auth-worker/test/portable-identity-host.test.mjs
+node --test "$ATLAS_SOURCE_ROOT/backend/test/portable-sqlite-rehearsal.test.mjs"
+node --test test/portable-ecosystem-rehearsal.test.mjs
