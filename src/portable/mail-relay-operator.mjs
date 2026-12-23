@@ -42,3 +42,15 @@ export function inspectOwnedMail({directory,key}){
   try{if(!existsSync(join(realpathSync(directory),"otya-mail.sqlite")))throw new Error("Existing relay outbox required");box=openMailOutbox(directory,{key,syntheticOnly:false});return box.summary();}
   finally{box?.close();release();}
 }
+
+// An explicitly trusted local MTA/operator hands off the envelope and exact
+// bytes. This does not listen on SMTP or trust an RFC5322 From/To header.
+export function ingestOwnedMail({directory,key,envelopeFrom,envelopeTo,raw}){
+  const release=takeLock(directory);
+  let box;
+  try{
+    if(!existsSync(join(realpathSync(directory),"otya-mail.sqlite")))throw new Error("Existing relay outbox required");
+    box=openMailOutbox(directory,{key,syntheticOnly:false});
+    return box.acceptInbound({envelopeFrom,envelopeTo,raw});
+  }finally{box?.close();release();}
+}

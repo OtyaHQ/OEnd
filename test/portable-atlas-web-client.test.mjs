@@ -49,14 +49,14 @@ test("real Atlas Web and Otya customer HTTPS surfaces share OID without cloud se
     const cash=await post("/v1/cash/sessions",{cashAccountId:drawer.id,openingAmount:0},"synthetic-cash-001");
     const sale=await post("/v1/sales",{paymentMethod:"CASH",cashSessionId:cash.id,items:[{productId:product.id,quantity:2}]},"synthetic-sale-001");
     db.close();db=null;chmodSync(file,0o600);
-    atlas=createBranchManagementAtlasHost({database:file,oidOrigin});
+    atlas=createBranchManagementAtlasHost({database:file,oidOrigin,catalogManagement:true});
     assert.throws(()=>createBranchManagementAtlasHost({database:file,oidOrigin}),/EEXIST/);
     assert.throws(()=>createAtlasArchive({database:file,key:key()}),/Stop and checkpoint/);const atlasOrigin=await atlas.listen();
     gateway=createPortableGateway({oidOrigin,atlasOrigin,records});const gatewayOrigin=await gateway.listen();
     const keyFile=join(dir,"tls.key"),certFile=join(dir,"tls.crt");
     execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=127.0.0.1","-addext","subjectAltName=IP:127.0.0.1","-keyout",keyFile,"-out",certFile],{stdio:"ignore"});
     const tls={cert:readFileSync(certFile),key:readFileSync(keyFile)};
-    web=createPortableAtlasWeb({oidOrigin,atlasOrigin,branchManagement:true,...tls});const webOrigin=await web.listen();
+    web=createPortableAtlasWeb({oidOrigin,atlasOrigin,branchManagement:true,catalogManagement:true,...tls});const webOrigin=await web.listen();
     app=createPortableCustomerHttps({gatewayOrigin,...tls});const appOrigin=await app.listen();
     const call=(origin,path,{method="GET",body,cookie,requestOrigin,auth,idempotencyKey}={})=>new Promise((resolve,reject)=>{
       const data=body===undefined?null:Buffer.from(JSON.stringify(body));
@@ -94,7 +94,16 @@ test("real Atlas Web and Otya customer HTTPS surfaces share OID without cloud se
     assert.deepEqual((await staff("/api/session",{cookie:customerCookie})).json.memberships,[]);
     assert.equal((await staff("/api/opoint/staff?companyId="+company.id,{cookie:customerCookie})).status,403);
     assert.equal((await staff("/api/opoint/overview?companyId="+company.id,{cookie:customerCookie})).status,403);
-    assert.equal((await staff("/api/opoint/products",{method:"POST",body:{},cookie:ownerCookie,requestOrigin:webOrigin})).status,404);
+    const productBody={companyId:company.id,sku:"SYN-NEW",name:"Synthetic catalog item",unitOfMeasure:"piece",costAmount:100,sellingAmount:150};
+    const productOptions={method:"POST",body:productBody,cookie:ownerCookie,requestOrigin:webOrigin};
+    const newProduct=await staff("/api/opoint/products",productOptions);assert.equal(newProduct.status,201,newProduct.text);
+    assert.equal((await staff("/api/opoint/products",productOptions)).status,409);
+    assert.equal((await staff("/api/opoint/products",{...productOptions,cookie:customerCookie})).status,403);
+    assert.equal((await staff("/api/opoint/products",{...productOptions,requestOrigin:"https://foreign.invalid"})).status,403);
+    assert.equal((await staff("/api/opoint/products",{...productOptions,body:{...productBody,sellingAmount:1.5}})).status,400);
+    const catalog=await staff("/api/opoint/products?companyId="+company.id,{cookie:ownerCookie});
+    assert.equal(catalog.json.data.filter(x=>x.sku==="SYN-NEW").length,1);
+    assert.equal((await staff("/api/opoint/sales",{method:"POST",body:{},cookie:ownerCookie,requestOrigin:webOrigin})).status,404);
     // Native app contract calls through HTTPS, no cookies or direct Atlas APIs.
     assert.equal((await client("/v1/auth/login/otp/request",{method:"POST",body:{email:email(customer)},requestOrigin:"https://foreign.invalid"})).status,403);
     assert.equal((await client("/v1/auth/login/otp/request",{method:"POST",body:{email:email(customer)}})).status,202);
@@ -117,6 +126,12 @@ test("real Atlas Web and Otya customer HTTPS surfaces share OID without cloud se
     assert.equal((await client("/v1/customer/receipts",{method:"POST",body:projected,auth})).status,404);
     records.putObject(customer,"customer-document",Buffer.from("synthetic"));
     assert.equal((await client("/v1/customer/objects",{auth})).json.objects[0].id,"customer-document");
+    const binaryPath="/v1/customer/objects/native-binary";
+    const binaryPayload={data:Buffer.from([0,255,128,1]).toString("base64")};
+    assert.equal((await client(binaryPath,{method:"POST",body:binaryPayload,auth})).status,200);
+    assert.deepEqual((await client(binaryPath,{auth})).json,{id:"native-binary",...binaryPayload});
+    assert.equal((await client(binaryPath,{auth:visitorToken})).status,404);
+    assert.equal((await client(binaryPath,{method:"DELETE",auth})).status,200);
     const ownPath="/v1/customer/objects/native-note";
     const payload={data:Buffer.from("Private text saved by customer").toString("base64")};
     assert.equal((await client(ownPath,{method:"POST",body:payload,auth})).status,200);

@@ -295,7 +295,7 @@ const businessViews = [
   { label: "Staff directory", path: "staff", fields: [["Name", "display_name"], ["Role", "role_key"], ["Branch", "branch_name"], ["Status", "membership_status"]], limit: 250, managementOnly: true },
 ];
 
-function createBusinessWorkspace(root, config, memberships, branchManagementEnabled=false) {
+function createBusinessWorkspace(root, config, memberships, branchManagementEnabled=false, catalogManagementEnabled=false) {
   const section = element("section", "business-workspace");
   section.append(element("h3", "", "Business workspace"));
   const companyLabel = element("label", "auth-label", "Company");
@@ -429,6 +429,36 @@ function createBusinessWorkspace(root, config, memberships, branchManagementEnab
       });
       controls.append(add);
     }
+    if(catalogManagementEnabled&&["OWNER","ADMIN"].includes(member?.role_key)){
+      const add=element("button","secondary-button","Create product");add.type="button";
+      add.addEventListener("click",()=>{
+        const version=++generation,form=element("form","auth-form"),inputs={};
+        for(const [key,label,max] of [["sku","SKU",40],["name","Product name",160],["unitOfMeasure","Unit",24],["costAmount","Cost (UGX)",12],["sellingAmount","Selling price (UGX)",12]]){
+          const field=element("input","auth-input");field.id="product-"+key;field.required=true;field.maxLength=max;
+          if(key.endsWith("Amount"))field.inputMode="numeric";
+          if(key==="unitOfMeasure")field.value="piece";
+          const caption=element("label","auth-label",label);caption.htmlFor=field.id;inputs[key]=field;form.append(caption,field);
+        }
+        const submit=element("button","primary-button","Create product");submit.type="submit";
+        const status=element("p","helper-copy");status.setAttribute("aria-live","polite");
+        form.append(submit,status);results.replaceChildren(form);
+        form.addEventListener("submit",async event=>{
+          event.preventDefault();if(submit.disabled)return;
+          const payload={companyId:company.value,...Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]))};
+          for(const key of ["costAmount","sellingAmount"]){
+            if(!/^\d{1,12}$/.test(payload[key])){status.textContent="Enter whole UGX amounts.";return;}
+            payload[key]=Number(payload[key]);
+          }
+          submit.disabled=true;Object.values(inputs).forEach(v=>v.disabled=true);
+          try{
+            const {response,body}=await requestJson("/api/opoint/products",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+            if(version!==generation)return;
+            status.textContent=response.ok&&body.data?.id?"Product created. Open Product catalog to verify.":response.status===409?"SKU already exists. Check Product catalog.":"Creation not confirmed. Check Product catalog before trying again.";
+          }catch{if(version===generation)status.textContent="Result unknown. Check Product catalog before trying again.";}
+          // Never automatically replay. A new form requires an explicit action.
+        });
+      });controls.append(add);
+    }
     for (const view of businessViews) {
       if (view.managementOnly && !["OWNER", "ADMIN"].includes(member?.role_key)) continue;
       const button = element("button", "secondary-button", view.label);
@@ -486,8 +516,8 @@ function renderAuthenticated(root, config, session) {
     panel.append(list);
   }
 
-  if (memberships.length) panel.append(createBusinessWorkspace(root, config, memberships,session.branchManagementEnabled===true));
-  panel.append(element("p", "helper-copy", session.branchManagementEnabled?"Synthetic branch-management rehearsal. Cash, stock, sales and payment writes are disabled.":"Read-only workspace. Stock movements, sales, payments and staff changes remain in the approved Atlas application."));
+  if (memberships.length) panel.append(createBusinessWorkspace(root, config, memberships,session.branchManagementEnabled===true,session.catalogManagementEnabled===true));
+  panel.append(element("p", "helper-copy", session.branchManagementEnabled||session.catalogManagementEnabled?"Synthetic management rehearsal. Cash, stock, sales and payment writes are disabled.":"Read-only workspace. Stock movements, sales, payments and staff changes remain in the approved Atlas application."));
 
   const logout = element("button", "secondary-button", "Sign out");
   logout.id = "security";

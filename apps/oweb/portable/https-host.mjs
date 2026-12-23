@@ -61,12 +61,13 @@ export function createPrivateHttpsHost({key,cert,handler,headersAllowed,maxBody=
     close(){return closing??=(async()=>{if(server.listening)await new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve()));})();},
   });
 }
-export function createPortableAtlasWeb({oidOrigin,atlasOrigin,key,cert,branchManagement=false}){
+export function createPortableAtlasWeb({oidOrigin,atlasOrigin,key,cert,branchManagement=false,catalogManagement=false}){
   const bind=(origin,authority,routes)=>privateRehearsalBinding({origin,authority,permit:(m,p)=>routes.has(m+" "+p)});
   const staticFiles=new Map([...assets].map(([path,[file,type]])=>[path,{body:readFileSync(new URL("../"+file,import.meta.url)),type}]));
   const env=Object.freeze({
-    OID:bind(oidOrigin,"https://auth",oidRoutes),OPOINT_API:bind(atlasOrigin,"https://opoint",new Set([...atlasRoutes,...(branchManagement?["POST /v1/branches"]:[])])),
+    OID:bind(oidOrigin,"https://auth",oidRoutes),OPOINT_API:bind(atlasOrigin,"https://opoint",new Set([...atlasRoutes,...(branchManagement?["POST /v1/branches"]:[]),...(catalogManagement?["POST /v1/products"]:[])])),
     ATLAS_BRANCH_MANAGEMENT_ENABLED:branchManagement?"true":"false",
+    ATLAS_CATALOG_MANAGEMENT_ENABLED:catalogManagement?"true":"false",
     ASSETS:Object.freeze({fetch(request){const url=new URL(request.url),file=staticFiles.get(url.pathname);
       if(request.method!=="GET"||url.search||!file)return Response.json({error:"not_found"},{status:404});
       return new Response(file.body,{headers:{"content-type":file.type}});
@@ -91,7 +92,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     const config=JSON.parse(readOperatorPrivateFile(process.argv[3],8192));
     const tls={key:readOperatorPrivateFile(config.keyFile,32768),cert:readOperatorPrivateFile(config.certFile,32768)};
     if(config.mode==="customer")host=createPortableCustomerHttps({gatewayOrigin:config.gatewayOrigin,...tls});
-    else if(config.mode==="atlas")host=createPortableAtlasWeb({oidOrigin:config.oidOrigin,atlasOrigin:config.atlasOrigin,branchManagement:config.branchManagement===true,...tls});
+    else if(config.mode==="atlas")host=createPortableAtlasWeb({oidOrigin:config.oidOrigin,atlasOrigin:config.atlasOrigin,branchManagement:config.branchManagement===true,catalogManagement:config.catalogManagement===true,...tls});
     else throw new Error("Explicit surface required");
     console.log("Otya private HTTPS rehearsal: "+await host.listen(config.port??8443));
     for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>host.close().catch(()=>{process.exitCode=1;}));

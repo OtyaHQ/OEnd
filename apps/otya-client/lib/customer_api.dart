@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'session_store.dart';
 
 enum CustomerOperation {
@@ -203,9 +204,24 @@ class CustomerAccount {
   Future<Map<String, dynamic>> storage({String? after}) => _authorized(CustomerOperation.storage, after: after);
   Future<Map<String, dynamic>> readObject(String id) => _authorized(CustomerOperation.readObject, recordId: id);
   Future<Map<String, dynamic>> createObject(String id, String text) {
-    final data = utf8.encode(text);
+    return createBinaryObject(id, utf8.encode(text));
+  }
+  Future<Map<String, dynamic>> createBinaryObject(String id, List<int> data) {
     if (data.isEmpty || data.length > 16384) throw const CustomerFailure(400, 'INVALID_OBJECT');
     return _authorized(CustomerOperation.createObject, recordId: id, body: {'data': base64Encode(data)});
+  }
+  Future<Uint8List> readBinaryObject(String id) async {
+    final result = await readObject(id);
+    if (result['id'] != id || result['data'] is! String) throw const CustomerFailure(503);
+    final encoded = result['data'] as String;
+    if (encoded.length > 21848) throw const CustomerFailure(503);
+    try {
+      final bytes = base64Decode(encoded);
+      if (bytes.length > 16384 || base64Encode(bytes) != encoded) throw const FormatException('Invalid record');
+      return bytes;
+    } on FormatException {
+      throw const CustomerFailure(503);
+    }
   }
   Future<Map<String, dynamic>> deleteObject(String id) => _authorized(CustomerOperation.deleteObject, recordId: id);
   Future<Map<String, dynamic>> markNotice(String id) => _authorized(CustomerOperation.markNotice, recordId: id);

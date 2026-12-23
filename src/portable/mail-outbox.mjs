@@ -42,6 +42,7 @@ export function openMailOutbox(directory,{key,syntheticOnly=true,now=Date.now}={
     const configuration=db.prepare("SELECT mode,key_check FROM portable_mail_mode WHERE id=1").get();
     if(configuration.key_check!==check)throw new Error("Incorrect mail key");
     if(configuration.mode!==(syntheticOnly?"synthetic":"relay"))throw new Error("Mail mode cannot change");
+    db.exec("CREATE TABLE IF NOT EXISTS portable_inbound (id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, iv BLOB NOT NULL, tag BLOB NOT NULL, payload BLOB NOT NULL, received INTEGER NOT NULL)");
     db.exec("CREATE TABLE IF NOT EXISTS portable_mail_delivery (id TEXT PRIMARY KEY REFERENCES portable_mail(id), outcome TEXT NOT NULL CHECK(outcome IN ('deferred','delivered','bounced')), recorded INTEGER NOT NULL)");
   }catch(e){db.close();throw e;}
   const keyed=(purpose,value)=>createHmac("sha256",secret).update(purpose+"\0"+value).digest("hex");
@@ -63,6 +64,38 @@ export function openMailOutbox(directory,{key,syntheticOnly=true,now=Date.now}={
   });
   return Object.freeze({
     transport,
+    // Trusted local MTA envelope only. Raw headers never select the recipient,
+    // authenticate a person, trigger OTP, or execute an automatic reply.
+    acceptInbound({envelopeFrom,envelopeTo,raw}){
+      if(typeof envelopeFrom!=="string"||envelopeFrom.length>254||!address.test(envelopeFrom)||
+        (syntheticOnly&&!synthetic.test(envelopeFrom))||envelopeTo!=="support@otya.site"||
+        !Buffer.isBuffer(raw)||raw.length<1||raw.length>32768)throw new Error("Invalid inbound envelope");
+      const serialized=JSON.stringify({envelopeFrom,envelopeTo,raw:raw.toString("base64")});
+      const digest=keyed("inbound-payload",serialized);
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const existing=db.prepare("SELECT id FROM portable_inbound WHERE digest=?").get(digest);
+        if(existing){db.exec("COMMIT");return {id:existing.id,duplicate:true};}
+        const usage=db.prepare("SELECT count(*) AS n,coalesce(sum(length(payload)),0) AS bytes FROM portable_inbound").get();
+        if(usage.n>=512||usage.bytes+Buffer.byteLength(serialized)>8*1024*1024)throw new Error("Inbound mail quota exceeded");
+        const id=randomUUID(),iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",secret,iv,{authTagLength:16});
+        cipher.setAAD(Buffer.from("inbound:"+id));
+        const payload=Buffer.concat([cipher.update(serialized,"utf8"),cipher.final()]);
+        db.prepare("INSERT INTO portable_inbound VALUES(?,?,?,?,?,?)").run(id,digest,iv,cipher.getAuthTag(),payload,now());
+        db.exec("COMMIT");return {id,duplicate:false};
+      }catch(e){db.exec("ROLLBACK");throw e;}
+    },
+    // Private operator process only; no automatic parsing, HTML rendering,
+    // remote content loading, account linking or inbound public HTTP endpoint.
+    readInbound(id){
+      if(typeof id!=="string"||!messageId.test(id))throw new Error("Invalid inbound identifier");
+      const row=db.prepare("SELECT * FROM portable_inbound WHERE id=?").get(id);
+      if(!row)return null;
+      const d=createDecipheriv("aes-256-gcm",secret,row.iv,{authTagLength:16});
+      d.setAAD(Buffer.from("inbound:"+id));d.setAuthTag(row.tag);
+      const value=JSON.parse(Buffer.concat([d.update(row.payload),d.final()]).toString("utf8"));
+      return {id,received:row.received,envelopeFrom:value.envelopeFrom,envelopeTo:value.envelopeTo,raw:Buffer.from(value.raw,"base64")};
+    },
     // Test-only inbox; no public endpoint and no plaintext on disk.
     syntheticInbox(){if(!syntheticOnly)throw new Error("Synthetic inbox disabled");return db.prepare("SELECT * FROM portable_mail WHERE state='queued' AND expires>? ORDER BY rowid").all(now()).map(row=>({id:row.id,...decrypt(row)}));},
     async submitOne(submitter){

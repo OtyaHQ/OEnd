@@ -4,7 +4,7 @@ import {readOperatorPrivateFile,readOperatorKey} from "../src/portable/operator-
 import {pathToFileURL} from "node:url";
 import {backupStoppedCustomerStack,restoreCustomerBackup,verifyCustomerBackup} from "../src/portable/customer-backup-vault.mjs";
 import {promoteCustomerStandby} from "../src/portable/customer-stack-recovery.mjs";
-import {drainOwnedMail,recordOwnedMailDelivery,inspectOwnedMail} from "../src/portable/mail-relay-operator.mjs";
+import {drainOwnedMail,recordOwnedMailDelivery,inspectOwnedMail,ingestOwnedMail} from "../src/portable/mail-relay-operator.mjs";
 import {publishStoppedCustomerNotice} from "../src/portable/customer-notice-operator.mjs";
 const fields=Object.freeze({
   backup:["directory","witnessDirectory","keyFile","directories"],
@@ -14,7 +14,8 @@ const fields=Object.freeze({
   "mail-drain":["directory","keyFile","limit"],
   "notice-publish":["directory","witnessDirectory","keyFile","owner","id","text"],
   "mail-status":["directory","keyFile"],
-  "mail-report":["directory","keyFile","id","outcome"]
+  "mail-report":["directory","keyFile","id","outcome"],
+  "mail-ingest":["directory","keyFile","envelopeFrom","envelopeTo","messageFile"]
 });
 export async function runPortableOperator(command,configPath,{confirmLocalMta=false}={}){
   if(!Object.hasOwn(fields,command))throw new Error("Unknown operator command");
@@ -28,7 +29,7 @@ export async function runPortableOperator(command,configPath,{confirmLocalMta=fa
     }else if(field!=="limit"&&typeof config[field]!=="string")throw new Error("Invalid operator setting");
   }
   for(const field of ["directory","witnessDirectory","backupDirectory","scratchDirectory"])if(config[field]!==undefined&&!config[field].startsWith("/"))throw new Error("Absolute directory required");
-  if(command==="mail-drain"&&!confirmLocalMta)throw new Error("Explicit local MTA confirmation required");
+  if(["mail-drain","mail-ingest"].includes(command)&&!confirmLocalMta)throw new Error("Explicit local MTA confirmation required");
   const key=config.keyFile===undefined?undefined:readOperatorKey(config.keyFile);
   switch(command){
     case "backup":return backupStoppedCustomerStack({...config,key});
@@ -39,12 +40,18 @@ export async function runPortableOperator(command,configPath,{confirmLocalMta=fa
     case "notice-publish":return publishStoppedCustomerNotice({...config,key});
     case "mail-status":return inspectOwnedMail({...config,key});
     case "mail-report":return recordOwnedMailDelivery({...config,key});
+    case "mail-ingest":{
+      const encoded=readOperatorPrivateFile(config.messageFile,43700).trim();
+      const raw=Buffer.from(encoded,"base64");
+      if(raw.length>32768||raw.toString("base64")!==encoded)throw new Error("Invalid inbound message encoding");
+      return ingestOwnedMail({...config,key,raw});
+    }
   }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const [, , command,configPath,flag,...rest]=process.argv;
   try{
-    if(rest.length||(flag!==undefined&&flag!=="--confirm-local-mta")||(flag&&command!=="mail-drain"))throw new Error("Invalid operator arguments");
+    if(rest.length||(flag!==undefined&&flag!=="--confirm-local-mta")||(flag&&!["mail-drain","mail-ingest"].includes(command)))throw new Error("Invalid operator arguments");
     console.log(JSON.stringify(await runPortableOperator(command,configPath,{confirmLocalMta:flag==="--confirm-local-mta"})));
   }catch{
     // Never log file paths, secrets, email payloads or database error text.

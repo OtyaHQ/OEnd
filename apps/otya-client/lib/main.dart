@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'customer_api.dart';
+import 'customer_files.dart';
 import 'session_store.dart';
 
 void main() {
@@ -91,6 +92,8 @@ class _CustomerHomeState extends State<CustomerHome> {
         message = 'The record conflicts with an existing or deleted record. Choose a new record ID.';
       } else if (failure.status == 507) {
         message = 'Private storage is at its limit. Contact support or remove records you no longer need.';
+      } else if (failure.code == "FILE_TOO_LARGE") {
+        message = "Files must be at most 16 KiB in this environment.";
       } else if (failure.status == 400) {
         message = 'Check the record ID and content.';
       } else if (failure.status == 401) {
@@ -147,17 +150,43 @@ class _CustomerHomeState extends State<CustomerHome> {
 
   Future<void> openRecord(String id) async {
     openedRecord = openedText = null;
-    final result = await widget.account.readObject(id);
+    final bytes = await widget.account.readBinaryObject(id);
     if (!mounted) return;
-    if (result['id'] != id || result['data'] is! String) throw const CustomerFailure(503);
     try {
-      final bytes = base64Decode(result['data'] as String);
-      if (bytes.length > 16384) throw const FormatException('Record too large');
       openedText = utf8.decode(bytes);
     } on FormatException {
-      openedText = 'This record cannot be displayed as text.';
+      openedText = 'Binary record. Export it to a location you choose.';
     }
     openedRecord = id;
+  }
+
+  Future<void> uploadFile() async {
+    final id = recordId.text.trim();
+    CustomerOperation.createObject.target(Uri.parse('https://placeholder.invalid'), recordId: id);
+    final bytes = await const CustomerFiles().pick();
+    if (bytes == null || !mounted) return;
+    await widget.account.createBinaryObject(id, bytes);
+    if (!mounted) return;
+    recordId.clear();
+    await loadStorage();
+    message = 'Private file saved.';
+  }
+
+  Future<void> exportFile(String id) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Export private file?'),
+      content: const Text('The exported file is decrypted. The chosen destination is outside Otya private storage.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Export')),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    await perform(() async {
+      final bytes = await widget.account.readBinaryObject(id);
+      if (!mounted) return;
+      if (await const CustomerFiles().export(id, bytes)) message = 'File exported.';
+    });
   }
 
   Future<void> confirmDelete(String id) async {
@@ -269,9 +298,11 @@ class _CustomerHomeState extends State<CustomerHome> {
               if (openedRecord != null) ...[
                 Text(openedRecord!, style: Theme.of(context).textTheme.titleMedium),
                 Text(openedText ?? ''),
+                TextButton(onPressed: busy ? null : () => exportFile(openedRecord!), child: const Text('Export file')),
                 TextButton(onPressed: busy ? null : () => setState(() { openedRecord = openedText = null; }), child: const Text('Close record')),
               ],
               TextField(controller: recordId, enabled: !busy, maxLength: 96, decoration: const InputDecoration(labelText: 'New record ID')),
+              OutlinedButton(onPressed: busy ? null : () => perform(uploadFile), child: const Text('Choose file (up to 16 KiB)')),
               TextField(controller: recordText, enabled: !busy, maxLines: 3, maxLength: 4096, decoration: const InputDecoration(labelText: 'Private text')),
               OutlinedButton(onPressed: busy ? null : () => perform(() async {
                 await widget.account.createObject(recordId.text.trim(), recordText.text);

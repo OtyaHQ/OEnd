@@ -21,6 +21,11 @@ test("cold customer stack restoration retains identity, outbox, objects, notices
     const token=signed.data.access_token,data=Buffer.from("synthetic stack file").toString("base64");
     assert.equal((await client.request("putObject",{id:"doc",token,body:{data}})).status,200);
     stack.records.publishNotice(account.id,"n1","Synthetic stack notice");
+    const inboundRaw=Buffer.from("Subject: Synthetic support request\r\n\r\nPrivate message");
+    const inbound=stack.mail.acceptInbound({envelopeFrom:account.email,envelopeTo:"support@otya.site",raw:inboundRaw});
+    const binary=Buffer.from([0,255,128,1]).toString("base64");
+    assert.equal((await client.request("putObject",{id:"binary",token,body:{data:binary}})).status,200);
+
     assert.equal((await client.request("markNoticeRead",{id:"n1",token})).status,200);
     const receipt={id:"synthetic-sale",receiptNumber:"R-SYN-1",currency:"UGX",totalAmount:500,statusAtCapture:"COMPLETED",completedAt:"2026-12-23T00:00:00Z",capturedAt:"2026-12-23T00:01:00Z"};
     stack.records.publishReceipt(account.id,receipt);
@@ -59,6 +64,8 @@ test("cold customer stack restoration retains identity, outbox, objects, notices
     assert.equal(recoveredReceipts.status,200);
     assert.deepEqual((await recoveredReceipts.json()).receipts,[receipt]);
     assert.throws(()=>stack.records.publishReceipt("synthetic-other",receipt),/conflict/);
+    assert.deepEqual(stack.mail.readInbound(inbound.id).raw,inboundRaw);
+    assert.deepEqual((await recovered.request("getObject",{id:"binary",token:refresh.data.access_token})).data,{id:"binary",data:binary});
     assert.ok(stack.mail.syntheticInbox().some(x=>x.subject==="Synthetic stack message"));
     await assert.rejects(openPortableCustomerStack({directory:primary,witnessDirectory,keys}),/EEXIST/);
     await stack.close();stack=null;
