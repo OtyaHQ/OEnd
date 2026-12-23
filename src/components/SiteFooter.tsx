@@ -6,7 +6,7 @@ import ThemeControl from '@/app/ThemeControl'
 const GROUPS = [
   { title: 'Services', links: [['Otya app', '/apps'], ['Otya shop', '/shop']] },
   { title: 'Company', links: [['About Otya', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
-  { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog'], ['Legacy Omy Play support', '/omy-play']] },
+  { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog'], ['Legacy app support', '/omy-play']] },
 ] as const
 const LEGAL_LINKS = [['Privacy', '/privacy'], ['Terms', '/terms'], ['Delete account', '/delete-account']] as const
 

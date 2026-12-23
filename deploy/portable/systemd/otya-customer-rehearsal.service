@@ -1,0 +1,35 @@
+# Optional owned-server rehearsal unit. Do not enable on production data.
+# Install only after an operator provisions a dedicated non-root user and
+# reviews the private configuration. No public listener or cloud credentials.
+[Unit]
+Description=Otya portable synthetic customer rehearsal
+After=local-fs.target
+ConditionPathExists=/etc/otya/customer-host.json
+
+[Service]
+Type=simple
+User=otya-rehearsal
+Group=otya-rehearsal
+WorkingDirectory=/opt/otya/OEnd
+Environment=PATH=/opt/otya/node/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env node /opt/otya/OEnd/scripts/portable-customer-host.mjs /etc/otya/customer-host.json
+Restart=no
+TimeoutStopSec=40s
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadWritePaths=/var/lib/otya/customer /var/lib/otya/witness

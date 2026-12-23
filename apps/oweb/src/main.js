@@ -9,9 +9,9 @@ function element(tag, className = "", text) {
 
 function createHeader() {
   const header = element("header", "site-header");
-  const brand = element("a", "brand", "OPoint");
+  const brand = element("a", "brand", "Atlas");
   brand.href = "#top";
-  brand.setAttribute("aria-label", "OPoint workspace home");
+  brand.setAttribute("aria-label", "Atlas workspace home");
 
   const nav = element("nav", "site-nav");
   nav.setAttribute("aria-label", "Workspace navigation");
@@ -21,15 +21,15 @@ function createHeader() {
     nav.append(item);
   }
 
-  header.append(brand, nav, element("span", "header-note", "OPoint browser workspace"));
+  header.append(brand, nav, element("span", "header-note", "Atlas browser workspace"));
   return header;
 }
 
 function createFooter() {
   const footer = element("footer", "site-footer");
   footer.append(
-    element("span", "", "OPoint · Business application"),
-    element("span", "", "OWeb · Browser client"),
+    element("span", "", "Atlas · Business application"),
+    element("span", "", "Private browser workspace"),
   );
   return footer;
 }
@@ -50,7 +50,7 @@ function renderError(root, title, message) {
   const main = pageShell(root);
   const panel = element("section", "panel");
   panel.append(
-    element("p", "eyebrow", "OPoint · CONNECTION STATUS"),
+    element("p", "eyebrow", "Atlas · CONNECTION STATUS"),
     element("h1", "", title),
     element("p", "body-copy", message),
     element(
@@ -89,13 +89,13 @@ function friendlyError(error) {
     invalid_or_expired_sign_in_code: "The code is invalid or has expired. Request a new code and try again.",
     sign_in_rate_limited: "Too many sign-in attempts. Wait a little before requesting another code.",
     identity_service_unavailable: "The identity service is temporarily unavailable. Your existing session has not been cleared.",
-    company_service_unavailable: "The OPoint business service is temporarily unavailable.",
-    company_membership_response_invalid: "The OPoint business service returned an unexpected response. Your company access could not be checked.",
+    company_service_unavailable: "The Atlas business service is temporarily unavailable.",
+    company_membership_response_invalid: "The Atlas business service returned an unexpected response. Your company access could not be checked.",
     company_access_denied: "Your company access is no longer available. Refresh your account or contact the Otya owner.",
     authentication_required: "Your session has expired. Sign in again.",
     service_bindings_unavailable: "The workspace is temporarily unavailable. Contact your Otya administrator.",
   };
-  return messages[error] || "The request could not be completed. Try again or contact your OPoint administrator.";
+  return messages[error] || "The request could not be completed. Try again or contact your Atlas administrator.";
 }
 
 function renderSignIn(root, config, initial = {}) {
@@ -105,7 +105,7 @@ function renderSignIn(root, config, initial = {}) {
   panel.id = "workspace";
   panel.append(
     element("p", "eyebrow", profileName),
-    element("h1", "", "Sign in to OPoint"),
+    element("h1", "", "Sign in to Atlas"),
     element(
       "p",
       "body-copy",
@@ -256,7 +256,7 @@ function renderSignIn(root, config, initial = {}) {
     } catch (failure) {
       error.textContent = failure?.message === "invalid_server_response"
         ? "The server returned an unexpected response. Check your connection and try again."
-        : "The OWeb server could not be reached. Check the connection and try again.";
+        : "The Atlas server could not be reached. Check the connection and try again.";
     } finally {
       fields.forEach(field => { field.disabled = false; });
       form.removeAttribute("aria-busy");
@@ -284,17 +284,18 @@ function membershipName(membership) {
   if (membership.company && typeof membership.company.name === "string") {
     return membership.company.name;
   }
-  return "OPoint company";
+  return "Atlas company";
 }
 
 const businessViews = [
+  { label: "Business overview", path: "overview", fields: [["Metric", "metric"], ["Value", "value"]], limit: 10, managementOnly: true },
   { label: "Branches", path: "branches", fields: [["Branch", "name"], ["Code", "branch_code"], ["District", "district"], ["Status", "status"]], limit: 100 },
   { label: "Product catalog", path: "products", fields: [["Product", "name"], ["SKU", "sku"], ["Unit", "unit_of_measure"], ["Status", "status"]], limit: 100 },
   { label: "My assignments", path: "workforce/my-assignments", fields: [["Branch", "branch_name"], ["Work area", "work_area"], ["Duty", "duty_role"], ["Status", "status"]], limit: 100 },
   { label: "Staff directory", path: "staff", fields: [["Name", "display_name"], ["Role", "role_key"], ["Branch", "branch_name"], ["Status", "membership_status"]], limit: 250, managementOnly: true },
 ];
 
-function createBusinessWorkspace(root, config, memberships) {
+function createBusinessWorkspace(root, config, memberships, branchManagementEnabled=false, catalogManagementEnabled=false) {
   const section = element("section", "business-workspace");
   section.append(element("h3", "", "Business workspace"));
   const companyLabel = element("label", "auth-label", "Company");
@@ -334,6 +335,19 @@ function createBusinessWorkspace(root, config, memberships) {
           ? "This view is not available with your current company permissions."
           : friendlyError(body.error)));
         return;
+      }
+      if (view.path === "overview") {
+        const source = body.data;
+        const values = [
+          ["Products", source?.products?.total],
+          ["Active products", source?.products?.active],
+          ["Sales", source?.sales?.total],
+          ["Completed sales (UGX)", source?.sales?.completedAmountUGX],
+        ];
+        if (!values.every(([, value]) => Number.isSafeInteger(value) && value >= 0)) {
+          throw new Error("invalid_company_response");
+        }
+        body.data = values.map(([metric, value]) => ({ metric, value }));
       }
       if (!Array.isArray(body.data) || !body.data.every(row => row && typeof row === "object" && !Array.isArray(row))) {
         throw new Error("invalid_company_response");
@@ -383,6 +397,68 @@ function createBusinessWorkspace(root, config, memberships) {
     note.textContent = member?.company_status === "SETUP"
       ? "Operational readiness review is pending. Ask the Otya owner about enabled operations."
       : "Select a view to see current business records.";
+    if(branchManagementEnabled&&["OWNER","ADMIN"].includes(member?.role_key)){
+      const add=element("button","secondary-button","Create branch");
+      add.type="button";
+      add.addEventListener("click",()=>{
+        const version=++generation;
+        const form=element("form","auth-form");
+        const inputs={};
+        for(const [key,label,max] of [["branchCode","Branch code",16],["name","Branch name",100],["reason","Reason for creation",300]]){
+          const field=element("input","auth-input");field.id="branch-"+key;field.required=true;field.maxLength=max;
+          const caption=element("label","auth-label",label);caption.htmlFor=field.id;
+          inputs[key]=field;form.append(caption,field);
+        }
+        const submit=element("button","primary-button","Create branch");submit.type="submit";
+        const status=element("p","helper-copy");status.setAttribute("aria-live","polite");
+        form.append(submit,status);results.replaceChildren(form);
+        let key=crypto.randomUUID(),previous="";
+        form.addEventListener("submit",async event=>{
+          event.preventDefault();if(submit.disabled)return;
+          const payload={companyId:company.value,...Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]))};
+          const body=JSON.stringify(payload);if(previous&&previous!==body)key=crypto.randomUUID();previous=body;
+          submit.disabled=true;Object.values(inputs).forEach(v=>v.disabled=true);
+          try{
+            const {response,body:reply}=await requestJson("/api/opoint/branches",{method:"POST",headers:{"content-type":"application/json","idempotency-key":key},body});
+            if(version!==generation)return;
+            status.textContent=response.ok&&reply.data?.branch?"Branch created. Open Branches to verify.": "Creation not confirmed. Retry unchanged for the same request.";
+            if(response.ok&&reply.data?.branch){submit.textContent="Branch created";return;}
+          }catch{status.textContent="Result unknown. Retry unchanged to avoid duplicate creation.";}
+          finally{if(submit.textContent!=="Branch created"){submit.disabled=false;Object.values(inputs).forEach(v=>v.disabled=false);}}
+        });
+      });
+      controls.append(add);
+    }
+    if(catalogManagementEnabled&&["OWNER","ADMIN"].includes(member?.role_key)){
+      const add=element("button","secondary-button","Create product");add.type="button";
+      add.addEventListener("click",()=>{
+        const version=++generation,form=element("form","auth-form"),inputs={};
+        for(const [key,label,max] of [["sku","SKU",40],["name","Product name",160],["unitOfMeasure","Unit",24],["costAmount","Cost (UGX)",12],["sellingAmount","Selling price (UGX)",12]]){
+          const field=element("input","auth-input");field.id="product-"+key;field.required=true;field.maxLength=max;
+          if(key.endsWith("Amount"))field.inputMode="numeric";
+          if(key==="unitOfMeasure")field.value="piece";
+          const caption=element("label","auth-label",label);caption.htmlFor=field.id;inputs[key]=field;form.append(caption,field);
+        }
+        const submit=element("button","primary-button","Create product");submit.type="submit";
+        const status=element("p","helper-copy");status.setAttribute("aria-live","polite");
+        form.append(submit,status);results.replaceChildren(form);
+        form.addEventListener("submit",async event=>{
+          event.preventDefault();if(submit.disabled)return;
+          const payload={companyId:company.value,...Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]))};
+          for(const key of ["costAmount","sellingAmount"]){
+            if(!/^\d{1,12}$/.test(payload[key])){status.textContent="Enter whole UGX amounts.";return;}
+            payload[key]=Number(payload[key]);
+          }
+          submit.disabled=true;Object.values(inputs).forEach(v=>v.disabled=true);
+          try{
+            const {response,body}=await requestJson("/api/opoint/products",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+            if(version!==generation)return;
+            status.textContent=response.ok&&body.data?.id?"Product created. Open Product catalog to verify.":response.status===409?"SKU already exists. Check Product catalog.":"Creation not confirmed. Check Product catalog before trying again.";
+          }catch{if(version===generation)status.textContent="Result unknown. Check Product catalog before trying again.";}
+          // Never automatically replay. A new form requires an explicit action.
+        });
+      });controls.append(add);
+    }
     for (const view of businessViews) {
       if (view.managementOnly && !["OWNER", "ADMIN"].includes(member?.role_key)) continue;
       const button = element("button", "secondary-button", view.label);
@@ -401,10 +477,10 @@ function renderAuthenticated(root, config, session) {
   const main = pageShell(root);
   const hero = element("section", "hero");
   hero.append(
-    element("span", "eyebrow", "AUTHENTICATED OPOINT WORKSPACE"),
+    element("span", "eyebrow", "AUTHENTICATED ATLAS WORKSPACE"),
     element("h1", "", config.productName),
     element("p", "hero-copy", config.tagline),
-    element("p", "body-copy", "Your identity and company memberships have been verified by the OID and OPoint services for this installation."),
+    element("p", "body-copy", "Your identity and company memberships have been verified by the OID and Atlas services for this installation."),
   );
 
   const panel = element("section", "panel");
@@ -423,7 +499,7 @@ function renderAuthenticated(root, config, session) {
     panel.append(element(
       "p",
       "body-copy",
-      "No active company membership is available for this account. Ask the company owner to review your OPoint access.",
+      "No active company membership is available for this account. Ask the company owner to review your Atlas access.",
     ));
   } else {
     const list = element("ul", "membership-list");
@@ -440,8 +516,8 @@ function renderAuthenticated(root, config, session) {
     panel.append(list);
   }
 
-  if (memberships.length) panel.append(createBusinessWorkspace(root, config, memberships));
-  panel.append(element("p", "helper-copy", "Read-only workspace. Stock movements, sales, payments and staff changes remain in the approved OPoint application."));
+  if (memberships.length) panel.append(createBusinessWorkspace(root, config, memberships,session.branchManagementEnabled===true,session.catalogManagementEnabled===true));
+  panel.append(element("p", "helper-copy", session.branchManagementEnabled||session.catalogManagementEnabled?"Synthetic management rehearsal. Cash, stock, sales and payment writes are disabled.":"Read-only workspace. Stock movements, sales, payments and staff changes remain in the approved Atlas application."));
 
   const logout = element("button", "secondary-button", "Sign out");
   logout.id = "security";
@@ -476,13 +552,13 @@ async function loadSession(root, config) {
     if (response.status === 404 || body.error === "route_not_found") {
       renderError(
         root,
-        "OWeb server authentication is not configured",
-        "This host is serving static files without the OWeb Worker BFF. Deploy the OWeb Worker with its private OID and Opoint service bindings before accepting sign-in details.",
+        "Atlas server authentication is not configured",
+        "This host is serving static files without the same-origin Atlas backend. Configure the same-origin Atlas backend with its private identity and business-service connections before accepting sign-in details.",
       );
       return;
     }
     if (!response.ok || body.ok !== true || typeof body.authenticated !== "boolean") {
-      renderError(root, "OPoint services are unavailable", friendlyError(body.error));
+      renderError(root, "Atlas services are unavailable", friendlyError(body.error));
       return;
     }
     if (body.authenticated === true && body.user && typeof body.user.email === "string") {
@@ -493,12 +569,12 @@ async function loadSession(root, config) {
       renderSignIn(root, config);
       return;
     }
-    renderError(root, "OPoint services are unavailable", "The server returned an incomplete session. Try again.");
+    renderError(root, "Atlas services are unavailable", "The server returned an incomplete session. Try again.");
   } catch {
     renderError(
       root,
-      "OWeb server could not be reached",
-      "Sign-in requires this installation's same-origin OWeb Worker. This page will not send credentials to a separate API host.",
+      "Atlas server could not be reached",
+      "Sign-in requires this installation's same-origin Atlas backend. This page will not send credentials to a separate API host.",
     );
   }
 }
@@ -511,7 +587,7 @@ try {
 } catch (error) {
   renderError(
     root,
-    "This OPoint installation needs valid configuration",
+    "This Atlas installation needs valid configuration",
     error instanceof Error ? error.message : "The public configuration could not be loaded.",
   );
 }

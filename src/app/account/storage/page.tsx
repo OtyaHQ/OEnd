@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { CustomerRecordsPanel } from '@/components/CustomerRecordsPanel'
 
 export default function StoragePage() {
   return <main className="px-4 sm:px-7 lg:px-10 py-7 sm:py-9 max-w-[940px]">
@@ -11,6 +12,7 @@ export default function StoragePage() {
       <Card title="Account data"><p className="text-sm leading-6 otya-muted">Your Otya account can store identity, security, linked-provider, session and account-preference information needed for connected services.</p><div className="mt-4 flex flex-wrap gap-2"><Link href="/account/" className="otya-quiet-button inline-flex min-h-10 items-center rounded-xl px-3.5 text-xs font-black">Account</Link><a href="https://otya.site/privacy" className="otya-quiet-button inline-flex min-h-10 items-center rounded-xl px-3.5 text-xs font-black">Privacy policy</a></div></Card>
       <Card title="Storage controls"><p className="text-sm leading-6 otya-muted">Phone storage analysis, cache cleanup and media-folder controls remain in the Android app because they act on local device files.</p><p className="mt-3 text-xs leading-5 otya-muted">Space will only show cloud-backed data when the backend truly supports it; no placeholder cloud counts are invented.</p></Card>
     </section>
+    <div className="mt-4"><CustomerRecordsPanel mode="storage" /></div>
   </main>
 }
 

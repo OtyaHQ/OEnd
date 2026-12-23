@@ -53,7 +53,7 @@ test('supported authentication and public OAuth endpoints retain their existing 
 })
 
 test('external callers cannot transfer reserved service proof but request data remains intact', async () => {
-  for (const path of ['/auth/login', '/v1/auth/login', '/v1/opoint/products', '/v1/omy/devices/register']) {
+  for (const path of ['/auth/login', '/v1/auth/login', '/v1/opoint/products']) {
     let forwarded
     const echo = { async fetch(req) { forwarded = req; return new Response(null, { status: 204 }) } }
     const original = new Request('https://api.otya.site' + path + '?source=fixture', {
@@ -68,7 +68,7 @@ test('external callers cannot transfer reserved service proof but request data r
       body: '{"fixture":true}',
     })
     const response = path.startsWith('/v1/')
-      ? await dispatchVersionedApiRequest(original, { AUTH: echo, OPOINT_API: echo, OMY_API: echo })
+      ? await dispatchVersionedApiRequest(original, { AUTH: echo, OPOINT_API: echo })
       : await dispatchLegacyPublicAuth(original, echo, forward)
     assert.equal(response.status, 204)
     for (const name of ['x-otya-service','x-otya-service-token','x-otya-session-refresh','x-otya-internal-secret','x-internal-secret','x-otya-admin-action']) {
@@ -81,19 +81,12 @@ test('external callers cannot transfer reserved service proof but request data r
   }
 })
 
-test('all supported media route groups share the same destination contract', () => {
-  for (const group of ['/v1/omy', '/v1/omy-play']) {
-    for (const path of ['/health', '/apk/arm64', '/apk/arm32']) {
-      const route = resolveVersionedApiRoute(group + path)
-      assert.equal(route.upstreamPrefix, path)
-      assert.equal(route.exact, true)
-      assert.equal(Boolean(route.legacy), group.endsWith('omy-play'))
+test('retired media route groups have no private upstream mapping', () => {
+  for (const group of ['/v1/omy', '/v1/omy-play', '/omy-play']) {
+    for (const suffix of ['', '/health', '/apk/arm64', '/releases/latest', '/api/device']) {
+      assert.equal(resolveVersionedApiRoute(group + suffix), null)
     }
-    const common = resolveVersionedApiRoute(group + '/releases/latest')
-    assert.equal(common.upstreamPrefix, '/v1')
-    assert.equal(common.prefix, group)
   }
-  assert.equal(resolveVersionedApiRoute('/omy-play/api/device').upstreamPrefix, '/omy-play')
 })
 
 test('production legacy forwarding cannot skip the shared route policy', () => {

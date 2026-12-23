@@ -17,20 +17,15 @@ test("the manually dispatched D1 SQL export covers every production data owner",
   for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "opoint-prod-db", "omy-prod-db", "omy-play-prod-db", "otya-store-db", "otya-auth-db"]) {
     assert.ok(exporter.includes(name) || workflow.includes(name), "backup target missing: " + name);
   }
-  assert.ok(workflow.includes('name: "opoint-prod-db"'));
-  assert.ok(workflow.includes('id: "06ded416-1ae9-4f28-b50a-d408317ad60c"'));
-  assert.ok(workflow.includes("repository: OtyaHQ/Atlas-Otya"));
-  assert.ok(!workflow.includes("repository: OtyaHQ/Omy"));
-  assert.ok(workflow.includes("private/OPoint"));
-  assert.equal(workflow.includes("${{ runner.temp }}/OtyaPoint"), false);
-  for (const output of ["legacy_core_file", "legacy_auth_file", "legacy_omy_file"]) {
+  assert.ok(workflow.includes("github.ref == 'refs/heads/main'"));
+  assert.ok(workflow.includes("environment: production"));
+  assert.ok(!workflow.includes("repository: OtyaHQ/"));
+  assert.ok(!workflow.includes("OTYA_CROSS_REPO_READ_TOKEN"));
+  for (const output of ["legacy_core_file", "legacy_auth_file", "legacy_omy_file", "opoint_file", "omy_file"]) {
     assert.ok(workflow.includes("steps.export.outputs." + output));
   }
   assert.ok(workflow.includes("wrangler.obackup.toml"));
-  assert.ok(workflow.includes("secrets.OTYA_CROSS_REPO_READ_TOKEN"));
   assert.ok(workflow.includes("persist-credentials: false"));
-  assert.equal(workflow.includes("Omy_Play.git"), false);
-  assert.ok(workflow.includes('d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"'));
 });
 
 test("backup exports require a dedicated D1 Edit token, not the deployment token", () => {
@@ -50,7 +45,8 @@ test("all database snapshots are uploaded privately and verified by read-back", 
   assert.ok(workflow.includes('test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"'));
   assert.ok(workflow.includes('test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"'));
   assert.ok(exporter.includes("512 * 1024 * 1024"));
-  assert.ok(workflow.includes("536870912"));
+  assert.ok(workflow.includes('test "$(sha256sum "$BACKUP_FILE" | cut -d'));
+  assert.ok(workflow.includes('test "$(wc -c < "$BACKUP_FILE" | tr -d'));
 });
 
 

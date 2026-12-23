@@ -1,0 +1,9 @@
+# Canonical names and compatibility boundary
+
+Otya is the customer application and umbrella brand. Atlas is the private company business application. OtyaHQ is the organization; OEnd, OID, O and OBackup are internal services. OWeb is an implementation path, not a product. Space and OHub are supporting surfaces, not applications. Omy Play is retired; its explicit recovery pages remain available and must not be represented as active. Otya OS, OmniPoint and OtyaPoint are historical names, and OPoint/opoint is retained as the existing Atlas technical identifier.
+
+Rename display strings, accessible labels, default config and current operator documentation first, preserving the approved Otya artwork and business authorization. The old browser candidate must render Atlas even if cached display config names the former product. The owner app lists only Otya and Atlas as applications and describes other services as internal; its logo is bundled for offline display. It is still an owner-authorized internal client and not a new distribution.
+
+Do not globally replace case-insensitive strings, rename installed Android application IDs, tenant IDs, cookie keys, stored records, payment idempotency namespaces, internal signatures, URL paths, database migration names or cloud resource IDs. These are compatibility contracts, not brands. Maintain legacy recovery route and record evidence; no data deletion. A separate migration must prove telemetry, backup and restore, client upgrade compatibility, redirects/aliases, authorization, cutover and rollback before changing any of those identifiers. The public customer site remains separate from the private Atlas browser workspace.
+
+This source change is not a rename of deployed domains, resources or repositories, and does not certify that every historical reference has been removed. Historical documents retain names where they describe prior releases; mark them historical rather than rewriting the record.

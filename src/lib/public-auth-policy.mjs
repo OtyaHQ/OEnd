@@ -47,7 +47,7 @@ export async function dispatchLegacyPublicAuth(request, binding, forward) {
   const pathname = new URL(request.url).pathname
   if (restrictedPublicAuthPath(pathname)) {
     const body = RETIRED_PHONE_PATHS.has(pathname)
-      ? { error: 'Phone verification is available only through Opoint.', code: 'OPOINT_PHONE_VERIFICATION_ONLY' }
+      ? { error: 'Phone verification is available only through Atlas.', code: 'OPOINT_PHONE_VERIFICATION_ONLY' }
       : { error: 'Not found' }
     return new Response(JSON.stringify(body), {
       status: 404,
@@ -56,3 +56,4 @@ export async function dispatchLegacyPublicAuth(request, binding, forward) {
   }
   return forward(binding, new Request(request, { headers: externalServiceHeaders(request.headers) }), 'Authentication service unavailable')
 }
+

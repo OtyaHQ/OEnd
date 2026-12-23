@@ -1,0 +1,46 @@
+name: Otya Client Android foundation CI
+on:
+  pull_request:
+    branches: [main]
+    paths: ['apps/otya-client/**', '.github/workflows/otya-client-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: otya-client-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/otya-client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: false
+      - name: Generate isolated Android runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e android
+          runner="$(mktemp -d)"
+          trap 'rm -rf "$runner"' EXIT
+          flutter create --no-pub --project-name=otya_client --org=com.otya --platforms=android "$runner/project"
+          cp -a "$runner/project/android" ./android
+          manifest=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="otya_client"/android:label="Otya"/; /<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$manifest"
+          sed -i '/<application/a\    android:usesCleartextTraffic="false"\n    android:allowBackup="false"' "$manifest"
+          grep -F 'android:label="Otya"' "$manifest"
+          grep -F 'android.permission.INTERNET' "$manifest"
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --debug --no-pub
+      - run: test -s build/app/outputs/flutter-apk/app-debug.apk

@@ -78,6 +78,7 @@ interface Env {
   EMAIL?:                   { send(msg: EmailMessage): Promise<void> }
   PRODUCTION_EMAIL_OTP?:    boolean
   RESEND_API_KEY?:           string
+  OTYA_EMAIL_TRANSPORT?: Parameters<typeof sendResendEmail>[2]
   AUTH_JWT_SECRET:          string
   GOOGLE_CLIENT_ID?:        string
   PREVERIFIED_GOOGLE_PAYLOAD?: GoogleTokenPayload
@@ -174,6 +175,7 @@ function jsonOk(data: unknown, env: Env, status = 200, req?: Request): Response 
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
       ...corsHeaders(env, req),
     },
   })
@@ -476,7 +478,7 @@ async function handleRegister(req: Request, env: Env): Promise<Response> {
           '',
           'Welcome to Otya. Your account has been created successfully.',
           '',
-          'Enjoy your music!',
+          'Welcome to your Otya Account.',
           '— The OTYA Team',
         ].join('\n'),
       })
@@ -681,7 +683,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
   const user = await getUserByEmail(env.AUTH_DB, email)
   // Production deliberately disables the legacy EMAIL binding. Use the same
   // server-side Resend transport as password reset and verification instead.
-  if (!user?.email || (!env.RESEND_API_KEY && !env.EMAIL)) {
+  if (!user?.email || (!env.RESEND_API_KEY && !env.OTYA_EMAIL_TRANSPORT && !env.EMAIL)) {
     return jsonOk({ ok: true, message: EMAIL_LOGIN_OTP_GENERIC_MESSAGE }, env, 202, req)
   }
 
@@ -718,7 +720,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
         '— Otya',
       ].join('\n'),
     }
-    if (env.RESEND_API_KEY) {
+    if (env.RESEND_API_KEY || env.OTYA_EMAIL_TRANSPORT) {
       await sendResendEmail(env.RESEND_API_KEY, {
         ...message,
         idempotencyKey: `otya:sign-in-otp:${challengeId}`,
@@ -726,7 +728,7 @@ async function handleRequestEmailLoginOtp(req: Request, env: Env): Promise<Respo
           { name: 'category', value: 'account-security' },
           { name: 'purpose', value: 'sign-in-otp' },
         ],
-      })
+      }, env.OTYA_EMAIL_TRANSPORT)
     } else if (env.EMAIL) {
       // Retained for local/test environments that still provide the legacy binding.
       await env.EMAIL.send({
@@ -1136,28 +1138,30 @@ async function handleVerify(req: Request, env: Env): Promise<Response> {
     return jsonOk({ ok: false, error: 'Invalid or expired token' }, env, 401)
   }
 
-  // Product APIs use this claim for email-bound invitation redemption. Keep
-  // normal bearer-token verification available if the profile lookup is down;
-  // downstream invitation acceptance fails closed when this claim is false.
+  // Product APIs depend on the identity authority, not just a signature.
+  // Deleted accounts must be denied and a temporary lookup outage is 503.
+  // Downstream clients distinguish that outage from an invalid session.
   let currentEmail: string | null = null
   let emailVerified = false
   try {
     const row = await env.AUTH_DB.prepare(
       'SELECT email, is_verified FROM users WHERE id = ? LIMIT 1',
     ).bind(payload.sub).first<{ email?: string | null; is_verified?: number | boolean }>()
-    currentEmail = typeof row?.email === 'string' ? row.email.trim().toLowerCase() : null
+    if (!row) return jsonOk({ ok: false, error: 'Invalid or expired token' }, env, 401)
+    currentEmail = typeof row.email === 'string' ? row.email.trim().toLowerCase() : null
     const tokenEmail = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : ''
     emailVerified = (row?.is_verified === 1 || row?.is_verified === true)
       && Boolean(currentEmail)
       && currentEmail === tokenEmail
-  } catch (error) {
-    console.error('[auth/verify] Email verification claim unavailable:', (error as Error)?.message)
+  } catch {
+    console.error('[auth/verify] Identity lookup unavailable')
+    return jsonOk({ ok: false, error: 'Identity service temporarily unavailable' }, env, 503)
   }
 
   return jsonOk({
     ok: true,
     user_id: payload.sub,
-    email: currentEmail ?? payload.email,
+    email: currentEmail,
     email_verified: emailVerified,
   }, env)
 }
@@ -1506,3 +1510,4 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>
+

@@ -146,7 +146,7 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
   if (!Number.isFinite(expiration) || expiration <= Date.now() || expiration > Date.now() + 49 * 60 * 60 * 1000) {
     return authError('Invalid invitation expiry', 400)
   }
-  if (!env.RESEND_API_KEY) return authError('Email service is unavailable', 503)
+  if (!env.RESEND_API_KEY && !env.OTYA_EMAIL_TRANSPORT) return authError('Email service is unavailable', 503)
 
   const safeName = displayName
     .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
@@ -183,7 +183,7 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
         'If you were not expecting this invitation, you can ignore this email.',
         '— Otya',
       ].join('\n'),
-    })
+    }, env.OTYA_EMAIL_TRANSPORT)
     return new Response(JSON.stringify({ accepted: true }), {
       status: 202,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
@@ -224,7 +224,7 @@ async function handleOtyaNextOpsEmail(request: Request, env: ProductionEnv): Pro
   const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : ''
   if (!subject || !content || content.length > 28 * 1024) return authError('Invalid report content', 400)
   if (!/^[a-zA-Z0-9._:/-]{1,256}$/.test(idempotencyKey)) return authError('Invalid idempotency key', 400)
-  if (!env.RESEND_API_KEY) return authError('Email service is unavailable', 503)
+  if (!env.RESEND_API_KEY && !env.OTYA_EMAIL_TRANSPORT) return authError('Email service is unavailable', 503)
 
   const adminEmailValue = typeof env.ADMIN_EMAILS === 'string' ? env.ADMIN_EMAILS : ''
   const recipients = adminEmailValue.split(',').map(value => value.trim().toLowerCase())
@@ -239,7 +239,7 @@ async function handleOtyaNextOpsEmail(request: Request, env: ProductionEnv): Pro
       subject,
       text: content,
       idempotencyKey,
-    })
+    }, env.OTYA_EMAIL_TRANSPORT)
     return new Response(JSON.stringify({ accepted: true, emailId }), {
       status: 202,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
@@ -284,14 +284,14 @@ async function handleOtyaSupportReply(request: Request, env: ProductionEnv): Pro
   const messageId = typeof body.messageId === 'string' ? body.messageId.trim() : ''
   const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : ''
 
-  if (!/^[^\s@<>]+@[^\s@<>]+\\.[^\s@<>]+$/.test(to) || to.length > 254) {
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to) || to.length > 254) {
     return authError('Invalid support reply recipient', 400)
   }
   if (!subject || !content || content.length > 8 * 1024) return authError('Invalid support reply content', 400)
   // RFC 5322 Message-ID syntax is bounded and rejects header injection.
-  if (!/^<[^<>\s\r\n]{1,480}>$/.test(messageId)) return authError('Invalid original message ID', 400)
+  if (!/^<[^<>\s\x00-\x1f\x7f]{1,480}>$/.test(messageId)) return authError('Invalid original message ID', 400)
   if (!/^[a-zA-Z0-9._:/-]{1,256}$/.test(idempotencyKey)) return authError('Invalid idempotency key', 400)
-  if (!env.RESEND_API_KEY) return authError('Email service is unavailable', 503)
+  if (!env.RESEND_API_KEY && !env.OTYA_EMAIL_TRANSPORT) return authError('Email service is unavailable', 503)
 
   try {
     const emailId = await sendResendEmail(env.RESEND_API_KEY, {
@@ -307,7 +307,7 @@ async function handleOtyaSupportReply(request: Request, env: ProductionEnv): Pro
         { name: 'mode', value: 'admin-approved' },
       ],
       idempotencyKey,
-    })
+    }, env.OTYA_EMAIL_TRANSPORT)
     return new Response(JSON.stringify({ accepted: true, emailId, to }), {
       status: 202,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },

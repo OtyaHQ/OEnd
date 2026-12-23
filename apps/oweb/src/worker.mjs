@@ -14,6 +14,7 @@ const GENERIC_OTP_MESSAGE =
   "If an Otya account exists for that email, a sign-in code has been sent.";
 
 const OPOINT_GET_ROUTES = new Map([
+  ["/api/opoint/overview", "/v1/overview"],
   ["/api/opoint/branches", "/v1/branches"],
   ["/api/opoint/products", "/v1/products"],
   ["/api/opoint/staff", "/v1/staff"],
@@ -168,6 +169,8 @@ async function handleSession(request, env) {
     authenticated: true,
     user: result.session.identity,
     memberships: result.session.memberships,
+    ...(env.ATLAS_BRANCH_MANAGEMENT_ENABLED==="true"?{branchManagementEnabled:true}:{}),
+    ...(env.ATLAS_CATALOG_MANAGEMENT_ENABLED==="true"?{catalogManagementEnabled:true}:{}),
   }, 200, result.session.cookieHeaders);
 }
 
@@ -222,8 +225,8 @@ async function proxyOpointGet(request, env, targetPath) {
   if (!membership) {
     return jsonResponse({ ok: false, error: "company_access_denied" }, 403, cookieHeaders);
   }
-  if (targetPath === "/v1/staff" && !["OWNER", "ADMIN"].includes(membership.role_key)) {
-    return jsonResponse({ ok: false, error: "staff_directory_forbidden" }, 403, cookieHeaders);
+  if (["/v1/staff", "/v1/overview"].includes(targetPath) && !["OWNER", "ADMIN"].includes(membership.role_key)) {
+    return jsonResponse({ ok: false, error: targetPath === "/v1/staff" ? "staff_directory_forbidden" : "management_overview_forbidden" }, 403, cookieHeaders);
   }
   const target = new URL(`https://opoint${targetPath}`);
   const assignments = targetPath === "/v1/me/work-assignments";
@@ -277,6 +280,56 @@ async function proxyOpointGet(request, env, targetPath) {
   }
 }
 
+async function createBranch(request,env){
+  if(env.ATLAS_BRANCH_MANAGEMENT_ENABLED!=="true")return responseError("route_not_found",404);
+  if(!hasSameOrigin(request))return responseError("same_origin_required",403);
+  const parsed=await readJsonBody(request);
+  if("error" in parsed)return responseError(parsed.error,parsed.status);
+  const {companyId,branchCode,name,reason}=parsed.value;
+  if(![companyId,branchCode,name,reason].every(v=>typeof v==="string")||Object.keys(parsed.value).some(k=>!["companyId","branchCode","name","reason"].includes(k)))return responseError("invalid_branch_request");
+  const key=request.headers.get("idempotency-key")||"";
+  if(!/^[A-Za-z0-9._:-]{8,128}$/.test(key))return responseError("idempotency_key_required");
+  const result=await getOtyaSession(request,env);
+  if("error" in result)return jsonResponse({ok:false,error:result.error},result.status,result.cookieHeaders);
+  if(!result.authenticated)return jsonResponse({ok:false,error:"authentication_required"},401,result.cookieHeaders);
+  const session=result.session;
+  if(!session.memberships.some(m=>m.company_id===companyId&&["OWNER","ADMIN"].includes(m.role_key)))return jsonResponse({ok:false,error:"company_access_denied"},403,session.cookieHeaders);
+  try{
+    const upstream=await env.OPOINT_API.fetch(new Request("https://opoint/v1/branches",{method:"POST",headers:{
+      "authorization":"Bearer "+session.accessToken,"content-type":"application/json","x-company-id":companyId,"idempotency-key":key},
+      body:JSON.stringify({branchCode,name,reason}),signal:AbortSignal.timeout(8000)}));
+    const text=await readBoundedResponseText(upstream,65536);
+    if(text===null)return jsonResponse({ok:false,error:"company_response_invalid"},502,session.cookieHeaders);
+    return jsonResponse(JSON.parse(text),upstream.status,session.cookieHeaders);
+  }catch{return jsonResponse({ok:false,error:"company_service_unavailable"},503,session.cookieHeaders);}
+}
+
+// Synthetic catalog changes only. SKU uniqueness is the backend guard; no
+// automatic retries, stock adjustment, financial posting or price changes.
+async function createProduct(request,env){
+  if(env.ATLAS_CATALOG_MANAGEMENT_ENABLED!=="true")return responseError("route_not_found",404);
+  if(!hasSameOrigin(request))return responseError("same_origin_required",403);
+  const parsed=await readJsonBody(request);
+  if("error" in parsed)return responseError(parsed.error,parsed.status);
+  const {companyId,sku,name,costAmount,sellingAmount,unitOfMeasure}=parsed.value;
+  if(Object.keys(parsed.value).some(k=>!["companyId","sku","name","costAmount","sellingAmount","unitOfMeasure"].includes(k))||
+    ![companyId,sku,name,unitOfMeasure].every(v=>typeof v==="string")||
+    ![costAmount,sellingAmount].every(n=>Number.isSafeInteger(n)&&n>=0))return responseError("invalid_product_request");
+  const result=await getOtyaSession(request,env);
+  if("error" in result)return jsonResponse({ok:false,error:result.error},result.status,result.cookieHeaders);
+  if(!result.authenticated)return jsonResponse({ok:false,error:"authentication_required"},401,result.cookieHeaders);
+  const session=result.session;
+  if(!session.memberships.some(m=>m.company_id===companyId&&["OWNER","ADMIN"].includes(m.role_key)))return jsonResponse({ok:false,error:"company_access_denied"},403,session.cookieHeaders);
+  try{
+    const upstream=await env.OPOINT_API.fetch(new Request("https://opoint/v1/products",{method:"POST",headers:{
+      authorization:"Bearer "+session.accessToken,"content-type":"application/json","x-company-id":companyId},
+      body:JSON.stringify({sku,name,costAmount,sellingAmount,unitOfMeasure}),signal:AbortSignal.timeout(8000)}));
+    const text=await readBoundedResponseText(upstream,65536);
+    if(text===null)return jsonResponse({ok:false,error:"company_response_invalid"},502,session.cookieHeaders);
+    return jsonResponse(JSON.parse(text),upstream.status,session.cookieHeaders);
+  }catch{return jsonResponse({ok:false,error:"company_service_unavailable"},503,session.cookieHeaders);}
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -294,6 +347,8 @@ export default {
     if (method === "POST" && url.pathname === "/api/logout") {
       return handleLogout(request, env);
     }
+    if (method === "POST" && url.pathname === "/api/opoint/branches") return createBranch(request,env);
+    if (method === "POST" && url.pathname === "/api/opoint/products") return createProduct(request,env);
     if (method === "GET" && OPOINT_GET_ROUTES.has(url.pathname)) {
       return proxyOpointGet(request, env, OPOINT_GET_ROUTES.get(url.pathname));
     }

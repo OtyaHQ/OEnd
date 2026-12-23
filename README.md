@@ -1,8 +1,8 @@
 # Otya End
 
-**OEnd** is the shared backend, identity integration and public customer web source for Otya. Otya is the public customer experience; **Atlas** is the private business operating system for Otya's own company. These are the only two application products. OtyaHQ maintains both; O is an internal owner capability, not a third distributed product.
+**OEnd** is the shared backend, identity integration, Otya Client source and public information/download website source for Otya. Otya is the public customer experience; **Atlas** is the private business operating system for Otya's own company. These are the only two application products. OtyaHQ maintains both; O is an internal owner capability, not a third distributed product.
 
-OWeb is the historical implementation name for the private OPoint browser workspace (Atlas). It uses the existing OPoint API and a same-origin session/BFF, never direct database access. Omy Play is in controlled retirement, not an active product direction. The corporate website at otya.site remains on its existing OEnd asset route; it is separate from the private company workspace.
+Atlas Web is the private staff and management website. OWeb is the historical implementation name for the private OPoint browser workspace (Atlas). It uses the existing OPoint API and a same-origin session/BFF, never direct database access. Omy Play is in controlled retirement, not an active product direction. The corporate website at otya.site remains on its existing OEnd asset route; it is separate from the private company workspace.
 
 OEnd owns the public API gateway at `api.otya.site`, identity/product integrations, shared server-side capabilities, webhooks, notifications and internal service contracts.
 
@@ -14,8 +14,8 @@ O, OWeb and OHub source and validation workflows reside in [`apps/o`](apps/o), [
 
 ## Product boundaries
 
-- **Otya** — public customer application, website and shop under one approved visual identity.
-- **OWeb** — implementation name for the Atlas browser workspace, not a separate application product; uses the same OID and OPoint authorization boundary.
+- **Otya Client** — the sole planned customer Android application, in `apps/otya-client`. The public website provides information, support and verified client downloads; it is not the customer application.
+- **Atlas Web (OWeb)** — private staff and management website; OWeb is an implementation name, not a separate application product; uses the same OID and OPoint authorization boundary.
 - **Otya End** — backend-only API gateway, shared business/application services, integrations, notifications and service orchestration.
 - **OID** — shared person identity, account security and sessions.
 - **Atlas** (legacy Opoint runtime) — private retail, workforce, inventory and agency operations for Otya.

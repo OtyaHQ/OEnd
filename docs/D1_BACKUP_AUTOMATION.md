@@ -146,16 +146,13 @@ This is evidence of successful scheduled bookmark capture for all eight configur
 The separate SQL-export path remains unprovisioned because the required account-wide D1 export permission has not been approved and installed. Do not weaken this boundary or store a broad D1 Write token in GitHub Actions as a shortcut.
 
 
-### Manual SQL archive runner coverage (implementation prepared; not dispatched)
+### Manual SQL archive runner coverage (review before enabling)
 
-The manually dispatched `.github/workflows/backup-core-auth-d1.yml` is prepared to archive all eight configured databases:
-- OEnd, OID and O are exported by the OEnd exporter.
-- Opoint and Omy are exported from their private source repositories.
-- Legacy Omy Play, legacy Otya Core and legacy Otya Auth are exported through the OBackup configuration.
+The manual archive workflow uses the canonical OBackup configuration to export all eight configured production and retained legacy databases. The backup job is restricted to an explicit main-branch dispatch in the production environment. Pull requests and ordinary pushes only validate source. There is no cross-repository checkout or read-token requirement for backup exports.
 
-Each SQL file is capped at 512 MiB, uploaded to its designated private R2 bucket and read back for exact byte-count and SHA-256 comparison. The private source checkouts require a separate read-only `OTYA_CROSS_REPO_READ_TOKEN`; the D1 export and R2 operation require the separately approved `OTYA_D1_BACKUP_API_TOKEN`.
+Each SQL file is capped at 512 MiB, uploaded to its designated private R2 bucket and read back for exact byte-count and SHA-256 comparison. The existing dedicated backup-token preflight remains fail-closed. Do not provision or broaden a credential without the separate owner risk decision described above. No deployment credential fallback is permitted. Prefer the private Worker credential path where approved; the manual runner is an alternative requiring explicit approval of its credential custody.
 
-This path is implemented but has **not been executed**. No SQL archive has been produced by the workflow, no restore has been certified and all eight production Time Travel manifests remain `restoreCertified: false`. A successful R2 read-back is not a restore test. The owner must provision the approved credentials, dispatch the workflow deliberately, inspect archived files and complete isolated import/restore plus application-level integrity checks for each database before changing restore certification.
+The December 22, 2026 ecosystem SQL archive attempt failed at credential preflight before exporting any database. The separate Atlas SQL archive workflow reported a successful export and checksum verification on that date. Neither establishes ecosystem restore certification. This change is source-only: no production export, migration, archive deletion or restore has been performed. Complete isolated import/restore and application-level integrity checks before certifying any recovery path.
 
 ### Shared Worker manifest integrity
 

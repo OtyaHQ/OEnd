@@ -3,7 +3,7 @@ import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
 import { handleOtyaMcpAuthorizationServerMetadataRequest, handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
-import { isPublicLegacyMediaPage, isRetiredMediaPath, retiredMediaResponse } from './lib/retired-media.mjs'
+import { isPublicClientDownloadPage, isPublicLegacyMediaPage, isRetiredMediaPath, retiredMediaResponse } from './lib/retired-media.mjs'
 import { isSensitiveArtifactProbePath } from './lib/sensitive-artifact-probe.mjs'
 import { applyPrivateWebPolicy, privateSpaceRobotsResponse } from './lib/private-web-policy.mjs'
 export { OtyaReleaseWorkflow } from './telegram-entrypoint.mjs'
@@ -179,6 +179,9 @@ async function routeOtyaRequest(request, env, ctx) {
     // Reject likely exposed backups and common secret/config discovery paths before OpenNext.
     // This keeps unsolicited artifact probes out of the expensive framework router.
     if (isSensitiveArtifactProbePath(url.pathname)) return json({ error: 'Not found' }, 404)
+
+    // Only an exact public website page read redirects to Otya Client information.
+    if (isPublicClientDownloadPage(request)) return redirectToHost(url, APP_HOST, '/apps/', 302)
 
     if (isRetiredMediaPath(url.pathname) && !isPublicLegacyMediaPage(request)) return retiredMediaResponse(request)
 

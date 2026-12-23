@@ -5,8 +5,8 @@ import { readPublicConfig } from "../src/config.js";
 test("defaults to the existing Otya ecosystem compatibility profile", () => {
   const config = readPublicConfig({});
   assert.equal(config.deploymentProfile, "otya_ecosystem");
-  assert.equal(config.productName, "Opoint");
-  assert.equal(config.tagline, "The Opoint browser workspace.");
+  assert.equal(config.productName, "Atlas");
+  assert.equal(config.tagline, "The Atlas business workspace.");
 });
 
 test("rejects the retired customer-owned installation profile", () => {
@@ -29,6 +29,7 @@ test("public configuration is limited to display/profile metadata", () => {
       productName: "Opoint"
     }
   });
+  assert.equal(config.productName, "Atlas"); // legacy cached name cannot change branding
   assert.equal("opointApiBaseUrl" in config, false);
   assert.equal("databaseUrl" in config, false);
   assert.equal("apiToken" in config, false);

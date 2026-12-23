@@ -12,6 +12,7 @@ export interface ProductionEmailEnv extends AccountEmailOtpEnv {
   AUTH_KV: KVLike
   AUTH_JWT_SECRET: string
   RESEND_API_KEY?: string
+  OTYA_EMAIL_TRANSPORT?: Parameters<typeof sendResendEmail>[2]
 }
 
 const LAST_LOGIN_NETWORK_TTL = 90 * 24 * 60 * 60
@@ -58,7 +59,7 @@ export async function deliverRegistrationEmails(response: Response, env: Product
         { name: 'category', value: 'account-security' },
         { name: 'purpose', value: 'email-verification' },
       ],
-    })
+    }, env.OTYA_EMAIL_TRANSPORT)
   } catch (error) {
     // Keep the short-lived digest: a timeout may follow successful acceptance.
     console.error(
@@ -171,7 +172,7 @@ export async function deliverNewDeviceAlert(
         { name: 'category', value: 'account-security' },
         { name: 'purpose', value: 'new-device-alert' },
       ],
-    })
+    }, env.OTYA_EMAIL_TRANSPORT)
     // Advance the privacy-preserving baseline only after provider acceptance.
     await env.AUTH_KV.put(key, fingerprint, { expirationTtl: LAST_LOGIN_NETWORK_TTL })
     if (legacy) await env.AUTH_KV.delete(legacyKey)
@@ -182,3 +183,4 @@ export async function deliverNewDeviceAlert(
     )
   }
 }
+

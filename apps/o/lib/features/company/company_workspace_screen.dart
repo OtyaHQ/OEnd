@@ -114,7 +114,7 @@ class _CompanyWorkspaceScreenState extends State<CompanyWorkspaceScreen> {
                     child: TabBarView(
                       children: [
                         _OverviewTab(report: report, onRefresh: _refresh),
-                        _ProductsTab(report: report, onRefresh: _refresh),
+                        _ProductsTab(onRefresh: _refresh),
                         _OperationsTab(report: report, onRefresh: _refresh),
                         _ConnectionsTab(report: report, onRefresh: _refresh),
                       ],
@@ -340,7 +340,7 @@ class _OverviewTab extends StatelessWidget {
           const _NoticeCard(
             icon: Icons.shield_outlined,
             title: 'Separate systems, one workspace',
-            text: 'Opoint shop and agency balances are not connected to this feed yet. Sales, stock, cash and float figures are deliberately not estimated or mixed with platform telemetry.',
+            text: 'Atlas shop and agency balances are not connected to this feed yet. Sales, stock, cash and float figures are deliberately not estimated or mixed with platform telemetry.',
           ),
         ],
       ),
@@ -349,9 +349,8 @@ class _OverviewTab extends StatelessWidget {
 }
 
 class _ProductsTab extends StatelessWidget {
-  const _ProductsTab({required this.report, required this.onRefresh});
+  const _ProductsTab({required this.onRefresh});
 
-  final Map<String, dynamic> report;
   final Future<void> Function() onRefresh;
 
   @override
@@ -362,69 +361,53 @@ class _ProductsTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
         children: [
           Text(
-            'Otya product family',
+            'Otya applications and services',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 5),
           Text(
-            'Each product keeps its own responsibilities, data and access rules.',
+            'Otya and Atlas are the applications. Internal services keep separate data and access rules.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 16),
-          _ProductCard(
-            name: 'Otya OS',
-            detail: 'Your Smart Platform. Unified platform and shared ecosystem experience.',
-            state: 'Platform',
-            icon: Icons.grid_view_rounded,
-            imageUrl:
-                'https://assets.otya.site/brand/otya/v4/icons/otya-os.webp',
-          ),
-          _ProductCard(
-            name: 'OEnd',
-            detail:
-                'Shared backend, identity integration and product-scoped APIs.',
-            state: 'Shared backend',
-            icon: Icons.cloud_outlined,
-            imageUrl: 'https://assets.otya.site/brand/otya/v4/otya-master-icon-192.webp',
-          ),
-          _ProductCard(
-            name: 'Opoint',
-            detail: 'Shop. Pay. More. Retail, inventory and mobile-money agency operations. Live shop records are not connected to this owner feed yet.',
-            state: 'Not connected',
+          const _ProductCard(
+            name: 'Otya',
+            detail: 'Shop, customer accounts and support.',
+            state: 'Customer application',
             icon: Icons.storefront_outlined,
-            imageUrl:
-                'https://assets.otya.site/brand/otya/v4/icons/opoint.webp',
+          ),
+          const _ProductCard(
+            name: 'Atlas',
+            detail: 'Retail, stock, staff and agency tools; not connected.',
+            state: 'Not connected',
+            icon: Icons.business_outlined,
             warning: true,
           ),
-          _ProductCard(
-            name: 'Omy Play',
-            detail: 'Watch. Enjoy. Local-first music and video.',
-            state: 'Local-first',
-            icon: Icons.play_circle_outline_rounded,
-            imageUrl:
-                'https://assets.otya.site/brand/otya/v4/icons/omy-play.webp',
+          const _ProductCard(
+            name: 'OEnd',
+            detail: 'Shared backend and product-scoped service gateway.',
+            state: 'Internal service',
+            icon: Icons.cloud_outlined,
           ),
-          _ProductCard(
-            name: 'OHub',
-            detail: 'Build Together. Public developer and partner community.',
-            state: 'Public surface',
-            icon: Icons.code_rounded,
-            imageUrl: 'https://assets.otya.site/brand/otya/v4/icons/ohub.webp',
-          ),
-          _ProductCard(
+          const _ProductCard(
             name: 'OID',
-            detail: 'Secure Always. Identity and access service.',
-            state: 'Identity',
+            detail: 'Shared identity and account security.',
+            state: 'Internal service',
             icon: Icons.lock_outline_rounded,
-            imageUrl: 'https://assets.otya.site/brand/otya/v4/icons/oid.webp',
           ),
-          _ProductCard(
+          const _ProductCard(
             name: 'O',
-            detail: 'Private owner intelligence and company workspace. Sensitive actions remain approval-gated.',
-            state: 'Current workspace',
+            detail: 'Owner intelligence; sensitive actions need approval.',
+            state: 'Internal service',
             icon: Icons.auto_awesome_rounded,
+          ),
+          const _ProductCard(
+            name: 'OBackup',
+            detail: 'Recovery requires verified restore evidence.',
+            state: 'Internal service',
+            icon: Icons.backup_outlined,
           ),
           const SizedBox(height: 8),
           const _NoticeCard(
@@ -814,7 +797,6 @@ class _ProductCard extends StatelessWidget {
     required this.detail,
     required this.state,
     required this.icon,
-    this.imageUrl,
     this.warning = false,
   });
 
@@ -822,7 +804,6 @@ class _ProductCard extends StatelessWidget {
   final String detail;
   final String state;
   final IconData icon;
-  final String? imageUrl;
   final bool warning;
 
   @override
@@ -840,22 +821,11 @@ class _ProductCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: imageUrl == null
-                      ? scheme.primaryContainer.withValues(alpha: .55)
-                      : Colors.white,
+                  color: scheme.primaryContainer.withValues(alpha: .55),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: imageUrl == null
-                    ? Icon(icon, color: scheme.primary)
-                    : Image.network(
-                        imageUrl!,
-                        width: 42,
-                        height: 42,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) =>
-                            Icon(icon, color: scheme.primary),
-                      ),
+                child: Icon(icon, color: scheme.primary),
               ),
               const SizedBox(width: 12),
               Expanded(

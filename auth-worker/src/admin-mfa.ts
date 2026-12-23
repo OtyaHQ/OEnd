@@ -14,6 +14,7 @@ export interface AdminMfaEnv {
   AUTH_KV: KVNamespaceLike
   AUTH_JWT_SECRET: string
   RESEND_API_KEY?: string
+  OTYA_EMAIL_TRANSPORT?: Parameters<typeof sendResendEmail>[2]
   ADMIN_EMAILS?: string
   ACCOUNT_ENCRYPTION_KEY?: string | { get(): Promise<string> }
 }
@@ -204,7 +205,7 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
     const factorState = await verifySecondFactor(env as unknown as TwoFactorEnv, user.id)
     if (factorState === 'not-enabled') return json({ error: 'Set up an authenticator at https://space.otya.site/account/security/ on this same Otya account, then return to owner verification.', code: 'ADMIN_TOTP_SETUP_REQUIRED' }, 403)
     if (factorState !== 'required') return json({ error: 'Authenticator verification is temporarily unavailable.', code: 'ADMIN_TOTP_UNAVAILABLE' }, 503)
-    if (!env.RESEND_API_KEY) return json({ error: 'Admin verification email is unavailable.' }, 503)
+    if (!env.RESEND_API_KEY && !env.OTYA_EMAIL_TRANSPORT) return json({ error: 'Admin verification email is unavailable.' }, 503)
     if (!(await bump(env, `admin_mfa_send:${user.id}`, OTP_MAX_SENDS, OTP_WINDOW_TTL))) {
       return json({ error: 'Too many verification requests. Try again later.' }, 429)
     }
@@ -230,7 +231,7 @@ export async function handleAdminMfa(request: Request, env: AdminMfaEnv): Promis
           '',
           'If you did not request this, do not share the code and review your Otya Account security.',
         ].join('\n'),
-      })
+      }, env.OTYA_EMAIL_TRANSPORT)
     } catch (error) {
       // Preserve the ten-minute challenge when delivery is uncertain; a retry replaces it.
       console.error(

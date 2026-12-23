@@ -16,4 +16,4 @@ for (const file of ["config.js", "main.js", "styles.css"]) {
 }
 await cp(resolve(root, "public"), output, { recursive: true });
 
-console.log("Opoint browser workspace package built at dist/. No cloud resources were created.");
+console.log("Atlas browser workspace package built at dist/. No cloud resources were created.");

@@ -3,19 +3,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 test('generic release downloads never silently select ARM64', () => {
-  const latest=read('src/app/latest/route.ts'), workflow=read('src/release-workflow.mjs'), download=read('src/app/download/omy-play/DownloadButtons.tsx')
+  const latest=read('src/app/latest/route.ts'), workflow=read('src/release-workflow.mjs')
   assert.match(latest,/DOWNLOAD_PAGE = 'https:\/\/otya\.site\/download\/omy-play'/)
   assert.match(latest,/auto:\s+DOWNLOAD_PAGE/)
   assert.doesNotMatch(latest,/auto:\s+ARM64_APK/)
   assert.match(workflow,/download\/omy-play/)
   assert.match(workflow,/apk\/arm64/)
   assert.match(workflow,/apk\/arm32/)
-  assert.match(download,/abi:'unknown'/)
-  assert.match(download,/Choose your Android build/)
-  assert.match(download,/Omy Play will not guess/)
-  assert.match(download,/download\('arm64'\)/)
-  assert.match(download,/download\('arm32'\)/)
-  assert.doesNotMatch(download,/\/android\/i\.test\(ua\) \? 'arm64' : 'unknown'/)
 })
 test('release workflow binds immutable build tags to the public version and Android version code', () => {
   const source=read('src/release-workflow.mjs')
@@ -68,13 +62,3 @@ test('optional reporting cannot turn an already-published release into a false f
 })
 
 
-test('public download shares only the official chooser and pins the displayed build', () => {
-  const download=read('src/app/download/omy-play/DownloadButtons.tsx')
-  assert.ok(download.includes("const DOWNLOAD_PAGE = 'https://otya.site/download/omy-play'"))
-  assert.ok(download.includes("navigator.clipboard.writeText(DOWNLOAD_PAGE)"))
-  assert.ok(download.includes("mailto:?subject="))
-  assert.ok(download.includes("encodeURIComponent(release?.tag ?? '')"))
-  assert.ok(download.includes("latest.tag===\`v\${latest.version}+\${latest.versionCode}\`"))
-  assert.doesNotMatch(download,/disabled=\{[^}]*status==='started'/)
-  assert.doesNotMatch(download,/bitness==='64'\|\|/)
-})

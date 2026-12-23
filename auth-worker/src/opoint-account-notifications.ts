@@ -11,6 +11,7 @@ interface Database {
 interface OpointAccountNotificationEnv {
   AUTH_DB?: Database
   RESEND_API_KEY?: string
+  OTYA_EMAIL_TRANSPORT?: Parameters<typeof sendResendEmail>[2]
   OPOINT_INVITE_SERVICE_TOKEN?: SecretBinding
 }
 
@@ -93,7 +94,7 @@ async function readObject(request: Request, maxBytes: number): Promise<Record<st
 }
 
 function accountEventCopy(eventType: string, status: string, companyName: string): string {
-  const scope = companyName || 'your Opoint workspace'
+  const scope = companyName || 'your Atlas workspace'
   if (eventType === 'INVITATION_ACCEPTED') {
     return 'Your invitation to ' + scope + ' has been accepted. Your membership is still pending activation by a company owner or administrator. You will receive access after activation.'
   }
@@ -121,7 +122,7 @@ export async function handleOpointStaffAccountEvent(
     || !(await matchesServiceToken(request.headers.get('x-otya-service-token') || '', expectedToken))) {
     return json({ error: 'Service not allowed' }, 403)
   }
-  if (!env.AUTH_DB || !env.RESEND_API_KEY) return json({ error: 'Email service unavailable' }, 503)
+  if (!env.AUTH_DB || (!env.RESEND_API_KEY && !env.OTYA_EMAIL_TRANSPORT)) return json({ error: 'Email service unavailable' }, 503)
 
   const body = await readObject(request, 4096)
   if (!body) return json({ error: 'Invalid account event' }, 400)
@@ -158,7 +159,7 @@ export async function handleOpointStaffAccountEvent(
       from: 'Otya <noreply@otya.site>',
       to: [email],
       replyTo: 'support@otya.site',
-      subject: 'Opoint service notice: membership update',
+      subject: 'Atlas service notice: membership update',
       text: [
         'Hi ' + name + ',',
         '',
@@ -175,7 +176,7 @@ export async function handleOpointStaffAccountEvent(
         { name: 'product', value: 'opoint' },
         { name: 'kind', value: 'account-event' },
       ],
-    })
+    }, env.OTYA_EMAIL_TRANSPORT)
     return json({ accepted: true, emailId }, 202)
   } catch (error) {
     console.error('[auth/opoint-email] account notice failed:', error instanceof Error ? error.name : 'UnknownError')
