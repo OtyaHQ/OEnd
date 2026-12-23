@@ -18,9 +18,9 @@ test('the public API has one canonical route group per service and bounded legac
     '/v1/auth/.well-known/oauth-authorization-server',
   ]) assert.equal(resolveVersionedApiRoute(path), null)
   assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
-  assert.equal(resolveVersionedApiRoute('/v1/omy/health')?.binding, 'OMY_API')
-  assert.equal(resolveVersionedApiRoute('/v1/omy-play/health')?.binding, 'OMY_API')
-  assert.equal(resolveVersionedApiRoute('/omy-play/health')?.binding, 'OMY_API')
+  assert.equal(resolveVersionedApiRoute('/v1/omy/health'), null)
+  assert.equal(resolveVersionedApiRoute('/v1/omy-play/health'), null)
+  assert.equal(resolveVersionedApiRoute('/omy-play/health'), null)
   assert.equal(resolveVersionedApiRoute('/omy-player/health'), null)
   assert.equal(resolveVersionedApiRoute('/v1/authentication/me'), null)
   assert.equal(resolveVersionedApiRoute('/v1/opointing/products'), null)
@@ -68,103 +68,22 @@ test('Opoint gateway forwards bearer auth, strips browser cookies and maps the s
   assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
 })
 
-test('OEnd production router accepts legacy Omy paths through the shared API gateway', () => {
-  assert.match(productionRouter, /host === API_HOST && \([\s\S]*url\.pathname === '\/omy-play'[\s\S]*url\.pathname\.startsWith\('\/omy-play\/'\)[\s\S]*dispatchVersionedApiRequest\(request, env\)/)
-})
-
-test('canonical Omy APK download paths map to the product worker root handler', async () => {
-  for (const abi of ['arm64', 'arm32']) {
-    let forwarded
-    const response = await dispatchVersionedApiRequest(
-      new Request(`https://api.otya.site/v1/omy/apk/${abi}?tag=v1.0.0%2B1`),
-      { OMY_API: { async fetch(request) { forwarded = request; return new Response('apk') } } },
-    )
-    assert.equal(response.status, 200)
-    assert.equal(new URL(forwarded.url).pathname, `/apk/${abi}`)
-    assert.equal(new URL(forwarded.url).search, '?tag=v1.0.0%2B1')
+test('retired media requests never reach a service even when a legacy binding exists', async () => {
+  assert.match(productionRouter, /isRetiredMediaPath\(url\.pathname\) && !isPublicLegacyMediaPage\(request\)/)
+  let calls = 0
+  const binding = { async fetch() { calls++; return new Response('unexpected') } }
+  for (const path of ['/v1/omy/health', '/v1/omy-play/releases/latest', '/omy-play/api/device', '/v1/omy/apk/arm64', '/api/omy-play/latest', '/api/bookmarks', '/api/equalizer']) {
+    for (const method of ['GET', 'HEAD', 'POST', 'DELETE', 'OPTIONS']) {
+      const request = new Request('https://api.otya.site' + path + '?source=fixture', { method })
+      const response = await dispatchVersionedApiRequest(request, { OMY_API: binding, AUTH: binding, OPOINT_API: binding })
+      assert.equal(response.status, 410, path)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      assert.equal(response.headers.get('x-otya-product-state'), 'retired')
+      if (method === 'HEAD') assert.equal(await response.text(), '')
+      else assert.equal((await response.json()).error, 'product_retired')
+    }
   }
-})
-
-test('canonical and compatibility Omy release metadata paths map to the current backend handler', async () => {
-  for (const path of ['/v1/omy/releases/latest', '/v1/omy-play/releases/latest']) {
-    let forwarded
-    const response = await dispatchVersionedApiRequest(
-      new Request('https://api.otya.site' + path),
-      { OMY_API: { async fetch(request) { forwarded = request; return new Response(JSON.stringify({ data: { available: false } }), { status: 200 }) } } },
-    )
-    assert.equal(response.status, 200)
-    assert.equal(new URL(forwarded.url).pathname, '/v1/releases/latest')
-    assert.deepEqual(await response.json(), { data: { available: false } })
-  }
-})
-
-test('legacy versioned Omy APK aliases preserve download compatibility', async () => {
-  let forwarded
-  const response = await dispatchVersionedApiRequest(
-    new Request('https://api.otya.site/v1/omy-play/apk/arm64?tag=v1.0.0%2B1'),
-    { OMY_API: { async fetch(request) { forwarded = request; return new Response('apk') } } },
-  )
-  assert.equal(response.status, 200)
-  assert.equal(new URL(forwarded.url).pathname, '/apk/arm64')
-})
-
-test('Omy health probes map to the product workers non-versioned health handler', async () => {
-  for (const path of ['/v1/omy/health', '/v1/omy-play/health']) {
-    let forwarded
-    const response = await dispatchVersionedApiRequest(
-      new Request('https://api.otya.site' + path),
-      { OMY_API: { async fetch(request) { forwarded = request; return new Response('ready') } } },
-    )
-    assert.equal(response.status, 200)
-    assert.equal(new URL(forwarded.url).pathname, '/health')
-  }
-})
-
-test('Omy Play paths use the same gateway and preserve JSON bodies', async () => {
-  let forwarded
-  const request = new Request('https://api.otya.site/v1/omy/devices/register', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: 'test' }),
-  })
-  const response = await dispatchVersionedApiRequest(request, {
-    OMY_API: { async fetch(upstream) { forwarded = upstream; return new Response('ok', { status: 201 }) } },
-  })
-  assert.equal(response.status, 201)
-  assert.equal(new URL(forwarded.url).pathname, '/v1/devices/register')
-  assert.deepEqual(await forwarded.json(), { device: 'test' })
-  assert.equal(response.headers.get('x-otya-api-version'), '1')
-  assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
-  assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
-})
-
-test('versioned Omy Play alias remains compatible with supported clients', async () => {
-  let forwarded
-  const response = await dispatchVersionedApiRequest(
-    new Request('https://api.otya.site/v1/omy-play/notifications?limit=5'),
-    { OMY_API: { async fetch(request) { forwarded = request; return new Response('ok') } } },
-  )
-  assert.equal(response.status, 200)
-  assert.equal(new URL(forwarded.url).pathname, '/v1/notifications')
-  assert.equal(new URL(forwarded.url).search, '?limit=5')
-})
-
-test('legacy Omy mobile paths are forwarded through OEnd to the private OMY binding', async () => {
-  let forwarded
-  const request = new Request('https://api.otya.site/omy-play/api/device?source=installed-app', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', Authorization: 'Bearer test-token' },
-    body: JSON.stringify({ deviceId: 'device-12345678' }),
-  })
-  const response = await dispatchVersionedApiRequest(request, {
-    OMY_API: { async fetch(upstream) { forwarded = upstream; return new Response('accepted', { status: 202 }) } },
-  })
-  assert.equal(response.status, 202)
-  assert.equal(new URL(forwarded.url).origin, 'https://omy.internal')
-  assert.equal(new URL(forwarded.url).pathname, '/omy-play/api/device')
-  assert.equal(new URL(forwarded.url).search, '?source=installed-app')
-  assert.equal(forwarded.headers.get('authorization'), 'Bearer test-token')
-  assert.deepEqual(await forwarded.json(), { deviceId: 'device-12345678' })
-  assert.equal(response.headers.get('x-otya-api-version'), '1')
-  assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
+  assert.equal(calls, 0)
 })
 
 test('OID public API is one /v1/auth route group', async () => {
@@ -217,10 +136,10 @@ test('Omy public consumer origin can use the OID bearer API without cookie crede
 
 test('upstream binding failures return a stable 503 with approved CORS headers', async () => {
   const response = await dispatchVersionedApiRequest(
-    new Request('https://api.otya.site/v1/omy/health', {
+    new Request('https://api.otya.site/v1/opoint/products', {
       headers: { Origin: 'https://omy.otya.site' },
     }),
-    { OMY_API: { async fetch() { throw new Error('private service unavailable') } } },
+    { OPOINT_API: { async fetch() { throw new Error('private service unavailable') } } },
   )
   assert.equal(response.status, 503)
   assert.deepEqual(await response.json(), { error: 'upstream_unavailable' })
@@ -290,14 +209,14 @@ test('public gateway blocks OID MCP app and grant management endpoints', () => {
 
 
 test('gateway owns response CORS and strips service cookies without replacing existing Vary', async () => {
-  const env = { OMY_API: { async fetch() { return new Response('ok', { headers: {
+  const env = { OPOINT_API: { async fetch() { return new Response('ok', { headers: {
     'access-control-allow-origin': '*', 'access-control-allow-credentials': 'true',
     'access-control-allow-headers': '*', 'access-control-max-age': '3600',
     'set-cookie': 'upstream_session=example; Secure; HttpOnly',
     'vary': 'Accept-Encoding, origin',
   } }) } } }
   for (const origin of ['https://omy.otya.site', '']) {
-    const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/omy/health', {
+    const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/opoint/products', {
       headers: origin ? { Origin: origin } : {},
     }), env)
     assert.equal(response.status, 200)
@@ -312,9 +231,9 @@ test('gateway owns response CORS and strips service cookies without replacing ex
 
 test('gateway adds Origin to Vary and preserves Vary wildcard', async () => {
   for (const [upstreamVary, expected] of [['Accept-Encoding', 'Accept-Encoding, Origin'], ['*', '*']]) {
-    const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/omy/health', {
+    const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/opoint/products', {
       headers: { Origin: 'https://otya.site' },
-    }), { OMY_API: { async fetch() { return new Response('ok', { headers: { Vary: upstreamVary } }) } } })
+    }), { OPOINT_API: { async fetch() { return new Response('ok', { headers: { Vary: upstreamVary } }) } } })
     assert.equal(response.headers.get('vary'), expected)
   }
 })

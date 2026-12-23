@@ -13,7 +13,7 @@ This document defines the Otya ecosystem public API entry point and compatibilit
 
 Otya uses one public API hostname: `api.otya.site`.
 
-Do not create a separate public API hostname or gateway for OID, Omy, Opoint, Resend, a payment provider, a UI page or each application feature. Product capabilities are grouped under one versioned path namespace and routed by OEnd through private Cloudflare Service Bindings.
+Do not create a separate public API hostname or gateway for OID, Atlas, Resend, a payment provider, a UI page or each application feature. Product capabilities are grouped under one versioned path namespace and routed by OEnd through private Cloudflare Service Bindings.
 
 ### Client rules
 
@@ -34,46 +34,21 @@ The public route groups below define ownership. “Verified in source” means t
 |---|---|---|---|
 | `/v1/auth/*` | OID via OEnd | Verified in source | Sign-in, OTP, refresh, logout, account recovery and identity security |
 | `/v1/me` | OID / OEnd | Target / exact response contract to publish | Safe summary for the authenticated person |
-| `/v1/omy/*` | OMY via OEnd | Gateway route merged; production cutover pending | Omy connected-service API |
+| `/v1/omy/*` | OEnd retirement handler | Retired in source | HTTP 410; no upstream service |
 | `/v1/opoint/*` | OPOINT via OEnd | Verified in source | Company-scoped business operations |
 | `/v1/notifications/*` | OEnd / owning service | Target; endpoint ownership to finalize | Notification preferences, delivery state and user-visible notices |
 | `/v1/webhooks/*` | OEnd ingress, product-owned processing | Target; provider contracts are individually gated | Signed provider callbacks |
 | `/v1/owner/*` | O via restricted OEnd route | Target; not a general public API | Owner-only operations with separate authorization, step-up and approvals |
 
-These route groups are exposed through OEnd. OPoint and OWeb are restricted to authorized Otya company staff; public Omy signup never enrolls a user into OPoint. The exact endpoints, request/response schemas, permissions, rate limits and environment availability must be recorded in the OpenAPI specification and tests before a route group is declared complete. Do not infer that a route works simply because its prefix appears here.
+These route groups are exposed through OEnd. OPoint and OWeb are restricted to authorized Otya company staff; public Otya signup never enrolls a user into Atlas. The exact endpoints, request/response schemas, permissions, rate limits and environment availability must be recorded in the OpenAPI specification and tests before a route group is declared complete. Do not infer that a route works simply because its prefix appears here.
 
-## 3. Omy canonical and compatibility paths
+## 3. Retired media compatibility
 
-The Omy product API Worker remains named `omy` and is called privately through the `OMY_API` binding. It must not be exposed as an independent public API hostname.
+The Omy Play media service is discontinued. Old gateway mappings are removed; OEnd answers retired media requests with HTTP 410 and never calls a media service or database. This includes canonical and legacy media route groups, bookmarks, equalizer presets, APK requests and Together APIs. The legacy browser recovery notices remain readable on the public website; account support and deletion remain available. Historical data, backups and installed package identifiers are preserved until the retention and recovery process permits deletion.
 
-| Public path | Upstream mapping | Use |
-|---|---|---|
-| `/v1/omy/*` | OMY `/v1/*`; explicit APK asset paths map to OMY `/apk/arm32` and `/apk/arm64`; health maps to `/health` | Canonical path for new clients |
-| `/v1/omy/health` | OMY `/health` | Health/readiness probe |
-| `/v1/omy-play/*` | OMY `/v1/*` (except health) | Transitional alias |
-| `/v1/omy-play/health` | OMY `/health` | Transitional health alias |
-| `/omy-play/*` | OMY legacy `/omy-play/*`; OMY normalizes the prefix | Installed-app compatibility path |
+The old Omy browser origin remains allowed for existing shared OID bearer account recovery until the origin and client-usage review is complete. It does not grant access to Atlas membership or restore media routes. Other shared APIs (including feedback, account devices and notifications) are not retired merely because they existed during the media product era.
 
-The OEnd implementation for this mapping is merged to `main` and its gateway tests/security checks passed. The production Cloudflare zone route `api.otya.site/omy-play*` still targets OMY directly as of the last read-only audit. Deployment and end-to-end verification are required before moving that route to OEnd.
-
-Omy's currently installed Flutter app continues using `https://api.otya.site/omy-play`. Do not change `Environment.workerUrl`, update checks, APK download URLs or app API paths until:
-1. OEnd with production OID/OMY bindings is deployed.
-2. The new gateway passes tests through staging.
-3. All old endpoints and response headers are smoke-tested through OEnd.
-4. The Cloudflare direct route is moved in a reviewed, rollback-ready change.
-5. The installed app version rollout and telemetry support the canonical path.
-
-### Verified Omy backend endpoint families
-
-The Omy Worker source exposes these families; the gateway has explicit root-path mappings for health and APK assets. Verify any contract change against its tests before changing the API:
-
-- Public configuration and themes: `/v1/config`, `/v1/themes`.
-- Release metadata and downloads: `/v1/releases/latest`, `/latest`, `/apk/arm32`, `/apk/arm64`.
-- Device registration, crash intake, feedback and ratings: `/v1/devices/register`, `/v1/crashes`, `/v1/feedback`, `/v1/ratings`.
-- User notifications: `/v1/notifications`, `/v1/notifications/{id}/read`.
-- Health: `/health`.
-
-Legacy aliases such as `/api/app-config`, `/api/themes`, `/api/device`, `/api/crash-report`, `/api/feedback`, `/api/version`, `/check-update` and `/latest` remain part of the Omy compatibility surface until installed clients are migrated and usage data supports retirement.
+No production deployment or data deletion is implied by these source changes.
 
 ## 4. Shared request conventions
 
@@ -86,7 +61,7 @@ These rules apply to new routes. Existing routes keep their published behavior u
 - Never forward browser session cookies to native bearer-token service routes.
 - Never accept browser-supplied user IDs, company IDs, branch IDs, roles or approvals as authority.
 - OID authenticates the person; the owning product service decides its permissions on each protected request.
-- Opoint must validate active company membership, branch, role and financial permission. Omy validates product entitlements and device ownership. O owner actions require separate owner authorization and approval.
+- Opoint must validate active company membership, branch, role and financial permission. O owner actions require separate owner authorization and approval.
 
 ### Validation and failure handling
 
@@ -131,7 +106,7 @@ These rules apply to new routes. Existing routes keep their published behavior u
 A complete machine-readable OpenAPI specification and generated typed clients were not present in the repository at the 2026-11-25 review. This is a centralization gap.
 
 The implementation sequence is:
-1. Inventory route methods, request bodies, responses, auth requirements, rate limits, idempotency requirements and upstream mapping from the actual OID, OMY and OPOINT source.
+1. Inventory route methods, request bodies, responses, auth requirements, rate limits, idempotency requirements and upstream mapping from the actual OID and Atlas source.
 2. Publish the single OpenAPI document under `openapi/otya-public-v1.yaml`.
 3. Validate the document in CI; fail CI if implementation routes change without corresponding spec and contract-test updates.
 4. Generate and publish typed clients/models for Flutter and any server-side TypeScript/Python consumers.

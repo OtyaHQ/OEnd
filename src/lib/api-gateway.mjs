@@ -1,28 +1,15 @@
 import { restrictedPublicAuthPath, externalServiceHeaders } from './public-auth-policy.mjs'
 import { fetchServiceHeaders, safeUpstreamErrorKind } from './upstream-request.mjs'
 
+import { isRetiredMediaPath, retiredMediaResponse } from './retired-media.mjs'
+
 const UPSTREAM_HEADER_TIMEOUT_MS = 30000
 
-const OMY_SERVICE = Object.freeze({ binding: 'OMY_API', origin: 'https://omy.internal' })
 const ROUTES = Object.freeze([
   { prefix: '/v1/webhooks/egosms', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/internal/webhooks/egosms', exact: true },
   { prefix: '/v1/auth', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/auth' },
   { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
 
-  // Canonical and compatibility groups use the same product route map.
-  ...['/v1/omy', '/v1/omy-play'].flatMap(prefix => {
-    const legacy = prefix === '/v1/omy-play' ? { legacy: true } : {}
-    return [
-      // Health and published APK assets are not under the product's /v1 root.
-      ...['/health', '/apk/arm64', '/apk/arm32'].map(path => ({
-        prefix: prefix + path, ...OMY_SERVICE, upstreamPrefix: path, exact: true, ...legacy,
-      })),
-      { prefix, ...OMY_SERVICE, upstreamPrefix: '/v1', ...legacy },
-    ]
-  }),
-
-  // Installed Omy clients still use /omy-play/*; Omy normalizes this prefix.
-  { prefix: '/omy-play', ...OMY_SERVICE, upstreamPrefix: '/omy-play', legacy: true },
 ])
 const ALLOWED_ORIGINS = new Set(['https://otya.site', 'https://space.otya.site', 'https://omy.otya.site'])
 const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'])
@@ -81,14 +68,10 @@ function applyGatewayHeaders(response, origin = '') {
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
-/**
- * External clients use one host and a versioned route contract. The Omy
- * gateway maps canonical /v1/omy resources to the Omy Worker's /v1 API and
- * maps its health probe to /health. Legacy /omy-play routes remain available
- * during installed-client migration. Product Workers are private bindings.
- */
+/** Active business and identity routes only; retired paths never reach a binding. */
 export async function dispatchVersionedApiRequest(request, env) {
   const incoming = new URL(request.url)
+  if (isRetiredMediaPath(incoming.pathname)) return retiredMediaResponse(request)
   const route = resolveVersionedApiRoute(incoming.pathname)
   if (!route) return json({ error: 'api_route_not_found' }, 404)
   const origin = request.headers.get('origin') || ''

@@ -112,10 +112,10 @@ test('website, install surfaces and build pipeline use one Otya mark and name', 
 })
 
 
-test('public Omy Play downloads do not load or require Turnstile', () => {
-  const download = read('src/app/download/omy-play/DownloadButtons.tsx')
+test('public Omy Play recovery notices do not load or require Turnstile', () => {
+  const download = read('src/app/download/omy-play/page.tsx')
 
-  assert.match(download, /window\.location\.assign\(urlFor\(targetAbi\)\)/)
+  assert.match(download, /No public download is offered/)
   assert.doesNotMatch(download, /turnstile/i)
   assert.doesNotMatch(download, /api\/download\/verify/)
 })
