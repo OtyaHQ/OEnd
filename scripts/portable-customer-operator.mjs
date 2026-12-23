@@ -4,12 +4,15 @@ import {readOperatorPrivateFile,readOperatorKey} from "../src/portable/operator-
 import {pathToFileURL} from "node:url";
 import {backupStoppedCustomerStack,restoreCustomerBackup} from "../src/portable/customer-backup-vault.mjs";
 import {promoteCustomerStandby} from "../src/portable/customer-stack-recovery.mjs";
-import {drainOwnedMail,recordOwnedMailDelivery} from "../src/portable/mail-relay-operator.mjs";
+import {drainOwnedMail,recordOwnedMailDelivery,inspectOwnedMail} from "../src/portable/mail-relay-operator.mjs";
+import {publishStoppedCustomerNotice} from "../src/portable/customer-notice-operator.mjs";
 const fields=Object.freeze({
   backup:["directory","witnessDirectory","keyFile","directories"],
   restore:["directory","witnessDirectory","keyFile","backupDirectory","digest"],
   promote:["directory","witnessDirectory","expectedActiveSite","digest"],
   "mail-drain":["directory","keyFile","limit"],
+  "notice-publish":["directory","witnessDirectory","keyFile","owner","id","text"],
+  "mail-status":["directory","keyFile"],
   "mail-report":["directory","keyFile","id","outcome"]
 });
 export async function runPortableOperator(command,configPath,{confirmLocalMta=false}={}){
@@ -31,6 +34,8 @@ export async function runPortableOperator(command,configPath,{confirmLocalMta=fa
     case "restore":return {siteId:restoreCustomerBackup({...config,key})};
     case "promote":return {siteId:promoteCustomerStandby(config)};
     case "mail-drain":return drainOwnedMail({...config,key});
+    case "notice-publish":return publishStoppedCustomerNotice({...config,key});
+    case "mail-status":return inspectOwnedMail({...config,key});
     case "mail-report":return recordOwnedMailDelivery({...config,key});
   }
 }

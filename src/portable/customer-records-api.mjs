@@ -12,7 +12,7 @@ export function createCustomerRecordsHandler({records,verify}){
     if(request.headers.has("origin"))return reply(403,{error:"origin_not_allowed"});
     const [,kind,id]=match??[];
     const method=request.method;
-    if(!capabilities&&!((kind==="objects"&&id&&["GET","POST"].includes(method))||(kind==="notices"&&((!id&&method==="GET")||(id&&method==="POST")))))return reply(404,{error:"not_found"});
+    if(!capabilities&&!((kind==="objects"&&((!id&&method==="GET")||(id&&["GET","POST","DELETE"].includes(method))))||(kind==="notices"&&((!id&&method==="GET")||(id&&method==="POST")))))return reply(404,{error:"not_found"});
     const token=request.headers.get("authorization");
     if(!token?.startsWith("Bearer "))return reply(401,{error:"unauthorized"});
     let identity;
@@ -25,6 +25,17 @@ export function createCustomerRecordsHandler({records,verify}){
     if(user.email_verified!==true)return reply(403,{error:"verified_identity_required"});
     if(capabilities)return reply(200,{mode:"synthetic-rehearsal",objects:true,notices:true,maxObjectBytes:16384});
     const owner=user.user_id;
+    if(kind==="objects"&&!id){
+      if([...url.searchParams.keys()].some(k=>k!=="after")||url.searchParams.getAll("after").length>1)return reply(400,{error:"invalid_query"});
+      const after=url.searchParams.get("after")??"";
+      if(after&&!idPattern.test(after))return reply(400,{error:"invalid_query"});
+      const objects=records.listObjects(owner,{after,limit:26});
+      return reply(200,{objects:objects.slice(0,25),nextCursor:objects.length>25?objects[24].id:null});
+    }
+    if(kind==="objects"&&method==="DELETE"){
+      if(url.search||request.body)return reply(400,{error:"invalid_object"});
+      return records.deleteObject(owner,id)?reply(200,{id,deleted:true}):reply(404,{error:"not_found"});
+    }
     if(kind==="objects"&&method==="GET"){
       if(url.search)return reply(400,{error:"invalid_query"});
       const data=records.getObject(owner,id);

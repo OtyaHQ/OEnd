@@ -5,6 +5,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomBytes} from "node:crypto";
 import {runPortableOperator} from "../scripts/portable-customer-operator.mjs";
+import {createCustomerAccountClient} from "../src/portable/customer-account-client.mjs";
 import {openPortableCustomerStack} from "../src/portable/customer-stack.mjs";
 const key=()=>randomBytes(32).toString("hex");
 test("operator reads private key files, requires explicit mail confirmation, and performs cold backup and restore",async()=>{
@@ -16,9 +17,18 @@ test("operator reads private key files, requires explicit mail confirmation, and
   const configure=value=>writeFileSync(configFile,JSON.stringify(value),{mode:0o600});
   let stack;
   try{
-    stack=await openPortableCustomerStack({directory,witnessDirectory,keys});
+    const account={id:"synthetic-operator",email:"synthetic-operator@local.invalid",otyaId:"3id12345",password:"synthetic-operator-password"};
+    stack=await openPortableCustomerStack({directory,witnessDirectory,keys,accounts:[account]});
     const active=stack.siteId;
+    const recordKeyFile=join(root,"records-key");writeFileSync(recordKeyFile,keys.records,{mode:0o600});
+    const notice={directory,witnessDirectory,keyFile:recordKeyFile,owner:account.id,id:"operational-notice",text:"Synthetic operational notice"};
+    configure(notice);
+    await assert.rejects(runPortableOperator("notice-publish",configFile),/EEXIST/);
     await stack.close();stack=null;
+    configure({...notice,owner:"missing-recipient"});
+    await assert.rejects(runPortableOperator("notice-publish",configFile),/Verified synthetic recipient/);
+    configure(notice);
+    assert.deepEqual(await runPortableOperator("notice-publish",configFile),{id:notice.id});
     configure({directory,witnessDirectory,keyFile,directories:[one,two]});
     chmodSync(keyFile,0o644);
     await assert.rejects(runPortableOperator("backup",configFile),/Unsafe/);
@@ -29,6 +39,12 @@ test("operator reads private key files, requires explicit mail confirmation, and
     const restored=await runPortableOperator("restore",configFile);
     configure({directory:standby,witnessDirectory,expectedActiveSite:active,digest:backup.digest});
     assert.deepEqual(await runPortableOperator("promote",configFile),restored);
+    stack=await openPortableCustomerStack({directory:standby,witnessDirectory,keys});
+    const client=createCustomerAccountClient(stack.origin);
+    const signed=await client.request("signIn",{body:{identifier:account.otyaId,password:account.password}});
+    assert.equal(signed.status,200);
+    assert.deepEqual((await client.request("listNotices",{token:signed.data.access_token})).data,{notices:[{id:notice.id,text:notice.text,read:false}]});
+    await stack.close();stack=null;
     configure({directory:join(root,"unused"),keyFile});
     await assert.rejects(runPortableOperator("mail-drain",configFile),/confirmation/);
     configure({directory:join(root,"unused"),keyFile,unexpected:true});

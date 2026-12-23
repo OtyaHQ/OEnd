@@ -5,7 +5,7 @@ import {openSync,closeSync,fstatSync,readFileSync,writeFileSync,fsyncSync,exists
 import {join} from "node:path";
 import {DatabaseSync} from "node:sqlite";
 import {acquireRecoveryAuthority} from "../../auth-worker/portable/cold-recovery.mjs";
-import {markRestoredCustomerSite,promoteRestoredCustomerSite,assertActiveCustomerSite} from "./customer-site-authority.mjs";
+import {markRestoredCustomerSite,promoteRestoredCustomerSite,assertActiveCustomerSite,recordCustomerSnapshot} from "./customer-site-authority.mjs";
 import {privateRoot,stackFiles} from "./customer-stack.mjs";
 const max=32*1024*1024;
 const aad=Buffer.from("otya-synthetic-customer-stack-v1");
@@ -46,7 +46,8 @@ export function snapshotCustomerStack({directory,witnessDirectory,key}){
     const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",k,iv,{authTagLength:16});cipher.setAAD(aad);
     const encrypted=Buffer.concat([cipher.update(Buffer.concat([lengths,...data])),cipher.final()]);
     const archive=Buffer.concat([iv,cipher.getAuthTag(),encrypted]);
-    return {archive,digest:hash(archive)};
+    const digest=hash(archive);recordCustomerSnapshot(root,privateRoot(witnessDirectory),digest);
+    return {archive,digest};
   }finally{release();}
 }
 export function restoreCustomerStack({directory,witnessDirectory,key,archive,digest}){

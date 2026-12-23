@@ -1,6 +1,6 @@
 // One bounded operator-owned local relay drain. A crash leaves the lock and
 // submitting rows; do not remove the lock until the old relay is fenced.
-import {openSync,closeSync,unlinkSync,statSync,realpathSync} from "node:fs";
+import {openSync,closeSync,unlinkSync,statSync,realpathSync,existsSync} from "node:fs";
 import {join} from "node:path";
 import {openMailOutbox,createSendmailSubmitter} from "./mail-outbox.mjs";
 function takeLock(directory){
@@ -31,5 +31,14 @@ export function recordOwnedMailDelivery({directory,key,id,outcome}){
   const release=takeLock(directory);
   let box;
   try{box=openMailOutbox(directory,{key,syntheticOnly:false});return box.recordDelivery(id,outcome);}
+  finally{box?.close();release();}
+}
+
+// Read aggregate health without calling sendmail, changing ambiguous states or
+// exposing message contents. The relay lock prevents racing a drain.
+export function inspectOwnedMail({directory,key}){
+  const release=takeLock(directory);
+  let box;
+  try{if(!existsSync(join(realpathSync(directory),"otya-mail.sqlite")))throw new Error("Existing relay outbox required");box=openMailOutbox(directory,{key,syntheticOnly:false});return box.summary();}
   finally{box?.close();release();}
 }

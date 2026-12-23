@@ -24,7 +24,16 @@ test("cold customer stack restoration retains identity, outbox, objects and noti
     await stack.mail.transport.send({from:"Otya <noreply@otya.site>",to:[account.email],subject:"Synthetic stack message",text:"synthetic stack message",idempotencyKey:"stack-mail"});
     assert.throws(()=>snapshotCustomerStack({directory:primary,witnessDirectory,key:backupKey}),/EEXIST/);
     await stack.close();stack=null;
+    const older=snapshotCustomerStack({directory:primary,witnessDirectory,key:backupKey});
+    const olderStandby=join(root,"older-standby");
+    restoreCustomerStack({directory:olderStandby,witnessDirectory,key:backupKey,...older});
+    stack=await openPortableCustomerStack({directory:primary,witnessDirectory,keys});
+    const latest=createCustomerAccountClient(stack.origin);
+    assert.equal((await latest.request("putObject",{id:"deleted-doc",token,body:{data}})).status,200);
+    assert.equal((await latest.request("deleteObject",{id:"deleted-doc",token})).status,200);
+    await stack.close();stack=null;
     const snapshot=snapshotCustomerStack({directory:primary,witnessDirectory,key:backupKey});
+    assert.throws(()=>promoteCustomerStandby({directory:olderStandby,witnessDirectory,expectedActiveSite:primarySite,digest:older.digest}),/precondition/);
     assert.equal(snapshot.archive.includes(Buffer.from("synthetic stack notice")),false);
     assert.throws(()=>restoreCustomerStack({directory:standby,witnessDirectory,key:key(),...snapshot}));
     const standbySite=restoreCustomerStack({directory:standby,witnessDirectory,key:backupKey,...snapshot});
@@ -38,6 +47,8 @@ test("cold customer stack restoration retains identity, outbox, objects and noti
     const refresh=await recovered.request("refresh",{body:{refresh_token:signed.data.refresh_token}});
     assert.equal(refresh.status,200);
     assert.deepEqual((await recovered.request("getObject",{id:"doc",token:refresh.data.access_token})).data,{id:"doc",data});
+    assert.equal((await recovered.request("getObject",{id:"deleted-doc",token:refresh.data.access_token})).status,404);
+    assert.equal((await recovered.request("putObject",{id:"deleted-doc",token:refresh.data.access_token,body:{data}})).status,409);
     assert.equal((await recovered.request("listNotices",{token:refresh.data.access_token})).data.notices[0].text,"Synthetic stack notice");
     assert.ok(stack.mail.syntheticInbox().some(x=>x.subject==="Synthetic stack message"));
     await assert.rejects(openPortableCustomerStack({directory:primary,witnessDirectory,keys}),/EEXIST/);

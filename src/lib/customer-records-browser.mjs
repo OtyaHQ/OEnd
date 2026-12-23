@@ -7,9 +7,9 @@ const reply=(status,data)=>Response.json(data,{status,headers:{"cache-control":"
 const base="https://customer-records.internal";
 function route(parts,method){
   if(!Array.isArray(parts)||!parts.length||parts.length>2)return null;
-  if(parts.length===1&&method==="GET"&&["capabilities","notices"].includes(parts[0]))return parts[0];
+  if(parts.length===1&&method==="GET"&&["capabilities","notices","objects"].includes(parts[0]))return parts[0];
   if(parts.length!==2||typeof parts[1]!=="string"||!identifier.test(parts[1]))return null;
-  if(parts[0]==="objects"&&["GET","POST"].includes(method))return "objects/"+parts[1];
+  if(parts[0]==="objects"&&["GET","POST","DELETE"].includes(method))return "objects/"+parts[1];
   if(parts[0]==="notices"&&method==="POST")return "notices/"+parts[1];
   return null;
 }
@@ -39,7 +39,7 @@ export async function proxyCustomerRecordsBrowser({request,parts,accessToken,bin
   if(request.headers.has("authorization"))return reply(400,{error:"unexpected_authorization"});
   let search="";
   if(url.search){
-    if(suffix!=="notices"||url.searchParams.size!==1||url.searchParams.getAll("after").length!==1||!identifier.test(url.searchParams.get("after")??""))return reply(400,{error:"invalid_query"});
+    if(!["notices","objects"].includes(suffix)||url.searchParams.size!==1||url.searchParams.getAll("after").length!==1||!identifier.test(url.searchParams.get("after")??""))return reply(400,{error:"invalid_query"});
     search="?after="+encodeURIComponent(url.searchParams.get("after"));
   }
   const headers=new Headers({accept:"application/json",authorization:"Bearer "+accessToken});
@@ -64,6 +64,11 @@ export async function proxyCustomerRecordsBrowser({request,parts,accessToken,bin
       if(value.mode!=="synthetic-rehearsal"||value.objects!==true||value.notices!==true||value.maxObjectBytes!==16384)return reply(503,{error:"customer_records_unavailable"});
       return reply(200,{mode:value.mode,objects:true,notices:true,maxObjectBytes:16384});
     }
+    if(suffix==="objects"){
+      if(!Array.isArray(value.objects)||value.objects.length>25||!value.objects.every(x=>x&&typeof x.id==="string"&&identifier.test(x.id)&&Number.isSafeInteger(x.bytes)&&x.bytes>=0&&x.bytes<=1048576))return reply(503,{error:"customer_records_unavailable"});
+      if(value.nextCursor!==null&&(value.objects.length!==25||value.nextCursor!==value.objects.at(-1).id))return reply(503,{error:"customer_records_unavailable"});
+      return reply(200,{objects:value.objects.map(({id,bytes})=>({id,bytes})),nextCursor:value.nextCursor});
+    }
     if(suffix==="notices"){
       if(!Array.isArray(value.notices)||value.notices.length>25||!value.notices.every(x=>x&&typeof x.id==="string"&&identifier.test(x.id)&&typeof x.text==="string"&&x.text.length<=4096&&typeof x.read==="boolean"))return reply(503,{error:"customer_records_unavailable"});
       return reply(200,{notices:value.notices.map(({id,text,read})=>({id,text,read}))});
@@ -73,6 +78,10 @@ export async function proxyCustomerRecordsBrowser({request,parts,accessToken,bin
     if(suffix.startsWith("objects/")&&method==="GET"){
       if(typeof value.data!=="string"||value.data.length>21848||!/^[A-Za-z0-9+/]*={0,2}$/.test(value.data))return reply(503,{error:"customer_records_unavailable"});
       return reply(200,{id,data:value.data});
+    }
+    if(suffix.startsWith("objects/")&&method==="DELETE"){
+      if(value.deleted!==true)return reply(503,{error:"customer_records_unavailable"});
+      return reply(200,{id,deleted:true});
     }
     if(suffix.startsWith("notices/")&&value.read!==true)return reply(503,{error:"customer_records_unavailable"});
     return reply(200,suffix.startsWith("notices/")?{id,read:true}:{id});

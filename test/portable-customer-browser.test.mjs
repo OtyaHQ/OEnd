@@ -24,7 +24,7 @@ test("existing Space browser records contract uses current OID token and rejects
     const binding=createLoopbackCustomerRecordsBinding(stack.origin);
     assert.throws(()=>createLoopbackCustomerRecordsBinding("https://otya.site"),/loopback/);
     const origin="https://space.otya.site",data=Buffer.from("synthetic browser text").toString("base64");
-    const call=(parts,{method="GET",token=first,body,headers={},query="",service=binding}={})=>proxyCustomerRecordsBrowser({parts,accessToken:token,binding:service,request:new Request(origin+"/api/customer-records/"+parts.join("/")+query,{method,headers:{...(method==="POST"?{origin,"sec-fetch-site":"same-origin"}:{}),...(body?{"content-type":"application/json"}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})})});
+    const call=(parts,{method="GET",token=first,body,headers={},query="",service=binding}={})=>proxyCustomerRecordsBrowser({parts,accessToken:token,binding:service,request:new Request(origin+"/api/customer-records/"+parts.join("/")+query,{method,headers:{...(["POST","DELETE"].includes(method)?{origin,"sec-fetch-site":"same-origin"}:{}),...(body?{"content-type":"application/json"}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})})});
     assert.equal((await call(["capabilities"],{service:null})).status,404);
     const unmarked={fetch:async()=>Response.json({id:"test",data})};
     assert.equal((await call(["objects","test"],{service:unmarked})).status,503);
@@ -38,6 +38,13 @@ test("existing Space browser records contract uses current OID token and rejects
     assert.deepEqual(await (await call(["objects","test"])).json(),{id:"test",data});
     assert.equal((await call(["objects","../test"])).status,404);
     assert.equal((await call(["objects","test"],{query:"?owner=synthetic-second"})).status,400);
+    assert.deepEqual(await (await call(["objects"],{token:second})).json(),{objects:[],nextCursor:null});
+    assert.deepEqual(await (await call(["objects"])).json(),{objects:[{id:"test",bytes:22}],nextCursor:null});
+    assert.equal((await call(["objects","test"],{method:"DELETE",headers:{origin:"https://otya.site"}})).status,403);
+    assert.equal((await call(["objects","test"],{method:"DELETE",token:second})).status,404);
+    assert.deepEqual(await (await call(["objects","test"],{method:"DELETE"})).json(),{id:"test",deleted:true});
+    assert.equal((await call(["objects","test"])).status,404);
+    assert.equal((await call(["objects","test"],{method:"POST",body:{data}})).status,409);
     stack.records.publishNotice("synthetic-first","n1","Synthetic private notice");
     assert.deepEqual(await (await call(["notices"],{token:second})).json(),{notices:[]});
     assert.equal((await call(["notices","n1"],{method:"POST",token:second})).status,404);

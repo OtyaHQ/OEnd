@@ -28,7 +28,7 @@ function site(folder){
 }
 function selected(witness){
   const value=read(join(witness,"customer-active-site.json"));
-  if(value&&(!sitePattern.test(value.id)||!Number.isSafeInteger(value.generation)||value.generation<1||value.version!==1))throw new Error("Invalid active site");
+  if(value&&(!sitePattern.test(value.id)||!Number.isSafeInteger(value.generation)||value.generation<1||value.version!==1||(value.latestSnapshot!==undefined&&!digestPattern.test(value.latestSnapshot))))throw new Error("Invalid active site");
   return value;
 }
 // Only call while an exclusive witness is held.
@@ -49,7 +49,7 @@ export function markRestoredCustomerSite(folder,digest){
 }
 export function promoteRestoredCustomerSite(folder,witness,{expectedActiveSite,digest}){
   const active=selected(witness),local=site(folder);
-  if(!active||active.id!==expectedActiveSite||!local||local.id===active.id||local.restoredFrom!==digest||!digestPattern.test(digest))throw new Error("Standby promotion precondition failed");
+  if(!active||active.id!==expectedActiveSite||!local||local.id===active.id||local.restoredFrom!==digest||active.latestSnapshot!==digest||!digestPattern.test(digest))throw new Error("Standby promotion precondition failed");
   if(active.generation===Number.MAX_SAFE_INTEGER)throw new Error("Site generation exhausted");
   write(witness,"customer-active-site.json",{version:1,id:local.id,generation:active.generation+1});
   return local.id;
@@ -60,4 +60,12 @@ export function assertActiveCustomerSite(folder,witness){
   const local=site(folder),active=selected(witness);
   if(!local||!active||local.id!==active.id)throw new Error("Customer site is not selected");
   return local.id;
+}
+
+// Record the newest cold snapshot while the same exclusive witness is held.
+export function recordCustomerSnapshot(folder,witness,digest){
+  if(!digestPattern.test(digest))throw new Error("Invalid stack digest");
+  assertActiveCustomerSite(folder,witness);
+  const active=selected(witness);
+  write(witness,"customer-active-site.json",{...active,latestSnapshot:digest});
 }
