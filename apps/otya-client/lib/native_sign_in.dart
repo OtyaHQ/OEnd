@@ -1,3 +1,5 @@
+// Keep the pinned Flutter SDK Material widgets until the replacement is qualified.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'client_auth.dart';
