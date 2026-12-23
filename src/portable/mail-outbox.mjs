@@ -84,8 +84,8 @@ export function openMailOutbox(directory,{key,syntheticOnly=true,now=Date.now}={
 // Standard sendmail-compatible local MTA interface. No shell; no DNS, SMTP or
 // credentials managed here. A successful exit is local MTA acceptance only.
 // The operator must configure a trusted MTA, DNS authentication and TLS.
-export function createSendmailSubmitter(executable="/usr/sbin/sendmail"){
-  if(typeof executable!=="string"||!executable.startsWith("/")||executable.includes("\0"))throw new Error("Absolute MTA path required");
+export function createSendmailSubmitter({start=spawn}={}){
+  if(typeof start!=="function")throw new Error("Invalid local MTA process adapter");
   return async email=>{
     const v=validate({...email,idempotencyKey:"owned-mta-submission"},false);
     const body=v.text.replaceAll("\r\n","\n").replaceAll("\r","\n");
@@ -94,7 +94,7 @@ export function createSendmailSubmitter(executable="/usr/sbin/sendmail"){
     return new Promise(resolve=>{
       let settled=false;
       const finish=ok=>{if(!settled){settled=true;clearTimeout(timer);resolve(ok);}};
-      const child=spawn(executable,["-i","-t","-f","noreply@otya.site"],{stdio:["pipe","ignore","ignore"],shell:false});
+      const child=start("/usr/sbin/sendmail",["-i","-t","-f","noreply@otya.site"],{stdio:["pipe","ignore","ignore"],shell:false});
       const timer=setTimeout(()=>{child.kill("SIGKILL");finish(false);},10000);
       child.once("error",()=>finish(false));child.once("close",code=>finish(code===0));
       child.stdin.on("error",()=>finish(false));child.stdin.end(message);

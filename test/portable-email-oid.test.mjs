@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync,mkdirSync,rmSync,readFileSync,writeFileSync} from "node:fs";
+import {mkdtempSync,mkdirSync,rmSync,readFileSync} from "node:fs";
+import {EventEmitter} from "node:events";
+import {Writable} from "node:stream";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {randomBytes} from "node:crypto";
@@ -60,7 +62,7 @@ test("actual OID registration, verification, email-code sign-in and password res
     assert.equal((await post("/auth/login",{identifier:email,password:updated})).status,200);
   }finally{await stop();rmSync(dir,{recursive:true,force:true});}
 });
-test("owned relay submission is single attempt, ambiguity is terminal, and local MTA contract is tested using a fake executable",async()=>{
+test("owned relay submission is single attempt, ambiguity is terminal, and local MTA contract is tested using a fake process",async()=>{
   const dir=mkdtempSync(join(tmpdir(),"otya-mail-relay-"));let box;
   try{
     box=openMailOutbox(dir,{key:key(),syntheticOnly:false});
@@ -69,11 +71,18 @@ test("owned relay submission is single attempt, ambiguity is terminal, and local
     assert.deepEqual(result,{id,state:"unknown"});
     assert.equal(await box.submitOne(async()=>{count++;return true;}),null);assert.equal(count,1);
     await assert.rejects(box.transport.send({...example,to:["synthetic-relay@local.invalid"]}),/uncertain/);
-    const script=join(dir,"fake-sendmail"),output=join(dir,"captured");
-    writeFileSync(script,"#!/bin/sh\ncat > '"+output+"'\n",{mode:0o700});
-    const submit=createSendmailSubmitter(script);
+    let received="";
+    const submit=createSendmailSubmitter({start(command,args,options){
+      assert.equal(command,"/usr/sbin/sendmail");
+      assert.deepEqual(args,["-i","-t","-f","noreply@otya.site"]);
+      assert.equal(options.shell,false);
+      const child=new EventEmitter();
+      child.kill=()=>{};
+      child.stdin=new Writable({write(chunk,_encoding,callback){received+=chunk.toString();callback();}});
+      child.stdin.on("finish",()=>child.emit("close",0));
+      return child;
+    }});
     assert.equal(await submit(example),true);
-    const received=readFileSync(output,"utf8");
     assert.match(received,/To: synthetic-client@local.invalid/);
     assert.match(received,/Content-Transfer-Encoding: base64/);
     await assert.rejects(submit({...example,subject:"x\nBcc: other@example.org"}),/Invalid/);
