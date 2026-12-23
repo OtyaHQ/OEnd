@@ -36,6 +36,7 @@ jobs:
           persist-credentials: false
 
       - name: Check canonical public URLs
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -46,7 +47,7 @@ jobs:
             "https://space.otya.site"
             "https://otya.site/privacy"
             "https://otya.site/terms"
-            "https://otya.site/download/omy-play"
+            "https://otya.site/download"
           )
 
           for url in "${urls[@]}"; do
@@ -76,7 +77,11 @@ jobs:
           ! grep -Fq 'petersmartlink.com' README.md
           ! grep -Fq 'Online Music behavior that is already supported' BETA.md
 
-      - name: Check public JSON contracts
+      - name: Verify source product boundaries
+        run: node --test test/customer-product-boundaries.test.mjs
+
+      - name: Confirm retired public API contracts
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -85,20 +90,21 @@ jobs:
             "https://otya.site/api/version" \
             "https://api.otya.site/api/omy-play/health"
           do
-            echo "Checking $url"
-            curl \
-              --fail \
-              --silent \
-              --show-error \
-              --location \
-              --max-time 15 \
-              --retry 1 \
-              --output /tmp/otya-public.json \
-              "$url"
-            python3 -m json.tool /tmp/otya-public.json >/dev/null
+            echo "Checking retired API: $url"
+            status="$(curl --silent --show-error --max-time 15 --retry 1 --dump-header /tmp/otya-retired-headers --output /tmp/otya-retired.json --write-out '%{http_code}' "$url")"
+            test "$status" = 410
+            grep -Eiq '^x-otya-product-state:[[:space:]]*retired[[:space:]]*$' /tmp/otya-retired-headers
+            python3 - <<'PYTHON'
+          import json
+          from pathlib import Path
+          data = json.loads(Path('/tmp/otya-retired.json').read_text())
+          if data.get('error') != 'product_retired':
+              raise SystemExit('Retired API did not return the canonical retirement contract')
+          PYTHON
           done
 
       - name: Check public authentication protection
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
