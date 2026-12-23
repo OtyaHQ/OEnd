@@ -1,16 +1,4 @@
-const MAX_NAME_LENGTH = 120;
-const MAX_TAGLINE_LENGTH = 180;
 const DEPLOYMENT_PROFILES = new Set(["otya_ecosystem"]);
-
-function cleanText(value, fallback, maxLength, fieldName) {
-  if (value === undefined || value === null || value === "") return fallback;
-  if (typeof value !== "string") throw new TypeError(fieldName + " must be text.");
-  const result = value.trim();
-  if (!result || result.length > maxLength || /[\u0000-\u001f\u007f]/.test(result)) {
-    throw new TypeError(fieldName + " must be non-empty text within the allowed length.");
-  }
-  return result;
-}
 
 export function readPublicConfig(windowObject = globalThis.window) {
   const raw = windowObject?.OWEB_CONFIG ?? {};
@@ -25,7 +13,7 @@ export function readPublicConfig(windowObject = globalThis.window) {
 
   return Object.freeze({
     deploymentProfile,
-    productName: cleanText(raw.productName, "Opoint", MAX_NAME_LENGTH, "productName"),
-    tagline: cleanText(raw.tagline, "The Opoint browser workspace.", MAX_TAGLINE_LENGTH, "tagline")
+    productName: "Atlas",
+    tagline: "The Atlas business workspace."
   });
 }

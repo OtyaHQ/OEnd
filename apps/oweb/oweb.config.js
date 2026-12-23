@@ -3,6 +3,6 @@
 // material in this file.
 window.OWEB_CONFIG = Object.freeze({
   deploymentProfile: "otya_ecosystem",
-  productName: "Opoint",
-  tagline: "The Opoint browser workspace."
+  productName: "Atlas",
+  tagline: "The Atlas business workspace."
 });

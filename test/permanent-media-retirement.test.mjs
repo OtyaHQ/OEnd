@@ -26,7 +26,7 @@ test('shared identity, private Atlas and customer routes are not retired', () =>
   assert.ok(deploy.includes('check "https://otya.site/api/omy-play/latest" "^410$"'))
 })
 test('active pages use a wordmark and do not promote retired media', () => {
-  assert.match(read('src/components/SiteFooter.tsx'), /\['Legacy Omy Play support', '\/omy-play'\]/)
+  assert.match(read('src/components/SiteFooter.tsx'), /\['Legacy app support', '\/omy-play'\]/)
   for(const path of ['src/components/SiteNav.tsx','src/app/apps/page.tsx','src/app/docs/page.tsx','src/app/status/page.tsx','src/app/press/page.tsx','src/app/official/page.tsx','src/app/not-found.tsx','src/components/AccountNotices.tsx']) assert.doesNotMatch(read(path),/href=["'][^"']*\/(?:omy-play|download\/omy-play)|https:\/\/otya\.site\/latest/)
   for(const path of ['src/components/SiteNav.tsx','src/components/SiteFooter.tsx']) assert.match(read(path),/<OtyaWordmark \/>/)
 })
