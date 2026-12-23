@@ -18,19 +18,17 @@ export default function DeleteAccountPage() {
       <header className="mb-7">
         <div className="otya-kicker mb-2">Otya · Account deletion</div>
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-[-.04em]">Delete your Otya account</h1>
-        <p className="mt-3 text-sm sm:text-base leading-7 otya-muted">This is Otya&apos;s public account-deletion request page. You can request deletion of your Otya account even if you no longer have Omy Play installed.</p>
+        <p className="mt-3 text-sm sm:text-base leading-7 otya-muted">This is Otya&apos;s public account-deletion request page. You can request deletion without installing an application or signing in on this website.</p>
       </header>
 
       <section className="rounded-[24px] border p-5 sm:p-6" style={{ borderColor: 'var(--cosmos-divider)', background: 'var(--cosmos-card)' }}>
         <h2 className="text-xl font-black tracking-[-.025em]">Request deletion</h2>
         <div className="mt-4 grid gap-4 text-sm leading-7 otya-muted">
-          <p><strong className="font-black" style={{ color: 'var(--cosmos-text-primary)' }}>From Omy Play:</strong> open <strong>Me → Otya Account → Delete account</strong> and follow the confirmation steps.</p>
-          <p><strong className="font-black" style={{ color: 'var(--cosmos-text-primary)' }}>Without the app:</strong> email Otya support and ask for your Otya account to be deleted. When possible, send the request from an email address already linked to the account, or include your public OID so ownership can be verified.</p>
+          <p><strong className="font-black" style={{ color: 'var(--cosmos-text-primary)' }}>Request by email:</strong> email Otya support and ask for your Otya account to be deleted. When possible, send the request from an email address already linked to the account, or include your public OID so ownership can be verified.</p>
           <p>Never send a password, one-time code, access token, refresh token, API key or other secret in a deletion request.</p>
         </div>
         <div className="mt-5 flex flex-wrap gap-3">
           <a href={deletionEmail} className="cosmos-button min-h-11 inline-flex items-center justify-center rounded-xl px-5 text-sm font-black">Email deletion request</a>
-          <Link href="https://space.otya.site/account" className="min-h-11 inline-flex items-center justify-center rounded-xl border px-5 text-sm font-black" style={{ borderColor: 'var(--cosmos-divider)' }}>Open Otya Space</Link>
         </div>
       </section>
 
@@ -42,7 +40,7 @@ export default function DeleteAccountPage() {
           <li>Account security, consent and connected-account state associated with the deleted identity.</li>
           <li>Server-side Otya product data associated with the account through the production deletion flow.</li>
         </ul>
-        <p className="mt-4 text-sm leading-7 otya-muted">Media files that exist only on your phone are not deleted from your device. Otya does not upload local media merely because you play, browse, search or organize it.</p>
+        <p className="mt-4 text-sm leading-7 otya-muted">For users of the retired media app, media files that exist only on your phone are not deleted from your device. Otya does not upload local media merely because you play, browse, search or organize it.</p>
       </section>
 
       <section className="mt-5 rounded-[24px] border p-5 sm:p-6" style={{ borderColor: 'var(--cosmos-divider)' }}>

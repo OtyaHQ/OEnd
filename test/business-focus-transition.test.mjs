@@ -23,3 +23,13 @@ test('legacy media recovery is discoverable only as support, without reactivatin
   assert.doesNotMatch(footer, /\/download\/omy-play|title: 'Services'[^\n]*Omy Play/)
   assert.match(read('src/production-router.mjs'), /isRetiredMediaPath\(url\.pathname\) && !isPublicLegacyMediaPage\(request\)/)
 })
+
+
+test('public website does not offer customer account sign-in or session probing', () => {
+  const paths = ['src/app/page.tsx','src/components/HomeStart.tsx','src/components/SiteNav.tsx','src/components/SiteFooter.tsx','src/app/apps/page.tsx','src/app/shop/page.tsx','src/app/help/page.tsx','src/app/docs/page.tsx','src/app/company/page.tsx','src/app/delete-account/page.tsx'];
+  for (const path of paths) {
+    assert.doesNotMatch(read(path), /space\.otya\.site|\/api\/account-session\/session|signOutBrowser/, path)
+  }
+  assert.match(read('src/app/apps/page.tsx'), /verified customer-app download is not listed here yet/)
+  assert.match(read('src/app/delete-account/page.tsx'), /Email deletion request/)
+})

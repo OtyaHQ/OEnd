@@ -10,9 +10,10 @@ const secureDeletion = readFileSync(new URL('../auth-worker/src/secure-account.t
 test('Otya exposes a dedicated public account deletion request page', () => {
   assert.match(publicPage, /https:\/\/otya\.site\/delete-account/)
   assert.match(publicPage, /public account-deletion request page/)
-  assert.match(publicPage, /Me → Otya Account → Delete account/)
+  assert.match(publicPage, /Email deletion request/)
   assert.match(publicPage, /mailto:support@otya\.site\?subject=Otya%20account%20deletion%20request/)
-  assert.match(publicPage, /even if you no longer have Omy Play installed/)
+  assert.match(publicPage, /without installing an application or signing in on this website/)
+  assert.doesNotMatch(publicPage, /space\.otya\.site/)
 })
 
 test('public deletion guidance is discoverable from privacy and legal navigation', () => {

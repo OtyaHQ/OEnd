@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: '%s | Otya',
   },
   description:
-    'Explore Otya digital products, account services, official support and Otya physical shop services in Mbirizi, Lwengo, Uganda.',
+    'Learn about Otya, our physical shop, app information and official support in Mbirizi, Lwengo, Uganda.',
   keywords: [
     'Otya',
     'Otya ecosystem',
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     siteName: 'Otya',
     title: 'Otya — One ecosystem. Endless possibilities.',
     description:
-      'Innovate, connect and grow with Otya digital products and real-world services, including customer services, Otya Account and our physical shop.',
+      'Learn about Otya, our shop, customer application and support.',
     images: [
       {
         url: 'https://otya.site/otya-release-card.jpg',
@@ -63,7 +63,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Otya — Digital products and real-world services',
-    description: 'Explore Otya products, secure account services and real-world shop services in Uganda.',
+    description: 'Explore Otya shop services, customer app information and support in Uganda.',
     images: ['https://otya.site/otya-release-card.jpg'],
     site: '@otyahq',
     creator: '@otyahq',

@@ -14,12 +14,12 @@ export function HomeStart() {
           <p className="mt-2 text-sm leading-6 otya-muted">Find answers, contact Otya and check service information.</p>
           <span className="otya-start-action inline-flex text-sm">Get support <span aria-hidden="true" className="ml-1">→</span></span>
         </Link>
-        <a href="https://space.otya.site/account/" className="otya-start-card">
-          <div className="flex items-center gap-3"><OtyaBrandMark product="oid" size={40}/><p className="text-xs font-black otya-muted">Otya Account · Space</p></div>
-          <h3 className="mt-1 text-xl font-black tracking-[-.03em]">Manage your Otya account.</h3>
-          <p className="mt-2 text-sm leading-6 otya-muted">Review account details, signed-in devices and security settings.</p>
-          <span className="otya-start-action inline-flex text-sm">Open Space <span aria-hidden="true" className="ml-1">→</span></span>
-        </a>
+        <Link href="/apps" className="otya-start-card">
+          <div className="flex items-center gap-3"><OtyaBrandMark label="Otya app" size={40}/><p className="text-xs font-black otya-muted">Otya app</p></div>
+          <h3 className="mt-1 text-xl font-black tracking-[-.03em]">Learn about the Otya app.</h3>
+          <p className="mt-2 text-sm leading-6 otya-muted">Find information about the customer application and its availability.</p>
+          <span className="otya-start-action inline-flex text-sm">App information <span aria-hidden="true" className="ml-1">→</span></span>
+        </Link>
         <Link href="/shop" className="otya-start-card">
           <div className="flex items-center gap-3"><OtyaBrandMark label="Otya" size={40}/><p className="text-xs font-black otya-muted">Otya · Physical shop</p></div>
           <h3 className="mt-1 text-xl font-black tracking-[-.03em]">Visit the Otya shop.</h3>

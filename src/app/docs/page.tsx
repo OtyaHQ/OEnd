@@ -12,13 +12,13 @@ export const metadata: Metadata = {
 const sections = [
   {
     title: 'Get started',
-    description: 'Discover Otya shop services, your account and trusted sources of help.',
+    description: 'Discover Otya shop services, app information and trusted sources of help.',
     links: [['Otya services', '/apps'], ['Visit the shop', '/shop'], ['Help and troubleshooting', '/help']],
   },
   {
-    title: 'Account & Space',
-    description: 'One Otya identity can use multiple sign-in methods. Space is the signed-in environment for account and security controls.',
-    links: [['Sign in to Otya', 'https://space.otya.site/sign-in'], ['Open Space', 'https://space.otya.site'], ['Account help', '/help']],
+    title: 'Account safety',
+    description: 'Keep account credentials and verification codes private. Account features belong in authorized applications, not on this information website.',
+    links: [['Account help', '/help'], ['Account deletion information', '/delete-account']],
   },
   {
     title: 'Trust & operations',

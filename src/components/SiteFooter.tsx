@@ -4,7 +4,7 @@ import { OtyaWordmark } from '@/components/OtyaWordmark'
 import ThemeControl from '@/app/ThemeControl'
 
 const GROUPS = [
-  { title: 'Services', links: [['Otya app', '/apps'], ['Otya shop', '/shop'], ['Your account', 'https://space.otya.site']] },
+  { title: 'Services', links: [['Otya app', '/apps'], ['Otya shop', '/shop']] },
   { title: 'Company', links: [['About Otya', '/company'], ['Press & media', '/press'], ['Developers', '/developers']] },
   { title: 'Support', links: [['Help', '/help'], ['Contact', '/contact'], ['Documentation', 'https://otya.site/docs'], ['Service status', 'https://otya.site/status'], ['Journal', '/blog'], ['Legacy Omy Play support', '/omy-play']] },
 ] as const
@@ -16,7 +16,7 @@ export function SiteFooter() {
       <div className="grid gap-6 lg:grid-cols-[.75fr_1.25fr] lg:items-start">
         <div>
           <Link href={OTYA.website} className="inline-flex items-center gap-2" aria-label="Otya home"><OtyaWordmark /></Link>
-          <p className="mt-2 max-w-sm text-sm leading-6 otya-muted">Digital products and real-world services, built in Uganda.</p>
+          <p className="mt-2 max-w-sm text-sm leading-6 otya-muted">Retail and services, built in Uganda.</p>
           <div className="mt-4"><ThemeControl /></div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-6 sm:gap-8">

@@ -6,14 +6,14 @@ import { HomeStart } from '@/components/HomeStart'
 
 export const metadata: Metadata = {
   title: 'Otya — Digital products and real-world services',
-  description: 'Discover Otya digital products, secure account services and Otya in-person shop services in Uganda.',
+  description: 'Discover Otya, our physical shop, customer application information and support in Uganda.',
   keywords: ['Otya', 'Otya ecosystem', 'Mbirizi electronics shop', 'mobile money agency Mbirizi', 'Uganda technology'],
   alternates: { canonical: 'https://otya.site/' },
   openGraph: {
     type: 'website',
     url: 'https://otya.site/',
     title: 'Otya — Digital products and real-world services',
-    description: 'Discover Otya products, account services and the Otya shop in Mbirizi, Uganda.',
+    description: 'Discover Otya shop services, app information and support in Mbirizi, Uganda.',
     images: [{ url: '/otya-release-card.jpg', width: 1200, height: 630, alt: 'Otya ecosystem' }],
   },
 }
@@ -29,9 +29,9 @@ export default function HomePage() {
             <div className="otya-welcome-copy">
               <p className="otya-welcome-eyebrow">One ecosystem. Endless possibilities.</p>
               <h1>Digital products.<br/><span className="cosmos-gradient-text">Real-world services.</span></h1>
-              <p className="otya-welcome-summary">Built in Uganda for everyday life. Discover our shop, manage your Otya account and get help — all from one place.</p>
+              <p className="otya-welcome-summary">Built in Uganda for everyday life. Learn about our shop, services and customer application.</p>
               <div className="flex flex-wrap gap-3 mt-7">
-                <Link href="/apps" className="otya-welcome-primary">Open Otya</Link>
+                <Link href="/apps" className="otya-welcome-primary">About the Otya app</Link>
                 <Link href="/shop" className="otya-welcome-secondary">Visit our shop</Link>
               </div>
             </div>
