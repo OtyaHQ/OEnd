@@ -1,4 +1,4 @@
-name: Consolidated O owner client CI
+name: Legacy owner client source checks (no APK)
 
 on:
   push:
@@ -70,18 +70,8 @@ jobs:
       - name: Test
         run: flutter test
 
-      - name: Build Android debug APK
-        run: flutter build apk --debug
-
-      - name: Verify APK output
-        run: |
-          set -euo pipefail
-          test -s build/app/outputs/flutter-apk/app-debug.apk
-          sha256sum build/app/outputs/flutter-apk/app-debug.apk
-          du -h build/app/outputs/flutter-apk/app-debug.apk
-
-      # Free large Android build-only files before action post-job cache saves.
-      # The APK is verified above and, for manual runs, uploaded before cleanup.
+      # Legacy source is retained for recovery until the private owner web workspace is verified.
+      # No new owner APK is built or published; only Otya Client has an APK pipeline.
       - name: Reclaim runner disk before cache cleanup
         if: always()
         run: |

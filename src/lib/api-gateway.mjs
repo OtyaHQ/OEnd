@@ -37,6 +37,8 @@ function vary(headers, value) {
 }
 export function resolveVersionedApiRoute(pathname) {
   if (typeof pathname !== 'string') return null
+  // Customer APIs use the canonical /v1/client namespace, not staff API aliases.
+  if (pathname === '/v1/opoint/client' || pathname.startsWith('/v1/opoint/client/')) return null
   if ((pathname === '/v1/auth' || pathname.startsWith('/v1/auth/'))
     && restrictedPublicAuthPath(pathname.slice('/v1'.length))) return null
   return ROUTES.find(route => route.exact

@@ -15,3 +15,12 @@ test('customer history maps exactly to the private Atlas binding, retaining bear
   assert.notEqual(outgoing.headers.get('x-otya-service'),'staff')
   assert.match(response.headers.get('cache-control'),/no-store/)
 })
+
+test('there is no customer wallet API or staff namespace alias for customer receipts',async()=>{
+  const paths=['/v1/client/wallet','/v1/client/balance','/v1/client/transfers','/v1/client/top-up','/v1/client/withdrawals','/v1/client/wallet/history','/v1/opoint/client/receipts','/v1/opoint/client/wallet']
+  for(const path of paths){
+    assert.equal(resolveVersionedApiRoute(path),null)
+    const result=await dispatchVersionedApiRequest(new Request('https://api.otya.site'+path),{OPOINT_API:{fetch:async()=>{throw new Error('must not reach Atlas')}}})
+    assert.equal(result.status,404)
+  }
+})
