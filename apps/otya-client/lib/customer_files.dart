@@ -21,7 +21,7 @@ class CustomerFiles {
   const CustomerFiles();
   Future<Uint8List?> pick() async {
     try {
-      final picked = await FilePicker.pickFiles(allowMultiple: false, withData: false, withReadStream: true);
+      final picked = await FilePicker.platform.pickFiles(allowMultiple: false, withData: false, withReadStream: true);
       if (picked == null) return null;
       final file = picked.files.single;
       if (file.size > privateFileLimit) {
@@ -36,7 +36,7 @@ class CustomerFiles {
       throw const CustomerFailure(503, 'FILE_PICKER_UNAVAILABLE');
     } finally {
       // Android may cache the selected document; remove picker-owned scratch.
-      try { await FilePicker.clearTemporaryFiles(); } catch (_) {}
+      try { await FilePicker.platform.clearTemporaryFiles(); } catch (_) {}
     }
   }
 
@@ -44,7 +44,7 @@ class CustomerFiles {
     if (!RegExp(r'^[A-Za-z0-9_-]{1,96}$').hasMatch(id) ||
         bytes.length > privateFileLimit) throw const CustomerFailure(400);
     try {
-      return await FilePicker.saveFile(fileName: '$id.bin', bytes: bytes) != null;
+      return await FilePicker.platform.saveFile(fileName: '$id.bin', bytes: bytes) != null;
     } catch (_) {
       throw const CustomerFailure(503, 'FILE_EXPORT_UNAVAILABLE');
     }
