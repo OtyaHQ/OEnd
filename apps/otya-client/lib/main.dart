@@ -58,6 +58,15 @@ class _CustomerHomeState extends State<CustomerHome> {
     if (mounted && result != null) setState(() => session = result);
   }
 
+  Future<void> completeVerification() async {
+    final current = session;
+    if (current == null) return;
+    final result = await Navigator.of(context).push<ClientSession>(
+      MaterialPageRoute(builder: (_) => NativeRegistration(existingSession: current)),
+    );
+    if (mounted && result != null) setState(() => session = result);
+  }
+
   Future<void> signOut() async {
     final current = session;
     if (current == null || signingOut) return;
@@ -105,6 +114,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               TextButton(onPressed: signingOut ? null : register, child: const Text('Create an optional account')),
             ] else ...[
               Text('Signed in as ${session!.email}'),
+              TextButton(onPressed: completeVerification, child: const Text('Complete phone verification')),
               OutlinedButton(onPressed: signOut, child: const Text('Sign out')),
             ],
             OutlinedButton(

@@ -1,7 +1,7 @@
 // Keep the pinned Flutter SDK Material widgets until the replacement is qualified.
-// ignore: deprecated_member_use
 import 'dart:convert';
 import 'dart:io';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 class SupportTopic {

@@ -124,6 +124,10 @@ class OtyaAuth implements ClientAuth {
     return ClientSession(email, refresh, access);
   }
 
+  Future<void> resendVerification(ClientSession session) async {
+    await _post('send-verification', {}, token: session.accessToken);
+  }
+
   Future<void> verifyEmail(ClientSession session, String code) async {
     await _post('verify-email', {'otp': code}, token: session.accessToken);
   }
