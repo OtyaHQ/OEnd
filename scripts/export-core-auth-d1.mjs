@@ -9,12 +9,14 @@ const execFileAsync = promisify(execFile);
 const MAX_BACKUP_BYTES = 512 * 1024 * 1024;
 
 export const DATABASE_TARGETS = Object.freeze([
-  { key: "end", name: "otya-end-db", config: "wrangler.toml", bucket: "otya-core-backups" },
-  { key: "oid", name: "otya-id-db", config: "auth-worker/wrangler.toml", bucket: "otya-auth-backups" },
-  { key: "ai", name: "o-prod-db", config: "ai-worker/wrangler.toml", bucket: "otya-core-backups" },
+  { key: "end", name: "otya-end-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
+  { key: "oid", name: "otya-id-db", config: "wrangler.obackup.toml", bucket: "otya-auth-backups" },
+  { key: "ai", name: "o-prod-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
   { key: "legacy_core", name: "otya-store-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
   { key: "legacy_auth", name: "otya-auth-db", config: "wrangler.obackup.toml", bucket: "otya-auth-backups" },
   { key: "legacy_omy", name: "omy-play-prod-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
+  { key: "opoint", name: "opoint-prod-db", config: "wrangler.obackup.toml", bucket: "otyapoint-backups" },
+  { key: "omy", name: "omy-prod-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
 ]);
 
 function requireText(value, name) {
@@ -75,14 +77,14 @@ export async function exportDatabases({
   for (const database of DATABASE_TARGETS) {
     const outputPath = join(backupDir, `backup-${database.key}-${date}.sql`);
     await rm(outputPath, { force: true });
-    await invokeWrangler({
-      database,
-      outputPath,
-      accountId,
-      apiToken,
-      runWrangler,
-    });
     try {
+      await invokeWrangler({
+        database,
+        outputPath,
+        accountId,
+        apiToken,
+        runWrangler,
+      });
       const fileStats = await stat(outputPath);
       if (!fileStats.isFile()) throw new Error("Wrangler did not produce a regular SQL file.");
       if (fileStats.size > MAX_BACKUP_BYTES) {
@@ -108,6 +110,8 @@ export async function exportDatabases({
 }
 
 async function main() {
+  // Production SQL exports must not be readable by other runner users.
+  process.umask(0o077);
   const outputs = await exportDatabases({
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
     apiToken: process.env.CLOUDFLARE_API_TOKEN,
