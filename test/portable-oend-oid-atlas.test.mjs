@@ -1,28 +1,33 @@
 // Explicit reviewed Atlas checkout required through the offline runner.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, realpathSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, realpathSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { randomBytes } from "node:crypto";
+import { snapshotSyntheticIdentity,restoreSyntheticIdentity } from "../auth-worker/portable/cold-recovery.mjs";
 import { createSyntheticOidRuntime } from "../auth-worker/portable/runtime.mjs";
 import { createCustomerAccountClient } from "../src/portable/customer-account-client.mjs";
 import { createOidLoopback,createPortableGateway } from "../src/portable/oend-gateway.mjs";
 
-test("real OEnd route dispatcher, production OID handler and Atlas HTTP backend work together without cloud bindings",{skip:!process.env.ATLAS_SOURCE_ROOT},async()=>{
+test("real OEnd route dispatcher, production OID handler and Atlas HTTP backend work together and recover independent archives without cloud bindings",{skip:!process.env.ATLAS_SOURCE_ROOT},async()=>{
   const root=realpathSync(process.env.ATLAS_SOURCE_ROOT);
   const atlasImport=p=>import(pathToFileURL(join(root,"backend",p)).href);
   const {openRehearsalDatabase}=await atlasImport("portable/sqlite-d1.mjs");
   const {bootstrapRehearsal}=await atlasImport("portable/bootstrap.mjs");
   const {createReadOnlyAtlasHost,oidVerificationBinding}=await atlasImport("portable/http-host.mjs");
   const {default:worker}=await atlasImport("src/index.mjs");
+  const {publishAtlasBackup,verifyAtlasCopies,restoreAtlasBackup}=await atlasImport("portable/cold-archive.mjs");
   const dir=mkdtempSync(join(tmpdir(),"otya-integration-"));
-  const identityDir=join(dir,"oid");mkdirSync(identityDir,{mode:0o700});
+  const [identityDir,standbyDir,witnessDirectory,copyA,copyB]=["oid","oid-standby","witness","atlas-a","atlas-b"].map(x=>join(dir,x));
+  for(const d of [identityDir,standbyDir,witnessDirectory,copyA,copyB])mkdirSync(d,{mode:0o700});
+  const key=()=>randomBytes(32).toString("hex");
+  const identityKeys={jwtKey:key(),encryptionKey:key(),witnessDirectory},identityArchiveKey=key(),atlasArchiveKey=key();
   let runtime,oid,atlas,gateway,db;
   try{
     const password="synthetic-only-password";
-    runtime=await createSyntheticOidRuntime({directory:identityDir,jwtKey:randomBytes(32).toString("hex"),encryptionKey:randomBytes(32).toString("hex"),accounts:[
+    runtime=await createSyntheticOidRuntime({directory:identityDir,...identityKeys,accounts:[
       {id:"synthetic-owner",email:"synthetic-owner@local.invalid",otyaId:"3id12345",password},
       {id:"synthetic-other",email:"synthetic-other@local.invalid",otyaId:"3id54321",password}
     ]});
@@ -66,5 +71,31 @@ test("real OEnd route dispatcher, production OID handler and Atlas HTTP backend 
     assert.equal((await read("/v1/auth/me")).status,503);
     const capabilities=await read("/v1/opoint/capabilities");assert.equal(capabilities.status,200);
     assert.equal((await capabilities.json()).readOnly,true);
+    // Explicit cold recovery of both independent stores, rather than a raw
+    // copy or identity bypass. All services stop before the archive operation.
+    await gateway.close();gateway=null;
+    await atlas.close();atlas=null;
+    await runtime.close();runtime=null;
+    chmodSync(file,0o600);
+    const identityBackup=snapshotSyntheticIdentity({directory:identityDir,witnessDirectory,key:identityArchiveKey});
+    const atlasBackup=publishAtlasBackup({database:file,key:atlasArchiveKey,directories:[copyA,copyB]});
+    assert.equal(verifyAtlasCopies({directories:[copyA,copyB],digest:atlasBackup.digest}).verified,true);
+    restoreSyntheticIdentity({directory:standbyDir,witnessDirectory,key:identityArchiveKey,...identityBackup});
+    const restoredAtlas=join(dir,"atlas-restored.sqlite");
+    assert.equal(restoreAtlasBackup({directory:copyB,database:restoredAtlas,key:atlasArchiveKey,digest:atlasBackup.digest}).restoreVerified,true);
+    runtime=await createSyntheticOidRuntime({directory:standbyDir,...identityKeys});
+    oid=createOidLoopback(runtime);const recoveredOid=await oid.listen();
+    atlas=createReadOnlyAtlasHost({database:restoredAtlas,oidOrigin:recoveredOid});const recoveredAtlas=await atlas.listen();
+    gateway=createPortableGateway({oidOrigin:recoveredOid,atlasOrigin:recoveredAtlas});const recoveredOrigin=await gateway.listen();
+    const recoveredClient=createCustomerAccountClient(recoveredOrigin);
+    const refreshed=await recoveredClient.request("refresh",{body:{refresh_token:session.refresh_token}});
+    assert.equal(refreshed.status,200);
+    assert.equal((await recoveredClient.request("profile",{token:refreshed.data.access_token})).status,200);
+    const restoredRead=await fetch(recoveredOrigin+"/v1/opoint/me",{headers:{authorization:"Bearer "+refreshed.data.access_token,"x-company-id":company.id,"x-branch-id":branch.id}});
+    assert.equal(restoredRead.status,200);
+    assert.equal((await restoredRead.json()).data.memberships[0].company_id,company.id);
+    const denied=await fetch(recoveredOrigin+"/v1/opoint/branches",{headers:{authorization:"Bearer "+otherToken,"x-company-id":company.id}});
+    assert.equal(denied.status,403);
+    assert.equal((await fetch(recoveredOrigin+"/v1/opoint/sales",{method:"POST"})).status,404);
   }finally{await gateway?.close();await atlas?.close();await oid?.close();await runtime?.close();db?.close();rmSync(dir,{recursive:true,force:true});}
 });
