@@ -3,6 +3,7 @@
 import {mkdirSync,statSync,realpathSync} from "node:fs";
 import {join} from "node:path";
 import {acquireRecoveryAuthority} from "../../auth-worker/portable/cold-recovery.mjs";
+import {selectCustomerSite} from "./customer-site-authority.mjs";
 import {createSyntheticOidRuntime} from "../../auth-worker/portable/runtime.mjs";
 import {openMailOutbox} from "./mail-outbox.mjs";
 import {openPrivateRecords} from "./private-records.mjs";
@@ -16,7 +17,7 @@ export const stackFiles=Object.freeze([["identity","oid-rehearsal.sqlite"],["mai
 export async function openPortableCustomerStack({directory,witnessDirectory,keys,accounts=[],atlasOrigin}){
   const root=privateRoot(directory);
   if(!keys||[keys.jwt,keys.identity,keys.mail,keys.records].some(k=>typeof k!=="string"||!/^[a-f0-9]{64}$/.test(k))||new Set([keys.jwt,keys.identity,keys.mail,keys.records]).size!==4)throw new Error("Separate keys required");
-  const release=acquireRecoveryAuthority(witnessDirectory);
+  const witness=privateRoot(witnessDirectory),release=acquireRecoveryAuthority(witness);
   let mail,records,runtime,oid,gateway,closing;
   const close=()=>closing??=(async()=>{
     // All services must stop before the witness is released. Failed cleanup is
@@ -24,6 +25,7 @@ export async function openPortableCustomerStack({directory,witnessDirectory,keys
     await gateway?.close();await oid?.close();await runtime?.close();records?.close();mail?.close();release();
   })();
   try{
+    const siteId=selectCustomerSite(root,witness);
     for(const [dir] of stackFiles){const path=join(root,dir);mkdirSync(path,{recursive:true,mode:0o700});if(privateRoot(path)!==path)throw new Error("Unsafe stack directory");}
     mail=openMailOutbox(join(root,"mail"),{key:keys.mail});
     records=openPrivateRecords(join(root,"records"),{key:keys.records});
@@ -31,6 +33,6 @@ export async function openPortableCustomerStack({directory,witnessDirectory,keys
     oid=createOidLoopback(runtime);const oidOrigin=await oid.listen();
     gateway=createPortableGateway({oidOrigin,atlasOrigin:atlasOrigin??oidOrigin,records});
     const origin=await gateway.listen();
-    return Object.freeze({origin,mail,records,close});
+    return Object.freeze({origin,mail,records,siteId,close});
   }catch(e){await close();throw e;}
 }

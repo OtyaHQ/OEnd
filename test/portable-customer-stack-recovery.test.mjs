@@ -5,7 +5,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomBytes} from "node:crypto";
 import {openPortableCustomerStack} from "../src/portable/customer-stack.mjs";
-import {snapshotCustomerStack,restoreCustomerStack} from "../src/portable/customer-stack-recovery.mjs";
+import {snapshotCustomerStack,restoreCustomerStack,promoteCustomerStandby} from "../src/portable/customer-stack-recovery.mjs";
 import {createCustomerAccountClient} from "../src/portable/customer-account-client.mjs";
 const key=()=>randomBytes(32).toString("hex");
 test("cold customer stack restoration retains identity, outbox, objects and notices",async()=>{
@@ -16,6 +16,7 @@ test("cold customer stack restoration retains identity, outbox, objects and noti
   let stack;
   try{
     stack=await openPortableCustomerStack({directory:primary,witnessDirectory,keys,accounts:[account]});
+    const primarySite=stack.siteId;
     const client=createCustomerAccountClient(stack.origin),signed=await client.request("signIn",{body:{identifier:account.otyaId,password:account.password}});assert.equal(signed.status,200);
     const token=signed.data.access_token,data=Buffer.from("synthetic stack file").toString("base64");
     assert.equal((await client.request("putObject",{id:"doc",token,body:{data}})).status,200);
@@ -26,8 +27,12 @@ test("cold customer stack restoration retains identity, outbox, objects and noti
     const snapshot=snapshotCustomerStack({directory:primary,witnessDirectory,key:backupKey});
     assert.equal(snapshot.archive.includes(Buffer.from("synthetic stack notice")),false);
     assert.throws(()=>restoreCustomerStack({directory:standby,witnessDirectory,key:key(),...snapshot}));
-    restoreCustomerStack({directory:standby,witnessDirectory,key:backupKey,...snapshot});
+    const standbySite=restoreCustomerStack({directory:standby,witnessDirectory,key:backupKey,...snapshot});
     assert.throws(()=>restoreCustomerStack({directory:standby,witnessDirectory,key:backupKey,...snapshot}),/EEXIST/);
+    await assert.rejects(openPortableCustomerStack({directory:standby,witnessDirectory,keys}),/not selected/);
+    assert.throws(()=>promoteCustomerStandby({directory:standby,witnessDirectory,expectedActiveSite:standbySite,digest:snapshot.digest}),/precondition/);
+    assert.throws(()=>promoteCustomerStandby({directory:standby,witnessDirectory,expectedActiveSite:primarySite,digest:"0".repeat(64)}),/precondition/);
+    assert.equal(promoteCustomerStandby({directory:standby,witnessDirectory,expectedActiveSite:primarySite,digest:snapshot.digest}),standbySite);
     stack=await openPortableCustomerStack({directory:standby,witnessDirectory,keys});
     const recovered=createCustomerAccountClient(stack.origin);
     const refresh=await recovered.request("refresh",{body:{refresh_token:signed.data.refresh_token}});
@@ -36,5 +41,12 @@ test("cold customer stack restoration retains identity, outbox, objects and noti
     assert.equal((await recovered.request("listNotices",{token:refresh.data.access_token})).data.notices[0].text,"Synthetic stack notice");
     assert.ok(stack.mail.syntheticInbox().some(x=>x.subject==="Synthetic stack message"));
     await assert.rejects(openPortableCustomerStack({directory:primary,witnessDirectory,keys}),/EEXIST/);
+    await stack.close();stack=null;
+    await assert.rejects(openPortableCustomerStack({directory:primary,witnessDirectory,keys}),/not selected/);
+    const missingWitness=join(root,"missing-witness");mkdirSync(missingWitness,{mode:0o700});
+    await assert.rejects(openPortableCustomerStack({directory:primary,witnessDirectory:missingWitness,keys}),/witness missing/);
+    assert.throws(()=>snapshotCustomerStack({directory:primary,witnessDirectory,key:backupKey}),/not selected/);
+    stack=await openPortableCustomerStack({directory:standby,witnessDirectory,keys});
+    assert.equal(stack.siteId,standbySite);
   }finally{await stack?.close();rmSync(root,{recursive:true,force:true});}
 });

@@ -10,6 +10,7 @@ const address=/^[A-Za-z0-9.!_+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const synthetic=/^synthetic-[a-z0-9-]+@local\.invalid$/;
 const singleLine=value=>typeof value==="string"&&value.length>0&&!/[\r\n\0]/.test(value);
 const maxAge=5*60*1000;
+const messageId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 function validate(email,syntheticOnly){
   if(!singleLine(email.from)||!/^Otya <noreply@otya\.site>$/.test(email.from)||!singleLine(email.subject)||email.subject.length>200||
      !Array.isArray(email.to)||email.to.length!==1||!address.test(email.to[0])||email.to[0].length>254||
@@ -35,6 +36,7 @@ export function openMailOutbox(directory,{key,syntheticOnly=true,now=Date.now}={
     const configuration=db.prepare("SELECT mode,key_check FROM portable_mail_mode WHERE id=1").get();
     if(configuration.key_check!==check)throw new Error("Incorrect mail key");
     if(configuration.mode!==(syntheticOnly?"synthetic":"relay"))throw new Error("Mail mode cannot change");
+    db.exec("CREATE TABLE IF NOT EXISTS portable_mail_delivery (id TEXT PRIMARY KEY REFERENCES portable_mail(id), outcome TEXT NOT NULL CHECK(outcome IN ('deferred','delivered','bounced')), recorded INTEGER NOT NULL)");
   }catch(e){db.close();throw e;}
   const keyed=(purpose,value)=>createHmac("sha256",secret).update(purpose+"\0"+value).digest("hex");
   function decrypt(row){
@@ -69,10 +71,40 @@ export function openMailOutbox(directory,{key,syntheticOnly=true,now=Date.now}={
       }catch(e){try{db.exec("ROLLBACK");}catch{}throw e;}
       if(!row)return null;
       let accepted=false;
-      try{accepted=(await submitter(decrypt(row)))===true;}catch{ /* ambiguous: no resend */ }
+      try{accepted=(await submitter(decrypt(row),row.id))===true;}catch{ /* ambiguous: no resend */ }
       const state=accepted?"accepted":"unknown";
       db.prepare("UPDATE portable_mail SET state=?,payload=x'',iv=x'',tag=x'' WHERE id=? AND state='submitting'").run(state,row.id);
       return {id:row.id,state};
+    },
+    // Trusted local MTA operator only. No public endpoint, raw event payload,
+    // address or provider-specific log line is retained. Local acceptance is
+    // distinct from an independently observed terminal delivery outcome.
+    recordDelivery(id,outcome){
+      if(syntheticOnly)throw new Error("Synthetic email cannot have delivery reports");
+      if(typeof id!=="string"||!messageId.test(id)||!["deferred","delivered","bounced"].includes(outcome))throw new Error("Invalid delivery report");
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        const row=db.prepare("SELECT state FROM portable_mail WHERE id=?").get(id);
+        if(!row||!["accepted","unknown"].includes(row.state))throw new Error("Message not submitted");
+        const previous=db.prepare("SELECT outcome FROM portable_mail_delivery WHERE id=?").get(id);
+        if(previous&&previous.outcome!=="deferred"&&previous.outcome!==outcome)throw new Error("Conflicting terminal delivery report");
+        if(previous?.outcome!==outcome)db.prepare("INSERT INTO portable_mail_delivery(id,outcome,recorded) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET outcome=excluded.outcome,recorded=excluded.recorded").run(id,outcome,now());
+        db.exec("COMMIT");
+        return {id,outcome};
+      }catch(e){try{db.exec("ROLLBACK");}catch{}throw e;}
+    },
+    deliveryReport(id){
+      if(syntheticOnly||typeof id!=="string"||!messageId.test(id))throw new Error("Invalid delivery lookup");
+      const result=db.prepare("SELECT outcome,recorded FROM portable_mail_delivery WHERE id=?").get(id);
+      return result?{outcome:result.outcome,recorded:result.recorded}:null;
+    },
+    summary(){
+      if(syntheticOnly)throw new Error("Relay summary unavailable for synthetic mail");
+      const states={queued:0,submitting:0,accepted:0,unknown:0,expired:0};
+      for(const row of db.prepare("SELECT state,count(*) AS total FROM portable_mail GROUP BY state").all())states[row.state]=row.total;
+      const delivery={deferred:0,delivered:0,bounced:0};
+      for(const row of db.prepare("SELECT outcome,count(*) AS total FROM portable_mail_delivery GROUP BY outcome").all())delivery[row.outcome]=row.total;
+      return {states,delivery};
     },
     // Explicit operator reconciliation only. Never transitions back to queued.
     markInterruptedUnknown(){return Number(db.prepare("UPDATE portable_mail SET state='unknown',payload=x'',iv=x'',tag=x'' WHERE state='submitting'").run().changes);},
@@ -86,11 +118,12 @@ export function openMailOutbox(directory,{key,syntheticOnly=true,now=Date.now}={
 // The operator must configure a trusted MTA, DNS authentication and TLS.
 export function createSendmailSubmitter({start=spawn}={}){
   if(typeof start!=="function")throw new Error("Invalid local MTA process adapter");
-  return async email=>{
+  return async (email,id=randomUUID())=>{
+    if(typeof id!=="string"||!messageId.test(id))throw new Error("Invalid local message ID");
     const v=validate({...email,idempotencyKey:"owned-mta-submission"},false);
     const body=v.text.replaceAll("\r\n","\n").replaceAll("\r","\n");
     const subject="=?UTF-8?B?"+Buffer.from(v.subject).toString("base64")+"?=";
-    const message=["From: "+v.from,"To: "+v.to[0],"Reply-To: "+v.replyTo,"Subject: "+subject,"MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",Buffer.from(body).toString("base64").match(/.{1,76}/g)?.join("\n")??""].join("\n")+"\n";
+    const message=["From: "+v.from,"To: "+v.to[0],"Reply-To: "+v.replyTo,"Subject: "+subject,"Message-ID: <"+id+"@otya.site>","MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",Buffer.from(body).toString("base64").match(/.{1,76}/g)?.join("\n")??""].join("\n")+"\n";
     return new Promise(resolve=>{
       let settled=false;
       const finish=ok=>{if(!settled){settled=true;clearTimeout(timer);resolve(ok);}};

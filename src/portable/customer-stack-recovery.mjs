@@ -5,6 +5,7 @@ import {openSync,closeSync,fstatSync,readFileSync,writeFileSync,fsyncSync,exists
 import {join} from "node:path";
 import {DatabaseSync} from "node:sqlite";
 import {acquireRecoveryAuthority} from "../../auth-worker/portable/cold-recovery.mjs";
+import {markRestoredCustomerSite,promoteRestoredCustomerSite,assertActiveCustomerSite} from "./customer-site-authority.mjs";
 import {privateRoot,stackFiles} from "./customer-stack.mjs";
 const max=32*1024*1024;
 const aad=Buffer.from("otya-synthetic-customer-stack-v1");
@@ -38,7 +39,7 @@ function validateRoot(root){
 export function snapshotCustomerStack({directory,witnessDirectory,key}){
   const k=secret(key),release=acquireRecoveryAuthority(witnessDirectory);
   try{
-    const root=privateRoot(directory);validateRoot(root);
+    const root=privateRoot(directory);assertActiveCustomerSite(root,privateRoot(witnessDirectory));validateRoot(root);
     const data=stackFiles.map(([dir,name])=>readPrivate(join(root,dir,name)));
     if(data.reduce((sum,item)=>sum+item.length,0)>max)throw new Error("Stack archive too large");
     const lengths=Buffer.alloc(12);data.forEach((b,i)=>lengths.writeUInt32BE(b.length,i*4));
@@ -67,6 +68,17 @@ export function restoreCustomerStack({directory,witnessDirectory,key,archive,dig
       offset+=sizes[i];
     }
     validateRoot(root);
+    return markRestoredCustomerSite(root,digest);
   }catch(e){if(created)rmSync(directory,{recursive:true,force:true});throw e;}
+  finally{release();}
+}
+
+
+// Operator-controlled promotion after restore, with compare-and-set selection.
+// Requires the same durable witness as the primary; it cannot fence a server
+// using a different witness.
+export function promoteCustomerStandby({directory,witnessDirectory,expectedActiveSite,digest}){
+  const witness=privateRoot(witnessDirectory),release=acquireRecoveryAuthority(witness);
+  try{const root=privateRoot(directory);validateRoot(root);return promoteRestoredCustomerSite(root,witness,{expectedActiveSite,digest});}
   finally{release();}
 }
