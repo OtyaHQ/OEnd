@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
-test('public navigation groups links and avoids duplicate desktop sign-in', () => {
+test('public navigation groups links without account or session UI', () => {
   const nav = read('src/components/SiteNav.tsx')
   assert.ok(nav.includes("title: 'Explore'"))
   assert.ok(nav.includes("title: 'Company & support'"))
-  assert.ok(nav.includes("signedIn ? '' : 'sm:hidden'"))
+  assert.doesNotMatch(nav, /account-session|signOutBrowser|signedIn|space\.otya\.site|Sign in/)
   assert.ok(nav.includes('primaryLinks.map'))
   assert.ok(nav.includes("!['Developers', 'Journal'].includes(label)"))
   assert.match(nav, /<OtyaWordmark \/>/)
@@ -41,15 +41,15 @@ test('hero accent cannot reintroduce a background gradient behind the headline',
   assert.doesNotMatch(accent, /background-image|linear-gradient/)
 })
 
-test('public catalog retains three entry points and keeps retired media support-only', () => {
+test('public information retains three entry points and keeps retired media support-only', () => {
   const home = read('src/app/page.tsx')
   const directory = read('src/app/apps/page.tsx')
   const product = read('src/app/omy-play/page.tsx')
   const start = read('src/components/HomeStart.tsx')
   assert.match(home, /otya-welcome-panel/)
   assert.match(home, /<HomeStart\s*\/>/)
-  for (const href of ['/help', 'https://space.otya.site/account/', '/shop']) assert.ok(start.includes(href))
-  assert.match(directory, /Products and services/)
+  for (const href of ['/help', '/apps', '/shop']) assert.ok(start.includes(href))
+  assert.match(directory, /App and shop information/)
   assert.doesNotMatch(home + directory, /otya-app-preview\.svg/)
   assert.doesNotMatch(product, /otya-app-preview\.svg|Illustrative interface preview/)
   assert.match(product, /Omy Play retirement notice/)
