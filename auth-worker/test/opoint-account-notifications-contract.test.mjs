@@ -19,6 +19,8 @@ test('Opoint account notices use a private service-token route and never accept 
   assert.ok(source.includes('recipient?.is_verified'))
   assert.ok(source.includes("idempotencyKey: 'opoint/account-event/' + eventKey"))
   assert.ok(source.includes('Otya <noreply@otya.site>'))
+  assert.ok(source.includes('Atlas service notice: membership update'))
+  assert.ok(source.includes('your Atlas workspace'))
   assert.ok(entry.includes('handleOpointStaffAccountEvent'))
   assert.ok(manifest.includes('secret_name = "OPOINT_INVITE_SERVICE_TOKEN"'))
 })

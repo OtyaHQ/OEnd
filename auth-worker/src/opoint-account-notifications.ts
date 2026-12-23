@@ -93,7 +93,7 @@ async function readObject(request: Request, maxBytes: number): Promise<Record<st
 }
 
 function accountEventCopy(eventType: string, status: string, companyName: string): string {
-  const scope = companyName || 'your Opoint workspace'
+  const scope = companyName || 'your Atlas workspace'
   if (eventType === 'INVITATION_ACCEPTED') {
     return 'Your invitation to ' + scope + ' has been accepted. Your membership is still pending activation by a company owner or administrator. You will receive access after activation.'
   }
@@ -158,7 +158,7 @@ export async function handleOpointStaffAccountEvent(
       from: 'Otya <noreply@otya.site>',
       to: [email],
       replyTo: 'support@otya.site',
-      subject: 'Opoint service notice: membership update',
+      subject: 'Atlas service notice: membership update',
       text: [
         'Hi ' + name + ',',
         '',

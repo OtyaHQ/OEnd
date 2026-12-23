@@ -9,9 +9,9 @@ function element(tag, className = "", text) {
 
 function createHeader() {
   const header = element("header", "site-header");
-  const brand = element("a", "brand", "OPoint");
+  const brand = element("a", "brand", "Atlas");
   brand.href = "#top";
-  brand.setAttribute("aria-label", "OPoint workspace home");
+  brand.setAttribute("aria-label", "Atlas workspace home");
 
   const nav = element("nav", "site-nav");
   nav.setAttribute("aria-label", "Workspace navigation");
@@ -21,15 +21,15 @@ function createHeader() {
     nav.append(item);
   }
 
-  header.append(brand, nav, element("span", "header-note", "OPoint browser workspace"));
+  header.append(brand, nav, element("span", "header-note", "Atlas browser workspace"));
   return header;
 }
 
 function createFooter() {
   const footer = element("footer", "site-footer");
   footer.append(
-    element("span", "", "OPoint · Business application"),
-    element("span", "", "OWeb · Browser client"),
+    element("span", "", "Atlas · Business application"),
+    element("span", "", "Private browser workspace"),
   );
   return footer;
 }
@@ -50,7 +50,7 @@ function renderError(root, title, message) {
   const main = pageShell(root);
   const panel = element("section", "panel");
   panel.append(
-    element("p", "eyebrow", "OPoint · CONNECTION STATUS"),
+    element("p", "eyebrow", "Atlas · CONNECTION STATUS"),
     element("h1", "", title),
     element("p", "body-copy", message),
     element(
@@ -89,13 +89,13 @@ function friendlyError(error) {
     invalid_or_expired_sign_in_code: "The code is invalid or has expired. Request a new code and try again.",
     sign_in_rate_limited: "Too many sign-in attempts. Wait a little before requesting another code.",
     identity_service_unavailable: "The identity service is temporarily unavailable. Your existing session has not been cleared.",
-    company_service_unavailable: "The OPoint business service is temporarily unavailable.",
-    company_membership_response_invalid: "The OPoint business service returned an unexpected response. Your company access could not be checked.",
+    company_service_unavailable: "The Atlas business service is temporarily unavailable.",
+    company_membership_response_invalid: "The Atlas business service returned an unexpected response. Your company access could not be checked.",
     company_access_denied: "Your company access is no longer available. Refresh your account or contact the Otya owner.",
     authentication_required: "Your session has expired. Sign in again.",
     service_bindings_unavailable: "The workspace is temporarily unavailable. Contact your Otya administrator.",
   };
-  return messages[error] || "The request could not be completed. Try again or contact your OPoint administrator.";
+  return messages[error] || "The request could not be completed. Try again or contact your Atlas administrator.";
 }
 
 function renderSignIn(root, config, initial = {}) {
@@ -105,7 +105,7 @@ function renderSignIn(root, config, initial = {}) {
   panel.id = "workspace";
   panel.append(
     element("p", "eyebrow", profileName),
-    element("h1", "", "Sign in to OPoint"),
+    element("h1", "", "Sign in to Atlas"),
     element(
       "p",
       "body-copy",
@@ -256,7 +256,7 @@ function renderSignIn(root, config, initial = {}) {
     } catch (failure) {
       error.textContent = failure?.message === "invalid_server_response"
         ? "The server returned an unexpected response. Check your connection and try again."
-        : "The OWeb server could not be reached. Check the connection and try again.";
+        : "The Atlas server could not be reached. Check the connection and try again.";
     } finally {
       fields.forEach(field => { field.disabled = false; });
       form.removeAttribute("aria-busy");
@@ -284,7 +284,7 @@ function membershipName(membership) {
   if (membership.company && typeof membership.company.name === "string") {
     return membership.company.name;
   }
-  return "OPoint company";
+  return "Atlas company";
 }
 
 const businessViews = [
@@ -401,10 +401,10 @@ function renderAuthenticated(root, config, session) {
   const main = pageShell(root);
   const hero = element("section", "hero");
   hero.append(
-    element("span", "eyebrow", "AUTHENTICATED OPOINT WORKSPACE"),
+    element("span", "eyebrow", "AUTHENTICATED ATLAS WORKSPACE"),
     element("h1", "", config.productName),
     element("p", "hero-copy", config.tagline),
-    element("p", "body-copy", "Your identity and company memberships have been verified by the OID and OPoint services for this installation."),
+    element("p", "body-copy", "Your identity and company memberships have been verified by the OID and Atlas services for this installation."),
   );
 
   const panel = element("section", "panel");
@@ -423,7 +423,7 @@ function renderAuthenticated(root, config, session) {
     panel.append(element(
       "p",
       "body-copy",
-      "No active company membership is available for this account. Ask the company owner to review your OPoint access.",
+      "No active company membership is available for this account. Ask the company owner to review your Atlas access.",
     ));
   } else {
     const list = element("ul", "membership-list");
@@ -441,7 +441,7 @@ function renderAuthenticated(root, config, session) {
   }
 
   if (memberships.length) panel.append(createBusinessWorkspace(root, config, memberships));
-  panel.append(element("p", "helper-copy", "Read-only workspace. Stock movements, sales, payments and staff changes remain in the approved OPoint application."));
+  panel.append(element("p", "helper-copy", "Read-only workspace. Stock movements, sales, payments and staff changes remain in the approved Atlas application."));
 
   const logout = element("button", "secondary-button", "Sign out");
   logout.id = "security";
@@ -476,13 +476,13 @@ async function loadSession(root, config) {
     if (response.status === 404 || body.error === "route_not_found") {
       renderError(
         root,
-        "OWeb server authentication is not configured",
-        "This host is serving static files without the OWeb Worker BFF. Deploy the OWeb Worker with its private OID and Opoint service bindings before accepting sign-in details.",
+        "Atlas server authentication is not configured",
+        "This host is serving static files without the same-origin Atlas backend. Configure the same-origin Atlas backend with its private identity and business-service connections before accepting sign-in details.",
       );
       return;
     }
     if (!response.ok || body.ok !== true || typeof body.authenticated !== "boolean") {
-      renderError(root, "OPoint services are unavailable", friendlyError(body.error));
+      renderError(root, "Atlas services are unavailable", friendlyError(body.error));
       return;
     }
     if (body.authenticated === true && body.user && typeof body.user.email === "string") {
@@ -493,12 +493,12 @@ async function loadSession(root, config) {
       renderSignIn(root, config);
       return;
     }
-    renderError(root, "OPoint services are unavailable", "The server returned an incomplete session. Try again.");
+    renderError(root, "Atlas services are unavailable", "The server returned an incomplete session. Try again.");
   } catch {
     renderError(
       root,
-      "OWeb server could not be reached",
-      "Sign-in requires this installation's same-origin OWeb Worker. This page will not send credentials to a separate API host.",
+      "Atlas server could not be reached",
+      "Sign-in requires this installation's same-origin Atlas backend. This page will not send credentials to a separate API host.",
     );
   }
 }
@@ -511,7 +511,7 @@ try {
 } catch (error) {
   renderError(
     root,
-    "This OPoint installation needs valid configuration",
+    "This Atlas installation needs valid configuration",
     error instanceof Error ? error.message : "The public configuration could not be loaded.",
   );
 }
