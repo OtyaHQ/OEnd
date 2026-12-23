@@ -8,7 +8,7 @@ import {openPortableCustomerStack} from "../src/portable/customer-stack.mjs";
 import {snapshotCustomerStack,restoreCustomerStack,promoteCustomerStandby} from "../src/portable/customer-stack-recovery.mjs";
 import {createCustomerAccountClient} from "../src/portable/customer-account-client.mjs";
 const key=()=>randomBytes(32).toString("hex");
-test("cold customer stack restoration retains identity, outbox, objects and notices",async()=>{
+test("cold customer stack restoration retains identity, outbox, objects, notices and receipts",async()=>{
   const root=mkdtempSync(join(tmpdir(),"otya-stack-")),primary=join(root,"primary"),standby=join(root,"standby"),witnessDirectory=join(root,"witness");
   for(const d of [primary,witnessDirectory])mkdirSync(d,{mode:0o700});
   const keys={jwt:key(),identity:key(),mail:key(),records:key()},backupKey=key();
@@ -21,6 +21,10 @@ test("cold customer stack restoration retains identity, outbox, objects and noti
     const token=signed.data.access_token,data=Buffer.from("synthetic stack file").toString("base64");
     assert.equal((await client.request("putObject",{id:"doc",token,body:{data}})).status,200);
     stack.records.publishNotice(account.id,"n1","Synthetic stack notice");
+    assert.equal((await client.request("markNoticeRead",{id:"n1",token})).status,200);
+    const receipt={id:"synthetic-sale",receiptNumber:"R-SYN-1",currency:"UGX",totalAmount:500,statusAtCapture:"COMPLETED",completedAt:"2026-12-23T00:00:00Z",capturedAt:"2026-12-23T00:01:00Z"};
+    stack.records.publishReceipt(account.id,receipt);
+
     await stack.mail.transport.send({from:"Otya <noreply@otya.site>",to:[account.email],subject:"Synthetic stack message",text:"synthetic stack message",idempotencyKey:"stack-mail"});
     assert.throws(()=>snapshotCustomerStack({directory:primary,witnessDirectory,key:backupKey}),/EEXIST/);
     await stack.close();stack=null;
@@ -50,6 +54,11 @@ test("cold customer stack restoration retains identity, outbox, objects and noti
     assert.equal((await recovered.request("getObject",{id:"deleted-doc",token:refresh.data.access_token})).status,404);
     assert.equal((await recovered.request("putObject",{id:"deleted-doc",token:refresh.data.access_token,body:{data}})).status,409);
     assert.equal((await recovered.request("listNotices",{token:refresh.data.access_token})).data.notices[0].text,"Synthetic stack notice");
+    assert.equal((await recovered.request("listNotices",{token:refresh.data.access_token})).data.notices[0].read,true);
+    const recoveredReceipts=await fetch(stack.origin+"/v1/customer/receipts",{headers:{authorization:"Bearer "+refresh.data.access_token}});
+    assert.equal(recoveredReceipts.status,200);
+    assert.deepEqual((await recoveredReceipts.json()).receipts,[receipt]);
+    assert.throws(()=>stack.records.publishReceipt("synthetic-other",receipt),/conflict/);
     assert.ok(stack.mail.syntheticInbox().some(x=>x.subject==="Synthetic stack message"));
     await assert.rejects(openPortableCustomerStack({directory:primary,witnessDirectory,keys}),/EEXIST/);
     await stack.close();stack=null;

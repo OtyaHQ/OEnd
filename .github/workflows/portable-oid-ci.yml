@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: OtyaHQ/Atlas-Otya
-          ref: 1005eed8c35b03b1c1aa7a1d14ddcf56c22177df
+          ref: c6a3ad647dc6b88295d499871ab36b6d9a4336c5
           path: .atlas-rehearsal
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
