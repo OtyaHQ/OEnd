@@ -7,6 +7,7 @@ const OMY_SERVICE = Object.freeze({ binding: 'OMY_API', origin: 'https://omy.int
 const ROUTES = Object.freeze([
   { prefix: '/v1/webhooks/egosms', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/internal/webhooks/egosms', exact: true },
   { prefix: '/v1/auth', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/auth' },
+  { prefix: '/v1/client/receipt-pairing', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1/client/receipt-pairing', exact: true },
   { prefix: '/v1/client/receipts', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1/client/receipts', exact: true },
   { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
 
@@ -109,9 +110,9 @@ export async function dispatchVersionedApiRequest(request, env) {
   upstream.search = incoming.search
   const headers = externalServiceHeaders(request.headers)
   // Customer history has no caller-selected company, staff, or phone scope.
-  if (upstream.pathname === '/v1/client/receipts' && route.binding === 'OPOINT_API') {
+  if (['/v1/client/receipts', '/v1/client/receipt-pairing'].includes(upstream.pathname) && route.binding === 'OPOINT_API') {
     for (const name of [...headers.keys()]) {
-      if (!['authorization', 'accept', 'x-request-id'].includes(name)) headers.delete(name)
+      if (!['authorization', 'accept', 'content-type', 'x-request-id'].includes(name)) headers.delete(name)
     }
   }
   // Public API requests are bearer-token based; browser cookies are not forwarded.

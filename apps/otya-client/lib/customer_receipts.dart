@@ -60,6 +60,31 @@ Future<ReceiptPage> fetchReceipts(ClientSession session) async {
   }
 }
 
+Future<String> createReceiptPairing(ClientSession session) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  try {
+    final request = await client.postUrl(Uri.parse('https://api.otya.site/v1/client/receipt-pairing')).timeout(const Duration(seconds: 10));
+    request.followRedirects = false;
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${session.accessToken}');
+    request.headers.contentType = ContentType.json;
+    request.write('{}');
+    final response = await request.close().timeout(const Duration(seconds: 15));
+    if (response.statusCode != 201) throw AuthFailure('receipt_${response.statusCode}');
+    final bytes = <int>[];
+    await for (final chunk in response.timeout(const Duration(seconds: 15))) {
+      bytes.addAll(chunk);
+      if (bytes.length > 2048) throw const FormatException('Response too large');
+    }
+    final data = jsonDecode(utf8.decode(bytes));
+    if (data is! Map<String, dynamic> || data['code'] is! String ||
+        !RegExp(r'^[0-9a-f]{32}$').hasMatch(data['code'] as String) ||
+        data['expiresInSeconds'] != 300) throw const FormatException('Invalid code');
+    return data['code'] as String;
+  } finally {
+    client.close(force: true);
+  }
+}
+
 class CustomerReceipts extends StatefulWidget {
   const CustomerReceipts({super.key, required this.session});
   final ClientSession session;
@@ -69,6 +94,31 @@ class CustomerReceipts extends StatefulWidget {
 
 class _CustomerReceiptsState extends State<CustomerReceipts> {
   late Future<ReceiptPage> page = fetchReceipts(widget.session);
+  bool creatingCode = false;
+  Future<void> showPairingCode() async {
+    if (creatingCode) return;
+    setState(() => creatingCode = true);
+    try {
+      final code = await createReceiptPairing(widget.session);
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (context) => AlertDialog(
+        title: const Text('Link an Otya receipt'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Show this one-time code only to the Otya staff member handling your purchase. It expires in five minutes.'),
+          const SizedBox(height: 12),
+          SelectableText(code, style: const TextStyle(fontFamily: 'monospace', fontSize: 18)),
+          const SizedBox(height: 12),
+          const Text('Never share your mobile money PIN or verification OTP.'),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
+      ));
+      if (mounted) setState(() => page = fetchReceipts(widget.session));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not create a receipt code. Verify your account and try again.')));
+    } finally {
+      if (mounted) setState(() => creatingCode = false);
+    }
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('My Otya receipts')),
@@ -92,6 +142,8 @@ class _CustomerReceiptsState extends State<CustomerReceipts> {
           )));
         }
         return ListView(padding: const EdgeInsets.all(16), children: [
+          FilledButton(onPressed: creatingCode ? null : showPairingCode, child: Text(creatingCode ? 'Creating code…' : 'Link an Otya receipt')),
+          OutlinedButton(onPressed: () => setState(() => page = fetchReceipts(widget.session)), child: const Text('Refresh receipts')),
           const Text('Only receipts linked to your Otya account appear here. This is not your mobile money wallet history.'),
           if (data.receipts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Text('No linked Otya receipts yet.')),
           for (final r in data.receipts) Card(child: ListTile(
