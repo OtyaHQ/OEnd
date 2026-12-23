@@ -6,7 +6,6 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 
 const activeBrandConsumers = [
   'src/components/OtyaBrandMark.tsx',
-  'src/app/omy-play/page.tsx',
   'src/app/layout.tsx',
   'auth-worker/src/resend.ts',
   'public/otya-ai.svg',
@@ -26,6 +25,12 @@ test('website, admin wrappers and account email use one canonical Otya mark', ()
     assert.match(source, /assets\.otya\.site\/brand\/otya\/v4|otya-app-icon\.webp/, `${path} must resolve to an approved Otya artwork asset`)
   }
 
+  for (const path of ['src/app/omy-play/page.tsx', 'src/app/download/omy-play/page.tsx']) {
+    const page = read(path)
+    assert.match(page, /<SiteNav \/>/)
+    assert.match(page, /<SiteFooter \/>/)
+    assert.doesNotMatch(page, /otya-mark-current\.png|otya-product-omy-play|otya-app-preview/)
+  }
   const sync = read('scripts/sync-brand-assets.mjs')
   assert.match(sync, /assets\.otya\.site\/brand\/otya\/v4\/otya-master-icon-512\.webp/)
   assert.match(sync, /sha256: '977722e97ce4ebe6a1857c8fce31b04ac34ae35826aa413d4f1ac759cf731445'/)
