@@ -2,12 +2,12 @@
 
 **DRAFT — NOT FOR PUBLICATION OR CUSTOMER ACCEPTANCE**
 
-Prepared: 10 November 2026. The current public /terms and /privacy pages are versioned 2 September 2026 and are primarily app-focused. This draft describes additional terms needed before OtyaPoint offers retail, agency and bill-payment services. A Ugandan advocate and the actual licensed service principals must review and approve it before the text is published or a legal version is activated.
+Prepared: 10 November 2026; revised 21 December 2026. The current public /terms and /privacy pages and OID consent constants are versioned 24 November 2026. The text below is proposed, not effective. This draft describes additional terms needed before OtyaPoint offers retail, agency and bill-payment services. A Ugandan advocate and the actual licensed service principals must review and approve it before the text is published or a legal version is activated.
 
 ## A. General Terms of Service — proposed content
 
 ### 1. Operator identity
-The final document must name the registered legal entity that sells the goods or provides each service, its registration details, physical address, official email/phone and complaint escalation channel. Do not publish Otya Holdings Limited as an already registered company until registration is complete. Where different entities operate different products, identify the operator for that product at checkout, in the receipt and in the agreement.
+The final document must identify the actual individual or incorporated legal person that sells the goods or provides each service, registration details where applicable, physical/contact address, official email/phone and complaint escalation channel. Do not publish Otya Holdings Limited as an already registered company until registration is complete. Where different entities operate different products, identify the operator for that product at checkout, in the receipt and in the agreement.
 
 ### 2. Products and prices
 Display the product name, condition (new/used/refurbished), key specifications, stock availability, total price and applicable taxes before the customer commits. Prices and promotions must not be misleading. A sales record must identify the item, quantity, price, payment method and receipt/reference number.
@@ -92,7 +92,7 @@ A user must not be charged twice for an uncertain transaction. The system must f
 
 ## D. Pre-publication decisions still required
 
-- [ ] Confirm registered legal operator and business registration details.
+- [ ] Confirm actual operator (individual or incorporated entity) and business registration details where required.
 - [ ] Confirm PDPO registration certificate, controller/processor classification and privacy officer.
 - [ ] Confirm licensed principal and signed agent/merchant contract for every financial product.
 - [ ] Confirm service fees, transaction limits, settlement, float, cash custody and reversal rules in writing.
@@ -101,10 +101,87 @@ A user must not be charged twice for an uncertain transaction. The system must f
 - [ ] Complete data inventory, processor contracts, international transfer review and retention schedule.
 - [ ] Legal review and approval by a Ugandan advocate.
 - [ ] Publish each approved policy with a version, effective date, content hash and accessible URL.
-- [ ] Only then update TERMS_VERSION / PRIVACY_VERSION and require fresh acceptance from existing signed-in users.
+- [ ] Only then coordinate public page publication, policy registry, TERMS_VERSION / PRIVACY_VERSION, and all clients. Obtain fresh terms acceptance where required; distinguish acknowledging a privacy notice from consenting to an optional processing purpose. Never retroactively label the November acceptance as a new version.
 
 ## E. Provider integration boundary
 
 Interswitch's current public Quickteller Bills Payment v5 guide describes categories, billers, payment items, customer validation, payment and transaction enquiry, and gives QA and production base URLs. It also documents an Interswitch merchant account, Terminal ID, credentials and virtual-card settlement prerequisites. That guide's amount examples are in NGN/kobo; it does not, by itself, prove that a particular Uganda merchant profile, UGX biller set, terminal or production service is enabled. Obtain written Uganda-specific confirmation and merchant-specific documentation before implementation or launch.
 
 Quickteller Business merchant products, Interswitch Bills Payment v5 and Interswitch's other acquiring/agency APIs must be modelled as separate integrations and contracts. Do not infer that access to one grants access to the others.
+
+
+## F. Revised public terms — copy for review (not effective)
+
+### Scope and operator
+
+Otya is a product brand. For services currently contracted in an individual capacity, the operator is Peter Katabira. Otya Holdings Limited is the intended parent entity whose incorporation has not been confirmed for this release; do not describe it as an incorporated provider or licensed financial institution. If the operator changes, the applicable notice, contracts and processing records must identify the new operator before the change takes effect.
+
+These terms cover Otya Account and the public software and websites. Omy Play offers personal local-media features; core local playback does not require an account. OPoint is the physical shop and its company-use software; OEnd, OID administration and OPoint operational tools are not public merchant or self-service sign-up systems. Staff access is invitation-based and subject to the operator's authorization and least-privilege controls.
+
+### Accounts, media and service security
+
+Keep account information accurate, secure your devices, and do not share account passwords, verification codes, recovery credentials or provider PINs. Request account recovery through the official account interface. Otya may restrict compromised or abusive accounts to protect people and services and will provide a route to request review through support, subject to lawful or security-related restrictions.
+
+You retain rights in your own media; accessing local media to provide a chosen feature does not transfer ownership to Otya. Only use, share and transfer content you have the right to use. Do not use services for fraud, unlawful content distribution, harassment, malware, unauthorized access or interference with the service.
+
+### Physical retail and third-party services
+
+Physical-shop transactions are made in person. The website does not offer an online cart, checkout, wallet or payment service. Where an authorized third-party financial service is actually available at the shop, the relevant licensed principal, agent role, amount, fees, limits, receipt reference, and dispute or reversal procedure must be disclosed before the transaction. Do not describe a pending or uncertain transaction as completed. No new payment or agency service is activated by this notice.
+
+For goods that are defective, damaged, wrong or materially misdescribed, contact support or the shop with the proof of purchase. Applicable legal remedies and valid manufacturer or shop warranties remain available. Terms specific to a provider or warranty may apply; they do not override mandatory customer rights. No blanket no-refund rule is created.
+
+### Updates, availability and liability
+
+Software and security features may change. Material changes to these terms will be published with an effective date; where fresh acceptance is required, users will be shown the new terms before acceptance. Temporary interruption, maintenance, or third-party outages may affect availability. To the extent permitted by applicable law, indirect or consequential losses may be limited; nothing in these terms excludes liability or remedies that cannot lawfully be excluded, including mandatory consumer rights. Ugandan law applies where legally appropriate.
+
+For account, product or transaction concerns, contact support@otya.site. Provide a brief description and relevant non-secret reference number; never send a password, OTP, account access token, payment PIN or full card credentials.
+
+## G. Revised public privacy notice — copy for review (not effective)
+
+### Data controller and purpose
+
+For services operated in an individual capacity, Peter Katabira is the current operator. Otya is the brand. A verified privacy contact and the responsible controller's particulars must be confirmed for this notice before publication. Customers can contact support@otya.site for privacy enquiries.
+
+The purpose and scope of processing depend on the product used. Otya Account may process identifiers, contact details, authentication and linked-identity state, security and consent records, and support messages to manage the account and protect the service. Optional connected features may use relevant installation/application information, notification and update delivery, diagnostics and support content. OPoint internal operations and in-person retail or authorized service records are separate from public media activity. Collect only the information necessary for the relevant purpose and prevent cross-product access except where specifically authorized.
+
+Core local playback and on-device search do not require a cloud account; local media is not uploaded merely because the user plays, browses, searches or organizes it. Explain separately any optional transfer or cloud-connected feature before use.
+
+### Processing grounds and choices
+
+List the verified lawful ground for each purpose in the processing inventory before activating this notice. Service delivery, account security, applicable legal obligations and optional marketing are distinct purposes; a privacy notice acknowledgment is not blanket consent. Marketing must be optional and default-off, and the user may withdraw consent without losing core account or local playback access. Necessary security and transactional messages are not marketing; users cannot opt out of a message essential to an action they request.
+
+### Providers and international processing
+
+Cloudflare supports infrastructure; Resend supports transactional email; Google/Firebase support the relevant opted-in identity, notification or app services where enabled. Telegram is only for announcements and notifications, not account identity, verification, recovery or MFA. Identify other processors only when actually used, including their purposes and data flows. Explain cross-border processing and any applicable safeguards after the specific countries, provider terms, onward transfers and Uganda PDPO requirements have been verified. Do not assert that global providers keep every record in Uganda or that transfer compliance is complete.
+
+### Retention and deletion
+
+Retain information only for the purpose and period required by applicable law, security, documented operational need, or a valid legal hold. Establish and approve the actual record-by-record retention schedule before publication. Expiring verification challenges are temporary; security logs and operational records have separate retention purposes. For valid account deletion requests, revoke access and delete the account and associated server-side data that no longer needs to be retained. Legally required records, dispute records, and backups awaiting ordinary rotation may be retained only as applicable, with restricted access and documented deletion handling. Local-only files remain on the user's device. Account deletion is not the same as deleting a separate shop receipt or a provider transaction record.
+
+### Rights, security and complaints
+
+Individuals may request information, access, correction, deletion, objection, withdrawal of optional consent, or other rights as applicable under Uganda's Data Protection and Privacy Act and Regulations. Contact support@otya.site; Otya should acknowledge, verify identity proportionately, record the request, respond within applicable requirements, and explain any lawful limitation. Never request a password or verification code by email for a rights request. Individuals may also contact Uganda's Personal Data Protection Office at https://pdpo.go.ug/ about privacy concerns.
+
+Use reasonable technical and organizational controls, including scoped access, secure credentials, protected data transmission and auditable security operations. No service can guarantee perfect security. A confirmed incident must be handled under the approved incident and applicable reporting process.
+
+## H. Account deletion page — proposed clarification
+
+Users can request deletion through the app's existing account interface or contact support@otya.site without the app. The support process verifies the account owner without asking for a password, OTP, access token or secret. Explain the scope, applicable lawful retention and the separate status of product-local media, receipts and third-party financial records. Do not promise universal or immediate physical erasure from all systems. Provide a record of the request and a status or outcome after completion, subject to the verified workflow.
+
+## I. Private company system — mandatory technical acceptance before policy activation
+
+- [ ] Verify OEnd and OPoint source visibility and deployments separately from Omy Play's public release; no public self-service company provisioning, no direct internal API endpoints, no new staff invitation until authenticated and scoped.
+- [ ] Maintain a current inventory of identifiable data across OID, OEnd, OPoint, Omy, email/SMS providers, telemetry, AI and backups. Verify deletion propagation, retained-record exceptions, backup expiry, and requests workflow using synthetic data.
+- [ ] Confirm actual operator/controller details, PDPO registration and applicable annual reporting status; do not treat internal-only use as exemption from privacy obligations. Review the cross-border arrangements with PDPO/counsel.
+- [ ] Obtain written legal approval and hash the approved content. Preserve November 24, 2026 terms and privacy versions in an immutable archive; choose a future effective date only when ready.
+- [ ] Verify all OID and app consent clients display precisely the same active policy version and do not silently accept for users. Keep separate optional marketing preferences. Test updates and multi-product sign-in.
+- [ ] Review current provider contracts, email/SMS templates, sending domains, anti-phishing copy, support rights handling, and incident procedures; perform staged OTP and deletion tests without real customer information.
+- [ ] Keep payment provider actions disabled until the licensed principal, agreement and production readiness gates pass. This draft is not a licence, contract, or evidence of registration.
+
+Official references reviewed 21 December 2026:
+- Uganda Personal Data Protection Office: https://pdpo.go.ug/
+- Data Protection and Privacy Regulations, 2021 (including access, correction and international processing): https://pdpo.go.ug/media/2022/03/Data_Protection_and_Privacy_Regulations-2021.pdf
+- PDPO guidance for reporting compliance: https://pdpo.go.ug/media/2024/01/Guidance-Note-on-Completion-of-the-Annual-DPP-Compliance-Report.pdf
+- Bank of Uganda payment-system framework: https://bou.or.ug/financial_infrastructure_innovation
+
+**Release rule:** Do not publish this draft or modify the live policy versions merely because a source-code change has been merged. Actual legal operator, approvals, privacy processing and financial permission evidence remain release prerequisites.
