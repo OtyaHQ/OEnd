@@ -13,9 +13,9 @@ const dir = mkdtempSync(join(tmpdir(), 'otya-otp-runtime-'))
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 let phone, cryptoModule
 try {
-  for (const name of ['crypto', 'db', 'egosms', 'consent', 'secure-phone']) {
+  for (const name of ['crypto', 'db', 'egosms', 'consent', 'bounded-json', 'secure-phone']) {
     const code = stripTypeScriptTypes(read(`src/${name}.ts`))
-      .replace(/from (['"])\.\/(crypto|db|egosms|consent)\1/g, (_, q, p) => `from ${q}./${p}.mjs${q}`)
+      .replace(/from (['"])\.\/(crypto|db|egosms|consent|bounded-json)\1/g, (_, q, p) => `from ${q}./${p}.mjs${q}`)
     writeFileSync(join(dir, name + '.mjs'), code)
   }
   phone = await import(pathToFileURL(join(dir, 'secure-phone.mjs')).href)

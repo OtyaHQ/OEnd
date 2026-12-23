@@ -24,15 +24,22 @@ test('there is no customer wallet API or staff namespace alias for customer rece
     assert.equal(result.status,404)
   }
 })
-test('customer checkout proof uses canonical scoped route and never accepts caller staff headers',async()=>{
+test('receipt pairing and private recipient resolver are not public APIs',async()=>{
+ for(const path of ['/v1/client/receipt-pairing','/v1/opoint/client/receipt-pairing','/v1/auth/internal/atlas/receipt-recipient','/internal/atlas/receipt-recipient']){
+  assert.equal(resolveVersionedApiRoute(path),null)
+  const result=await dispatchVersionedApiRequest(new Request('https://api.otya.site'+path,{method:'POST'}),{})
+  assert.equal(result.status,404)
+ }
+})
+test('receipt preferences forward bearer to OID without accepting service credentials',async()=>{
  let sent
- const response=await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/client/receipt-pairing',{
-  method:'POST',headers:{authorization:'Bearer synthetic','content-type':'application/json','x-branch-id':'bad','x-company-id':'bad'},body:'{}'
- }),{OPOINT_API:{fetch:async request=>{sent=request;return Response.json({code:'a'.repeat(32),expiresInSeconds:300},{status:201})}}})
- assert.equal(response.status,201)
- assert.equal(new URL(sent.url).pathname,'/v1/client/receipt-pairing')
- assert.equal(sent.headers.get('x-branch-id'),null)
- assert.equal(sent.headers.get('x-company-id'),null)
- assert.equal(await sent.text(),'{}')
- assert.equal(resolveVersionedApiRoute('/v1/opoint/client/receipt-pairing'),null)
+ const route=resolveVersionedApiRoute('/v1/auth/client/receipts/preference')
+ const response=await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/auth/client/receipts/preference',{
+  method:'PATCH',headers:{authorization:'Bearer synthetic','content-type':'application/json','x-otya-service-token':'forged','x-otya-service':'atlas-receipts'},body:'{"enabled":true}'
+ }),{[route.binding]:{fetch:async request=>{sent=request;return Response.json({ok:true,enabled:true})}}})
+ assert.equal(response.status,200)
+ assert.equal(new URL(sent.url).pathname,'/auth/client/receipts/preference')
+ assert.equal(sent.headers.get('authorization'),'Bearer synthetic')
+ assert.equal(sent.headers.get('x-otya-service-token'),null)
+ assert.notEqual(sent.headers.get('x-otya-service'),'atlas-receipts')
 })

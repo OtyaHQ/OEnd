@@ -1,4 +1,5 @@
 import { generateOtp, verifyJwt } from './crypto'
+import { readBoundedJsonObject } from './bounded-json'
 import { TERMS_VERSION, PRIVACY_VERSION } from './consent'
 import { getUserById, type D1Database, type D1Statement } from './db'
 import { EgoSmsConfigurationError, EgoSmsRejectedError, resolveEgoSmsSecret, sendEgoSms, UGANDA_E164_PHONE_RE, type EgoSmsEnv } from './egosms'
@@ -199,8 +200,7 @@ export async function handleEgoSmsDeliveryWebhook(
   }
 }
 
-async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
-  const path = new URL(request.url).pathname
+async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, path: string): Promise<Response | null> {
   if (path !== '/auth/phone/request' && path !== '/auth/phone/verify') return null
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   if (!(await burstAllowed(request, env, path))) return json({ error: 'Too many requests. Try again shortly.' }, 429)
@@ -212,8 +212,8 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
   }
 
   if (path === '/auth/phone/request') {
-    let body: { phone_number?: unknown }
-    try { body = await request.json() as typeof body } catch { return json({ error: 'Invalid JSON body' }, 400) }
+    const body = await readBoundedJsonObject(request, 2048)
+    if (!body) return json({ error: 'Invalid JSON body' }, 400)
     const phone = typeof body.phone_number === 'string' ? body.phone_number.trim() : ''
     if (!UGANDA_E164_PHONE_RE.test(phone)) return json({ error: 'Enter a valid Uganda phone number in +256 format.' }, 400)
     if (user.phone_verified_at && user.phone_number === phone) return json({ ok: true, status: 'already_verified' })
@@ -297,8 +297,8 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
     }
   }
 
-  let body: { otp?: unknown }
-  try { body = await request.json() as typeof body } catch { return json({ error: 'Invalid JSON body' }, 400) }
+  const body = await readBoundedJsonObject(request, 2048)
+  if (!body) return json({ error: 'Invalid JSON body' }, 400)
   const code = typeof body.otp === 'string' ? body.otp.trim().toUpperCase() : ''
   if (!CODE_RE.test(code)) return json({ error: 'Invalid or expired verification code.' }, 401)
   const challenge = await env.AUTH_DB.prepare(`
@@ -364,25 +364,6 @@ function customerPhoneEnabled(env: SecurePhoneEnv): boolean {
     && (env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === 'true')
 }
 
-async function boundedCustomerPhoneBody(request: Request): Promise<Uint8Array | null> {
-  const reader = request.body?.getReader()
-  if (!reader) return null
-  const buffer = new Uint8Array(2048)
-  let position = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) return buffer.slice(0, position)
-      if (position + value.length > buffer.length) {
-        await reader.cancel()
-        return null
-      }
-      buffer.set(value, position)
-      position += value.length
-    }
-  } catch { return null } finally { reader.releaseLock() }
-}
-
 async function handleCustomerPhoneOnboarding(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
   const url = new URL(request.url)
   const path = url.pathname
@@ -406,12 +387,7 @@ async function handleCustomerPhoneOnboarding(request: Request, env: SecurePhoneE
   }
   if (!emailVerified) return json({ error: 'Verify your email before verifying your phone.' }, 403)
   if (!customerPhoneEnabled(env)) return json({ error: 'Customer phone verification is not available yet.' }, 503)
-  const body = await boundedCustomerPhoneBody(request)
-  if (!body) return json({ error: 'Invalid verification request.' }, 400)
-  url.pathname = routes.get(path)!
-  return handleSecurePhoneRequest(new Request(url, {
-    method: 'POST', headers: request.headers, body: body.buffer as ArrayBuffer, signal: request.signal,
-  }), env)
+  return handleSecurePhoneRequest(request, env, routes.get(path)!)
 }
 
 /**
@@ -446,12 +422,5 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
     return json({ error: 'Service not allowed' }, 403)
   }
 
-  url.pathname = targetPath
-  const forwarded = new Request(url.toString(), {
-    method: 'POST',
-    headers: request.headers,
-    body: await request.arrayBuffer(),
-    signal: request.signal,
-  })
-  return handleSecurePhoneRequest(forwarded, env)
+  return handleSecurePhoneRequest(request, env, targetPath)
 }

@@ -20,6 +20,7 @@ export function restrictedPublicAuthPath(pathname) {
     return true
   }
   if (RETIRED_PHONE_PATHS.has(normalized)) return true
+  if (normalized === '/auth/internal' || normalized.startsWith('/auth/internal/')) return true
   if (normalized === '/auth/.well-known' || normalized.startsWith('/auth/.well-known/')) return true
   if (normalized === '/auth/mcp' || normalized.startsWith('/auth/mcp/')) {
     // Only the three documented, exact public OAuth endpoints are reachable.
