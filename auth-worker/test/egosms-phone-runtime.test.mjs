@@ -13,9 +13,9 @@ const dir = mkdtempSync(join(tmpdir(), 'otya-otp-runtime-'))
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 let phone, cryptoModule
 try {
-  for (const name of ['crypto', 'db', 'egosms', 'secure-phone']) {
+  for (const name of ['crypto', 'db', 'egosms', 'bounded-json', 'secure-phone']) {
     const code = stripTypeScriptTypes(read(`src/${name}.ts`))
-      .replace(/from (['"])\.\/(crypto|db|egosms)\1/g, (_, q, p) => `from ${q}./${p}.mjs${q}`)
+      .replace(/from (['"])\.\/(crypto|db|egosms|bounded-json)\1/g, (_, q, p) => `from ${q}./${p}.mjs${q}`)
     writeFileSync(join(dir, name + '.mjs'), code)
   }
   phone = await import(pathToFileURL(join(dir, 'secure-phone.mjs')).href)
@@ -74,11 +74,12 @@ async function fixture() {
     sent.push({ code, count: payload.msgdata.length })
     return Response.json({ Status: 'OK', MsgFollowUpUniqueCode: 'synthetic-tracking', Cost: 35 })
   }
-  function request(path, body, headers = {}) {
+  function request(path, body, headers = {}, raw = false) {
     return phone.handleSecurePhoneRoute(new Request('https://synthetic.invalid' + path, {
       method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + jwt,
         'x-otya-service': 'opoint', 'x-otya-service-token': env.OPOINT_PHONE_SERVICE_TOKEN, ...headers },
-      body: JSON.stringify(body),
+      body: raw ? body : JSON.stringify(body),
+      ...(raw && body instanceof ReadableStream ? { duplex: 'half' } : {}),
     }), env)
   }
   function delivery(status, token = env.EGOSMS_WEBHOOK_PATH_TOKEN, number = recipient.slice(1)) {
@@ -165,5 +166,32 @@ test('concurrent phone resend requests preserve the accepted challenge and send 
     assert.equal(f.sent.length, 1)
     assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 1)
     assert.equal((await f.request('/internal/opoint/phone/verify', { otp: f.code() })).status, 200)
+  } finally { f.close() }
+})
+
+
+test('private phone endpoints reject malformed and oversized bodies before challenge or SMS writes', async () => {
+  const f = await fixture()
+  try {
+    for (const path of ['/internal/opoint/phone/request', '/internal/opoint/phone/verify']) {
+      for (const body of [null, [], 'text']) {
+        assert.equal((await f.request(path, body)).status, 400)
+      }
+      for (const headers of [{}, { 'content-length': '1' }, { 'content-length': '5000' }]) {
+        assert.equal((await f.request(path, { padding: 'a'.repeat(5000) }, headers)).status, 400)
+      }
+      let cancelled = false
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array(8192))
+        },
+        cancel() { cancelled = true },
+      })
+      assert.equal((await f.request(path, stream, {}, true)).status, 400)
+      assert.equal(cancelled, true)
+    }
+    assert.equal(f.sent.length, 0)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 0)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM auth_otp_rate_limits').get().n, 0)
   } finally { f.close() }
 })

@@ -1,4 +1,5 @@
 import { generateOtp, verifyJwt } from './crypto'
+import { readBoundedJsonObject } from './bounded-json'
 import { getUserById, type D1Database, type D1Statement } from './db'
 import { EgoSmsConfigurationError, EgoSmsRejectedError, resolveEgoSmsSecret, sendEgoSms, UGANDA_E164_PHONE_RE, type EgoSmsEnv } from './egosms'
 
@@ -197,8 +198,7 @@ export async function handleEgoSmsDeliveryWebhook(
   }
 }
 
-async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
-  const path = new URL(request.url).pathname
+async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, path: string): Promise<Response | null> {
   if (path !== '/auth/phone/request' && path !== '/auth/phone/verify') return null
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   if (!(await burstAllowed(request, env, path))) return json({ error: 'Too many requests. Try again shortly.' }, 429)
@@ -210,8 +210,8 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
   }
 
   if (path === '/auth/phone/request') {
-    let body: { phone_number?: unknown }
-    try { body = await request.json() as typeof body } catch { return json({ error: 'Invalid JSON body' }, 400) }
+    const body = await readBoundedJsonObject(request, 4096)
+    if (!body) return json({ error: 'Invalid JSON body' }, 400)
     const phone = typeof body.phone_number === 'string' ? body.phone_number.trim() : ''
     if (!UGANDA_E164_PHONE_RE.test(phone)) return json({ error: 'Enter a valid Uganda phone number in +256 format.' }, 400)
     if (user.phone_verified_at && user.phone_number === phone) return json({ ok: true, status: 'already_verified' })
@@ -295,8 +295,8 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv): 
     }
   }
 
-  let body: { otp?: unknown }
-  try { body = await request.json() as typeof body } catch { return json({ error: 'Invalid JSON body' }, 400) }
+  const body = await readBoundedJsonObject(request, 4096)
+  if (!body) return json({ error: 'Invalid JSON body' }, 400)
   const code = typeof body.otp === 'string' ? body.otp.trim().toUpperCase() : ''
   if (!CODE_RE.test(code)) return json({ error: 'Invalid or expired verification code.' }, 401)
   const challenge = await env.AUTH_DB.prepare(`
@@ -385,12 +385,7 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
     return json({ error: 'Service not allowed' }, 403)
   }
 
-  url.pathname = targetPath
-  const forwarded = new Request(url.toString(), {
-    method: 'POST',
-    headers: request.headers,
-    body: await request.arrayBuffer(),
-    signal: request.signal,
-  })
-  return handleSecurePhoneRequest(forwarded, env)
+  // Keep the original body stream. The fixed route mapping is trusted, but
+  // the request body is not: avoid buffering it before bounded parsing.
+  return handleSecurePhoneRequest(request, env, targetPath)
 }
