@@ -1,4 +1,4 @@
-name: OBackup | scheduled D1 SQL archive
+name: OBackup | manual D1 SQL archive
 
 on:
   # Intentionally manual until a dedicated, least-privilege D1 export token is provisioned.
@@ -9,6 +9,17 @@ on:
       - '.github/workflows/backup-core-auth-d1.yml'
       - 'scripts/export-core-auth-d1.mjs'
       - 'scripts/export-core-auth-d1.test.mjs'
+      - 'docs/D1_BACKUP_AUTOMATION.md'
+      - 'test/d1-backup-orchestration-contract.test.mjs'
+      - 'wrangler.obackup.toml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/backup-core-auth-d1.yml'
+      - 'scripts/export-core-auth-d1.mjs'
+      - 'scripts/export-core-auth-d1.test.mjs'
+      - 'test/d1-backup-orchestration-contract.test.mjs'
+      - 'wrangler.obackup.toml'
       - 'docs/D1_BACKUP_AUTOMATION.md'
   workflow_dispatch:
 
@@ -24,7 +35,7 @@ jobs:
     name: Validate OBackup SQL archive safeguards
     runs-on: ubuntu-latest
     steps:
-      - name: Check out main
+      - name: Check out validated source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -34,14 +45,15 @@ jobs:
           node-version: '22.23.4'
           package-manager-cache: false
       - name: Run D1 backup safeguards
-        run: node --test scripts/export-core-auth-d1.test.mjs
+        run: node --test scripts/export-core-auth-d1.test.mjs test/d1-backup-orchestration-contract.test.mjs
 
   export:
     name: Export, store and verify OBackup SQL archives
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    environment: production
     steps:
       - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,23 +74,18 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
-          OTYA_CROSS_REPO_READ_TOKEN: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
         run: |
           set -euo pipefail
-          test -n "$OTYA_CROSS_REPO_READ_TOKEN" || {
-            echo "::error::Missing OTYA_CROSS_REPO_READ_TOKEN with Contents: Read access to OtyaHQ/Atlas-Otya."
-            exit 1
-          }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || {
-            echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository secret."
+            echo "::error::Missing CLOUDFLARE_ACCOUNT_ID production configuration."
             exit 1
           }
           test -n "$CLOUDFLARE_API_TOKEN" || {
-            echo "::error::Missing OTYA_D1_BACKUP_API_TOKEN. Create a dedicated Cloudflare token with D1 Edit and R2 object read/write scope."
+            echo "::error::Missing OTYA_D1_BACKUP_API_TOKEN. Owner approval of the dedicated D1 Edit and R2 object read/write token is required before export."
             exit 1
           }
 
-      - name: Export current and retained legacy OEnd, OID and O D1 databases
+      - name: Export all eight configured OBackup D1 databases
         id: export
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -101,6 +108,11 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          umask 077
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
+          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
+          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otya-core-verify-$GITHUB_RUN_ID.sql"
           npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
@@ -124,6 +136,11 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          umask 077
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
+          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
+          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
           OBJECT="otya-auth-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otya-oid-verify-$GITHUB_RUN_ID.sql"
           npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
@@ -147,6 +164,11 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          umask 077
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
+          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
+          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/otya-ai-verify-$GITHUB_RUN_ID.sql"
           npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
@@ -170,6 +192,11 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          umask 077
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
+          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
+          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/legacy-core-verify-$GITHUB_RUN_ID.sql"
           npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
@@ -193,6 +220,11 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          umask 077
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
+          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
+          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
           OBJECT="otya-auth-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/legacy-auth-verify-$GITHUB_RUN_ID.sql"
           npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
@@ -216,6 +248,11 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          umask 077
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
+          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
+          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
           OBJECT="otya-core-backups/$BACKUP_KEY"
           VERIFY="$RUNNER_TEMP/legacy-omy-verify-$GITHUB_RUN_ID.sql"
           npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
@@ -225,106 +262,61 @@ jobs:
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
           test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
           echo "Verified legacy Omy Play SQL archive: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
-      - name: Check out private Opoint source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: OtyaHQ/Atlas-Otya
-          ref: main
-          path: private/OPoint
-          token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN }}
-          persist-credentials: false
-
-      - name: Verify OtyaPoint production export targets canonical D1
-        working-directory: private/OPoint
+      - name: Upload Atlas backup to private R2 and verify read-back
         shell: bash
-        run: |
-          set -euo pipefail
-          grep -Fq 'name: "opoint-prod-db"' scripts/export-d1-backup.mjs
-          grep -Fq 'id: "06ded416-1ae9-4f28-b50a-d408317ad60c"' scripts/export-d1-backup.mjs
-          grep -Fq 'database_name = "opoint-prod-db"' wrangler.toml
-
-      - name: Verify OtyaPoint backup safeguards
-        working-directory: private/OPoint
-        run: node --test scripts/export-d1-backup.test.mjs
-
-      - name: Export complete OtyaPoint production D1
-        id: otyapoint_export
-        working-directory: private/OPoint
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
-        run: node scripts/export-d1-backup.mjs
-
-      - name: Upload OtyaPoint export to private R2 and verify read-back
-        shell: bash
-        working-directory: private/OPoint
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
-          BACKUP_FILE: ${{ steps.otyapoint_export.outputs.backup_file }}
-          BACKUP_KEY: ${{ steps.otyapoint_export.outputs.object_key }}
-          EXPECTED_SHA256: ${{ steps.otyapoint_export.outputs.sha256 }}
-          EXPECTED_BYTES: ${{ steps.otyapoint_export.outputs.bytes }}
+          BACKUP_FILE: ${{ steps.export.outputs.opoint_file }}
+          BACKUP_KEY: ${{ steps.export.outputs.opoint_key }}
+          EXPECTED_SHA256: ${{ steps.export.outputs.opoint_sha256 }}
+          EXPECTED_BYTES: ${{ steps.export.outputs.opoint_bytes }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
           test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
-          test -n "$EXPECTED_SHA256" && test -n "$EXPECTED_BYTES"
+          umask 077
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
+          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
+          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
           OBJECT="otyapoint-backups/$BACKUP_KEY"
-          VERIFY="$RUNNER_TEMP/otyapoint-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
+          VERIFY="$RUNNER_TEMP/otyapoint-verify-$GITHUB_RUN_ID.sql"
           npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
           test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
-          echo "Verified full OtyaPoint D1 backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
+          echo "Verified Atlas database backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
 
-      - name: Export Omy Play production D1
-        id: omy_play_export
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          DATE_UTC="$(date -u +%F)"
-          BACKUP_FILE="$RUNNER_TEMP/backup-omy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
-          npx --yes wrangler@4.175.0 d1 export omy-prod-db --remote --output "$BACKUP_FILE" --skip-confirmation --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          test -s "$BACKUP_FILE"
-          BACKUP_BYTES="$(wc -c < "$BACKUP_FILE" | tr -d ' ')"
-          test "$BACKUP_BYTES" -le 536870912
-          BACKUP_SHA256="$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)"
-          BACKUP_KEY="d1/omy-prod-db/$DATE_UTC/backup-$DATE_UTC-${BACKUP_SHA256:0:16}.sql"
-          {
-            echo "backup_file=$BACKUP_FILE"
-            echo "backup_key=$BACKUP_KEY"
-            echo "backup_bytes=$BACKUP_BYTES"
-            echo "backup_sha256=$BACKUP_SHA256"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Upload Omy Play backup to private R2 and verify read-back
+      - name: Upload retired Omy database backup to private R2 and verify read-back
         shell: bash
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
-          BACKUP_FILE: ${{ steps.omy_play_export.outputs.backup_file }}
-          BACKUP_KEY: ${{ steps.omy_play_export.outputs.backup_key }}
-          EXPECTED_SHA256: ${{ steps.omy_play_export.outputs.backup_sha256 }}
-          EXPECTED_BYTES: ${{ steps.omy_play_export.outputs.backup_bytes }}
+          BACKUP_FILE: ${{ steps.export.outputs.omy_file }}
+          BACKUP_KEY: ${{ steps.export.outputs.omy_key }}
+          EXPECTED_SHA256: ${{ steps.export.outputs.omy_sha256 }}
+          EXPECTED_BYTES: ${{ steps.export.outputs.omy_bytes }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
-          test -s "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
+          umask 077
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
+          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
+          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
           OBJECT="otya-core-backups/$BACKUP_KEY"
-          VERIFY="$RUNNER_TEMP/omy-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
+          VERIFY="$RUNNER_TEMP/omy-verify-$GITHUB_RUN_ID.sql"
           npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
           ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
           test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
-          echo "Verified Omy Play database backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
+          echo "Verified retired Omy database backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
 
       - name: Remove temporary SQL files from the runner
         if: always()
@@ -332,5 +324,4 @@ jobs:
         run: |
           set -euo pipefail
           find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name 'backup-*.sql' -o -name 'otyapoint-d1-*.sql' -o -name 'otya-core-verify-*.sql' -o -name 'otya-oid-verify-*.sql' -o -name 'otya-ai-verify-*.sql' -o -name 'legacy-core-verify-*.sql' -o -name 'legacy-auth-verify-*.sql' -o -name 'legacy-omy-verify-*.sql' -o -name 'otyapoint-verify-*.sql' -o -name 'omy-verify-*.sql' \) -delete
-          rm -rf "$GITHUB_WORKSPACE/private/OPoint"
 
