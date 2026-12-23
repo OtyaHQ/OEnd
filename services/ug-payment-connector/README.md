@@ -4,6 +4,8 @@
 
 This is a separately deployable Node.js 22 package inside the OEnd monorepo. It is not a second public Otya API. OEnd remains the only public API at api.otya.site.
 
+> **Hybrid target:** AWS is reserved for MTN/Airtel mobile-money execution. Other applications, identity, ledger, messaging and existing biller integrations retain their current Cloudflare boundaries. Interswitch and SMS code below describes dormant legacy proposals, not deployable AWS scope. See [hybrid deployment and recovery](../../docs/architecture/HYBRID_PAYMENT_RECOVERY.md). No live activation is authorized.
+
 ## Architecture
 
 ~~~text

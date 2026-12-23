@@ -5,6 +5,8 @@
 **Status:** fail-closed foundation; no provider adapter or production account activated  
 **Reviewed:** 2026-11-25
 
+> Superseding scope decision: the AWS connector executes MTN and Airtel only. SMS and Interswitch remain disabled on AWS; other services retain their existing Cloudflare ownership. See [hybrid deployment and recovery](HYBRID_PAYMENT_RECOVERY.md). Legacy provider descriptions below do not authorize activation.
+
 ## Decision
 
 OEnd remains the only public Otya API. The EC2 service is a narrow provider adapter that supplies a stable outbound IPv4 address where MTN, Airtel, Interswitch or SMS providers require source-IP allow-listing. It is not a public API gateway and it does not own user identity, company permissions, wallet balances or business ledgers.
