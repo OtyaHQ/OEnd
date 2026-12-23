@@ -1,0 +1,209 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Otya MTN/Airtel connector compute foundation only. No automatic IP association or deployment.",
+  "Parameters": {
+    "VpcId": {
+      "Type": "AWS::EC2::VPC::Id"
+    },
+    "PublicSubnetId": {
+      "Type": "AWS::EC2::Subnet::Id",
+      "Description": "Existing subnet with an internet gateway route; must belong to VpcId."
+    },
+    "AmiId": {
+      "Type": "AWS::EC2::Image::Id",
+      "Description": "Approved amd64 Ubuntu 24.04 LTS AMI with SSM Agent and verified root device."
+    },
+    "RootDeviceName": {
+      "Type": "String",
+      "Default": "/dev/sda1"
+    },
+    "InstanceType": {
+      "Type": "String",
+      "Default": "t3.small",
+      "AllowedValues": [
+        "t3.small",
+        "t3.medium",
+        "t3a.small",
+        "t3a.medium"
+      ]
+    },
+    "InstanceProfileName": {
+      "Type": "String",
+      "Description": "Existing dedicated least-privilege SSM instance profile; no provider or backup wildcard privileges."
+    },
+    "DatabaseSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup::Id"
+    },
+    "RedisSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup::Id"
+    },
+    "RedisPort": {
+      "Type": "Number",
+      "Default": 6379,
+      "AllowedValues": [
+        6379,
+        6380
+      ]
+    }
+  },
+  "Resources": {
+    "ConnectorSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "No inbound access; only connector egress",
+        "VpcId": {
+          "Ref": "VpcId"
+        },
+        "SecurityGroupIngress": [],
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "SSM, approved provider HTTPS; tighten to validated ranges where possible"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 7844,
+            "ToPort": 7844,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Cloudflare Tunnel HTTP2"
+          },
+          {
+            "IpProtocol": "udp",
+            "FromPort": 7844,
+            "ToPort": 7844,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Cloudflare Tunnel QUIC"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 5432,
+            "ToPort": 5432,
+            "DestinationSecurityGroupId": {
+              "Ref": "DatabaseSecurityGroup"
+            }
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": {
+              "Ref": "RedisPort"
+            },
+            "ToPort": {
+              "Ref": "RedisPort"
+            },
+            "DestinationSecurityGroupId": {
+              "Ref": "RedisSecurityGroup"
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "otya-ug-connector"
+          }
+        ]
+      }
+    },
+    "ConnectorInstance": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "InstanceType"
+        },
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "CreditSpecification": {
+          "CPUCredits": "standard"
+        },
+        "MetadataOptions": {
+          "HttpEndpoint": "enabled",
+          "HttpTokens": "required",
+          "HttpPutResponseHopLimit": 1
+        },
+        "NetworkInterfaces": [
+          {
+            "DeviceIndex": "0",
+            "AssociatePublicIpAddress": false,
+            "SubnetId": {
+              "Ref": "PublicSubnetId"
+            },
+            "GroupSet": [
+              {
+                "Ref": "ConnectorSecurityGroup"
+              }
+            ],
+            "DeleteOnTermination": true
+          }
+        ],
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": {
+              "Ref": "RootDeviceName"
+            },
+            "Ebs": {
+              "Encrypted": true,
+              "VolumeType": "gp3",
+              "VolumeSize": 30,
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "otya-ug-connector"
+          },
+          {
+            "Key": "Scope",
+            "Value": "mtn-airtel"
+          }
+        ]
+      }
+    },
+    "ConnectorEip": {
+      "Type": "AWS::EC2::EIP",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "Domain": "vpc",
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "otya-ug-connector-provider-egress"
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "InstanceId": {
+      "Value": {
+        "Ref": "ConnectorInstance"
+      }
+    },
+    "SecurityGroupId": {
+      "Value": {
+        "Ref": "ConnectorSecurityGroup"
+      }
+    },
+    "ProviderEipAllocationId": {
+      "Value": {
+        "Fn::GetAtt": [
+          "ConnectorEip",
+          "AllocationId"
+        ]
+      }
+    },
+    "ProviderEip": {
+      "Value": {
+        "Ref": "ConnectorEip"
+      }
+    }
+  }
+}

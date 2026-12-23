@@ -20,7 +20,7 @@ declare module "fastify" {
   }
 }
 
-const providerSchema = z.enum(["mtn", "airtel", "interswitch"]);
+const providerSchema = z.enum(["mtn", "airtel"]);
 const phoneSchema = z.string().regex(/^\+256[0-9]{9}$/, "Use a normalized Uganda number");
 const referenceSchema = z.string().regex(/^[A-Za-z0-9_-]{8,96}$/);
 
@@ -274,7 +274,7 @@ async function receiveWebhook(
 
 app.post("/webhooks/mtn", async (request, reply) => receiveWebhook("mtn", request, reply));
 app.post("/webhooks/airtel", async (request, reply) => receiveWebhook("airtel", request, reply));
-app.post("/webhooks/interswitch", async (request, reply) => receiveWebhook("interswitch", request, reply));
+app.post("/webhooks/interswitch", async (_request, reply) => reply.code(404).send({ error: "provider_not_found" }));
 
 app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
   request.log.error({ errorCode: "request_failed", statusCode: error.statusCode ?? 500 });
