@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/services.dart' show AutofillHints;
 import 'package:material_ui/material_ui.dart';
 import 'customer_api.dart';
 import 'customer_files.dart';
