@@ -23,3 +23,11 @@ test('production deploy jobs remain protected by the production environment', ()
   assert.match(workflow, /Authorize explicit production deploy/)
   assert.match(workflow, /production deployment requires the exact confirmation DEPLOY/)
 })
+
+
+test('the owner-approved checkpoint names only the active production components', () => {
+  assert.match(config, /owner-authorized coordinated production rollout of Otya ID, O, OEnd, Atlas API and OBackup/)
+  assert.doesNotMatch(config, /binding\s*=\s*"OMY_API"/)
+  assert.doesNotMatch(workflow, /^  deploy-omy:/m)
+  assert.match(workflow, /all\)\s*\n\s*oid=true\s*\n\s*o=true\s*\n\s*oend=true\s*\n\s*opoint=true\s*\n\s*obackup=true/)
+})

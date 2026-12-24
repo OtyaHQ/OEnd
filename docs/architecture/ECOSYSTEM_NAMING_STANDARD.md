@@ -20,7 +20,7 @@ Use the approved master Otya icon and brand palette across Otya and Atlas, with 
 
 ## Technical names and environments
 
-Existing Worker, D1, R2, KV, route, OAuth and Android identities are compatibility contracts, not display labels. Do not rename or repurpose them solely to improve branding. New resources should use lowercase kebab-case with product and actual environment (for example `otya-client-staging`, `otya-client-prod`, `atlas-staging`); these examples are naming candidates, not claims of provisioned resource IDs. Secret names use uppercase snake-case with product and environment. Keep environment selection explicit, use the owning service only, and never include secret values or customer identifiers in names. No new duplicate deployment is required.
+Existing Worker, D1, R2, KV, route, OAuth and Android identities are compatibility contracts, not display labels. Do not rename or repurpose immutable identifiers solely to improve branding. A verified display-title update that preserves the resource ID and bindings is permitted. The four KV titles were updated in place on 25 December; the [live registry](platform-runtime-registry.json) records their current names. New resources should use lowercase kebab-case with product and actual environment (for example `otya-client-staging`, `otya-client-prod`, `atlas-staging`); these examples are naming candidates, not claims of provisioned resource IDs. Secret names use uppercase snake-case with product and environment. Keep environment selection explicit, use the owning service only, and never include secret values or customer identifiers in names. No new duplicate deployment is required.
 
 ## Firebase
 
