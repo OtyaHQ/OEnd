@@ -4,6 +4,14 @@
 **Owner:** OEnd / OID communications platform  
 **Applies to:** Otya, Omy Play, Opoint, O, OHub and future approved products
 
+## Current customer-channel amendment — 24 December 2026
+
+The owner has approved Firebase Cloud Messaging for Otya Client, alongside an Otya-owned durable inbox, and confirmed that Otya is retail-only (no lending, installment or customer debt messages). This amendment governs the *target* for the new customer app; the older Opoint/Omy-specific restrictions below describe existing legacy routes and are not authorization to activate customer messaging.
+
+- OID remains sole authentication authority. Phone-first customer enrollment may use an approved SMS adapter after dedicated account-enrollment and challenge controls, cost limits, delivery verification and staging acceptance. Existing authenticated staff verification and retired generic OID phone routes must not be repurposed or weakened.
+- FCM may deliver a generic Otya inbox-refresh hint to an authorized, consented customer installation only; the content and receipt state remain behind authenticated Otya APIs. The current customer adapter is disabled by default, does not use legacy media credentials, and has no live registration or sender wiring. Sign-in, receipts, catalog and inbox must continue without Firebase. Firebase Auth, Firestore, and Firebase Storage are outside the approved scope.
+- Retail messages use confirmed purchase/return/warranty events and account/security status only; never advertise installment repayment, lending, or agency-wallet balances. No account identifiers, phone numbers or financial amounts in push data. SMS OTP and urgent receipts require a separately approved transport and consent/policy controls. Preserve all legacy delivery and recovery paths until tested retirement.
+
 ## 1. Shared communications identity
 
 **Otya** is the common, user-visible communications identity for official Otya ecosystem messages. It is a communications brand and operating capability, not a new company, product login, identity provider or independent customer account.
