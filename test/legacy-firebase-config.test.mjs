@@ -27,8 +27,15 @@ test('public and admin config routes honor the legacy adapter switch', () => {
   assert.match(adminRoute, /legacyFirebaseConfigEnabled\(env\)\s*\? kv.get\(FIREBASE_SYNC_KEY/)
 })
 
-test('new customer application has no Firebase SDK in its manifest or resolved lockfile', () => {
+test('customer app may use Firebase core and messaging only, not Firebase business or identity services', () => {
+  const allowed = new Set([
+    'firebase_core', 'firebase_core_platform_interface', 'firebase_core_web',
+    'firebase_messaging', 'firebase_messaging_platform_interface', 'firebase_messaging_web',
+    '_flutterfire_internals'
+  ])
   for (const path of ['apps/otya-client/pubspec.yaml', 'apps/otya-client/pubspec.lock']) {
-    assert.doesNotMatch(read(path), /^\s*(?:firebase[\w-]*|cloud_firestore|cloud_functions|flutterfire[\w-]*):/mi, path)
+    for (const match of read(path).matchAll(/^\s*((?:firebase|cloud_firestore|cloud_functions|_?flutterfire)[\w-]*):/gmi)) {
+      assert.ok(allowed.has(match[1]), path + ': unapproved Firebase service ' + match[1])
+    }
   }
 })
