@@ -4,6 +4,20 @@ import 'package:otya_client/customer_api.dart';
 import 'package:otya_client/main.dart';
 
 void main() {
+  testWidgets('local-only device builds explain the test server boundary', (tester) async {
+    var requests = 0;
+    final account = CustomerAccount((operation, {body, token, after, recordId}) async {
+      requests++;
+      return {'ok': false};
+    });
+    await tester.pumpWidget(OtyaClient(account: account, localTest: true, testEnvironment: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Test environment'), findsOneWidget);
+    expect(find.textContaining('local-only build'), findsOneWidget);
+    expect(find.text('Copy account website'), findsNothing);
+    expect(requests, 0);
+  });
+
   testWidgets('customer sign-in, own profile and messages; no staff workspace', (tester) async {
     final account = CustomerAccount((operation, {body, token, after, recordId}) async {
       switch (operation) {
@@ -33,10 +47,13 @@ void main() {
     await tester.pumpWidget(OtyaClient(account: account));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to Otya'), findsOneWidget);
+    expect(find.bySemanticsLabel('Otya logo'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'customer@example.test');
+    await tester.ensureVisible(find.text('Request sign-in code'));
     await tester.tap(find.text('Request sign-in code'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'A1234');
+    await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('customer@example.test'), findsOneWidget);

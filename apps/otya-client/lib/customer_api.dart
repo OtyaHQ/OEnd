@@ -71,12 +71,18 @@ class CustomerHttp {
     String? after,
     String? recordId,
   }) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
     try {
       return await _perform(client, operation, body, token, after, recordId)
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 12));
     } on CustomerFailure {
       rethrow;
+    } on TimeoutException {
+      throw const CustomerFailure(503, 'REQUEST_TIMEOUT');
+    } on HandshakeException {
+      throw const CustomerFailure(503, 'SECURE_CONNECTION_FAILED');
+    } on SocketException {
+      throw const CustomerFailure(503, 'NETWORK_UNAVAILABLE');
     } catch (_) {
       throw const CustomerFailure(503);
     } finally {
@@ -179,7 +185,7 @@ class CustomerAccount {
     if (signedIn || _store == null) return signedIn;
     final generation = ++_generation;
     String? saved;
-    try { saved = await _store.read(); }
+    try { saved = await _store.read().timeout(const Duration(seconds: 3)); }
     catch (_) { throw const CustomerFailure(503, 'SECURE_STORAGE_UNAVAILABLE'); }
     if (saved == null || saved.isEmpty) return false;
     if (saved.length > 8192 || saved.contains(RegExp(r'[\s]'))) {

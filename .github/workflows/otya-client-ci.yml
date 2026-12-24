@@ -40,6 +40,11 @@ jobs:
           manifest=android/app/src/main/AndroidManifest.xml
           sed -i 's/android:label="otya_client"/android:label="Otya"/; /<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$manifest"
           sed -i '/<application/a\    android:usesCleartextTraffic="false"\n    android:allowBackup="false"' "$manifest"
+          grep -F 'android:icon="@mipmap/ic_launcher"' "$manifest"
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          cp assets/brand/otya-master-icon.png android/app/src/main/res/drawable-nodpi/otya_launcher.png
+          sed -i 's|android:icon="@mipmap/ic_launcher"|android:icon="@drawable/otya_launcher"|' "$manifest"
+          echo '455e9c381210997752dfd9af15454822ca0253ce3082aff5ed45241e200d4a3b  assets/brand/otya-master-icon.png' | sha256sum -c -
           grep -F 'android:label="Otya"' "$manifest"
           grep -F 'android.permission.INTERNET' "$manifest"
       - name: Resolve customer dependencies reproducibly
