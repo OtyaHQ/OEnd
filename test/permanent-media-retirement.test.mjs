@@ -21,9 +21,10 @@ test('shared identity, private Atlas and customer routes are not retired', () =>
   assert.ok(router.indexOf('if (isRetiredMediaPath(url.pathname) && !isPublicLegacyMediaPage(request))') < router.indexOf('return dispatchVersionedApiRequest(request, env)'))
   assert.doesNotMatch(read('wrangler.toml'),/binding\s*=\s*"OMY_API"/)
   const deploy=read('.github/workflows/deploy.yml')
+  const smoke=read('scripts/verify-production-smoke.sh')
   assert.doesNotMatch(deploy,/deploy-omy:|\[DEPLOY-OMY\]|repository: OtyaHQ\/Omy|omy_play=true/)
-  assert.ok(deploy.includes('check "https://otya.site/download/omy-play/" "^200$"'))
-  assert.ok(deploy.includes('check "https://otya.site/api/omy-play/latest" "^410$"'))
+  assert.ok(smoke.includes('check "https://otya.site/download/omy-play/" "^200$"'))
+  assert.ok(smoke.includes('check "https://otya.site/api/omy-play/latest" "^410$"'))
 })
 test('active pages use a wordmark and do not promote retired media', () => {
   assert.match(read('src/components/SiteFooter.tsx'), /\['Legacy app support', '\/omy-play'\]/)

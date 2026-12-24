@@ -1,0 +1,26 @@
+name: Verify live Otya public surfaces (no deploy)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/verify-production-smoke.sh'
+      - '.github/workflows/verify-production-smoke.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/verify-production-smoke.sh'
+      - '.github/workflows/verify-production-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-public-surfaces:
+    name: Read-only live acceptance checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Verify existing production public surfaces (no deployment or credentials)
+        shell: bash
+        run: bash scripts/verify-production-smoke.sh
