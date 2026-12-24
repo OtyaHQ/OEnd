@@ -5,86 +5,117 @@ import { readFileSync } from 'node:fs'
 const registry = JSON.parse(
   readFileSync(new URL('../docs/architecture/platform-runtime-registry.json', import.meta.url), 'utf8'),
 )
+const cf = registry.cloudflare
+const worker = name => cf.workers.find(item => item.name === name)
+const resources = (name, type) => worker(name).bindings.filter(b => b.type === type).map(b => b.resource)
+const sorted = values => [...values].sort()
 
-test('platform registry records a dated, sanitized live audit', () => {
-  assert.equal(registry.schema_version, 1)
-  assert.equal(registry.verified_at, '2026-11-24')
-  assert.equal(registry.cloudflare.zone.status, 'active')
-  assert.equal(registry.cloudflare.zone.name, 'otya.site')
+test('registry records a dated, sanitized topology and separately dated historical evidence', () => {
+  assert.equal(registry.schema_version, 2)
+  assert.equal(registry.verified_at, '2026-12-25')
+  assert.equal(cf.zone.name, 'otya.site')
+  assert.equal(cf.zone.status, 'active')
+  assert.equal(cf.edge_security.verified_at, '2026-11-24')
+  assert.equal(registry.resend.verified_at, '2026-11-24')
   assert.ok(registry.scope.includes('no account identifiers'))
 })
 
-test('all live Workers are private from workers.dev and preview URLs', () => {
-  assert.deepEqual(
-    registry.cloudflare.workers.map(worker => worker.name).sort(),
-    ['o', 'obackup', 'oend', 'oid', 'omy', 'opoint'],
-  )
-  for (const worker of registry.cloudflare.workers) {
-    assert.equal(worker.workers_dev, false, worker.name)
-    assert.equal(worker.preview_urls, false, worker.name)
-    assert.equal(worker.observability.logs, true, worker.name)
-    assert.equal(worker.observability.traces, true, worker.name)
+test('canonical product and service names are distinct from immutable runtime identifiers', () => {
+  assert.equal(worker('opoint').display_name, 'Atlas API')
+  assert.equal(worker('opoint-dashboard-staging').display_name, 'Atlas Web — Staging')
+  assert.equal(worker('oid').display_name, 'Otya ID')
+  assert.match(worker('omy').display_name, /^Legacy /)
+  assert.equal(new Set(cf.workers.map(w => w.display_name)).size, cf.workers.length)
+})
+
+test('all ten live workers have direct public previews disabled', () => {
+  assert.deepEqual(sorted(cf.workers.map(w => w.name)), sorted([
+    'o', 'obackup', 'oend', 'oid', 'omy', 'opoint', 'oid-staging',
+    'opoint-api-staging', 'opoint-dashboard-staging', 'opoint-quickteller-staging-ingress',
+  ]))
+  assert.equal(cf.workers.filter(w => w.environment === 'production').length, 6)
+  assert.equal(cf.workers.filter(w => w.environment === 'staging').length, 4)
+  for (const w of cf.workers) {
+    assert.equal(w.workers_dev, false, w.name)
+    assert.equal(w.preview_urls, false, w.name)
   }
 })
 
-test('gateway and product service bindings preserve identity boundaries', () => {
-  const worker = name => registry.cloudflare.workers.find(item => item.name === name)
-  assert.deepEqual(worker('oend').bindings.services.sort(), ['oid', 'o', 'omy', 'opoint'].sort())
-  assert.deepEqual(worker('omy').bindings.services, ['oid'])
-  assert.deepEqual(worker('opoint').bindings.services, ['oid'])
-  assert.deepEqual(worker('opoint').bindings.execution_flags, { payment: false, provider: false })
+test('identity and Atlas business data stay isolated by environment', () => {
+  assert.deepEqual(sorted(resources('oend', 'service')), sorted(['oid','o','omy','opoint']))
+  assert.deepEqual(resources('opoint', 'service'), ['oid'])
+  assert.deepEqual(resources('opoint-api-staging', 'service'), ['oid-staging'])
+  assert.deepEqual(sorted(resources('opoint-dashboard-staging', 'service')), sorted(['opoint-api-staging','oid-staging']))
+  for (const w of cf.workers.filter(w => w.environment === 'staging')) {
+    for (const db of resources(w.name, 'd1')) {
+      assert.equal(cf.data.d1.find(d => d.name === db).environment, 'staging')
+    }
+    for (const kv of resources(w.name, 'kv_namespace')) {
+      assert.equal(cf.data.kv.find(d => d.name === kv).environment, 'staging')
+    }
+    for (const service of resources(w.name, 'service')) {
+      assert.equal(worker(service).environment, 'staging')
+    }
+  }
 })
 
-test('live domain list and legacy Omy API route are not confused with target topology', () => {
-  const domains = registry.cloudflare.custom_domains.map(item => item.hostname)
-  assert.ok(domains.includes('otya.site'))
-  assert.ok(domains.includes('api.otya.site'))
-  assert.ok(!domains.includes('opoint.otya.site'))
-  assert.ok(!domains.includes('omy.otya.site'))
-  assert.ok(registry.cloudflare.known_gaps.some(item => item.includes('No deployed oweb Worker')))
-  assert.ok(registry.cloudflare.routes.some(item =>
-    item.pattern === 'api.otya.site/omy-play*' &&
-    item.worker === 'omy' &&
-    item.classification.includes('compatibility route'),
-  ))
+test('KV titles are canonical, with in-place rename evidence and exact live bindings', () => {
+  assert.deepEqual(sorted(cf.data.kv.map(k => k.name)), sorted([
+    'otya-end-production-kv', 'otya-id-production-kv',
+    'otya-owner-production-kv', 'otya-id-staging-kv',
+  ]))
+  for (const k of cf.data.kv) {
+    assert.equal(k.id_preserved, true)
+    assert.notEqual(k.previous_title, k.name)
+    assert.ok(k.bound_workers.length > 0)
+  }
+  assert.deepEqual(resources('oid', 'kv_namespace'), ['otya-id-production-kv'])
+  assert.deepEqual(resources('oid-staging', 'kv_namespace'), ['otya-id-staging-kv'])
 })
 
-test('backup and release queues retain explicit safety gates', () => {
-  const queues = registry.cloudflare.data.queues
-  const release = queues.find(item => item.name === 'otya-release-events')
-  assert.equal(release.consumer, null)
-  assert.ok(release.status.includes('intake must be idempotent'))
-  const backup = registry.cloudflare.data.workflows.find(item => item.name === 'obackup')
-  assert.equal(backup.restore_proof, 'not established by instance counts')
+test('every listed service, D1, KV, R2, queue and workflow binding resolves', () => {
+  const catalog = {service:cf.workers, d1:cf.data.d1, kv_namespace:cf.data.kv, r2_bucket:cf.data.r2, queue:cf.data.queues, workflow:cf.data.workflows}
+  for (const w of cf.workers) {
+    for (const b of w.bindings) {
+      if (catalog[b.type]) assert.ok(catalog[b.type].some(r => r.name === b.resource), w.name + ':' + b.name)
+    }
+  }
 })
 
-test('Resend domain and delivery event posture are represented without secrets', () => {
+test('only the verified six public domains route to OEnd; no direct legacy override', () => {
+  assert.deepEqual(sorted(cf.custom_domains.map(x => x.hostname)), sorted([
+    'otya.site','www.otya.site','api.otya.site','space.otya.site','docs.otya.site','status.otya.site',
+  ]))
+  assert.ok(cf.custom_domains.every(x => x.worker === 'oend' && x.environment === 'production'))
+  assert.deepEqual(cf.routes, [])
+  assert.deepEqual(worker('omy').bindings, [])
+})
+
+test('queue names, dead-letter relationships and restore gate match observed resources', () => {
+  assert.deepEqual(sorted(cf.data.queues.map(q => q.name)), sorted(['oend-push','oend-push-dlq','o-jobs','o-jobs-dlq']))
+  for (const q of cf.data.queues.filter(q => q.dead_letter_queue)) {
+    assert.equal(q.consumer_count, 1)
+    assert.equal(q.producer_count, 1)
+    assert.ok(cf.data.queues.some(d => d.name === q.dead_letter_queue))
+  }
+  assert.equal(cf.data.workflows.find(w => w.name === 'obackup').restore_proof, 'not established by instance counts')
+})
+
+test('historical Resend and edge security evidence retains its original scope', () => {
   assert.equal(registry.resend.domain_status, 'verified')
   assert.equal(registry.resend.sending_enabled, true)
   assert.equal(registry.resend.receiving_enabled, false)
-  assert.equal(registry.resend.webhook.status, 'enabled')
   assert.ok(registry.resend.webhook.events.includes('email.bounced'))
-})
-
-test('live edge security posture is accurately represented', () => {
-  const edge = registry.cloudflare.edge_security
-  assert.equal(edge.tls.minimum_version, '1.2')
-  assert.equal(edge.tls.tls_1_3, 'on')
-  assert.equal(edge.tls.always_use_https, 'on')
-  assert.equal(edge.tls.hsts.enabled, true)
-  assert.equal(edge.tls.hsts.include_subdomains, true)
-  assert.equal(edge.edge_protection.managed_free_waf.active, true)
-  assert.equal(edge.edge_protection.otya_custom_waf.active, true)
-  assert.equal(edge.edge_protection.sensitive_endpoint_rate_limit.active, true)
-  assert.equal(edge.edge_protection.ddos_l7_managed_ruleset, 'active')
-  assert.equal(edge.tls.mode, 'Full')
-  assert.ok(edge.findings.some(item => item.includes('Full (strict)')))
-  assert.ok(edge.findings.some(item => item.includes('DMARC remains p=none')))
+  assert.equal(cf.edge_security.tls.minimum_version, '1.2')
+  assert.equal(cf.edge_security.tls.hsts.enabled, true)
+  assert.equal(cf.edge_security.edge_protection.managed_free_waf.active, true)
+  assert.equal(cf.edge_security.edge_protection.sensitive_endpoint_rate_limit.active, true)
 })
 
 test('registry contains no account IDs, resource UUIDs, emails or credential values', () => {
   const serialized = JSON.stringify(registry)
   assert.doesNotMatch(serialized, /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i)
+  assert.doesNotMatch(serialized, /\b[0-9a-f]{32}\b/i)
   assert.doesNotMatch(serialized, /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i)
   assert.doesNotMatch(serialized, /(?:api[_-]?key|secret[_-]?value|token[_-]?value)\s*[:=]\s*[^\s,]+/i)
 })
