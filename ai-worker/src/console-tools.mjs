@@ -4,6 +4,7 @@ import { routeTechnicalTask } from './technical-team.mjs'
 import { gmailStatus, listGmailMessages } from './gmail-connector.mjs'
 import { controlPlaneStatus } from './control-plane.mjs'
 import { callOtyaInternalMcpTool } from './internal-mcp-client.mjs'
+import { INTERNAL_GITHUB_REPOSITORIES } from '../../src/lib/mcp/internal-operations-policy.mjs'
 import {
   appendMessage,
   listConversations,
@@ -349,7 +350,7 @@ async function routeTool(env, message) {
   ]
   const prompt = 'Choose at most one read-only OTYA admin tool that materially helps answer the user. Tools: '
     + tools.join(', ')
-    + '. Use knowledge_search for Otya design and documentation questions. Use config_status for Firebase control-plane ownership and sync. Use firebase_remote_config for live read-only Firebase Remote Config template metadata. Use google_cloud_project for read-only Google Cloud project metadata. Use cloudflare_workers for the read-only Cloudflare Worker inventory. Use github_repository for one repository metadata and latest CI summary; select only an exact repository from this allowlist: OtyaHQ/OEnd, OtyaHQ/O, OtyaHQ/Atlas-Otya, OtyaHQ/OHub, OtyaHQ/OWeb, OtyaHQ/.github. Return the selected repository as a separate "repository" field. If the user does not name a repository, choose OtyaHQ/OEnd. Never select a write, deployment, IAM, credential, secret-management, or arbitrary API action. Use full_report for overall operational reports and support_inbox for unread/recent support email. Use none for ordinary conversation, writing or planning. Return JSON only: {"tool":"name","reason":"brief","repository":"OtyaHQ/OEnd"}.\nUser: '
+    + '. Use knowledge_search for Otya design and documentation questions. Use config_status for Firebase control-plane ownership and sync. Use firebase_remote_config for live read-only Firebase Remote Config template metadata. Use google_cloud_project for read-only Google Cloud project metadata. Use cloudflare_workers for the read-only Cloudflare Worker inventory. Use github_repository for one repository metadata and latest CI summary; select only an exact repository from this allowlist: ' + INTERNAL_GITHUB_REPOSITORIES.join(', ') + '. Return the selected repository as a separate "repository" field. If the user does not name a repository, choose OtyaHQ/OEnd. Never select a write, deployment, IAM, credential, secret-management, or arbitrary API action. Use full_report for overall operational reports and support_inbox for unread/recent support email. Use none for ordinary conversation, writing or planning. Return JSON only: {"tool":"name","reason":"brief","repository":"OtyaHQ/OEnd"}.\nUser: '
     + clean(message, 1800)
   const routed = parse(await runAi(env, [
     { role: 'system', content: 'You are a conservative private admin tool router. Never choose a write action.' },
@@ -358,8 +359,10 @@ async function routeTool(env, message) {
   if (!tools.includes(routed.tool)) return { tool: 'none', reason: 'No safe tool selected.' }
   const safeRoute = { tool: routed.tool, reason: clean(routed.reason || 'Selected a read-only tool.', 180) }
   if (routed.tool === 'github_repository') {
-    const allowed = ['OtyaHQ/OEnd', 'OtyaHQ/O', 'OtyaHQ/Atlas-Otya', 'OtyaHQ/OHub', 'OtyaHQ/OWeb', 'OtyaHQ/.github']
-    safeRoute.repository = allowed.includes(routed.repository) ? routed.repository : 'OtyaHQ/OEnd'
+    if (!INTERNAL_GITHUB_REPOSITORIES.includes(routed.repository)) {
+      return { tool: 'none', reason: 'Repository is outside the approved OtyaHQ repository list.' }
+    }
+    safeRoute.repository = routed.repository
   }
   return safeRoute
 }
