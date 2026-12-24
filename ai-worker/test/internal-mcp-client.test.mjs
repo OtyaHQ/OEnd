@@ -164,3 +164,13 @@ test("private MCP rejects null and non-record tool arguments before the binding 
   }
   assert.equal(calls, 0);
 });
+
+
+test("private MCP client cannot call retired repository names", async () => {
+  let calls = 0;
+  const env = { OTYA_AI_CORE_SERVICE_TOKEN: "private-service-token-longer-than-32-characters", CORE: { async fetch() { calls++; } } };
+  for (const repository of ["OtyaHQ/O", "OtyaHQ/Omy", "OtyaHQ/OPoint", "OtyaHQ/OHub", "OtyaHQ/OWeb"]) {
+    await assert.rejects(callOtyaInternalMcpTool(env, "otya_github_repository_summary", { repository }), /internal_mcp_arguments_not_allowed/);
+  }
+  assert.equal(calls, 0);
+});

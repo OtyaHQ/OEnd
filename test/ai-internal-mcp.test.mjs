@@ -127,8 +127,7 @@ test("internal MCP exposes only the four approved read-only provider tools", asy
   }
   const github = body.result.tools.find(tool => tool.name === "otya_github_repository_summary");
   assert.deepEqual(github.inputSchema.properties.repository.enum, [
-    "OtyaHQ/OEnd", "OtyaHQ/O", "OtyaHQ/Atlas-Otya",
-    "OtyaHQ/OHub", "OtyaHQ/OWeb", "OtyaHQ/.github",
+    "OtyaHQ/OEnd", "OtyaHQ/Atlas-Otya", "OtyaHQ/.github",
   ]);
   assert.doesNotMatch(JSON.stringify(body.result.tools), /iam_policy|set_iam_policy|\bdeploy\b|\bdelete\b|create_secret|execute_command/i);
 });
@@ -582,4 +581,20 @@ test("private MCP rejects null arguments using the shared client policy", async 
   const result = await handleAiInternalRequest(rpcRequest("tools/call", { name: "otya_cloudflare_workers_summary", arguments: null }), makeEnv());
   assert.equal(result.status, 200);
   assert.equal((await json(result)).result.isError, true);
+});
+
+
+test("retired repositories cannot trigger provider fetches", async () => {
+  const previousFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("unexpected provider call"); };
+  try {
+    for (const repository of ["OtyaHQ/O", "OtyaHQ/Omy", "OtyaHQ/OPoint", "OtyaHQ/OHub", "OtyaHQ/OWeb", "another/OEnd"]) {
+      const response = await handleAiInternalRequest(rpcRequest("tools/call", {
+        name: "otya_github_repository_summary", arguments: { repository },
+      }), makeEnv());
+      assert.equal((await json(response)).result.isError, true, repository);
+    }
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = previousFetch; }
 });

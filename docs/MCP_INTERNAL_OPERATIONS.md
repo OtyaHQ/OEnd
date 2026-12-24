@@ -84,12 +84,10 @@ GITHUB_READONLY_TOKEN
 Use a GitHub App installation token or fine-grained personal access token restricted to the approved Otya repositories only. Grant **Metadata: Read** and **Actions: Read**. The current fixed allowlist is:
 
 - `OtyaHQ/OEnd`
-- `OtyaHQ/O`
-- `OtyaHQ/Omy`
-- `OtyaHQ/OPoint`
-- `OtyaHQ/OHub`
-- `OtyaHQ/OWeb`
+- `OtyaHQ/Atlas-Otya`
 - `OtyaHQ/.github`
+
+The owner console and internal MCP use one shared allowlist. The previous O, Omy, OPoint, OHub and OWeb repositories are legacy names, not separately approved inventory targets.
 
 The adapter calls only repository metadata and `GET /actions/runs?per_page=5`. It does not retrieve source code, workflow logs, artifacts, commit content, secrets or deployment credentials. Requests for repositories outside the allowlist are rejected before any GitHub call. Do not grant Contents Write, Actions Write, Administration, Secrets, Environments or Deployments permissions.
 
