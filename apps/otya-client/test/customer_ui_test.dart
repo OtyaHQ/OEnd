@@ -62,6 +62,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('TEST-001'), findsOneWidget);
     expect(find.textContaining('UGX 150,000'), findsOneWidget);
+    expect(find.textContaining('Completed when recorded'), findsOneWidget);
+    await tester.tap(find.text('TEST-001'));
+    await tester.pumpAndSettle();
+    expect(find.text('Purchase receipt'), findsOneWidget);
+    expect(find.text('Receipt reference'), findsOneWidget);
+    expect(find.text('Recorded total'), findsOneWidget);
+    expect(find.textContaining('Historical receipt only.'), findsOneWidget);
+    expect(find.text('Payment confirmed'), findsNothing);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
     await tester.enterText(find.widgetWithText(TextField, 'Search receipts on this page'), 'not-present');
     await tester.pumpAndSettle();
     expect(find.text('TEST-001'), findsNothing);
