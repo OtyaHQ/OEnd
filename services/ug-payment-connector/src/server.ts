@@ -172,9 +172,6 @@ async function registerCollectionRoute(): Promise<void> {
 }
 
 await registerCollectionRoute();
-// Physical SIM cash-out is external. No queue or provider adapter is reached.
-app.post("/api/disburse/:provider", async (_request, reply) =>
-  reply.code(404).send({ error: "not_found" }));
 
 app.post("/api/notify/sms", { preHandler: requireInternal }, async (request, reply) => {
   if (!config.SMS_ENABLED) return reply.code(503).send({ error: "sms_disabled" });

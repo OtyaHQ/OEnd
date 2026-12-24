@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { pool } from "./database.js";
 import { encryptJson } from "./crypto.js";
 
-export type OperationKind = "collection" | "disbursement" | "sms";
+export type OperationKind = "collection" | "sms";
 export type OperationProvider = "mtn" | "airtel" | "interswitch" | "africastalking" | "egosms";
 
 export class IdempotencyConflictError extends Error {
@@ -30,6 +30,9 @@ export async function createOperation(input: {
   amountUgx?: number;
   payload: unknown;
 }) {
+  if (input.kind !== "collection" && input.kind !== "sms") {
+    throw new Error("unsupported_operation_kind");
+  }
   const requestHash = createHash("sha256").update(stableJson(input)).digest("hex");
   const encryptedPayload = encryptJson(input.payload);
   const client = await pool.connect();
