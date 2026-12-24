@@ -6,9 +6,11 @@ export function singleSecurityHeader(rawHeaders: readonly string[], name: string
   let result = "";
   let count = 0;
   for (let i = 0; i + 1 < rawHeaders.length; i += 2) {
-    if (rawHeaders[i].toLowerCase() !== name.toLowerCase()) continue;
+    const field = rawHeaders[i], value = rawHeaders[i + 1];
+    if (field === undefined || value === undefined) return "";
+    if (field.toLowerCase() !== name.toLowerCase()) continue;
     count++;
-    result = rawHeaders[i + 1];
+    result = value;
   }
   return count === 1 && result.length > 0 && result.length <= limit && !/[\u0000-\u001f\u007f,]/.test(result) ? result : "";
 }
