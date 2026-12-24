@@ -69,12 +69,33 @@ jobs:
               print("::error::Static scanner did not produce a valid report; investigate privately.")
               sys.exit(1)
 
+          # Keep diagnostics aggregate and fixed-label only. Never emit raw
+          # error messages, filenames, rule expressions or source snippets.
+          error_categories = {}
+          for error in errors:
+              kind = str(error.get("type", "")).lower() if isinstance(error, dict) else ""
+              if "timeout" in kind:
+                  category = "timeout"
+              elif "pattern" in kind or "rule" in kind or "config" in kind:
+                  category = "rule or configuration"
+              elif "parse" in kind or "parsing" in kind or "syntax" in kind:
+                  category = "source parsing"
+              elif "internal" in kind or "fatal" in kind:
+                  category = "scanner internal"
+              else:
+                  category = "other"
+              error_categories[category] = error_categories.get(category, 0) + 1
+          category_summary = "".join(
+              f"- Scanner error category ({category}): {count}\n"
+              for category, count in sorted(error_categories.items())
+          )
           summary = (
               "## Independent source security scan\n"
               f"- Files scanned: {len(scanned)}\n"
               f"- ERROR-level findings: {len(findings)}\n"
               f"- Scanner errors: {len(errors)}\n"
               f"- Scanner exit status: {status}\n"
+              + category_summary
           )
           print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
