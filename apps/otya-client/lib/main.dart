@@ -257,6 +257,53 @@ class _CustomerHomeState extends State<CustomerHome> {
     return 'UGX $formatted';
   }
 
+  // Receipt copies are historical records; no live payment/settlement state is
+  // inferred from statusAtCapture. Atlas remains the operational authority.
+  String receiptCaptureLabel(Map<String, dynamic> receipt) {
+    return receipt['statusAtCapture'] == 'COMPLETED'
+        ? 'Completed when recorded' : 'Recorded status unavailable';
+  }
+
+  void openReceipt(Map<String, dynamic> receipt) {
+    final reference = receipt['receiptNumber'];
+    if (reference is! String || reference.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Image.asset('assets/brand/otya-master-icon.png', width: 40, height: 40, semanticLabel: 'Otya logo'),
+                const SizedBox(width: 12),
+                const Expanded(child: Text('Otya Core Limited', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+              ]),
+              const SizedBox(height: 24),
+              const Text('Purchase receipt', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              const Text('Receipt reference'),
+              SelectableText(reference, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+              const SizedBox(height: 20),
+              const Text('Recorded total'),
+              Text(formatReceiptAmount(receipt['totalAmount']), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 28, color: Color(0xff08265c))),
+              const SizedBox(height: 12),
+              Text(receiptCaptureLabel(receipt)),
+              if (receipt['completedAt'] is String) Text("Recorded: ${receipt['completedAt']}"),
+              const SizedBox(height: 20),
+              const Text('Historical receipt only. Current payment, refund, settlement and pickup status must be confirmed by Otya.'),
+              const SizedBox(height: 20),
+              FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('Done')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void openSection(int value) {
     if (busy) return;
     setState(() { section = value; message = ''; });
@@ -392,10 +439,14 @@ class _CustomerHomeState extends State<CustomerHome> {
               ],
               for (final receipt in receipts!.where(matchesReceipt)) Card(
                 margin: const EdgeInsets.only(bottom: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 child: ListTile(
-                  leading: const Icon(Icons.receipt_long_outlined),
-                  title: Text((receipt['receiptNumber'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('${formatReceiptAmount(receipt['totalAmount'])}\nRecorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  leading: const CircleAvatar(backgroundColor: Color(0xffe5efff), foregroundColor: Color(0xff0758cf), child: Icon(Icons.receipt_long_outlined)),
+                  title: Text((receipt['receiptNumber'] ?? 'Receipt reference unavailable').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('${formatReceiptAmount(receipt['totalAmount'])}\n${receiptCaptureLabel(receipt)}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: receipt['receiptNumber'] is String ? () => openReceipt(receipt) : null,
                 ),
               ),
               if (receiptCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)), child: const Text('Next receipts')),
