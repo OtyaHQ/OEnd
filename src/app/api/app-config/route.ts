@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { mergeFirebaseOwnedClientConfig } from '@/lib/client_config'
+import { legacyFirebaseConfigEnabled, readOptionalRemoteConfigCache } from '@/lib/legacy-firebase-config.mjs'
 import {
   extractOtyaClientConfig,
   getFirebaseRemoteConfigTemplate,
@@ -268,7 +269,10 @@ async function loadFirebaseClientLayer(
   env: Record<string, unknown>,
   kv: KvLike | undefined,
 ): Promise<FirebaseCache | null> {
-  const cached = kv ? validFirebaseCache(await kv.get(FIREBASE_CACHE_KEY, 'json')) : null
+  if (!legacyFirebaseConfigEnabled(env)) return null
+  const cached = kv
+    ? validFirebaseCache(await readOptionalRemoteConfigCache(() => kv.get(FIREBASE_CACHE_KEY, 'json')))
+    : null
   if (cached && Date.now() - cached.fetchedAtMs < FIREBASE_CACHE_FRESH_MS) return cached
 
   const serviceAccountJson = env.FCM_SERVICE_ACCOUNT_JSON as string | undefined
