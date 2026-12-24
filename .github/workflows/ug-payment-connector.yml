@@ -45,7 +45,7 @@ jobs:
           if [ -f package-lock.json ]; then
             npm ci --no-audit --no-fund
           else
-            if [ "${{ github.event_name }}" != "pull_request" ]; then
+            if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
               echo "A committed connector package-lock.json is required on main" >&2
               exit 1
             fi
