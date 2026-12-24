@@ -1,19 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { validatePublicStatus } from '@/lib/public-status-payload.mjs'
 
 type PublicState = 'operational' | 'degraded'
-type StatusPayload = {
-  status: PublicState
-  components: {
-    website?: PublicState
-    accounts?: PublicState
-    O?: PublicState
-  }
-  checkedAt: string
-}
-
-type CardState = PublicState | 'checking' | 'device-first'
+type StatusPayload = NonNullable<ReturnType<typeof validatePublicStatus>>
+type CardState = PublicState | 'checking'
 
 type StatusCard = {
   title: string
@@ -25,7 +17,6 @@ const STATE_LABEL: Record<CardState, string> = {
   operational: 'Operational',
   degraded: 'Degraded',
   checking: 'Checking',
-  'device-first': 'Device-first',
 }
 
 export function LiveStatusPanel() {
@@ -34,16 +25,22 @@ export function LiveStatusPanel() {
 
   useEffect(() => {
     let active = true
+    let pending: AbortController | null = null
 
     const refresh = async () => {
+      if (pending) return
+      const controller = new AbortController()
+      pending = controller
+      const deadline = window.setTimeout(() => controller.abort(), 10_000)
       try {
         const response = await fetch('/api/status', {
           cache: 'no-store',
+          signal: controller.signal,
           headers: { Accept: 'application/json' },
         })
         if (!response.ok) throw new Error('status unavailable')
-        const data = await response.json() as StatusPayload
-        if (!data?.components || typeof data.checkedAt !== 'string') {
+        const data = validatePublicStatus(await response.json())
+        if (!data) {
           throw new Error('invalid status payload')
         }
         if (!active) return
@@ -51,7 +48,11 @@ export function LiveStatusPanel() {
         setFailed(false)
       } catch {
         if (!active) return
+        setSnapshot(null)
         setFailed(true)
+      } finally {
+        window.clearTimeout(deadline)
+        if (pending === controller) pending = null
       }
     }
 
@@ -59,6 +60,7 @@ export function LiveStatusPanel() {
     const timer = window.setInterval(refresh, 60_000)
     return () => {
       active = false
+      pending?.abort()
       window.clearInterval(timer)
     }
   }, [])
@@ -81,11 +83,6 @@ export function LiveStatusPanel() {
         state: snapshot?.components.O ?? fallback,
         detail: 'Otya assistance service reachability.',
       },
-      {
-        title: 'Local playback',
-        state: 'device-first',
-        detail: 'Local music and video remain designed to work without Otya online services.',
-      },
     ]
   }, [failed, snapshot])
 
@@ -105,7 +102,7 @@ export function LiveStatusPanel() {
         </p>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
           <article
             key={card.title}
