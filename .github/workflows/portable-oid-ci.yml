@@ -59,8 +59,12 @@ on:
       - 'auth-worker/src/db.ts'
       - 'auth-worker/test/portable-identity-host.test.mjs'
       - '.github/workflows/portable-oid-ci.yml'
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: portable-oid-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   synthetic:
     runs-on: ubuntu-latest
@@ -69,9 +73,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version: '24.24.0'
+          package-manager-cache: false
       - run: node --test auth-worker/test/portable-identity-host.test.mjs auth-worker/test/portable-oid-runtime.test.mjs test/connector-status-client.test.mjs test/portable-mobile-provider-evidence.test.mjs test/portable-manifest-bucket.test.mjs test/portable-manifest-jobs.test.mjs test/portable-email-oid.test.mjs test/portable-inbound-mail.test.mjs test/portable-private-records.test.mjs test/portable-oid-recovery.test.mjs test/portable-customer-records-api.test.mjs test/portable-customer-stack-recovery.test.mjs test/portable-customer-backup-vault.test.mjs test/portable-mail-relay-operator.test.mjs test/portable-customer-operator.test.mjs test/portable-customer-browser.test.mjs test/portable-customer-host.test.mjs
 
   cross_repository:
@@ -84,10 +89,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: OtyaHQ/Atlas-Otya
-          ref: 9d65bb43cf54e56119a57027dbd50ab376412fd3
+          ref: 0b6f95a1daff9511ac6f0f0fb195686c4b7f32d4
           path: .atlas-rehearsal
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '24'
+          node-version: '24.24.0'
+          package-manager-cache: false
       - run: bash scripts/rehearse-portable-ecosystem.sh .atlas-rehearsal
