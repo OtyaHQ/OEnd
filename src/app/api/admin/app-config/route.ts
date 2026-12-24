@@ -3,6 +3,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { secureJson, errorJson } from '@/lib/response'
 import { verifyAdminSession } from '@/lib/admin_auth'
 import { extractFirebaseOwnedClientConfig } from '@/lib/client_config'
+import { legacyFirebaseConfigEnabled } from '@/lib/legacy-firebase-config.mjs'
 import { publishOtyaClientConfig } from '@/lib/firebase_remote_config'
 
 const KEY = 'app:remote-config'
@@ -28,6 +29,7 @@ async function syncFirebaseClientConfig(
   config: Record<string, unknown>,
   revision: number,
 ): Promise<{ configured: boolean; synced: boolean }> {
+  if (!legacyFirebaseConfigEnabled(env)) return { configured: false, synced: false }
   const { serviceAccountJson, projectId } = firebaseSettings(env)
   if (!serviceAccountJson) {
     const status = { configured: false, synced: false, revision, updatedAt: new Date().toISOString() }
@@ -66,7 +68,9 @@ export async function GET(req: NextRequest) {
   const kv = env.KV as KvLike
   const [config, firebase] = await Promise.all([
     kv.get(KEY, 'json'),
-    kv.get(FIREBASE_SYNC_KEY, 'json'),
+    legacyFirebaseConfigEnabled(env)
+      ? kv.get(FIREBASE_SYNC_KEY, 'json')
+      : Promise.resolve({ configured: false, synced: false }),
   ])
   return secureJson({ ok: true, config, firebase })
 }
