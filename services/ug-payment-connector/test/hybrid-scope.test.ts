@@ -11,6 +11,8 @@ test("AWS scope rejects other payment routes and legacy webhook activation", () 
   const server = read("../src/server.ts");
   assert.match(server, /const providerSchema = z\.enum\(\["mtn", "airtel"\]\)/);
   assert.match(server, /app\.post\("\/webhooks\/interswitch", async \(_request, reply\) => reply\.code\(404\)/);
+  assert.match(server, /app\.post\("\/api\/disburse\/:provider", async \(_request, reply\) =>\s*reply\.code\(404\)/);
+  assert.doesNotMatch(server, /kind:\s*"disbursement"|validatePayee\(|PAYMENT_DISBURSEMENTS_ENABLED/);
   const config = read("../src/config.ts");
   assert.match(config, /config\.SMS_ENABLED \|\| config\.WEBHOOK_INTERSWITCH_MODE !== "disabled"/);
   const env = read("../.env.example");
@@ -59,4 +61,3 @@ test("backup uses encrypted output only and removes partial output on dump failu
     assert.deepEqual(readdirSync(out), entries);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
-

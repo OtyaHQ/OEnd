@@ -32,14 +32,6 @@ const collectionSchema = z.object({
   description: z.string().max(120).optional()
 });
 
-const disbursementSchema = z.object({
-  referenceId: referenceSchema,
-  amountUgx: z.number().int().positive(),
-  payeeMsisdn: phoneSchema,
-  currency: z.literal("UGX"),
-  description: z.string().max(120).optional()
-});
-
 const smsSchema = z.object({
   referenceId: referenceSchema,
   provider: z.enum(["africastalking", "egosms"]),
@@ -130,20 +122,17 @@ app.get("/readyz", async (_request, reply) => {
   }
 });
 
-async function registerPaymentRoute(kind: "collection" | "disbursement"): Promise<void> {
-  const path = kind === "collection" ? "/api/collect/:provider" : "/api/disburse/:provider";
+async function registerCollectionRoute(): Promise<void> {
+  const path = "/api/collect/:provider";
   app.post(path, { preHandler: requireInternal }, async (request, reply) => {
     const providerResult = providerSchema.safeParse((request.params as { provider: string }).provider);
     if (!providerResult.success) return reply.code(404).send({ error: "provider_not_found" });
 
-    if (kind === "collection" && !config.PAYMENT_COLLECTIONS_ENABLED) {
+    if (!config.PAYMENT_COLLECTIONS_ENABLED) {
       return reply.code(503).send({ error: "collections_disabled" });
     }
-    if (kind === "disbursement" && !config.PAYMENT_DISBURSEMENTS_ENABLED) {
-      return reply.code(503).send({ error: "disbursements_disabled" });
-    }
 
-    const parsed = (kind === "collection" ? collectionSchema : disbursementSchema).safeParse(request.body);
+    const parsed = collectionSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({
         error: "invalid_request",
@@ -152,20 +141,14 @@ async function registerPaymentRoute(kind: "collection" | "disbursement"): Promis
     }
 
     const body = parsed.data;
-    const maximum = kind === "collection" ? config.MAX_COLLECTION_UGX : config.MAX_DISBURSEMENT_UGX;
+    const maximum = config.MAX_COLLECTION_UGX;
     if (body.amountUgx > maximum) return reply.code(422).send({ error: "amount_limit_exceeded" });
 
     try {
-      const adapter = getAcceptedAdapter(providerResult.data);
-      if (kind === "disbursement") {
-        const payee = "payeeMsisdn" in body ? body.payeeMsisdn : "";
-        const validation = await adapter.validatePayee(payee);
-        if (!validation.eligible) return reply.code(422).send({ error: "payee_not_eligible" });
-      }
-
+      getAcceptedAdapter(providerResult.data);
       const result = await createOperation({
         referenceId: body.referenceId,
-        kind,
+        kind: "collection",
         provider: providerResult.data,
         amountUgx: body.amountUgx,
         payload: body
@@ -188,8 +171,10 @@ async function registerPaymentRoute(kind: "collection" | "disbursement"): Promis
   });
 }
 
-await registerPaymentRoute("collection");
-await registerPaymentRoute("disbursement");
+await registerCollectionRoute();
+// Physical SIM cash-out is external. No queue or provider adapter is reached.
+app.post("/api/disburse/:provider", async (_request, reply) =>
+  reply.code(404).send({ error: "not_found" }));
 
 app.post("/api/notify/sms", { preHandler: requireInternal }, async (request, reply) => {
   if (!config.SMS_ENABLED) return reply.code(503).send({ error: "sms_disabled" });
