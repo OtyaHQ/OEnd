@@ -1,4 +1,4 @@
-# Canonical active production topology: OID, O, OEnd and Atlas. Release only after full source validation and live security smoke checks.
+# Canonical active production topology: Otya ID, O, OEnd, Atlas API and OBackup. Release only after full source validation and live security smoke checks.
 name = "oend"
 main = "src/production-router.mjs"
 compatibility_date = "2026-11-09"
@@ -150,4 +150,4 @@ crons = ["*/5 * * * *", "0 * * * *"]
 binding = "OPOINT_API"
 service = "opoint"
 # Staged cron migration: O now owns the legacy otya-next hourly, daily and weekly owner tasks.
-# Coordinated canonical rollout: OID, O, OEnd, OtyaPoint and Omy Play deployment checkpoint.
+# 2026-12-25: owner-authorized coordinated production rollout of Otya ID, O, OEnd, Atlas API and OBackup after source, security and integrity validation. Retired Omy is not a release target.

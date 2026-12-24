@@ -67,12 +67,12 @@ Native app
   -> https://api.otya.site/v1/*
   -> OEnd public API gateway
   -> private service binding
-  -> OID / OMY / OPOINT / approved capability
+  -> Otya ID / Atlas API / approved capability
 ~~~
 
 ## 4. Runtime model
 
-The existing six product/service Workers remain the current runtime baseline: O, OBackup, OEnd, OID, Omy and Opoint. The old target to add a shared OWeb corporate-site Worker is superseded. OWeb is the planned private Otya company workspace; this decision does not create a new Worker. The corporate public site remains on the current OEnd asset path. The EC2 provider connector is a separate server process, not a new public API.
+The live inventory of 25 December records six production Workers (including the retired Omy compatibility Worker) and four staging Workers. The active production release target is Otya ID, O, OEnd, Atlas API and OBackup; Omy is excluded. Atlas Web staging already uses its isolated Worker and staging identity/API bindings. See the dated [runtime registry](platform-runtime-registry.json) for observed bindings, which must be rechecked after deployment. The corporate public site remains on the current OEnd asset path. The EC2 provider connector is a separate server process, not a new public API.
 
 A separate source repository is not automatically another Worker. A Worker is justified by a distinct security, scaling or release boundary.
 
@@ -80,11 +80,11 @@ A separate source repository is not automatically another Worker. A Worker is ju
 
 Centralize API schemas, generated clients, error envelopes, request IDs, authentication patterns, dynamic content, notification orchestration, logging, metrics, runbooks and reusable GitHub workflows.
 
-Keep identity credentials in OID; company/financial ledgers in Opoint; Omy connected product records in Omy; privileged owner memory in O; backups and recovery controls in OBackup; and provider execution state in the private EC2 connector database. Central governance does not mean unrestricted cross-service database access.
+Keep identity credentials in OID; company/financial ledgers in Opoint; retired Omy databases are recovery-only; privileged owner memory in O; backups and recovery controls in OBackup; and provider execution state in the private EC2 connector database. Central governance does not mean unrestricted cross-service database access.
 
 ## 6. Current state and open gates
 
-For the latest read-only Cloudflare and browser-client comparison, see the [21 December web surface consolidation review](WEB_SURFACE_CONSOLIDATION_REVIEW_2026-12-21.md). It is a recommendation, not approval to move routes or merge public and private origins. The earlier evidence below is retained as a historical snapshot.
+For the latest read-only Cloudflare and browser-client comparison, see the [21 December web surface consolidation review](WEB_SURFACE_CONSOLIDATION_REVIEW_2026-12-21.md). It is a recommendation, not approval to move routes or merge public and private origins. The 25 December live topology is recorded in the runtime registry. The earlier evidence below is retained only as a historical snapshot, not current provisioning instructions.
 
 As last checked on 2026-11-25:
 
