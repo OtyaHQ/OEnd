@@ -1,6 +1,6 @@
-# Optional Firebase services: retirement and rollout gates
+# Firebase support and legacy retirement gates
 
-Otya Client is the customer application; Atlas Web is the staff management application; the public website is information and downloads. Business services, sessions, data, payments and recovery belong to Otya-controlled contracts. The new customer app's manifest and resolved lockfile contain no Firebase SDK. Maintain that boundary in CI.
+Otya Client is the customer application; Atlas Web is the staff management application; the public website is information and downloads. Business services, sessions, data, payments and recovery belong to Otya-controlled contracts. The 24 December owner decision permits Firebase Cloud Messaging as a supporting customer delivery adapter. Keep CI restricted to Firebase core and messaging; no Firebase Auth, Firestore, Firebase Storage or other business-state dependencies. The current customer app still has no Firebase SDK or verified project registration; that integration is not activated.
 
 ## Remaining legacy integrations
 
@@ -16,5 +16,11 @@ The legacy media/mobile contract still has Firebase App Check, FCM transport, Re
 1. Verify the current supported Android packages, signing identities, active install/version counts, notification delivery, and any Google sign-in dependencies in both Google projects. Do not expose credentials.
 2. In isolated staging, exercise config read/save/reset, cache and Google outage behavior, login, inbox, supported legacy devices and current customer app with the flag disabled. Compare canonical config with the expected presentation and verify staff app and public site.
 3. Record results and a rollback plan; re-enable the flag if supported legacy functionality is affected. Do not change legacy credentials merely to test the switch.
-4. Verify signed APK downloads, independent backup/restore and live provider acceptance separately. Firebase is not a release prerequisite for Otya Client; an approved legacy release using Firebase must meet its own acceptance gates.
+4. Verify signed APK downloads, independent backup/restore and live provider acceptance separately. Firebase availability is not a prerequisite for core Otya Client journeys; if push is shipped, real device acceptance is required on its approved customer registration. Legacy releases meet their own acceptance gates.
 5. Remove unused integration code, IAM permissions and billing resources only after verified cutover, retention review and explicit cloud-resource retirement approval. Never delete project-wide identity or financial records as cleanup.
+
+## Customer FCM acceptance (new retail-only decision)
+
+- Use an independently verified Otya Client Android registration and explicitly approved staging/production setup, not the historical media registration. Configure dedicated least-privileged sending identity server-side. Do not paste service-account credentials into APKs, Git, logs or chat.
+- The source-only `src/lib/customer-fcm-transport.mjs` is a disabled-by-default transport contract with generic inbox hints. It does not register devices, supply credentials, deliver production messages or alter authoritative notifications. The dispatcher must resolve current authorized installation records and enforce consent and revocation before calling it; its access-token port must bind the credential to the configured environment/project.
+- Test Android notification permission, token rotation, foreground/background behavior, reinstall, sign-out/reassignment, project mismatch, notification privacy and the no-FCM inbox path. Delivery acceptance is not customer read confirmation. Registration, credentials, dependency resolution and live acceptance remain separate steps.
