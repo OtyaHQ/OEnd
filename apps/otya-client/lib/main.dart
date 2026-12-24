@@ -6,24 +6,50 @@ import 'session_store.dart';
 
 void main() {
   const origin = String.fromEnvironment('OTYA_API_ORIGIN', defaultValue: 'https://api.otya.site');
-  runApp(OtyaClient(account: CustomerAccount(CustomerHttp(origin).call, store: const AndroidCustomerSessionStore())));
+  final uri = Uri.parse(origin);
+  final localTest = ['127.0.0.1', 'localhost', '::1'].contains(uri.host);
+  runApp(OtyaClient(
+    account: CustomerAccount(CustomerHttp(origin).call, store: const AndroidCustomerSessionStore()),
+    localTest: localTest,
+    testEnvironment: origin != 'https://api.otya.site',
+  ));
 }
 
 class OtyaClient extends StatelessWidget {
-  const OtyaClient({required this.account, super.key});
+  const OtyaClient({required this.account, this.localTest = false, this.testEnvironment = false, super.key});
   final CustomerAccount account;
+  final bool localTest;
+  final bool testEnvironment;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Otya Client',
-    theme: ThemeData(colorSchemeSeed: const Color(0xff083b68), useMaterial3: true),
-    home: CustomerHome(account: account),
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff1677ff)).copyWith(
+        primary: const Color(0xff0758cf),
+        onPrimary: Colors.white,
+      ),
+      useMaterial3: true,
+      scaffoldBackgroundColor: const Color(0xfff6f9fd),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true, fillColor: Colors.white,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      )),
+    ),
+    home: CustomerHome(account: account, localTest: localTest, testEnvironment: testEnvironment),
   );
 }
 
 class CustomerHome extends StatefulWidget {
-  const CustomerHome({required this.account, super.key});
+  const CustomerHome({required this.account, this.localTest = false, this.testEnvironment = false, super.key});
   final CustomerAccount account;
+  final bool localTest;
+  final bool testEnvironment;
 
   @override
   State<CustomerHome> createState() => _CustomerHomeState();
@@ -33,6 +59,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   final email = TextEditingController();
   final code = TextEditingController();
   final factor = TextEditingController();
+  int section = 0;
   bool sent = false;
   bool mfa = false;
   bool recovery = false;
@@ -45,13 +72,16 @@ class _CustomerHomeState extends State<CustomerHome> {
   String? noticeCursor, receiptCursor, storageCursor;
   String? openedRecord;
   String? openedText;
+  final receiptSearch = TextEditingController();
   final recordId = TextEditingController();
   final recordText = TextEditingController();
 
   void clearRecords() {
+    section = 0;
     profile = null; notices = null; receipts = null; storage = null;
     noticeCursor = receiptCursor = storageCursor = null;
     openedRecord = openedText = null;
+    receiptSearch.clear();
     recordId.clear(); recordText.clear();
   }
 
@@ -70,6 +100,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     email.dispose();
     code.dispose();
     factor.dispose();
+    receiptSearch.dispose();
     recordId.dispose(); recordText.dispose();
     super.dispose();
   }
@@ -84,6 +115,14 @@ class _CustomerHomeState extends State<CustomerHome> {
       if (failure.code == 'TWO_FACTOR_REQUIRED' || failure.code == 'TWO_FACTOR_INVALID') {
         mfa = true;
         message = 'Enter your authenticator or recovery code.';
+      } else if (failure.code == 'REQUEST_TIMEOUT') {
+        message = 'The connection timed out. Check your network and try again.';
+      } else if (failure.code == 'NETWORK_UNAVAILABLE') {
+        message = 'Could not connect to Otya. Check your mobile data or Wi-Fi.';
+      } else if (failure.code == 'SECURE_CONNECTION_FAILED') {
+        message = 'Could not establish a secure connection. Do not change your security settings.';
+      } else if (failure.code == 'SECURE_STORAGE_UNAVAILABLE') {
+        message = 'Saved session could not be accessed. Try signing in again.';
       } else if (failure.status == 429) {
         message = 'Too many attempts. Please wait before trying again.';
       } else if (failure.code == 'RETRY_EXPLICITLY') {
@@ -137,6 +176,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     final data = await widget.account.receipts(after: after);
     if (!mounted) return;
     receipts = page(data, 'receipts');
+    receiptSearch.clear();
     receiptCursor = cursor(data);
   }
 
@@ -205,25 +245,67 @@ class _CustomerHomeState extends State<CustomerHome> {
     });
   }
 
+  bool matchesReceipt(Map<String, dynamic> receipt) {
+    final query = receiptSearch.text.trim().toLowerCase();
+    return query.isEmpty || (receipt['receiptNumber'] ?? '').toString().toLowerCase().contains(query);
+  }
+
+  String formatReceiptAmount(Object? amount) {
+    if (amount is! int || amount < 0) return 'Amount unavailable';
+    final digits = amount.toString();
+    final formatted = digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+    return 'UGX $formatted';
+  }
+
+  void openSection(int value) {
+    if (busy) return;
+    setState(() { section = value; message = ''; });
+    if (value == 1 && receipts == null) perform(() => loadReceipts());
+    if (value == 2 && notices == null) perform(() => loadNotices());
+  }
+
   @override
   Widget build(BuildContext context) {
     final signedIn = widget.account.signedIn;
     return Scaffold(
-      appBar: AppBar(title: const Text('Otya')),
+      appBar: signedIn ? AppBar(title: const Text('Otya'), leading: Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/brand/otya-master-icon.png'))) : null,
+      bottomNavigationBar: signedIn ? NavigationBar(
+        selectedIndex: section,
+        onDestinationSelected: openSection,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Purchases'),
+          NavigationDestination(icon: Icon(Icons.mail_outline), selectedIcon: Icon(Icons.mail), label: 'Messages'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Account'),
+        ],
+      ) : null,
       body: SafeArea(child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
-        child: ListView(padding: const EdgeInsets.all(24), children: [
-          Text(signedIn ? 'Your account' : 'Welcome to Otya', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 16),
+        child: ListView(key: ValueKey(signedIn ? 'section-$section' : 'sign-in'), padding: const EdgeInsets.all(24), children: [
+          if (widget.testEnvironment) ...[
+            const Text('Test environment', style: TextStyle(fontWeight: FontWeight.w600)),
+            if (widget.localTest) const Text('This local-only build cannot sign in from a phone without the test server. Use the remote test build when available.'),
+            const SizedBox(height: 12),
+          ],
+          if (!signedIn) ...[
+            Align(alignment: Alignment.centerLeft, child: Image.asset('assets/brand/otya-master-icon.png', width: 68, height: 68, semanticLabel: 'Otya logo')),
+            const SizedBox(height: 16),
+          ],
+          Text(signedIn ? const ['Your Otya', 'Purchase receipts', 'Messages', 'Your account'][section] : 'Welcome to Otya', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: const Color(0xff08265c))),
+          const SizedBox(height: 12),
+          if (busy) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator(semanticsLabel: 'Connecting to Otya')),
+          if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(message, semanticsLabel: message)),
           if (!signedIn) ...[
             const Text('Sign in to your customer account with an email code.'),
-            TextButton(onPressed: busy ? null : () => perform(() async { if (await widget.account.restoreSession()) await loadProfile(); }), child: const Text('Restore saved session')),
+            const SizedBox(height: 20),
             TextField(controller: email, enabled: !busy && !sent, keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Email')),
+              autofillHints: const [AutofillHints.email], textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(labelText: 'Email address', prefixIcon: Icon(Icons.mail_outline))),
+            const SizedBox(height: 12),
             if (!sent) FilledButton(
               onPressed: busy ? null : () => perform(() async {
                 final address = email.text.trim();
-                if (!address.contains('@') || address.length > 254) { message = 'Enter a valid email address.'; return; }
+                if (!RegExp(r'^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$').hasMatch(address) || address.length > 254) { message = 'Enter a valid email address.'; return; }
                 await widget.account.requestCode(address);
                 if (!mounted) return;
                 sent = true;
@@ -231,6 +313,9 @@ class _CustomerHomeState extends State<CustomerHome> {
               }),
               child: const Text('Request sign-in code'),
             ),
+            if (!sent) ...[
+              TextButton(onPressed: busy ? null : () => perform(() async { if (await widget.account.restoreSession()) { await loadProfile(); } else { message = 'No saved session found. Enter your email to sign in.'; } }), child: const Text('Restore saved session')),
+            ],
             if (sent) ...[
               TextField(controller: code, enabled: !busy, obscureText: true, decoration: const InputDecoration(labelText: 'Email code')),
               if (mfa) ...[
@@ -254,10 +339,29 @@ class _CustomerHomeState extends State<CustomerHome> {
                 child: const Text('Use a different email or request another code')),
             ],
           ] else ...[
-            if (profile != null) Text((profile!['email'] ?? '').toString()),
-            OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
-            const SizedBox(height: 20),
-            Text('Messages', style: Theme.of(context).textTheme.titleLarge),
+            if (section == 0) ...[
+              Card(
+                color: const Color(0xff102e60),
+                margin: EdgeInsets.zero,
+                child: Padding(padding: const EdgeInsets.all(20), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Your customer account', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    if (profile != null) Text((profile!['email'] ?? '').toString(), style: const TextStyle(color: Colors.white)),
+                    const SizedBox(height: 16),
+                    const Text('Access your recorded purchases and messages in one place.', style: TextStyle(color: Colors.white)),
+                  ],
+                )),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(onPressed: busy ? null : () => openSection(1), child: const Text('View receipts')),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: busy ? null : () => openSection(2), child: const Text('Check messages')),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: busy ? null : () => openSection(3), child: const Text('Manage account')),
+            ],
+            if (section == 2) ...[
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadNotices()), child: const Text('Check messages')),
             if (notices != null) ...[
               if (notices!.isEmpty) const Text('No messages found.'),
@@ -272,18 +376,35 @@ class _CustomerHomeState extends State<CustomerHome> {
               ),
               if (noticeCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadNotices(after: noticeCursor)), child: const Text('Next messages')),
             ],
-            const SizedBox(height: 20),
-            Text('Purchase receipts', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('View receipts')),
+            ],
+            if (section == 1) ...[
+            const Text('Find your recorded shop purchases and digital receipts.'),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('Refresh receipts')),
             if (receipts != null) ...[
               if (receipts!.isEmpty) const Text('No shared receipts found.'),
-              for (final receipt in receipts!) ListTile(
-                title: Text((receipt['receiptNumber'] ?? '').toString()),
-                subtitle: Text('UGX ${receipt['totalAmount']} · Recorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
+              if (receipts!.isNotEmpty) ...[
+                TextField(controller: receiptSearch, enabled: !busy,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(labelText: 'Search receipts on this page', prefixIcon: Icon(Icons.search))),
+                const SizedBox(height: 12),
+                if (!receipts!.any(matchesReceipt)) const Text('No matching receipt on this page.'),
+              ],
+              for (final receipt in receipts!.where(matchesReceipt)) Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text((receipt['receiptNumber'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('${formatReceiptAmount(receipt['totalAmount'])}\nRecorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
+                ),
               ),
               if (receiptCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)), child: const Text('Next receipts')),
               const Text('Receipt copies reflect the sale at capture, not current refund or settlement status.'),
             ],
+            ],
+            if (section == 3) ...[
+            if (profile != null) Text((profile!['email'] ?? '').toString()),
+            OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
             const SizedBox(height: 20),
             Text('Private storage', style: Theme.of(context).textTheme.titleLarge),
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadStorage()), child: const Text('View stored records')),
@@ -317,9 +438,8 @@ class _CustomerHomeState extends State<CustomerHome> {
               try { await widget.account.signOut(); }
               on CustomerFailure catch (error) { message = error.code == 'LOGOUT_NOT_CONFIRMED' || error.code == 'SECURE_STORAGE_UNAVAILABLE' ? 'Sign-out storage cleanup could not be confirmed. Contact support if the saved session returns.' : 'Signed out on this device. Server revocation could not be confirmed.'; }
             }), child: const Text('Sign out')),
+            ],
           ],
-          if (busy) const LinearProgressIndicator(),
-          if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 16), child: Text(message, semanticsLabel: message)),
         ]),
       ))),
     );
