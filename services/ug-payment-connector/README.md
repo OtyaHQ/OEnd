@@ -161,13 +161,13 @@ The bootstrap script installs Node.js 22, Nginx, UFW and PM2, creates a non-root
 
 ~~~bash
 sudo chown -R otya:otya /opt/otya/ug-payment-connector
-sudo -u otya bash -lc 'cd /opt/otya/ug-payment-connector && npm install --no-audit --no-fund && npm run check && npm run build'
+sudo -u otya bash -lc 'cd /opt/otya/ug-payment-connector && npm ci --no-audit --no-fund && npm run check'
 
 sudo chown root:otya /etc/otya/ug-payment-connector.env
 sudo chmod 0640 /etc/otya/ug-payment-connector.env
 ~~~
 
-Generate and commit the connector package-lock.json before changing the release pipeline to npm ci. It is intentionally not fabricated in this foundation change. In production, use the committed lockfile and npm ci. Store production secrets in the root-managed environment file or preferably fetch them from AWS Secrets Manager at deployment/runtime using the EC2 instance role. Never add them to GitHub or app builds.
+Use the committed connector package-lock.json and the same Node.js 22 release tested in the connector CI workflow. Never generate or update dependencies on a production host. The release workflow runs npm ci, build, tests, and a high-severity dependency audit. A successful CI run with the committed lock is a release prerequisite; it does not certify actual provider behavior. Store production secrets in the root-managed environment file or preferably fetch them from AWS Secrets Manager at deployment/runtime using the EC2 instance role. Never add them to GitHub or app builds.
 
 Apply schema.sql through a controlled migration to the dedicated PostgreSQL database. Do not reuse OEnd D1 or connect directly to Opoint's database.
 
@@ -227,7 +227,7 @@ If direct-origin mode is deliberately selected instead, configure Nginx HTTPS wi
 - Sandbox certification, restore test, alerting, incident and rollback runbooks accepted.
 - Live flags enabled one provider and operation type at a time under explicit approval.
 
-This package is not production-ready until these gates are complete. No AWS resource, Elastic IP, Tunnel, DNS, provider secret, provider adapter or live money movement is provisioned by this source change.
+This package is not production-ready until these gates are complete. No AWS resource, Elastic IP, Tunnel, DNS, provider secret, provider adapter or live money movement is provisioned by this source change. Stockholm (eu-north-1) is the initial target region; actual provisioning must follow approved provider contracts, a workload cost review and existing security/recovery gates.
 
 ## Portable status transport (not activated)
 
