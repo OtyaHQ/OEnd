@@ -1,6 +1,6 @@
 # Otya public-surface and backend consolidation
 
-**Status:** Phase 1 implemented in OEnd on 22 November 2026. Existing mobile and browser routes remain compatible while the versioned API is adopted.
+**Status:** OEnd is the canonical gateway. On 25 December 2026 the live OEnd service bindings were verified without the retired Omy backend. Atlas and Otya ID retain compatible route identifiers. The retired media product is not an active service.
 
 ## Canonical public entry points
 
@@ -16,21 +16,20 @@ The old `www.otya.site`, `docs.otya.site` and `status.otya.site` hostnames remai
 
 ## One public API gateway, multiple private services
 
-External API clients use one host and three stable route groups:
+External API clients use one host and two active route groups:
 
 | Public path | Internal target | Authentication |
 |---|---|---|
 | `/v1/auth/*` | OID service binding | OID's route-specific login, OTP or bearer rules |
-| `/v1/opoint/*` | Private Opoint Worker, mapped to its `/v1/*` API | OID bearer token; Opoint resolves company, role, branch and work-area from D1 |
-| `/v1/omy-play/*` | Private Omy Worker (product: Omy Play) | OID bearer token for account data; public health/latest metadata follows product policy |
+| `/v1/opoint/*` | Private Atlas API Worker (runtime identifier `opoint`), mapped to its `/v1/*` API | Otya ID bearer token; Atlas resolves company, role, branch and work-area from D1 |
 
-OEnd dispatches these routes internally through the `AUTH`, `OPOINT_API` and `OMY_API` service bindings. The Omy Play product backend runs on the private Worker `omy`; the public `/v1/omy-play/*` contract and mobile-facing `/omy-play` aliases remain unchanged. It strips browser cookies before forwarding; the public versioned gateway uses explicit Bearer authorization, allows CORS only from `otya.site` and `space.otya.site`, rejects unknown `/v1` groups, sets no-store responses, and never exposes a Worker-specific hostname. The product Workers `opoint` and `omy` remain `workers.dev = false` and have no public custom domain.
+OEnd dispatches these routes internally through `AUTH` and `OPOINT_API`. The versioned gateway uses explicit Bearer authorization, allows CORS only from `otya.site` and `space.otya.site`, rejects unknown `/v1` groups, sets no-store responses, and never exposes a Worker-specific hostname. The Atlas API Worker (`opoint`) remains private. OEnd also calls the private owner-intelligence service O through `AI_SUPPORT`.
 
 Browser applications continue to use the same-origin OEnd `/api/*` backend-for-frontend. This is intentional: browser sessions use HttpOnly cookies and CSRF/origin protections, while mobile and external clients use explicit bearer credentials. The two modes share one public API gateway and one identity authority without sending session cookies to product Workers.
 
 ## Compatibility and migration
 
-Existing `/auth/*`, `/api/opoint/*`, `/api/omy-play/*` and `/omy-play/*` paths are retained during migration because signed-in browser surfaces and installed mobile clients may still call them. Do not remove or redirect these aliases until the app versions using them have been measured, updated and given a deprecation window. New integrations must use `api.otya.site/v1/*`.
+Existing `/auth/*` and `/api/opoint/*` paths remain compatibility aliases for active identity and Atlas clients. New integrations must use `api.otya.site/v1/*`. Retired media API paths (including `/v1/omy-play/*` and `/api/omy-play/*`) return HTTP 410 `product_retired` without touching identity, storage or another Worker. The public legacy support pages explain the retirement; they do not offer old APKs or forward requests.
 
 No public route should call a product Worker by a `workers.dev` URL or a second product-specific API domain. New service functions belong behind OEnd service bindings. Internal O AI owner functions remain in the authenticated O console and are not exposed as a general public chat API.
 
@@ -38,7 +37,7 @@ No public route should call a product Worker by a `workers.dev` URL or a second 
 
 - **One identity:** OID owns sign-in, OTP, provider identity and token verification. Product D1 stores business membership and permissions, never a second independent login identity.
 - **One gateway:** OEnd owns hostname routing, versioned API routing, browser BFF, security headers, correlation IDs and public health.
-- **Private products:** Opoint, Omy and O stay behind service bindings; no direct public Worker origins.
+- **Private services:** Atlas API and O stay behind service bindings; no direct public Worker origins. The disconnected legacy `omy` Worker is not part of the active architecture.
 - **Event-driven work:** Queues handle retryable jobs; dead-letter queues hold exhausted work; Workflows coordinate multi-step releases; D1 is the business transaction source of truth.
 - **Dynamic configuration:** feature flags and product settings are stored in the owning D1/KV/Worker configuration with audited, validated changes. Secrets stay in Cloudflare Secrets Store or Worker secrets, never in public config.
 - **Operations:** Analytics Engine captures bounded request metrics; Worker observability and alert workflows detect incidents; public Status exposes only safe component state.
@@ -47,7 +46,7 @@ No public route should call a product Worker by a `workers.dev` URL or a second 
 ## Deferred decisions
 
 - Do not remove `space.otya.site` until OID cookies, Google sign-in, CSRF and sign-out are verified on the main origin. Telegram authentication is retired; Telegram is messaging-only.
-- Do not remove legacy API path aliases until Omy Play mobile and Opoint browser clients have moved to the versioned gateway.
+- Keep active identity and Atlas compatibility aliases until client migration is verified. Retired media endpoints remain disconnected; remove the legacy Worker or backup-only databases only after remaining dependency and recovery checks.
 - Do not unpause AI Search, enable payment/provider execution, or enable FCM sending as part of routing consolidation.
 - Do not add Durable Objects or Vectorize without a concrete stateful coordination or vector-retrieval workload.
 

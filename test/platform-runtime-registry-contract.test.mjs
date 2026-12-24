@@ -42,7 +42,7 @@ test('all ten live workers have direct public previews disabled', () => {
 })
 
 test('identity and Atlas business data stay isolated by environment', () => {
-  assert.deepEqual(sorted(resources('oend', 'service')), sorted(['oid','o','omy','opoint']))
+  assert.deepEqual(sorted(resources('oend', 'service')), sorted(['oid','o','opoint']))
   assert.deepEqual(resources('opoint', 'service'), ['oid'])
   assert.deepEqual(resources('opoint-api-staging', 'service'), ['oid-staging'])
   assert.deepEqual(sorted(resources('opoint-dashboard-staging', 'service')), sorted(['opoint-api-staging','oid-staging']))
@@ -89,6 +89,7 @@ test('only the verified six public domains route to OEnd; no direct legacy overr
   assert.ok(cf.custom_domains.every(x => x.worker === 'oend' && x.environment === 'production'))
   assert.deepEqual(cf.routes, [])
   assert.deepEqual(worker('omy').bindings, [])
+  assert.ok(cf.workers.every(w => w.bindings.every(b => b.type !== 'service' || b.resource !== 'omy')))
 })
 
 test('queue names, dead-letter relationships and restore gate match observed resources', () => {
