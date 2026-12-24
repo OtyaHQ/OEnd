@@ -59,6 +59,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   final email = TextEditingController();
   final code = TextEditingController();
   final factor = TextEditingController();
+  int section = 0;
   bool sent = false;
   bool mfa = false;
   bool recovery = false;
@@ -75,6 +76,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   final recordText = TextEditingController();
 
   void clearRecords() {
+    section = 0;
     profile = null; notices = null; receipts = null; storage = null;
     noticeCursor = receiptCursor = storageCursor = null;
     openedRecord = openedText = null;
@@ -239,14 +241,31 @@ class _CustomerHomeState extends State<CustomerHome> {
     });
   }
 
+  void openSection(int value) {
+    if (busy) return;
+    setState(() { section = value; message = ''; });
+    if (value == 1 && receipts == null) perform(() => loadReceipts());
+    if (value == 2 && notices == null) perform(() => loadNotices());
+  }
+
   @override
   Widget build(BuildContext context) {
     final signedIn = widget.account.signedIn;
     return Scaffold(
       appBar: signedIn ? AppBar(title: const Text('Otya'), leading: Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/brand/otya-master-icon.png'))) : null,
+      bottomNavigationBar: signedIn ? NavigationBar(
+        selectedIndex: section,
+        onDestinationSelected: openSection,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Purchases'),
+          NavigationDestination(icon: Icon(Icons.mail_outline), selectedIcon: Icon(Icons.mail), label: 'Messages'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Account'),
+        ],
+      ) : null,
       body: SafeArea(child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
-        child: ListView(padding: const EdgeInsets.all(24), children: [
+        child: ListView(key: ValueKey(signedIn ? 'section-$section' : 'sign-in'), padding: const EdgeInsets.all(24), children: [
           if (widget.testEnvironment) ...[
             const Text('Test environment', style: TextStyle(fontWeight: FontWeight.w600)),
             if (widget.localTest) const Text('This local-only build cannot sign in from a phone without the test server. Use the remote test build when available.'),
@@ -256,7 +275,7 @@ class _CustomerHomeState extends State<CustomerHome> {
             Align(alignment: Alignment.centerLeft, child: Image.asset('assets/brand/otya-master-icon.png', width: 68, height: 68, semanticLabel: 'Otya logo')),
             const SizedBox(height: 16),
           ],
-          Text(signedIn ? 'Your account' : 'Welcome to Otya', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: const Color(0xff08265c))),
+          Text(signedIn ? const ['Your Otya', 'Purchase receipts', 'Messages', 'Your account'][section] : 'Welcome to Otya', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: const Color(0xff08265c))),
           const SizedBox(height: 12),
           if (busy) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator(semanticsLabel: 'Connecting to Otya')),
           if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(message, semanticsLabel: message)),
@@ -304,10 +323,29 @@ class _CustomerHomeState extends State<CustomerHome> {
                 child: const Text('Use a different email or request another code')),
             ],
           ] else ...[
-            if (profile != null) Text((profile!['email'] ?? '').toString()),
-            OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
-            const SizedBox(height: 20),
-            Text('Messages', style: Theme.of(context).textTheme.titleLarge),
+            if (section == 0) ...[
+              Card(
+                color: const Color(0xff102e60),
+                margin: EdgeInsets.zero,
+                child: Padding(padding: const EdgeInsets.all(20), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Your customer account', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    if (profile != null) Text((profile!['email'] ?? '').toString(), style: const TextStyle(color: Colors.white)),
+                    const SizedBox(height: 16),
+                    const Text('Access your recorded purchases and messages in one place.', style: TextStyle(color: Colors.white)),
+                  ],
+                )),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(onPressed: busy ? null : () => openSection(1), child: const Text('View receipts')),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: busy ? null : () => openSection(2), child: const Text('Check messages')),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: busy ? null : () => openSection(3), child: const Text('Manage account')),
+            ],
+            if (section == 2) ...[
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadNotices()), child: const Text('Check messages')),
             if (notices != null) ...[
               if (notices!.isEmpty) const Text('No messages found.'),
@@ -322,18 +360,28 @@ class _CustomerHomeState extends State<CustomerHome> {
               ),
               if (noticeCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadNotices(after: noticeCursor)), child: const Text('Next messages')),
             ],
-            const SizedBox(height: 20),
-            Text('Purchase receipts', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('View receipts')),
+            ],
+            if (section == 1) ...[
+            const Text('Recorded purchase receipts. These are not a live outstanding balance.'),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('Refresh receipts')),
             if (receipts != null) ...[
               if (receipts!.isEmpty) const Text('No shared receipts found.'),
-              for (final receipt in receipts!) ListTile(
-                title: Text((receipt['receiptNumber'] ?? '').toString()),
-                subtitle: Text('UGX ${receipt['totalAmount']} · Recorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
+              for (final receipt in receipts!) Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text((receipt['receiptNumber'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('UGX ${receipt['totalAmount']}\nRecorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
+                ),
               ),
               if (receiptCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)), child: const Text('Next receipts')),
               const Text('Receipt copies reflect the sale at capture, not current refund or settlement status.'),
             ],
+            ],
+            if (section == 3) ...[
+            if (profile != null) Text((profile!['email'] ?? '').toString()),
+            OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
             const SizedBox(height: 20),
             Text('Private storage', style: Theme.of(context).textTheme.titleLarge),
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadStorage()), child: const Text('View stored records')),
@@ -367,6 +415,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               try { await widget.account.signOut(); }
               on CustomerFailure catch (error) { message = error.code == 'LOGOUT_NOT_CONFIRMED' || error.code == 'SECURE_STORAGE_UNAVAILABLE' ? 'Sign-out storage cleanup could not be confirmed. Contact support if the saved session returns.' : 'Signed out on this device. Server revocation could not be confirmed.'; }
             }), child: const Text('Sign out')),
+            ],
           ],
         ]),
       ))),
