@@ -7,8 +7,8 @@ test('public Status uses canonical Otya naming and exposes safe service meaning'
   assert.match(status,/title: 'Otya Status'/)
   assert.match(status,/Otya service availability/)
   assert.match(status,/LiveStatusPanel/)
-  assert.match(client,/Local playback/)
-  assert.match(client,/device-first/)
+  assert.doesNotMatch(client,/Local playback/)
+  assert.doesNotMatch(client,/device-first/)
   for(const source of [status,client]) assert.doesNotMatch(source,/OTYA|music-provider|D1|KV namespace|R2 bucket|Worker binding|Cloudflare account/)
 })
 test('public Help teaches the current one-account and verification flow', () => {
