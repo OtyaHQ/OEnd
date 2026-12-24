@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:flutter/services.dart' show AutofillHints, Clipboard, ClipboardData;
+import 'package:flutter/services.dart' show AutofillHints;
 import 'package:material_ui/material_ui.dart';
 import 'customer_api.dart';
 import 'customer_files.dart';
@@ -282,15 +282,6 @@ class _CustomerHomeState extends State<CustomerHome> {
             if (!sent) ...[
               TextButton(onPressed: busy ? null : () => perform(() async { if (await widget.account.restoreSession()) { await loadProfile(); } else { message = 'No saved session found. Enter your email to sign in.'; } }), child: const Text('Restore saved session')),
             ],
-            if (!sent && !widget.testEnvironment) ...[
-              const SizedBox(height: 8),
-              const Text('New to Otya? Create your Otya ID in your browser, then return here to sign in.'),
-              const SelectableText('https://space.otya.site'),
-              TextButton(onPressed: () async {
-                await Clipboard.setData(const ClipboardData(text: 'https://space.otya.site'));
-                if (mounted) setState(() { message = 'Account website copied. Open it in your browser.'; });
-              }, child: const Text('Copy account website')),
-            ],
             if (sent) ...[
               TextField(controller: code, enabled: !busy, obscureText: true, decoration: const InputDecoration(labelText: 'Email code')),
               if (mfa) ...[
@@ -378,108 +369,6 @@ class _CustomerHomeState extends State<CustomerHome> {
               on CustomerFailure catch (error) { message = error.code == 'LOGOUT_NOT_CONFIRMED' || error.code == 'SECURE_STORAGE_UNAVAILABLE' ? 'Sign-out storage cleanup could not be confirmed. Contact support if the saved session returns.' : 'Signed out on this device. Server revocation could not be confirmed.'; }
             }), child: const Text('Sign out')),
           ],
-        ]),
-      ))),
-    );
-  }
-}
-).hasMatch(address) || address.length > 254) { message = 'Enter a valid email address.'; return; }
-                await widget.account.requestCode(address);
-                if (!mounted) return;
-                sent = true;
-                message = 'If your account is eligible, a code will arrive by email.';
-              }),
-              child: const Text('Request sign-in code'),
-            ),
-            if (sent) ...[
-              TextField(controller: code, enabled: !busy, obscureText: true, decoration: const InputDecoration(labelText: 'Email code')),
-              if (mfa) ...[
-                TextField(controller: factor, enabled: !busy, obscureText: true,
-                  decoration: InputDecoration(labelText: recovery ? 'Recovery code' : 'Authenticator code')),
-                TextButton(onPressed: busy ? null : () => setState(() { recovery = !recovery; factor.clear(); }),
-                  child: Text(recovery ? 'Use authenticator instead' : 'Use recovery code instead')),
-              ],
-              FilledButton(onPressed: busy ? null : () => perform(() async {
-                if (code.text.trim().isEmpty) { message = 'Enter your email code.'; return; }
-                await widget.account.signIn(email.text.trim(), code.text.trim(),
-                  totp: mfa && !recovery ? factor.text.trim() : null,
-                  recovery: mfa && recovery ? factor.text.trim() : null);
-                if (!mounted) return;
-                code.clear(); factor.clear(); email.clear();
-                sent = mfa = recovery = false;
-                clearRecords();
-                await loadProfile();
-              }), child: const Text('Sign in')),
-              TextButton(onPressed: busy ? null : () => setState(() { sent = mfa = recovery = false; code.clear(); factor.clear(); message = ''; }),
-                child: const Text('Use a different email or request another code')),
-            ],
-          ] else ...[
-            if (profile != null) Text((profile!['email'] ?? '').toString()),
-            OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
-            const SizedBox(height: 20),
-            Text('Messages', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton(onPressed: busy ? null : () => perform(() => loadNotices()), child: const Text('Check messages')),
-            if (notices != null) ...[
-              if (notices!.isEmpty) const Text('No messages found.'),
-              for (final notice in notices!) ListTile(
-                title: Text((notice['text'] ?? '').toString()),
-                subtitle: Text(notice['read'] == true ? 'Read' : 'Unread'),
-                trailing: notice['read'] == true || notice['id'] is! String ? null : TextButton(
-                  onPressed: busy ? null : () => perform(() async {
-                    await widget.account.markNotice(notice['id'] as String);
-                    if (mounted) notice['read'] = true;
-                  }), child: const Text('Mark read')),
-              ),
-              if (noticeCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadNotices(after: noticeCursor)), child: const Text('Next messages')),
-            ],
-            const SizedBox(height: 20),
-            Text('Purchase receipts', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('View receipts')),
-            if (receipts != null) ...[
-              if (receipts!.isEmpty) const Text('No shared receipts found.'),
-              for (final receipt in receipts!) ListTile(
-                title: Text((receipt['receiptNumber'] ?? '').toString()),
-                subtitle: Text('UGX ${receipt['totalAmount']} · Recorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
-              ),
-              if (receiptCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)), child: const Text('Next receipts')),
-              const Text('Receipt copies reflect the sale at capture, not current refund or settlement status.'),
-            ],
-            const SizedBox(height: 20),
-            Text('Private storage', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton(onPressed: busy ? null : () => perform(() => loadStorage()), child: const Text('View stored records')),
-            if (storage != null) ...[
-              if(storage!.isEmpty) const Text('No stored records found.'),
-              for(final item in storage!) ListTile(
-                title:Text((item['id']??'').toString()),subtitle:Text('${item['bytes']} bytes'),
-                onTap: busy || item['id'] is! String ? null : () => perform(() => openRecord(item['id'] as String)),
-                trailing: item['id'] is! String ? null : TextButton(onPressed: busy ? null : () => confirmDelete(item['id'] as String), child: const Text('Delete')),
-              ),
-              if (storageCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadStorage(after: storageCursor)), child: const Text('Next records')),
-              if (openedRecord != null) ...[
-                Text(openedRecord!, style: Theme.of(context).textTheme.titleMedium),
-                Text(openedText ?? ''),
-                TextButton(onPressed: busy ? null : () => exportFile(openedRecord!), child: const Text('Export file')),
-                TextButton(onPressed: busy ? null : () => setState(() { openedRecord = openedText = null; }), child: const Text('Close record')),
-              ],
-              TextField(controller: recordId, enabled: !busy, maxLength: 96, decoration: const InputDecoration(labelText: 'New record ID')),
-              OutlinedButton(onPressed: busy ? null : () => perform(uploadFile), child: const Text('Choose file (up to 16 KiB)')),
-              TextField(controller: recordText, enabled: !busy, maxLines: 3, maxLength: 4096, decoration: const InputDecoration(labelText: 'Private text')),
-              OutlinedButton(onPressed: busy ? null : () => perform(() async {
-                await widget.account.createObject(recordId.text.trim(), recordText.text);
-                if (!mounted) return;
-                recordId.clear(); recordText.clear();
-                await loadStorage();
-                message = 'Private record saved.';
-              }), child: const Text('Save private text')),
-            ],
-            FilledButton(onPressed: busy ? null : () => perform(() async {
-              clearRecords();
-              try { await widget.account.signOut(); }
-              on CustomerFailure catch (error) { message = error.code == 'LOGOUT_NOT_CONFIRMED' || error.code == 'SECURE_STORAGE_UNAVAILABLE' ? 'Sign-out storage cleanup could not be confirmed. Contact support if the saved session returns.' : 'Signed out on this device. Server revocation could not be confirmed.'; }
-            }), child: const Text('Sign out')),
-          ],
-          if (busy) const LinearProgressIndicator(),
-          if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 16), child: Text(message, semanticsLabel: message)),
         ]),
       ))),
     );
