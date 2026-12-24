@@ -72,6 +72,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   String? noticeCursor, receiptCursor, storageCursor;
   String? openedRecord;
   String? openedText;
+  final receiptSearch = TextEditingController();
   final recordId = TextEditingController();
   final recordText = TextEditingController();
 
@@ -80,6 +81,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     profile = null; notices = null; receipts = null; storage = null;
     noticeCursor = receiptCursor = storageCursor = null;
     openedRecord = openedText = null;
+    receiptSearch.clear();
     recordId.clear(); recordText.clear();
   }
 
@@ -98,6 +100,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     email.dispose();
     code.dispose();
     factor.dispose();
+    receiptSearch.dispose();
     recordId.dispose(); recordText.dispose();
     super.dispose();
   }
@@ -173,6 +176,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     final data = await widget.account.receipts(after: after);
     if (!mounted) return;
     receipts = page(data, 'receipts');
+    receiptSearch.clear();
     receiptCursor = cursor(data);
   }
 
@@ -239,6 +243,18 @@ class _CustomerHomeState extends State<CustomerHome> {
       await widget.account.deleteObject(id);
       await loadStorage();
     });
+  }
+
+  bool matchesReceipt(Map<String, dynamic> receipt) {
+    final query = receiptSearch.text.trim().toLowerCase();
+    return query.isEmpty || (receipt['receiptNumber'] ?? '').toString().toLowerCase().contains(query);
+  }
+
+  String formatReceiptAmount(Object? amount) {
+    if (amount is! int || amount < 0) return 'Amount unavailable';
+    final digits = amount.toString();
+    final formatted = digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+    return 'UGX $formatted';
   }
 
   void openSection(int value) {
@@ -362,17 +378,24 @@ class _CustomerHomeState extends State<CustomerHome> {
             ],
             ],
             if (section == 1) ...[
-            const Text('Recorded purchase receipts. These are not a live outstanding balance.'),
+            const Text('Find your recorded shop purchases and digital receipts.'),
             const SizedBox(height: 12),
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('Refresh receipts')),
             if (receipts != null) ...[
               if (receipts!.isEmpty) const Text('No shared receipts found.'),
-              for (final receipt in receipts!) Card(
+              if (receipts!.isNotEmpty) ...[
+                TextField(controller: receiptSearch, enabled: !busy,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(labelText: 'Search receipts on this page', prefixIcon: Icon(Icons.search))),
+                const SizedBox(height: 12),
+                if (!receipts!.any(matchesReceipt)) const Text('No matching receipt on this page.'),
+              ],
+              for (final receipt in receipts!.where(matchesReceipt)) Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
                   leading: const Icon(Icons.receipt_long_outlined),
                   title: Text((receipt['receiptNumber'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('UGX ${receipt['totalAmount']}\nRecorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
+                  subtitle: Text('${formatReceiptAmount(receipt['totalAmount'])}\nRecorded ${receipt['completedAt']}\nStatus at capture: ${receipt['statusAtCapture']}'),
                 ),
               ),
               if (receiptCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)), child: const Text('Next receipts')),
