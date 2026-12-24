@@ -5,7 +5,7 @@ import { z } from "zod";
 import { config } from "./config.js";
 import { pool, consumeNonce, checkDatabase } from "./database.js";
 import { encryptJson, sha256 } from "./crypto.js";
-import { verifyInternalSignature, verifyWebhookHmac } from "./security.js";
+import { singleSecurityHeader, verifyInternalSignature, verifyWebhookHmac } from "./security.js";
 import { getAcceptedAdapter, assertMessagingAdapterAccepted, providerReadiness } from "./providers.js";
 import {
   createOperation,
@@ -45,6 +45,7 @@ const app = Fastify({
     redact: [
       "req.headers.x-internal-secret",
       "req.headers.x-internal-signature",
+      "req.headers.x-provider-signature",
       "req.headers.authorization",
       "req.headers.cookie",
       "req.body",
@@ -75,20 +76,20 @@ await app.register(rateLimit, {
   hook: "onRequest"
 });
 
-function headerValue(value: string | string[] | undefined): string {
-  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
-}
-
 async function requireInternal(
   request: FastifyRequest,
   reply: FastifyReply
 ): Promise<void | FastifyReply> {
-  const timestamp = headerValue(request.headers["x-internal-timestamp"]);
-  const nonce = headerValue(request.headers["x-internal-nonce"]);
+  // Only bytes captured by our JSON parser may authorize a mutation.
+  if (request.method === "POST" && (!Buffer.isBuffer(request.rawBody) || request.rawBody.length === 0))
+    return reply.code(415).send({ error: "json_body_required" });
+  const rawHeaders = request.raw.rawHeaders;
+  const timestamp = singleSecurityHeader(rawHeaders, "x-internal-timestamp", 10);
+  const nonce = singleSecurityHeader(rawHeaders, "x-internal-nonce", 128);
   const valid = verifyInternalSignature({
-    suppliedSecret: headerValue(request.headers["x-internal-secret"]),
+    suppliedSecret: singleSecurityHeader(rawHeaders, "x-internal-secret"),
     expectedSecret: config.INTERNAL_SECRET,
-    signature: headerValue(request.headers["x-internal-signature"]),
+    signature: singleSecurityHeader(rawHeaders, "x-internal-signature", 71),
     timestamp,
     nonce,
     method: request.method,
@@ -237,7 +238,10 @@ async function receiveWebhook(
   if (authentication.mode === "disabled") {
     return reply.code(503).send({ error: "webhook_not_configured" });
   }
-  if (!verifyWebhookHmac(rawBody, headerValue(request.headers["x-provider-signature"]), authentication.secret)) {
+  if (!Buffer.isBuffer(request.rawBody) || rawBody.length === 0 ||
+      !request.body || typeof request.body !== "object" || Array.isArray(request.body))
+    return reply.code(415).send({ error: "json_body_required" });
+  if (!verifyWebhookHmac(rawBody, singleSecurityHeader(request.raw.rawHeaders, "x-provider-signature", 71), authentication.secret)) {
     return reply.code(401).send({ error: "invalid_webhook_authentication" });
   }
 
