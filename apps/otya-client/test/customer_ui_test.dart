@@ -30,7 +30,7 @@ void main() {
         case CustomerOperation.profile:
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
         case CustomerOperation.receipts:
-          return {'receipts': []};
+          return {'receipts': [{'receiptNumber':'TEST-001','totalAmount':150000,'completedAt':'2026-12-24','statusAtCapture':'COMPLETED'}]};
         case CustomerOperation.readObject:
         case CustomerOperation.createObject:
         case CustomerOperation.deleteObject:
@@ -57,14 +57,24 @@ void main() {
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('customer@example.test'), findsOneWidget);
-    await tester.tap(find.text('Check messages'));
+    expect(find.text('Your Otya'), findsOneWidget);
+    await tester.tap(find.text('Purchases'));
+    await tester.pumpAndSettle();
+    expect(find.text('TEST-001'), findsOneWidget);
+    expect(find.textContaining('UGX 150000'), findsOneWidget);
+    expect(find.textContaining('not a live outstanding balance'), findsOneWidget);
+    await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
     expect(find.text('Your customer notice'), findsOneWidget);
     expect(find.text('Atlas'), findsNothing);
-    await tester.scrollUntilVisible(find.text('Sign out'), 150);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(account.signedIn, isFalse);
     expect(find.text('Your customer notice'), findsNothing);
+    expect(find.text('TEST-001'), findsNothing);
+    expect(find.text('Purchases'), findsNothing);
   });
 }
