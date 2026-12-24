@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
+const smoke = readFileSync(new URL('../scripts/verify-production-smoke.sh', import.meta.url), 'utf8')
 const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
 const oWorkerConfig = readFileSync(new URL('../ai-worker/wrangler.toml', import.meta.url), 'utf8')
 const backupConfig = readFileSync(new URL('../wrangler.obackup.toml', import.meta.url), 'utf8')
@@ -105,9 +106,10 @@ test('OEnd no longer deploys or binds retired media; legacy paths are smoke-test
   assert.doesNotMatch(oend, /\/workers\/routes/, 'deployment identity must not require zone-level Worker Routes read permission')
   assert.doesNotMatch(oend, /route_payload=.*api\.otya\.site\/omy-play/, 'deployment verification must not rewrite the live compatibility route')
   const verify = jobBlock('verify-production')
-  assert.ok(verify.includes('https://api.otya.site/omy-play/health'))
-  assert.ok(verify.includes('https://api.otya.site/v1/omy-play/health'))
-  assert.ok(verify.includes('https://api.otya.site/api/omy-play/health'))
+  assert.ok(verify.includes('bash scripts/verify-production-smoke.sh'))
+  assert.ok(smoke.includes('https://api.otya.site/omy-play/health'))
+  assert.ok(smoke.includes('https://api.otya.site/v1/omy-play/health'))
+  assert.ok(smoke.includes('https://api.otya.site/api/omy-play/health'))
 })
 test('live verification remains behind selected deployment jobs and authorization', () => {
   const verify=jobBlock('verify-production')

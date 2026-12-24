@@ -29,7 +29,7 @@ test('O support inbox retains inbound compatibility but sends from the canonical
   assert.doesNotMatch(connections,/legacy support alias|petersmartlink/)
 })
 test('identity and invitation messages use the canonical support address', async () => {
-  const sources=await Promise.all(['../auth-worker/src/entrypoint.ts','../auth-worker/src/resend.ts','../auth-worker/src/production-entrypoint.ts','../.github/workflows/deploy.yml'].map(read))
+  const sources=await Promise.all(['../auth-worker/src/entrypoint.ts','../auth-worker/src/resend.ts','../auth-worker/src/production-entrypoint.ts','../scripts/verify-production-smoke.sh'].map(read))
   for(const source of sources) {
     assert.match(source,/support@otya\.site/)
     assert.doesNotMatch(source,/petersmartlink\.com/)

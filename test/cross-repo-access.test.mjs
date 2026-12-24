@@ -99,7 +99,9 @@ test('Opoint validates and releases outside the controller dependency and PostCS
 test('production probes do not print arbitrary upstream bodies or response headers into CI', () => {
   const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
   const verify = workflow.slice(workflow.indexOf('  verify-production:\n'))
-  assert.doesNotMatch(verify, /head -c|cat "\$headers"/)
-  assert.ok(verify.includes('--output /dev/null'))
-  assert.ok(verify.includes('Production smoke test failed'))
+  assert.ok(verify.includes('bash scripts/verify-production-smoke.sh'))
+  const smoke = readFileSync(new URL('../scripts/verify-production-smoke.sh', import.meta.url), 'utf8')
+  assert.doesNotMatch(smoke, /head -c|cat "\$headers"/)
+  assert.ok(smoke.includes('--output /dev/null'))
+  assert.ok(smoke.includes('Production smoke test failed'))
 })
