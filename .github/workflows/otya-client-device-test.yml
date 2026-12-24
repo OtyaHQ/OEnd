@@ -1,0 +1,72 @@
+name: Otya Client temporary Android device test
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/otya-client-device-test.yml']
+permissions:
+  contents: read
+concurrency:
+  group: otya-client-device-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.head_ref == 'test/android-device-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/otya-client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: false
+      - name: Generate isolated Android runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e android
+          runner="$(mktemp -d)"
+          trap 'rm -rf "$runner"' EXIT
+          flutter create --no-pub --project-name=otya_client --org=com.otya.test --platforms=android "$runner/project"
+          cp -a "$runner/project/android" ./android
+          grep -F 'com.otya.test.otya_client' android/app/build.gradle.kts
+          manifest=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="otya_client"/android:label="Otya Test"/; /<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$manifest"
+          sed -i '/<application/a\    android:usesCleartextTraffic="false"\n    android:allowBackup="false"' "$manifest"
+          grep -F 'android:label="Otya Test"' "$manifest"
+          grep -F 'android.permission.INTERNET' "$manifest"
+      - name: Resolve customer dependencies reproducibly
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s pubspec.lock
+          flutter pub get --enforce-lockfile
+          git diff --exit-code -- pubspec.lock
+          test -s pubspec.lock
+          sha256sum pubspec.lock > "$RUNNER_TEMP/otya-client-lock.sha256"
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: flutter build apk --debug --no-pub --dart-define=OTYA_API_ORIGIN=https://api.otya.site
+      - run: test -s build/app/outputs/flutter-apk/app-debug.apk
+      - name: Confirm dependency lock unchanged during validation
+        run: sha256sum --check "$RUNNER_TEMP/otya-client-lock.sha256"
+      - name: Prepare temporary device-test APK and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/otya-device-test"
+          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/otya-device-test/otya-test.apk"
+          cd "$RUNNER_TEMP/otya-device-test"
+          sha256sum otya-test.apk > SHA256SUMS.txt
+      - name: Retain temporary Android test package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: otya-android-device-test-${{ github.sha }}
+          path: ${{ runner.temp }}/otya-device-test/
+          retention-days: 2
+          if-no-files-found: error
