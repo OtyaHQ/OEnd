@@ -58,6 +58,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('customer@example.test'), findsOneWidget);
     expect(find.text('Your Otya'), findsOneWidget);
+    expect(find.text('Your services'), findsOneWidget);
+    expect(find.text('View receipts'), findsOneWidget);
+    expect(find.text('Check messages'), findsOneWidget);
+    expect(find.text('Manage account'), findsOneWidget);
     await tester.tap(find.text('Purchases'));
     await tester.pumpAndSettle();
     expect(find.text('TEST-001'), findsOneWidget);
@@ -66,6 +70,7 @@ void main() {
     await tester.tap(find.text('TEST-001'));
     await tester.pumpAndSettle();
     expect(find.text('Purchase receipt'), findsOneWidget);
+    expect(find.text('Otya Core Limited'), findsNothing);
     expect(find.text('Receipt reference'), findsOneWidget);
     expect(find.text('Recorded total'), findsOneWidget);
     expect(find.textContaining('Historical receipt only.'), findsOneWidget);

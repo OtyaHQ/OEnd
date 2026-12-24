@@ -17,9 +17,7 @@ export interface ProviderOperation {
 }
 
 export interface PaymentProviderAdapter {
-  validatePayee(msisdn: string): Promise<{ eligible: boolean; providerReference?: string }>;
   collect(input: ProviderOperation): Promise<{ providerReference: string; status: "pending" }>;
-  disburse(input: ProviderOperation): Promise<{ providerReference: string; status: "pending" }>;
   getStatus(referenceId: string): Promise<{
     referenceId: string;
     providerReference: string;

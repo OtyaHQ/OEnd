@@ -280,7 +280,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               Row(children: [
                 Image.asset('assets/brand/otya-master-icon.png', width: 40, height: 40, semanticLabel: 'Otya logo'),
                 const SizedBox(width: 12),
-                const Expanded(child: Text('Otya Core Limited', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+                const Expanded(child: Text('Otya', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
               ]),
               const SizedBox(height: 24),
               const Text('Purchase receipt', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
@@ -303,6 +303,19 @@ class _CustomerHomeState extends State<CustomerHome> {
       ),
     );
   }
+
+  Widget serviceTile(IconData icon, String title, String subtitle, VoidCallback action) => Card(
+    margin: const EdgeInsets.only(bottom: 10),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    child: ListTile(
+      enabled: !busy,
+      leading: CircleAvatar(backgroundColor: const Color(0xffe5efff), foregroundColor: const Color(0xff0758cf), child: Icon(icon)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: busy ? null : action,
+    ),
+  );
 
   void openSection(int value) {
     if (busy) return;
@@ -397,16 +410,25 @@ class _CustomerHomeState extends State<CustomerHome> {
                     const SizedBox(height: 8),
                     if (profile != null) Text((profile!['email'] ?? '').toString(), style: const TextStyle(color: Colors.white)),
                     const SizedBox(height: 16),
-                    const Text('Access your recorded purchases and messages in one place.', style: TextStyle(color: Colors.white)),
+                    const Text('Your purchases, receipts and messages in one place.', style: TextStyle(color: Colors.white)),
                   ],
                 )),
               ),
               const SizedBox(height: 20),
-              FilledButton(onPressed: busy ? null : () => openSection(1), child: const Text('View receipts')),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: busy ? null : () => openSection(2), child: const Text('Check messages')),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: busy ? null : () => openSection(3), child: const Text('Manage account')),
+              Text('Your services', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: const Color(0xff08265c))),
+              const SizedBox(height: 10),
+              serviceTile(Icons.receipt_long_outlined, 'View receipts', 'Your recorded purchases and receipt copies', () => openSection(1)),
+              serviceTile(Icons.mail_outline, 'Check messages', 'Updates and notices from Otya', () => openSection(2)),
+              serviceTile(Icons.person_outline, 'Manage account', 'Account information and private records', () => openSection(3)),
+              const SizedBox(height: 16),
+              Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Shopping & payments', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Color(0xff08265c))),
+                  const SizedBox(height: 6),
+                  const Text('In-app catalogue and payment collection are not available in this build. You can buy in person and obtain a shop receipt.'),
+                ],
+              ))),
             ],
             if (section == 2) ...[
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadNotices()), child: const Text('Check messages')),

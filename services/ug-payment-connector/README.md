@@ -1,10 +1,10 @@
 # Otya Uganda Mobile-Money Connector
 
-**Status: fail-closed foundation. Not certified for live collections, payouts or SMS.**
+**Status: fail-closed foundation. Not certified for live retail collections or SMS.**
 
 This is a separately deployable Node.js 22 package inside the OEnd monorepo. It is not a second public Otya API. OEnd remains the only public API at api.otya.site.
 
-> **Hybrid target:** AWS is reserved for MTN/Airtel mobile-money execution. Other applications, identity, ledger, messaging and existing biller integrations retain their current Cloudflare boundaries. Interswitch and SMS code below describes dormant legacy proposals, not deployable AWS scope. See [hybrid deployment and recovery](../../docs/architecture/HYBRID_PAYMENT_RECOVERY.md). No live activation is authorized.
+> **Scope:** MTN and Airtel retail collections only, subject to acceptance. Otya/Atlas does not execute physical SIM transactions. No live activation is authorized.
 
 ## Architecture
 
@@ -63,15 +63,15 @@ The shared secret alone is not sufficient. Rotate the secret and HMAC key indepe
 
 Provider callbacks do not use X-Internal-Secret. The current code accepts callbacks only when a provider-specific HMAC mode is explicitly configured. This HMAC mode is a generic testable primitive, not a claim that MTN, Airtel or Interswitch uses that exact header or signature algorithm in Uganda.
 
-Before enabling a webhook, confirm the provider's actual Uganda callback authentication method. Implement that exact method: signature over raw bytes, provider token, mTLS, source-IP policy or another documented scheme. If the provider does not sign callbacks, treat the callback as a hint and require a provider-authenticated status inquiry before any financial result is trusted. A callback body can never independently create a payout or credit.
+Before enabling a webhook, confirm the provider's actual Uganda callback authentication method. Implement that exact method: signature over raw bytes, provider token, mTLS, source-IP policy or another documented scheme. If the provider does not sign callbacks, treat the callback as a hint and require a provider-authenticated status inquiry before any financial result is trusted. A callback body can never independently create a credit.
 
 The current scaffold parses JSON callback bodies. If an approved provider sends another content type, add a raw-body parser for that documented format before enabling its route. Callback evidence is encrypted at rest and deduplicated by provider plus raw-body digest. Do not write phone numbers, OTPs, full webhook bodies, payment PINs or tokens to application logs. Encrypted database evidence is the audit record; plaintext operational logs are not an appropriate financial payload archive.
 
 ### Idempotency and transaction integrity
 
-PostgreSQL is the durable connector execution store. reference_id is unique across collection, disbursement and SMS operations. The same reference plus the same normalized request returns the existing operation; the same reference with a different payload returns HTTP 409.
+PostgreSQL is the durable connector execution store. reference_id is unique across new collection and SMS operations and historical records. The same reference plus the same normalized request returns the existing operation; the same reference with a different payload returns HTTP 409.
 
-Redis/BullMQ is queue orchestration, not the financial source of truth. The transactional outbox is committed with an operation so the worker can recover after a Redis or process outage. A timeout after provider submission remains unknown until an authenticated status inquiry establishes the outcome. Never issue a second payout just because the first request timed out.
+Redis/BullMQ is queue orchestration, not the financial source of truth. The transactional outbox is committed with an operation so the worker can recover after a Redis or process outage. A timeout after provider submission remains unknown until an authenticated status inquiry establishes the outcome. Never issue a duplicate collection just because the first request timed out.
 
 Atlas must also enforce its own unique ledger reference. Connector idempotency does not replace Atlas ledger idempotency.
 
@@ -98,19 +98,19 @@ Provider adapters are not registered yet. The API returns a controlled unavailab
 
 ### MTN MoMo Uganda
 
-The MTN Uganda developer portal describes RequestToPay, Transfer, GetTransactionStatus and ValidateAccountHolder capabilities. Register the Otya merchant/application, obtain the Uganda products, sandbox and production credentials, subscription keys, limits, pricing, callback contract, status inquiry schema and written go-live approval.
+The MTN Uganda developer portal describes RequestToPay, GetTransactionStatus and ValidateAccountHolder capabilities. Register the Otya merchant/application, obtain the Uganda products, sandbox and production credentials, subscription keys, limits, pricing, callback contract, status inquiry schema and written go-live approval.
 
 Portal: https://momodeveloper.mtn.com/
 
 ### Airtel Money Uganda
 
-Register an application with Airtel Africa's Developer Portal, select Uganda, and request the required Account/KYC, Collection and Disbursement products. Obtain the exact country-specific base URLs, OAuth scopes, callback authentication and status inquiry API from the approved application. Verify source-IP allow-list requirements with Airtel support.
+Register an application with Airtel Africa's Developer Portal, select Uganda, and request the required Account/KYC and Collection products. Obtain the exact country-specific base URLs, OAuth scopes, callback authentication and status inquiry API from the approved application. Verify source-IP allow-list requirements with Airtel support.
 
 Portal: https://developers.airtel.africa/
 
 ### Interswitch / Quickteller
 
-Do not infer Uganda UGX or payout availability from general Quickteller public examples. Obtain written confirmation for the Otya Uganda legal entity, UGX merchant account, country-specific endpoints, merchant code, pay-item configuration, allowed payment channels, status inquiry, callback security, settlement and explicit disbursement approval.
+Do not infer Uganda UGX availability from general Quickteller public examples. Obtain written confirmation for the Otya Uganda legal entity, UGX merchant account, country-specific endpoints, merchant code, pay-item configuration, allowed payment channels, status inquiry, callback security, settlement.
 
 Portal: https://developer.interswitchgroup.com/
 
@@ -125,16 +125,13 @@ All /api/* routes require the internal headers described above.
 - POST /api/collect/mtn
 - POST /api/collect/airtel
 - POST /api/collect/interswitch
-- POST /api/disburse/mtn
-- POST /api/disburse/airtel
-- POST /api/disburse/interswitch
 - GET /api/operations/{referenceId}
 - POST /api/notify/sms
 - POST /webhooks/mtn
 - POST /webhooks/airtel
 - POST /webhooks/interswitch
 
-Collection and disbursement bodies use integer amountUgx, currency UGX, a unique referenceId and an E.164 Uganda phone number (+256...). The exact provider payload is built by the accepted adapter, not passed through from the client.
+Collection bodies use integer amountUgx, currency UGX, a unique referenceId and an E.164 Uganda phone number (+256...). The exact provider payload is built by the accepted adapter, not passed through from the client.
 
 ## Ubuntu 24.04 deployment
 
@@ -216,7 +213,7 @@ If direct-origin mode is deliberately selected instead, configure Nginx HTTPS wi
 
 - Official Uganda merchant contracts and current provider API schemas accepted.
 - MTN/Airtel recipient validation and provider status APIs tested in sandbox.
-- Interswitch UGX collection and disbursement scope confirmed in writing.
+- Ugandan retail collection scope confirmed in writing.
 - Stable EIP source verified and allow-listed by each applicable provider.
 - OAuth tokens cached with expiry skew and single-flight refresh; tokens never logged.
 - Callback authentication matches the exact provider contract; raw body verified before parsing.

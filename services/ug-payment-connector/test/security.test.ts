@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import {
+  singleSecurityHeader,
   internalSignature,
   verifyInternalSignature,
   verifyWebhookHmac
@@ -82,4 +83,15 @@ test("webhook HMAC verifies the exact raw request bytes", () => {
   const signature = "sha256=" + createHmac("sha256", secret).update(rawBody).digest("hex");
   assert.equal(verifyWebhookHmac(rawBody, signature, secret), true);
   assert.equal(verifyWebhookHmac(Buffer.from("{}"), signature, secret), false);
+});
+
+test("security headers reject duplicate raw representations and ambiguous merged values", () => {
+  assert.equal(singleSecurityHeader(["X-Internal-Nonce", nonce], "x-internal-nonce", 128), nonce);
+  for (const headers of [
+    ["x-internal-nonce", nonce, "X-Internal-Nonce", nonce],
+    ["x-internal-nonce", nonce + ", " + nonce],
+    ["x-internal-nonce", "x".repeat(129)],
+    ["x-internal-nonce", "bad\nvalue"],
+    ["other", nonce],
+  ]) assert.equal(singleSecurityHeader(headers, "x-internal-nonce", 128), "");
 });

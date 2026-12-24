@@ -11,10 +11,14 @@ test("AWS scope rejects other payment routes and legacy webhook activation", () 
   const server = read("../src/server.ts");
   assert.match(server, /const providerSchema = z\.enum\(\["mtn", "airtel"\]\)/);
   assert.match(server, /app\.post\("\/webhooks\/interswitch", async \(_request, reply\) => reply\.code\(404\)/);
+  assert.doesNotMatch(server, /\/api\/disburse|kind:\s*"disbursement"|validatePayee\(|PAYMENT_DISBURSEMENTS_ENABLED/);
   const config = read("../src/config.ts");
   assert.match(config, /config\.SMS_ENABLED \|\| config\.WEBHOOK_INTERSWITCH_MODE !== "disabled"/);
   const env = read("../.env.example");
-  for (const flag of ["PAYMENT_COLLECTIONS_ENABLED", "PAYMENT_DISBURSEMENTS_ENABLED", "SMS_ENABLED"]) {
+  assert.doesNotMatch(config + env, /PAYMENT_DISBURSEMENTS_ENABLED|MAX_DISBURSEMENT_UGX|MTN_DISBURSEMENT_SUBSCRIPTION_KEY/);
+  assert.doesNotMatch(read("../src/providers.ts"), /validatePayee|disburse\(/);
+  assert.match(read("../src/store.ts"), /export type OperationKind = "collection" \| "sms";/);
+  for (const flag of ["PAYMENT_COLLECTIONS_ENABLED", "SMS_ENABLED"]) {
     assert.ok(env.split("\n").includes(flag + "=false"));
   }
   assert.match(read("../src/worker.ts"), /provider_adapter_not_accepted/);
@@ -59,4 +63,3 @@ test("backup uses encrypted output only and removes partial output on dump failu
     assert.deepEqual(readdirSync(out), entries);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
-

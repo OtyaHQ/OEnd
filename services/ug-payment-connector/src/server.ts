@@ -5,7 +5,7 @@ import { z } from "zod";
 import { config } from "./config.js";
 import { pool, consumeNonce, checkDatabase } from "./database.js";
 import { encryptJson, sha256 } from "./crypto.js";
-import { verifyInternalSignature, verifyWebhookHmac } from "./security.js";
+import { singleSecurityHeader, verifyInternalSignature, verifyWebhookHmac } from "./security.js";
 import { getAcceptedAdapter, assertMessagingAdapterAccepted, providerReadiness } from "./providers.js";
 import {
   createOperation,
@@ -32,14 +32,6 @@ const collectionSchema = z.object({
   description: z.string().max(120).optional()
 });
 
-const disbursementSchema = z.object({
-  referenceId: referenceSchema,
-  amountUgx: z.number().int().positive(),
-  payeeMsisdn: phoneSchema,
-  currency: z.literal("UGX"),
-  description: z.string().max(120).optional()
-});
-
 const smsSchema = z.object({
   referenceId: referenceSchema,
   provider: z.enum(["africastalking", "egosms"]),
@@ -53,6 +45,7 @@ const app = Fastify({
     redact: [
       "req.headers.x-internal-secret",
       "req.headers.x-internal-signature",
+      "req.headers.x-provider-signature",
       "req.headers.authorization",
       "req.headers.cookie",
       "req.body",
@@ -83,20 +76,20 @@ await app.register(rateLimit, {
   hook: "onRequest"
 });
 
-function headerValue(value: string | string[] | undefined): string {
-  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
-}
-
 async function requireInternal(
   request: FastifyRequest,
   reply: FastifyReply
 ): Promise<void | FastifyReply> {
-  const timestamp = headerValue(request.headers["x-internal-timestamp"]);
-  const nonce = headerValue(request.headers["x-internal-nonce"]);
+  // Only bytes captured by our JSON parser may authorize a mutation.
+  if (request.method === "POST" && (!Buffer.isBuffer(request.rawBody) || request.rawBody.length === 0))
+    return reply.code(415).send({ error: "json_body_required" });
+  const rawHeaders = request.raw.rawHeaders;
+  const timestamp = singleSecurityHeader(rawHeaders, "x-internal-timestamp", 10);
+  const nonce = singleSecurityHeader(rawHeaders, "x-internal-nonce", 128);
   const valid = verifyInternalSignature({
-    suppliedSecret: headerValue(request.headers["x-internal-secret"]),
+    suppliedSecret: singleSecurityHeader(rawHeaders, "x-internal-secret"),
     expectedSecret: config.INTERNAL_SECRET,
-    signature: headerValue(request.headers["x-internal-signature"]),
+    signature: singleSecurityHeader(rawHeaders, "x-internal-signature", 71),
     timestamp,
     nonce,
     method: request.method,
@@ -130,20 +123,17 @@ app.get("/readyz", async (_request, reply) => {
   }
 });
 
-async function registerPaymentRoute(kind: "collection" | "disbursement"): Promise<void> {
-  const path = kind === "collection" ? "/api/collect/:provider" : "/api/disburse/:provider";
+async function registerCollectionRoute(): Promise<void> {
+  const path = "/api/collect/:provider";
   app.post(path, { preHandler: requireInternal }, async (request, reply) => {
     const providerResult = providerSchema.safeParse((request.params as { provider: string }).provider);
     if (!providerResult.success) return reply.code(404).send({ error: "provider_not_found" });
 
-    if (kind === "collection" && !config.PAYMENT_COLLECTIONS_ENABLED) {
+    if (!config.PAYMENT_COLLECTIONS_ENABLED) {
       return reply.code(503).send({ error: "collections_disabled" });
     }
-    if (kind === "disbursement" && !config.PAYMENT_DISBURSEMENTS_ENABLED) {
-      return reply.code(503).send({ error: "disbursements_disabled" });
-    }
 
-    const parsed = (kind === "collection" ? collectionSchema : disbursementSchema).safeParse(request.body);
+    const parsed = collectionSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({
         error: "invalid_request",
@@ -152,20 +142,14 @@ async function registerPaymentRoute(kind: "collection" | "disbursement"): Promis
     }
 
     const body = parsed.data;
-    const maximum = kind === "collection" ? config.MAX_COLLECTION_UGX : config.MAX_DISBURSEMENT_UGX;
+    const maximum = config.MAX_COLLECTION_UGX;
     if (body.amountUgx > maximum) return reply.code(422).send({ error: "amount_limit_exceeded" });
 
     try {
-      const adapter = getAcceptedAdapter(providerResult.data);
-      if (kind === "disbursement") {
-        const payee = "payeeMsisdn" in body ? body.payeeMsisdn : "";
-        const validation = await adapter.validatePayee(payee);
-        if (!validation.eligible) return reply.code(422).send({ error: "payee_not_eligible" });
-      }
-
+      getAcceptedAdapter(providerResult.data);
       const result = await createOperation({
         referenceId: body.referenceId,
-        kind,
+        kind: "collection",
         provider: providerResult.data,
         amountUgx: body.amountUgx,
         payload: body
@@ -188,8 +172,7 @@ async function registerPaymentRoute(kind: "collection" | "disbursement"): Promis
   });
 }
 
-await registerPaymentRoute("collection");
-await registerPaymentRoute("disbursement");
+await registerCollectionRoute();
 
 app.post("/api/notify/sms", { preHandler: requireInternal }, async (request, reply) => {
   if (!config.SMS_ENABLED) return reply.code(503).send({ error: "sms_disabled" });
@@ -255,7 +238,10 @@ async function receiveWebhook(
   if (authentication.mode === "disabled") {
     return reply.code(503).send({ error: "webhook_not_configured" });
   }
-  if (!verifyWebhookHmac(rawBody, headerValue(request.headers["x-provider-signature"]), authentication.secret)) {
+  if (!Buffer.isBuffer(request.rawBody) || rawBody.length === 0 ||
+      !request.body || typeof request.body !== "object" || Array.isArray(request.body))
+    return reply.code(415).send({ error: "json_body_required" });
+  if (!verifyWebhookHmac(rawBody, singleSecurityHeader(request.raw.rawHeaders, "x-provider-signature", 71), authentication.secret)) {
     return reply.code(401).send({ error: "invalid_webhook_authentication" });
   }
 
