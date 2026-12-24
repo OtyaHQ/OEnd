@@ -1,5 +1,7 @@
 # Firebase support and legacy retirement gates
 
+For the new Otya customer app, the current [Otya Client Firebase setup](OTYA_CLIENT_FIREBASE_SETUP.md) defines the dedicated credential and naming contract. The older Firebase project names in this document are compatibility-only; do not reuse them for new customer push.
+
 Otya Client is the customer application; Atlas Web is the staff management application; the public website is information and downloads. Business services, sessions, data, payments and recovery belong to Otya-controlled contracts. The 24 December owner decision permits Firebase Cloud Messaging as a supporting customer delivery adapter. Keep CI restricted to Firebase core and messaging; no Firebase Auth, Firestore, Firebase Storage or other business-state dependencies. The current customer app still has no Firebase SDK or verified project registration; that integration is not activated.
 
 ## Remaining legacy integrations

@@ -1,0 +1,32 @@
+# Otya Client — Firebase Cloud Messaging setup
+
+**Scope:** optional customer push only, not authentication, business data, analytics or a staff service. The customer app is named **Otya**, its development/source label is **Otya Client**, and it is distinct from Atlas Web. Core account and inbox flows remain independent of Firebase.
+
+## 1. Confirm the project and app registration
+
+| Setting | Staging | Production |
+| --- | --- | --- |
+| Suggested Firebase display name | Otya Client — Staging | Otya Client — Production |
+| Suggested project ID (verify availability) | `otya-client-staging` | `otya-client-prod` |
+| Android application ID in the new CI runner | `com.otya.client` | `com.otya.client` |
+| Server credential name | `OTYA_CLIENT_FCM_STAGING_SERVICE_ACCOUNT_JSON` | `OTYA_CLIENT_FCM_PRODUCTION_SERVICE_ACCOUNT_JSON` |
+
+The project IDs are proposals until verified in Firebase Console. Register only the actual package and signing identity after APK verification; do not share a Firebase project or reuse legacy `otya-player`, `omyplay-otya-prod`, `opoint-otya-prod` registration/credential. Keep build-time Firebase client configuration distinct by environment. A downloaded Android `google-services.json` is client configuration, not the service-account private key; never put private server credentials in it. Do not commit client config before reviewing privacy, project identity and API-key restrictions.
+
+## 2. Safe credential destination
+
+1. In Google Cloud IAM for the **verified dedicated environment project**, select/create a dedicated message-sending service account. Grant only the FCM permission needed to send, not Owner/Editor or broad Firebase Admin access. Prefer supported short-lived workload identity. If a key must be generated, handle the service-account JSON directly on the administrator device; do not send it through chat, email, or a repository.
+2. Open the existing OtyaHQ [Cloudflare Secrets Store](https://dash.cloudflare.com/?to=/:account/secrets-store) and select **Create secret**. Use the exact environment-specific name in the table. Paste the complete service-account JSON into the encrypted **Value** field and select **Workers** permission scope. Do not use placeholders or upload a `google-services.json` as a service account credential.
+3. Keep the production secret separate from staging. After the credential exists and the environment is verified, bind only the matching environment's secret to the authorized OEnd customer messaging runtime as a Secrets Store binding using the same variable name. Do not add an unresolved binding or enable a feature flag simply to make setup appear complete. The service-account JSON's project_id must match the reviewed project.
+4. Delete the temporary downloaded key file after secure entry and validation according to the administrator's key-handling policy. Never log credential contents, copy a secret into a GitHub issue, or grant provider access to the mobile client.
+
+The disabled-by-default customer FCM transport is in `src/lib/customer-fcm-transport.mjs`. The server-side `createCustomerFcmAccessTokenPort` in `src/lib/customer-fcm-credentials.mjs` reads only its environment-specific secret and verifies project ownership before delegating to the existing Google OAuth exchange with the single Firebase Messaging scope. A legacy FCM or App Distribution secret is not a fallback. The helper is not a deployed dispatcher, device registration or proof of delivery.
+
+## 3. Validate before activation
+
+- Verify the configured project, APK application ID, app registration and signing fingerprint across staging and production.
+- Integrate the native Firebase core/messaging client, permission and token lifecycle with authoritative Otya installation authorization; never require Firebase during startup or login.
+- Bind the dedicated staging credential only after it has been installed. Validate generic inbox-refresh notifications after foreground/background/reinstall/sign-out, token rotation, invalid tokens, opt-out and project mismatch; verify the no-FCM inbox still works.
+- Use staging delivery evidence and approved release checks before the production credential is bound and the feature flag enabled. Do not expose sensitive receipt/payment content in pushes.
+
+Firebase Auth, Firestore, Storage, App Distribution, or adding analytics are not prerequisites for customer messaging. The existing media-era project/configuration remains a legacy compatibility boundary; no project, app registration, key, or provider traffic is created by this source change.

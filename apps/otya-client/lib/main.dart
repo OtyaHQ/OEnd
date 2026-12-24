@@ -23,7 +23,7 @@ class OtyaClient extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Otya Client',
+    title: 'Otya',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff1677ff)).copyWith(

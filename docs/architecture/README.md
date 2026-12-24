@@ -1,11 +1,11 @@
 # Otya architecture and operations source of truth
 
-**Architecture decisions reviewed:** 2026-12-22
+**Architecture decisions reviewed:** 2026-12-25
 **Purpose:** One navigation point for product ownership, client access, runtime architecture, identity, website delivery and operational controls.
 
 This index is the authoritative entry point for Otya architecture documentation. It reduces conflicting plans by assigning one document to each decision area. It is not a production-readiness certificate. Live inventory evidence must be refreshed and dated separately.
 
-> **Current direction — 2026-12-22:** [One Otya brand and consolidation target](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md) supersedes previous product naming and repository-count targets. Only Otya (public customers) and Atlas (private company operations) are application products. O is internal owner intelligence, with a separately authorized Atlas owner entry point as the migration target. Omy Play is being retired safely. Historical runtime and repository identifiers remain until cutover gates pass. Earlier snapshots below are retained for migration context.
+> **Current direction — 2026-12-25:** [One Otya brand and consolidation target](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md) supersedes previous product naming and repository-count targets. Only Otya (public customers) and Atlas (private company operations) are application products. O is internal owner intelligence, with a separately authorized Atlas owner entry point as the migration target. Omy Play is being retired safely. Historical runtime and repository identifiers remain until cutover gates pass. Earlier snapshots below are retained for migration context.
 
 ## 1. Core decisions
 
@@ -23,6 +23,8 @@ This index is the authoritative entry point for Otya architecture documentation.
 
 | Decision area | Canonical document | What it owns |
 |---|---|---|
+| Current canonical display names, branding, source and compatibility identifiers | [Ecosystem naming standard](ECOSYSTEM_NAMING_STANDARD.md) | Two application products and one naming registry; historical names and resource IDs remain distinct |
+| Customer push configuration and secret custody | [Otya Client Firebase setup](../operations/OTYA_CLIENT_FIREBASE_SETUP.md) | Dedicated environment/project and server-only credentials, disabled until release gates |
 | Public API versions, authentication, compatibility, errors and client contracts | [Public API contract](PUBLIC_API_CONTRACT.md) | Single public gateway, route ownership, request rules and OpenAPI completion gates |
 | Uganda payment and messaging provider egress | [Uganda payment connector](UG_PAYMENT_CONNECTOR.md) | EC2 egress boundary, static IP, Cloudflare Tunnel, provider adapters and financial safety gates |
 | Product and service boundaries; source ownership; Python adoption | [Product boundaries and Python adoption standard](PRODUCT_BOUNDARIES_AND_PYTHON_STANDARD.md) | Product responsibilities, data ownership, runtime boundaries, repository ownership and language migration rules |

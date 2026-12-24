@@ -1,5 +1,7 @@
 # Branded Otya apps and one shared identity
 
+> **Current naming notice (2026-12-25):** The app names and branding examples below predate the two-product Otya/Atlas decision. Use the [ecosystem naming standard](ECOSYSTEM_NAMING_STANDARD.md) for current names; the shared OID authorization and separation rules remain applicable. Retired media and implementation names are compatibility only.
+
 **Status:** Architecture standard proposed for implementation review  
 **Identity authority:** OID (Otya ID)  
 **API gateway:** OEnd  

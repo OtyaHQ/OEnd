@@ -1,5 +1,7 @@
 # Otya Ecosystem — Verified Resource Registry
 
+> **Current naming notice (2026-12-25):** Historical inventory and reconciliation evidence only. For current approved display names and compatibility roles, use the [ecosystem naming standard](../architecture/ECOSYSTEM_NAMING_STANDARD.md). Names and ownership in historical sections are not current resource or legal verification.
+
 **Inventory date:** 2026-10-29 (historical snapshot; see 2026-11-10 identity addendum)  
 **Method:** Read-only GitHub repository inspection and Cloudflare account API inventory.  
 **Status:** Partial inventory; not a production-readiness certification.

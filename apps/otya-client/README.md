@@ -1,5 +1,7 @@
 # Otya Client
 
+The visible brand and Android launcher name are **Otya**; "Otya Client" distinguishes this customer application from the information website in engineering and support documentation. The target new Android package is `com.otya.client`, pinned in CI; confirm actual APK metadata and Firebase registration before release. See [Firebase setup](../../docs/operations/OTYA_CLIENT_FIREBASE_SETUP.md).
+
 The customer-facing Android application. Atlas Web is the staff website; the public
 Otya website provides company information, support and approved client downloads.
 This source is not a staff app, owner console or replacement for the public website.

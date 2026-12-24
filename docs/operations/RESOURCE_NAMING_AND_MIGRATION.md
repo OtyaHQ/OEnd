@@ -1,5 +1,7 @@
 # Otya Ecosystem Resource Naming & Migration
 
+> **Current naming notice (2026-12-25):** This document records historical names and migration decisions from October 2026. The current product and repository labels are defined by the [ecosystem naming standard](../architecture/ECOSYSTEM_NAMING_STANDARD.md). Do not interpret old target resource names or repository slugs below as current branding or authorization to rename.
+
 **Status:** operational standard; resource changes must be recorded here and verified against live bindings.
 **Last audited:** 2026-10-30 UTC.
 

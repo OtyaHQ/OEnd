@@ -1,6 +1,6 @@
 # Atlas Web (OWeb compatibility name)
 
-**OWeb is the authenticated browser workspace for Otya’s own OPoint installation.** Atlas Web is the private website for authorized staff and management.
+**Atlas Web is the authenticated browser workspace for Otya’s own company.** OWeb and OPoint are implementation and compatibility names, not separate products.
 
 Production scope (2026-12-21): company-only via OID and active OPoint company membership. The former `customer_owned` profile is retired and rejected by runtime configuration. Do not publish tenant registration or standalone customer distributions.
 
@@ -39,8 +39,8 @@ Existing Otya ecosystem profile:
 ```js
 window.OWEB_CONFIG = Object.freeze({
   deploymentProfile: "otya_ecosystem",
-  productName: "Opoint",
-  tagline: "The Opoint browser workspace."
+  productName: "Atlas",
+  tagline: "The Atlas business workspace."
 });
 ```
 
