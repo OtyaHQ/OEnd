@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
-import { isAllowedOpointProxyRequest, opointUpstreamPath } from '@/lib/opoint-proxy-policy.mjs'
+import { isAllowedOpointProxyRequest, opointUpstreamPath, requestOpointSessionRefresh } from '@/lib/opoint-proxy-policy.mjs'
 
 export const dynamic = 'force-dynamic'
 
@@ -67,22 +67,7 @@ async function bindings() {
 
 async function refreshSession(auth: ServiceBinding, request: NextRequest): Promise<RefreshResult | null> {
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value ?? ''
-  if (!refreshToken) return null
-  try {
-    const response = await auth.fetch(new Request('https://auth/auth/refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ refresh_token: refreshToken }),
-      signal: AbortSignal.timeout(8000),
-    }))
-    if (!response.ok) return null
-    const data = await response.json().catch(() => ({})) as Record<string, unknown>
-    const accessToken = typeof data.access_token === 'string' ? data.access_token : ''
-    const rotatedRefresh = typeof data.refresh_token === 'string' ? data.refresh_token : ''
-    return accessToken ? { accessToken, ...(rotatedRefresh ? { refreshToken: rotatedRefresh } : {}) } : null
-  } catch {
-    return null
-  }
+  return requestOpointSessionRefresh(auth, refreshToken)
 }
 
 function updateCookies(response: NextResponse, tokens: RefreshResult) {
@@ -101,6 +86,7 @@ async function forward(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
+  let refreshed: RefreshResult | null = null
   try {
     const { path } = await context.params
     const upstreamPath = opointUpstreamPath(Array.isArray(path) ? path : [])
@@ -151,7 +137,6 @@ async function forward(
     }
 
     let accessToken = request.cookies.get(ACCESS_COOKIE)?.value ?? ''
-    let refreshed: RefreshResult | null = null
     if (!accessToken) {
       refreshed = await refreshSession(auth, request)
       accessToken = refreshed?.accessToken ?? ''
@@ -166,7 +151,11 @@ async function forward(
     let body: ArrayBuffer | undefined
     if (method !== 'GET') {
       body = await request.arrayBuffer()
-      if (body.byteLength > MAX_BODY_BYTES) return json({ error: 'Request body is too large.' }, 413)
+      if (body.byteLength > MAX_BODY_BYTES) {
+        const response = json({ error: 'Request body is too large.' }, 413)
+        if (refreshed) updateCookies(response, refreshed)
+        return response
+      }
     }
 
     const target = new URL(upstreamPath + url.search, 'https://opoint-api')
@@ -206,9 +195,11 @@ async function forward(
     else clearLegacySessionCookies(response)
     if (upstream.status === 401) clearCookies(response)
     return response
-  } catch (error) {
-    console.error('[opoint-gateway]', (error as Error)?.message)
-    return json({ error: 'Opoint is temporarily unavailable.' }, 503)
+  } catch {
+    console.error('[opoint-gateway] upstream unavailable')
+    const response = json({ error: 'Opoint is temporarily unavailable.' }, 503)
+    if (refreshed) updateCookies(response, refreshed)
+    return response
   }
 }
 
