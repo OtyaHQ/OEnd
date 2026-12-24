@@ -29,12 +29,15 @@ pull-request suite verifies code, not external credentials, delivery or deployme
    controlled recipient. Verify a single challenge, resend cooldown, expiry,
    delivery/receipt correlation, verification, replay rejection and no unexpected
    owner/authorizer prompt. Do not change provider flags solely to make a check green.
-2. Verify the actual Google Cloud/Firebase project and provision scoped credentials
+2. For a supported legacy release that explicitly uses Firebase App Distribution only,
+   verify the actual Google Cloud/Firebase project and provision scoped credentials
    out of band; never paste private keys in issue text, logs or chat. Prefer the
    dedicated `FIREBASE_APP_DISTRIBUTION_SERVICE_ACCOUNT_JSON` secret with only
    necessary App Distribution permissions; the old FCM credential remains a
    compatibility fallback when the dedicated binding is absent. Test upload,
    polling, release-note acceptance and distribution acceptance independently.
+   Otya Client and Atlas Web do not require tester distribution through Firebase;
+   use the approved signed Otya-hosted release path. See [Firebase retirement](FIREBASE_RETIREMENT.md).
 3. Validate Quickteller sandbox merchant configuration and callback authenticity,
    idempotency and reconciliation before requesting production activation. Do not
    execute real financial transactions as readiness probes.
