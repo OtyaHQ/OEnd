@@ -10,7 +10,9 @@ OEnd owns the public API gateway at `api.otya.site`, identity/product integratio
 
 ## Three-active-repository target
 
-O, OWeb and OHub source and validation workflows reside in [`apps/o`](apps/o), [`apps/oweb`](apps/oweb) and [`docs/ohub`](docs/ohub) respectively. This source consolidation does not change runtime ownership, deployed endpoints, data boundaries or active release channels. Keep OEnd, OPoint (Atlas) and .github active; archive Omy after compatibility, retention and recovery gates. The earlier [four-repository migration and cutover gates](docs/architecture/REPOSITORY_CONSOLIDATION.md) remain historical implementation context. See [single-brand and consolidation direction](docs/architecture/OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md).
+O, OWeb and OHub source and validation workflows reside in [`apps/o`](apps/o), [`apps/oweb`](apps/oweb) and [`docs/ohub`](docs/ohub) respectively. This source consolidation does not change runtime ownership, deployed endpoints, data boundaries or active release channels. The active repositories are `OtyaHQ/OEnd`, `OtyaHQ/Atlas-Otya` and `OtyaHQ/.github`. Retired media source and identifiers remain compatibility-only until reviewed recovery and retirement gates pass. The earlier [four-repository migration and cutover gates](docs/architecture/REPOSITORY_CONSOLIDATION.md) remain historical implementation context. See [single-brand and consolidation direction](docs/architecture/OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md).
+
+Use the [current ecosystem naming and branding standard](docs/architecture/ECOSYSTEM_NAMING_STANDARD.md) for display names versus immutable implementation identifiers. Customer push credentials follow the [Otya Client Firebase setup](docs/operations/OTYA_CLIENT_FIREBASE_SETUP.md).
 
 ## Product boundaries
 
@@ -28,7 +30,7 @@ Legacy repository slugs, API paths and resource identifiers may remain where req
 
 ## Client access contract
 
-- OPoint browser users call same-origin OWeb routes. Its BFF may call OEnd privately through a Cloudflare Service Binding.
+- Atlas Web staff call same-origin routes in the historical OWeb implementation. Its BFF may call OEnd privately through a Cloudflare Service Binding.
 - Native Otya apps use `https://api.otya.site/v1/*`.
 - OEnd routes approved requests to private OID and product services. Public OID signup is not company enrollment.
 - Product Workers, databases, object storage, email services and payment providers are never called directly from browser code.

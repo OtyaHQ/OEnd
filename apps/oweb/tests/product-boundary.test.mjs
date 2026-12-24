@@ -19,8 +19,9 @@ test("Opoint has exactly one active company-only deployment profile", () => {
   assert.match(architecture, /current Otya-operated Opoint environment/);
 });
 
-test("OWeb is the Opoint browser workspace; public corporate site and OHub remain separate", () => {
-  assert.match(readme, /OWeb is the authenticated browser workspace/);
+test("Atlas Web is the staff workspace; compatibility and public surfaces remain separate", () => {
+  assert.match(readme, /Atlas Web is the authenticated browser workspace/);
+  assert.match(readme, /OWeb and OPoint are implementation and compatibility names, not separate products/);
   assert.match(architecture, /public Otya corporate website stays on the existing OEnd asset route/);
   assert.match(architecture, /OHub remains the public developer and partner documentation surface/);
   assert.doesNotMatch(readme, /official public Otya website/);
