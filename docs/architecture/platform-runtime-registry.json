@@ -1,316 +1,594 @@
 {
-  "schema_version": 1,
-  "verified_at": "2026-11-24",
-  "scope": "Read-only Cloudflare and Resend inventory. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses.",
+  "schema_version": 2,
+  "verified_at": "2026-12-25",
+  "scope": "Read-only Cloudflare topology after the approved KV title update. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses. Edge security and Resend are separately dated historical evidence.",
   "cloudflare": {
     "zone": {
       "name": "otya.site",
       "status": "active",
-      "plan": "Free Website"
+      "plan": "Free Website",
+      "verified_at": "2026-11-24"
     },
     "workers": [
       {
         "name": "o",
-        "role": "owner-only AI workspace and scheduled jobs",
+        "display_name": "O",
+        "role": "Owner intelligence and orchestration",
         "environment": "production",
         "workers_dev": false,
         "preview_urls": false,
-        "observability": {
-          "logs": true,
-          "traces": true
-        },
-        "logpush": false,
-        "bindings": {
-          "services": [
-            "oid",
-            "oend"
-          ],
-          "d1": [
-            "o-prod-db"
-          ],
-          "kv": [
-            "o-kv"
-          ],
-          "workflows": [
-            "obackup"
-          ],
-          "queues": [
-            "o-jobs"
-          ],
-          "durable_objects": [
-            "OtyaOwnerAgent"
-          ]
-        }
+        "observability_enabled": true,
+        "tags": [],
+        "bindings": [
+          {
+            "name": "AUTH",
+            "type": "service",
+            "resource": "oid"
+          },
+          {
+            "name": "CORE",
+            "type": "service",
+            "resource": "oend"
+          },
+          {
+            "name": "DB",
+            "type": "d1",
+            "resource": "o-prod-db"
+          },
+          {
+            "name": "KV",
+            "type": "kv_namespace",
+            "resource": "otya-owner-production-kv"
+          },
+          {
+            "name": "OBACKUP_WORKFLOW",
+            "type": "workflow",
+            "resource": "obackup"
+          },
+          {
+            "name": "OWNER_AGENT",
+            "type": "durable_object_namespace",
+            "resource": "OtyaOwnerAgent"
+          }
+        ]
       },
       {
         "name": "obackup",
-        "role": "private backup and recovery orchestration",
+        "display_name": "OBackup",
+        "role": "Private backup and recovery",
         "environment": "production",
         "workers_dev": false,
         "preview_urls": false,
-        "observability": {
-          "logs": true,
-          "traces": true
-        },
-        "logpush": false,
-        "bindings": {
-          "d1": [
-            "otya-end-db",
-            "otya-id-db",
-            "o-prod-db",
-            "opoint-prod-db",
-            "omy-prod-db",
-            "omy-play-prod-db",
-            "otya-store-db",
-            "otya-auth-db"
-          ],
-          "r2": [
-            "otya-auth-backups",
-            "otya-core-backups",
-            "otyapoint-backups"
-          ],
-          "workflows": [
-            "obackup"
-          ]
-        }
+        "observability_enabled": true,
+        "tags": [],
+        "bindings": [
+          {
+            "name": "AUTH_BACKUPS",
+            "type": "r2_bucket",
+            "resource": "otya-auth-backups"
+          },
+          {
+            "name": "CORE_BACKUPS",
+            "type": "r2_bucket",
+            "resource": "otya-core-backups"
+          },
+          {
+            "name": "LEGACY_AUTH_DB",
+            "type": "d1",
+            "resource": "otya-auth-db"
+          },
+          {
+            "name": "LEGACY_CORE_DB",
+            "type": "d1",
+            "resource": "otya-store-db"
+          },
+          {
+            "name": "LEGACY_OMY_DB",
+            "type": "d1",
+            "resource": "omy-play-prod-db"
+          },
+          {
+            "name": "OBACKUP_WORKFLOW",
+            "type": "workflow",
+            "resource": "obackup"
+          },
+          {
+            "name": "O_DB",
+            "type": "d1",
+            "resource": "o-prod-db"
+          },
+          {
+            "name": "OEND_DB",
+            "type": "d1",
+            "resource": "otya-end-db"
+          },
+          {
+            "name": "OID_DB",
+            "type": "d1",
+            "resource": "otya-id-db"
+          },
+          {
+            "name": "OMY_DB",
+            "type": "d1",
+            "resource": "omy-prod-db"
+          },
+          {
+            "name": "OPOINT_BACKUPS",
+            "type": "r2_bucket",
+            "resource": "otyapoint-backups"
+          },
+          {
+            "name": "OPOINT_DB",
+            "type": "d1",
+            "resource": "opoint-prod-db"
+          }
+        ]
       },
       {
         "name": "oend",
-        "role": "public website edge, API gateway and cross-product integration",
+        "display_name": "OEnd",
+        "role": "Otya website, API gateway and shared integrations",
         "environment": "production",
         "workers_dev": false,
         "preview_urls": false,
-        "observability": {
-          "logs": true,
-          "traces": true
-        },
-        "logpush": false,
-        "bindings": {
-          "services": [
-            "oid",
-            "o",
-            "omy",
-            "opoint"
-          ],
-          "d1": [
-            "otya-end-db"
-          ],
-          "kv": [
-            "oend-kv"
-          ],
-          "r2": [
-            "otya-player-releases"
-          ],
-          "queues": [
-            "oend-push",
-            "o-jobs"
-          ],
-          "workflows": [
-            "oend-release"
-          ]
-        }
+        "observability_enabled": true,
+        "tags": [],
+        "bindings": [
+          {
+            "name": "AI_QUEUE",
+            "type": "queue",
+            "resource": "o-jobs"
+          },
+          {
+            "name": "AI_SUPPORT",
+            "type": "service",
+            "resource": "o"
+          },
+          {
+            "name": "ASSETS",
+            "type": "assets"
+          },
+          {
+            "name": "AUTH",
+            "type": "service",
+            "resource": "oid"
+          },
+          {
+            "name": "DB",
+            "type": "d1",
+            "resource": "otya-end-db"
+          },
+          {
+            "name": "KV",
+            "type": "kv_namespace",
+            "resource": "otya-end-production-kv"
+          },
+          {
+            "name": "OMY_API",
+            "type": "service",
+            "resource": "omy"
+          },
+          {
+            "name": "OPOINT_API",
+            "type": "service",
+            "resource": "opoint"
+          },
+          {
+            "name": "OTYA_RELEASE_WORKFLOW",
+            "type": "workflow",
+            "resource": "oend-release"
+          },
+          {
+            "name": "PUSH_QUEUE",
+            "type": "queue",
+            "resource": "oend-push"
+          },
+          {
+            "name": "R2",
+            "type": "r2_bucket",
+            "resource": "otya-player-releases"
+          }
+        ]
       },
       {
         "name": "oid",
-        "role": "shared identity and account security",
+        "display_name": "Otya ID",
+        "role": "Shared identity and account security",
         "environment": "production",
         "workers_dev": false,
         "preview_urls": false,
-        "observability": {
-          "logs": true,
-          "traces": true
-        },
-        "logpush": false,
-        "bindings": {
-          "d1": [
-            "otya-id-db"
-          ],
-          "kv": [
-            "oid-kv"
-          ]
-        }
+        "observability_enabled": true,
+        "tags": [],
+        "bindings": [
+          {
+            "name": "AUTH_DB",
+            "type": "d1",
+            "resource": "otya-id-db"
+          },
+          {
+            "name": "AUTH_KV",
+            "type": "kv_namespace",
+            "resource": "otya-id-production-kv"
+          }
+        ]
+      },
+      {
+        "name": "oid-staging",
+        "display_name": "Otya ID — Staging",
+        "role": "Isolated identity and account security",
+        "environment": "staging",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability_enabled": true,
+        "tags": [],
+        "bindings": [
+          {
+            "name": "AUTH_DB",
+            "type": "d1",
+            "resource": "oid-staging-db"
+          },
+          {
+            "name": "AUTH_KV",
+            "type": "kv_namespace",
+            "resource": "otya-id-staging-kv"
+          }
+        ]
       },
       {
         "name": "omy",
-        "role": "Omy Play product API",
+        "display_name": "Legacy Omy compatibility",
+        "role": "Retiring media runtime; no listed resource bindings",
         "environment": "production",
         "workers_dev": false,
         "preview_urls": false,
-        "observability": {
-          "logs": true,
-          "traces": true
-        },
-        "logpush": false,
-        "bindings": {
-          "services": [
-            "oid"
-          ],
-          "d1": [
-            "omy-prod-db"
-          ],
-          "r2": [
-            "omy-prod-assets"
-          ]
-        }
+        "observability_enabled": true,
+        "tags": [],
+        "bindings": []
       },
       {
         "name": "opoint",
-        "role": "Opoint business API",
+        "display_name": "Atlas API",
+        "role": "Private staff and management API",
         "environment": "production",
         "workers_dev": false,
         "preview_urls": false,
-        "observability": {
-          "logs": true,
-          "traces": true
-        },
-        "logpush": false,
-        "bindings": {
-          "services": [
-            "oid"
-          ],
-          "d1": [
-            "opoint-prod-db"
-          ],
-          "execution_flags": {
-            "payment": false,
-            "provider": false
+        "observability_enabled": true,
+        "tags": [
+          "Opoint",
+          "production",
+          "api"
+        ],
+        "bindings": [
+          {
+            "name": "DB",
+            "type": "d1",
+            "resource": "opoint-prod-db"
+          },
+          {
+            "name": "OID",
+            "type": "service",
+            "resource": "oid"
           }
-        }
+        ]
+      },
+      {
+        "name": "opoint-api-staging",
+        "display_name": "Atlas API — Staging",
+        "role": "Isolated staff and management API",
+        "environment": "staging",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability_enabled": true,
+        "tags": [],
+        "bindings": [
+          {
+            "name": "DB",
+            "type": "d1",
+            "resource": "opoint-staging-db"
+          },
+          {
+            "name": "OID",
+            "type": "service",
+            "resource": "oid-staging"
+          }
+        ]
+      },
+      {
+        "name": "opoint-dashboard-staging",
+        "display_name": "Atlas Web — Staging",
+        "role": "Private browser workspace",
+        "environment": "staging",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability_enabled": null,
+        "tags": [],
+        "bindings": [
+          {
+            "name": "ASSETS",
+            "type": "assets"
+          },
+          {
+            "name": "OPOINT_API",
+            "type": "service",
+            "resource": "opoint-api-staging"
+          },
+          {
+            "name": "OTYA_ID",
+            "type": "service",
+            "resource": "oid-staging"
+          }
+        ]
+      },
+      {
+        "name": "opoint-quickteller-staging-ingress",
+        "display_name": "Atlas Quickteller ingress — Staging",
+        "role": "Provider test ingress",
+        "environment": "staging",
+        "workers_dev": false,
+        "preview_urls": false,
+        "observability_enabled": true,
+        "tags": [],
+        "bindings": [
+          {
+            "name": "OPOINT_STAGING",
+            "type": "service",
+            "resource": "opoint-api-staging"
+          }
+        ]
       }
     ],
     "custom_domains": [
       {
-        "hostname": "otya.site",
-        "worker": "oend"
-      },
-      {
-        "hostname": "www.otya.site",
-        "worker": "oend"
-      },
-      {
-        "hostname": "api.otya.site",
-        "worker": "oend"
-      },
-      {
-        "hostname": "space.otya.site",
-        "worker": "oend"
-      },
-      {
         "hostname": "docs.otya.site",
-        "worker": "oend"
+        "worker": "oend",
+        "environment": "production"
       },
       {
         "hostname": "status.otya.site",
-        "worker": "oend"
-      }
-    ],
-    "routes": [
+        "worker": "oend",
+        "environment": "production"
+      },
       {
-        "pattern": "api.otya.site/omy-play*",
-        "worker": "omy",
-        "classification": "existing compatibility route; preserve until gateway-routing tests authorize a change"
+        "hostname": "space.otya.site",
+        "worker": "oend",
+        "environment": "production"
+      },
+      {
+        "hostname": "otya.site",
+        "worker": "oend",
+        "environment": "production"
+      },
+      {
+        "hostname": "www.otya.site",
+        "worker": "oend",
+        "environment": "production"
+      },
+      {
+        "hostname": "api.otya.site",
+        "worker": "oend",
+        "environment": "production"
       }
     ],
+    "routes": [],
     "data": {
       "d1": [
         {
-          "name": "otya-id-db",
-          "owner": "oid",
-          "status": "active binding"
+          "name": "opoint-staging-db",
+          "display_name": "Atlas staging database",
+          "environment": "staging",
+          "bound_workers": [
+            "opoint-api-staging"
+          ]
         },
         {
-          "name": "opoint-prod-db",
-          "owner": "opoint",
-          "status": "active binding"
+          "name": "oid-staging-db",
+          "display_name": "Otya ID staging database",
+          "environment": "staging",
+          "bound_workers": [
+            "oid-staging"
+          ]
         },
         {
           "name": "omy-prod-db",
-          "owner": "omy",
-          "status": "active binding"
+          "display_name": "Legacy Omy database",
+          "environment": "production",
+          "bound_workers": [
+            "obackup"
+          ]
         },
         {
           "name": "otya-end-db",
-          "owner": "oend",
-          "status": "active binding"
+          "display_name": "OEnd production database",
+          "environment": "production",
+          "bound_workers": [
+            "obackup",
+            "oend"
+          ]
+        },
+        {
+          "name": "otya-id-db",
+          "display_name": "Otya ID production database",
+          "environment": "production",
+          "bound_workers": [
+            "obackup",
+            "oid"
+          ]
         },
         {
           "name": "o-prod-db",
-          "owner": "o",
-          "status": "active binding"
+          "display_name": "O owner production database",
+          "environment": "production",
+          "bound_workers": [
+            "o",
+            "obackup"
+          ]
+        },
+        {
+          "name": "opoint-prod-db",
+          "display_name": "Atlas production database",
+          "environment": "production",
+          "bound_workers": [
+            "obackup",
+            "opoint"
+          ]
         },
         {
           "name": "omy-play-prod-db",
-          "owner": "legacy Omy data",
-          "status": "legacy backup binding; retention/reuse review"
+          "display_name": "Legacy Omy Play database",
+          "environment": "production",
+          "bound_workers": [
+            "obackup"
+          ]
         },
         {
           "name": "otya-auth-db",
-          "owner": "legacy identity data",
-          "status": "legacy backup binding; retention/reuse review"
+          "display_name": "Legacy identity database",
+          "environment": "production",
+          "bound_workers": [
+            "obackup"
+          ]
         },
         {
           "name": "otya-store-db",
-          "owner": "legacy core data",
-          "status": "legacy backup binding; retention/reuse review"
+          "display_name": "Legacy shared core database",
+          "environment": "production",
+          "bound_workers": [
+            "obackup"
+          ]
         }
       ],
       "kv": [
-        "oend-kv",
-        "oid-kv",
-        "o-kv"
+        {
+          "name": "otya-end-production-kv",
+          "environment": "production",
+          "bound_workers": [
+            "oend"
+          ],
+          "previous_title": "oend-kv",
+          "id_preserved": true
+        },
+        {
+          "name": "otya-id-production-kv",
+          "environment": "production",
+          "bound_workers": [
+            "oid"
+          ],
+          "previous_title": "oid-kv",
+          "id_preserved": true
+        },
+        {
+          "name": "otya-owner-production-kv",
+          "environment": "production",
+          "bound_workers": [
+            "o"
+          ],
+          "previous_title": "o-kv",
+          "id_preserved": true
+        },
+        {
+          "name": "otya-id-staging-kv",
+          "environment": "staging",
+          "bound_workers": [
+            "oid-staging"
+          ],
+          "previous_title": "oid-staging-kv",
+          "id_preserved": true
+        }
       ],
       "r2": [
-        "omy-prod-assets",
-        "otya-assets",
-        "otya-auth-backups",
-        "otya-core-backups",
-        "otya-player-releases",
-        "otyapoint-backups"
+        {
+          "name": "otya-assets",
+          "display_name": "Otya shared assets",
+          "bound_workers": []
+        },
+        {
+          "name": "otya-auth-backups",
+          "display_name": "Otya ID backups",
+          "bound_workers": [
+            "obackup"
+          ]
+        },
+        {
+          "name": "otya-core-backups",
+          "display_name": "OEnd core backups",
+          "bound_workers": [
+            "obackup"
+          ]
+        },
+        {
+          "name": "otya-player-releases",
+          "display_name": "Existing release assets",
+          "bound_workers": [
+            "oend"
+          ]
+        },
+        {
+          "name": "otyapoint-backups",
+          "display_name": "Atlas backups",
+          "bound_workers": [
+            "obackup"
+          ]
+        }
       ],
       "queues": [
         {
           "name": "oend-push",
-          "producer": "oend",
-          "consumer": "oend",
+          "display_name": "Otya push delivery",
+          "producer_workers": [
+            "oend"
+          ],
+          "producer_count": 1,
+          "consumer_count": 1,
           "dead_letter_queue": "oend-push-dlq"
         },
         {
+          "name": "oend-push-dlq",
+          "display_name": "Otya push dead-letter queue",
+          "producer_workers": [],
+          "producer_count": 0,
+          "consumer_count": 0,
+          "dead_letter_queue": null
+        },
+        {
           "name": "o-jobs",
-          "producer": "oend",
-          "consumer": "o",
+          "display_name": "O owner jobs",
+          "producer_workers": [
+            "oend"
+          ],
+          "producer_count": 1,
+          "consumer_count": 1,
           "dead_letter_queue": "o-jobs-dlq"
         },
         {
-          "name": "otya-release-events",
-          "producer": "otya-player-releases R2",
-          "consumer": null,
-          "dead_letter_queue": "otya-release-events-dlq",
-          "status": "consumer intentionally not attached; release event intake must be idempotent and tested first"
+          "name": "o-jobs-dlq",
+          "display_name": "O owner jobs dead-letter queue",
+          "producer_workers": [],
+          "producer_count": 0,
+          "consumer_count": 0,
+          "dead_letter_queue": null
         }
       ],
       "workflows": [
         {
           "name": "obackup",
           "worker": "obackup",
-          "observed_state": "16 complete, 0 errored at audit time",
+          "display_name": "OBackup recovery workflow",
           "restore_proof": "not established by instance counts"
         },
         {
           "name": "oend-release",
           "worker": "oend",
-          "observed_state": "configured; no instances observed at audit time"
+          "display_name": "Otya release workflow"
         }
       ]
     },
     "known_gaps": [
-      "No deployed oweb Worker; the current corporate website host is served by oend Worker assets.",
-      "No opoint.otya.site custom domain or DNS record.",
-      "No omy.otya.site custom domain or DNS record.",
-      "No isolated opoint staging Worker or staging D1 database was found in the earlier inventory; do not bind staging to production D1.",
-      "All six current Workers have workers.dev and preview URLs disabled; use reviewed, isolated staging ingress rather than enabling public preview URLs.",
-      "Legacy Omy API route api.otya.site/omy-play* currently targets the omy Worker directly; reconcile it with OEnd gateway ownership before changing it.",
-      "DMARC is currently p=none (monitoring); do not tighten policy until aggregate reports and all legitimate senders are confirmed.",
-      "Backup workflow completion counts are not a restore drill. A separate isolated restore test is required."
+      "The six OEnd custom domains are live; no zone Worker route override was returned.",
+      "Atlas production remains the opoint service identifier; Atlas Web staging has a separate Worker and private API/identity bindings. Production browser ingress and acceptance have not been established by this inventory.",
+      "Omy is still deployed with no listed resource bindings; the legacy database is bound to OBackup. Do not infer that deleting the runtime is safe.",
+      "Worker, D1, R2 and queue identifiers remain compatibility names pending a verified migration. All four KV titles were updated in place; namespace IDs were preserved.",
+      "A backup workflow is not proof of restore. Complete an isolated restore rehearsal before dependency removal.",
+      "No Firebase project registration or FCM credential provisioning is established by this inventory."
     ],
     "edge_security": {
       "verified_at": "2026-11-24",
@@ -401,7 +679,8 @@
       "Domain verification and sending are active.",
       "Inbound receiving is disabled.",
       "The event webhook is configured for delivery and suppression lifecycle events."
-    ]
+    ],
+    "verified_at": "2026-11-24"
   },
   "security_rules": [
     "OID is the only person identity authority; products authorize their own domain actions.",
