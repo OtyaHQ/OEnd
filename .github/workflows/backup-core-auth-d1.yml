@@ -85,7 +85,7 @@ jobs:
             exit 1
           }
 
-      - name: Export all eight configured OBackup D1 databases
+      - name: Export all six configured OBackup D1 databases
         id: export
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -235,33 +235,6 @@ jobs:
           test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
           echo "Verified legacy Otya Auth SQL archive: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
 
-      - name: Upload legacy Omy Play SQL archive to private R2 and verify read-back
-        shell: bash
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
-          BACKUP_FILE: ${{ steps.export.outputs.legacy_omy_file }}
-          BACKUP_KEY: ${{ steps.export.outputs.legacy_omy_key }}
-          EXPECTED_SHA256: ${{ steps.export.outputs.legacy_omy_sha256 }}
-          EXPECTED_BYTES: ${{ steps.export.outputs.legacy_omy_bytes }}
-        run: |
-          set -euo pipefail
-          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
-          test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
-          umask 077
-          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
-          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
-          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
-          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
-          OBJECT="otya-core-backups/$BACKUP_KEY"
-          VERIFY="$RUNNER_TEMP/legacy-omy-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
-          ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
-          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
-          test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
-          echo "Verified legacy Omy Play SQL archive: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
       - name: Upload Atlas backup to private R2 and verify read-back
         shell: bash
         env:
@@ -290,38 +263,10 @@ jobs:
           test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
           echo "Verified Atlas database backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
 
-      - name: Upload retired Omy database backup to private R2 and verify read-back
-        shell: bash
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYA_D1_BACKUP_API_TOKEN }}
-          BACKUP_FILE: ${{ steps.export.outputs.omy_file }}
-          BACKUP_KEY: ${{ steps.export.outputs.omy_key }}
-          EXPECTED_SHA256: ${{ steps.export.outputs.omy_sha256 }}
-          EXPECTED_BYTES: ${{ steps.export.outputs.omy_bytes }}
-        run: |
-          set -euo pipefail
-          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN"
-          test -f "$BACKUP_FILE" && test -n "$BACKUP_KEY"
-          umask 077
-          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
-          [[ "$EXPECTED_BYTES" =~ ^[1-9][0-9]*$ ]]
-          test "$(sha256sum "$BACKUP_FILE" | cut -d ' ' -f1)" = "$EXPECTED_SHA256"
-          test "$(wc -c < "$BACKUP_FILE" | tr -d ' ')" = "$EXPECTED_BYTES"
-          OBJECT="otya-core-backups/$BACKUP_KEY"
-          VERIFY="$RUNNER_TEMP/omy-verify-$GITHUB_RUN_ID.sql"
-          npx --yes wrangler@4.175.0 r2 object put "$OBJECT" --remote --file "$BACKUP_FILE" --content-type application/sql --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          npx --yes wrangler@4.175.0 r2 object get "$OBJECT" --remote --file "$VERIFY" --config "$GITHUB_WORKSPACE/wrangler.obackup.toml"
-          ACTUAL_SHA256="$(sha256sum "$VERIFY" | cut -d ' ' -f1)"
-          ACTUAL_BYTES="$(wc -c < "$VERIFY" | tr -d ' ')"
-          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
-          test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
-          echo "Verified retired Omy database backup: $OBJECT ($ACTUAL_BYTES bytes; SHA-256 $ACTUAL_SHA256)."
-
       - name: Remove temporary SQL files from the runner
         if: always()
         shell: bash
         run: |
           set -euo pipefail
-          find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name 'backup-*.sql' -o -name 'otyapoint-d1-*.sql' -o -name 'otya-core-verify-*.sql' -o -name 'otya-oid-verify-*.sql' -o -name 'otya-ai-verify-*.sql' -o -name 'legacy-core-verify-*.sql' -o -name 'legacy-auth-verify-*.sql' -o -name 'legacy-omy-verify-*.sql' -o -name 'otyapoint-verify-*.sql' -o -name 'omy-verify-*.sql' \) -delete
+          find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name 'backup-*.sql' -o -name 'otyapoint-d1-*.sql' -o -name 'otya-core-verify-*.sql' -o -name 'otya-oid-verify-*.sql' -o -name 'otya-ai-verify-*.sql' -o -name 'legacy-core-verify-*.sql' -o -name 'legacy-auth-verify-*.sql' -o -name 'otyapoint-verify-*.sql' \) -delete
 

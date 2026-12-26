@@ -25,13 +25,13 @@ test("exports current and retained legacy Otya databases using remote Wrangler D
         await writeFile(output, sql, { flag: "wx" });
       },
     });
-    assert.equal(result.length, 8);
-    assert.deepEqual(result.map(x => x.key), ["end", "oid", "ai", "legacy_core", "legacy_auth", "legacy_omy", "opoint", "omy"]);
-    assert.deepEqual(result.map(x => x.database), ["otya-end-db", "otya-id-db", "o-prod-db", "otya-store-db", "otya-auth-db", "omy-play-prod-db", "opoint-prod-db", "omy-prod-db"]);
-    assert.deepEqual(result.map(x => x.bucket), ["otya-core-backups", "otya-auth-backups", "otya-core-backups", "otya-core-backups", "otya-auth-backups", "otya-core-backups", "otyapoint-backups", "otya-core-backups"]);
+    assert.equal(result.length, 6);
+    assert.deepEqual(result.map(x => x.key), ["end", "oid", "ai", "legacy_core", "legacy_auth", "opoint"]);
+    assert.deepEqual(result.map(x => x.database), ["otya-end-db", "otya-id-db", "o-prod-db", "otya-store-db", "otya-auth-db", "opoint-prod-db"]);
+    assert.deepEqual(result.map(x => x.bucket), ["otya-core-backups", "otya-auth-backups", "otya-core-backups", "otya-core-backups", "otya-auth-backups", "otyapoint-backups"]);
     assert.equal(result[0].bytes, Buffer.byteLength(sql));
     assert.equal(await readFile(result[1].filePath, "utf8"), sql);
-    assert.equal(calls.length, 8);
+    assert.equal(calls.length, 6);
     assert.equal(calls[0].command, "npx");
     assert.ok(calls[0].args.includes("d1"));
     assert.ok(calls[0].args.includes("export"));
@@ -46,7 +46,7 @@ test("exports current and retained legacy Otya databases using remote Wrangler D
     assert.equal(calls[2].args[calls[2].args.indexOf("--config") + 1], "wrangler.obackup.toml");
     assert.equal(calls[3].args[4], "otya-store-db");
     assert.equal(calls[4].args[4], "otya-auth-db");
-    assert.equal(calls[5].args[4], "omy-play-prod-db");
+    assert.equal(calls[5].args[4], "opoint-prod-db");
     for (const call of calls.slice(3)) {
       assert.equal(call.args[call.args.indexOf("--config") + 1], "wrangler.obackup.toml");
     }
@@ -94,9 +94,7 @@ test("database targets remain explicit and point to canonical Cloudflare configs
     ["o-prod-db", "wrangler.obackup.toml"],
     ["otya-store-db", "wrangler.obackup.toml"],
     ["otya-auth-db", "wrangler.obackup.toml"],
-    ["omy-play-prod-db", "wrangler.obackup.toml"],
     ["opoint-prod-db", "wrangler.obackup.toml"],
-    ["omy-prod-db", "wrangler.obackup.toml"],
   ]);
 });
 
@@ -119,6 +117,6 @@ test("removes a partial SQL file when Wrangler fails", async () => {
 test("canonical backup configuration and export inventory cover the same unique databases", async () => {
   const config = await readFile(new URL("../wrangler.obackup.toml", import.meta.url), "utf8");
   const names = [...config.matchAll(/^database_name = "([^"]+)"$/gm)].map(match => match[1]);
-  assert.equal(new Set(names).size, 8);
+  assert.equal(new Set(names).size, 6);
   assert.deepEqual([...names].sort(), DATABASE_TARGETS.map(target => target.name).sort());
 });

@@ -127,7 +127,7 @@ jobs:
           token: ${{ secrets.OTYA_CROSS_REPO_READ_TOKEN || github.token }}
           persist-credentials: false
 
-      - name: Verify Opoint and Omy product D1 Time Travel recovery points
+      - name: Verify Atlas D1 Time Travel recovery point
         id: product_time_travel
         if: steps.cross_repo_access.outputs.ready == 'true'
         continue-on-error: true
@@ -137,10 +137,8 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes wrangler@4.175.0 d1 time-travel info opoint-prod-db --config private/OPoint/wrangler.toml --json > /tmp/opoint-time-travel.json
-          npx --yes wrangler@4.175.0 d1 time-travel info omy-prod-db --config wrangler.obackup.toml --json > /tmp/omy-time-travel.json
           test -s /tmp/opoint-time-travel.json
-          test -s /tmp/omy-time-travel.json
-          echo 'Opoint and Omy production D1 recovery points are available.'
+          echo 'Atlas production D1 recovery point is available.'
 
       - name: Write readiness summary
         if: always()
@@ -164,7 +162,7 @@ jobs:
             echo "- Canonical OEnd/OID/O D1 Time Travel availability: ${TIME_TRAVEL}."
             echo "- Atlas source read-only diagnostics available: ${CROSS_REPO_DIAGNOSTICS}."
             echo "- Dedicated Atlas repository read credential: ${CROSS_REPO_ACCESS}."
-            echo "- Atlas and retained Omy D1 Time Travel availability: ${PRODUCT_TIME_TRAVEL}."
+            echo "- Atlas D1 Time Travel availability: ${PRODUCT_TIME_TRAVEL}."
             echo '- This workflow is diagnostic only: it never applies migrations or restores a database.'
             if [ "${CROSS_REPO_ACCESS}" != 'true' ]; then
               echo '- Action required: configure OTYA_CROSS_REPO_READ_TOKEN in the production environment with Contents: Read on OtyaHQ/Atlas-Otya.'

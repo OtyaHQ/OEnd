@@ -14,14 +14,14 @@ test("the manually dispatched D1 SQL export covers every production data owner",
   assert.equal(/^\s*schedule:/m.test(workflow), false, "SQL export stays manual until its dedicated token exists");
   assert.ok(workflow.includes("if: github.event_name == 'workflow_dispatch'"));
   assert.ok(!workflow.includes("github.event_name == 'schedule'"));
-  for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "opoint-prod-db", "omy-prod-db", "omy-play-prod-db", "otya-store-db", "otya-auth-db"]) {
+  for (const name of ["otya-end-db", "otya-id-db", "o-prod-db", "opoint-prod-db", "otya-store-db", "otya-auth-db"]) {
     assert.ok(exporter.includes(name) || workflow.includes(name), "backup target missing: " + name);
   }
   assert.ok(workflow.includes("github.ref == 'refs/heads/main'"));
   assert.ok(workflow.includes("environment: production"));
   assert.ok(!workflow.includes("repository: OtyaHQ/"));
   assert.ok(!workflow.includes("OTYA_CROSS_REPO_READ_TOKEN"));
-  for (const output of ["legacy_core_file", "legacy_auth_file", "legacy_omy_file", "opoint_file", "omy_file"]) {
+  for (const output of ["legacy_core_file", "legacy_auth_file", "opoint_file"]) {
     assert.ok(workflow.includes("steps.export.outputs." + output));
   }
   assert.ok(workflow.includes("wrangler.obackup.toml"));
@@ -65,7 +65,8 @@ test("operations readiness uses verified read-only checkouts for diagnostics and
   assert.ok(readiness.includes("OTYA_CROSS_REPO_READ_TOKEN"));
   assert.ok(readiness.includes("repository: OtyaHQ/Atlas-Otya"));
   assert.ok(!readiness.includes("repository: OtyaHQ/Omy"));
-  assert.ok(readiness.includes("d1 time-travel info omy-prod-db --config wrangler.obackup.toml"));
+  assert.ok(!readiness.includes("d1 time-travel info omy-prod-db"));
+  assert.ok(!readiness.includes("d1 time-travel info omy-play-prod-db"));
   assert.ok(readiness.includes("persist-credentials: false"));
   assert.equal(readiness.includes("Omy_Play.git"), false);
   assert.ok(readiness.includes("PRODUCT_TIME_TRAVEL"));
@@ -84,7 +85,7 @@ test("all manual SQL archive uploads and read-backs use the private OBackup R2 b
     line.includes("wrangler@4.175.0 r2 object put") ||
     line.includes("wrangler@4.175.0 r2 object get")
   );
-  assert.ok(commands.length >= 16, "all active and legacy R2 upload/read-back operations must be covered");
+  assert.ok(commands.length === 12, "all six active and retained legacy R2 upload/read-back operations must be covered");
   for (const command of commands) {
     assert.ok(command.includes('--config "$GITHUB_WORKSPACE/wrangler.obackup.toml"'), command);
   }

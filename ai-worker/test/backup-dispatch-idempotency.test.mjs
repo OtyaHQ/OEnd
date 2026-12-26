@@ -7,8 +7,6 @@ const targets = [
   ["otya-id-db", "oid"],
   ["o-prod-db", "o"],
   ["opoint-prod-db", "opoint"],
-  ["omy-prod-db", "omy"],
-  ["omy-play-prod-db", "legacy-omy"],
   ["otya-store-db", "legacy-core"],
   ["otya-auth-db", "legacy-auth"],
 ];
@@ -63,8 +61,6 @@ test("daily dispatcher uses the current object-form Workers binding API", async 
     "o-backup-2026-11-24-oid",
     "o-backup-2026-11-24-o",
     "o-backup-2026-11-24-opoint",
-    "o-backup-2026-11-24-omy",
-    "o-backup-2026-11-24-legacy-omy",
     "o-backup-2026-11-24-legacy-core",
     "o-backup-2026-11-24-legacy-auth",
   ];
@@ -83,8 +79,8 @@ test("daily dispatcher uses the current object-form Workers binding API", async 
   });
   assert.deepEqual(result, {
     dateKey: "2026-11-24",
-    requestedCount: 8,
-    createdCount: 8,
+    requestedCount: 6,
+    createdCount: 6,
     alreadyCompleteCount: 0,
     inProgressCount: 0,
     pausedCount: 0,
