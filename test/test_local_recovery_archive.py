@@ -33,6 +33,17 @@ class LocalRecoveryTests(unittest.TestCase):
         with self.assertRaises(RecoveryError):
             recover(self.vault, self.output, *self.args)
 
+    def test_retired_archives_can_be_recovered_but_not_published(self):
+        database = "omy-play-prod-db"
+        args = (database, self.args[1], self.args[2])
+        with self.assertRaises(RecoveryError):
+            publish(self.source, self.vault, *args)
+        stored = self.vault / f"{database}-{self.args[1]}.sql"
+        stored.write_bytes(self.payload)
+        stored.chmod(0o600)
+        recover(self.vault, self.output, *args)
+        self.assertEqual(self.output.read_bytes(), self.payload)
+
     def test_corruption_leaves_no_recovered_output(self):
         stored = publish(self.source, self.vault, *self.args)
         stored.write_bytes(b"x" * len(self.payload))
