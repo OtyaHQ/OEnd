@@ -37,20 +37,24 @@ No public route should call a product Worker by a `workers.dev` URL or a second 
 
 - **One identity:** OID owns sign-in, OTP, provider identity and token verification. Product D1 stores business membership and permissions, never a second independent login identity.
 - **One gateway:** OEnd owns hostname routing, versioned API routing, browser BFF, security headers, correlation IDs and public health.
-- **Private services:** Atlas API and O stay behind service bindings; no direct public Worker origins. The disconnected legacy `omy` Worker is not part of the active architecture.
+- **Private services:** Atlas API and O stay behind service bindings; no direct public Worker origins. The disconnected legacy `omy` Worker was deleted without force on 26 December 2026 after all direct ingress, binding, queue and schedule checks returned no reference.
 - **Event-driven work:** Queues handle retryable jobs; dead-letter queues hold exhausted work; Workflows coordinate multi-step releases; D1 is the business transaction source of truth.
 - **Dynamic configuration:** feature flags and product settings are stored in the owning D1/KV/Worker configuration with audited, validated changes. Secrets stay in Cloudflare Secrets Store or Worker secrets, never in public config.
 - **Operations:** Analytics Engine captures bounded request metrics; Worker observability and alert workflows detect incidents; public Status exposes only safe component state.
-- **Recovery:** daily D1 Time Travel bookmarks for eight current and legacy databases are stored as private R2 manifests with checksum read-back. The manifests are not SQL dumps and do not certify restore. A disposable restore rehearsal and longer-term SQL archive path remain open.
+- **Recovery:** daily D1 Time Travel bookmarks for current and retained legacy databases are stored as private R2 manifests with checksum read-back. The manifests are not SQL dumps and do not certify restore. The 24 November synthetic Time Travel rehearsal passed; portable archive verification remains outstanding.
 
 ## Deferred decisions
 
 - Do not remove `space.otya.site` until OID cookies, Google sign-in, CSRF and sign-out are verified on the main origin. Telegram authentication is retired; Telegram is messaging-only.
-- Keep active identity and Atlas compatibility aliases until client migration is verified. Retired media endpoints remain disconnected; remove the legacy Worker or backup-only databases only after remaining dependency and recovery checks.
+- Keep active identity and Atlas compatibility aliases until client migration is verified. Retired media endpoints remain disconnected; remove backup-only databases only after the reviewed detach deployment and dependency/recovery checks.
 - Do not unpause AI Search, enable payment/provider execution, or enable FCM sending as part of routing consolidation.
 - Do not add Durable Objects or Vectorize without a concrete stateful coordination or vector-retrieval workload.
 
 
 ## Private recovery service
 
-**OBackup** is the canonical name for the platform's private D1 recovery Worker and Workflow. Its resource names are `obackup`, `OBACKUP_WORKFLOW` and `OBackupWorkflow`. On 23 November 2026, all eight configured D1 targets completed a first OBackup capture and each private R2 manifest passed HEAD size/ETag and GET read-back/SHA-256 checks. The legacy `otya-d1-backup` Worker and Workflow were then retired. D1 databases and R2 buckets were retained. The current mode stores Cloudflare Time Travel bookmark manifests only; it is not a SQL archive, remains subject to the account's seven-day retention and is not restore-certified. A disposable restore rehearsal and first scheduled 04:00 UTC dispatcher run remain outstanding.
+**OBackup** is the canonical name for the platform's private D1 recovery Worker and Workflow. Its resource names are `obackup`, `OBACKUP_WORKFLOW` and `OBackupWorkflow`. On 23 November 2026, all eight configured D1 targets completed a first OBackup capture and each private R2 manifest passed HEAD size/ETag and GET read-back/SHA-256 checks. The legacy `otya-d1-backup` Worker and Workflow were then retired. D1 databases and R2 buckets were retained. The current mode stores Cloudflare Time Travel bookmark manifests only; it is not a SQL archive, remains subject to the account's seven-day retention and is not restore-certified. The disposable native Time Travel rehearsal passed; a portable SQL archive rehearsal remains outstanding.
+
+### 26 December retirement checkpoint
+
+Cloudflare reported 24 successful scheduled captures over 24–26 December. The two inactive media databases have six seed/configuration rows each and no customer rows. The next runtime release removes both from the dispatcher, backup manifest/export inventory and readiness checks, while retaining the two legacy identity/core databases containing security and delivery audit history. The live topology inventory intentionally records their existing OBackup bindings until the deployment is verified. No database deletion is performed by CI or the release itself. Verify zero inbound bindings and the six-target backup run before releasing the two database slots. Historical private backup objects remain untouched.

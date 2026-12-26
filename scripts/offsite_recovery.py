@@ -21,8 +21,9 @@ import tempfile
 MAX_BYTES = 512 * 1024 * 1024
 TARGETS = frozenset({
     "otya-end-db", "otya-id-db", "o-prod-db", "opoint-prod-db",
-    "omy-prod-db", "omy-play-prod-db", "otya-store-db", "otya-auth-db",
+    "otya-store-db", "otya-auth-db",
 })
+RETIRED_ARCHIVE_TARGETS = frozenset({"omy-prod-db", "omy-play-prod-db"})
 BLOCK_PUBLIC_FLAGS = (
     "BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets",
 )
@@ -38,8 +39,9 @@ def require(condition, message):
         raise RecoveryError(message)
 
 
-def digest_spec(database, sha256, size):
-    require(isinstance(database, str) and database in TARGETS, "Unknown database target.")
+def digest_spec(database, sha256, size, *, allow_retired=False):
+    allowed = TARGETS | RETIRED_ARCHIVE_TARGETS if allow_retired else TARGETS
+    require(isinstance(database, str) and database in allowed, "Unknown database target.")
     require(isinstance(sha256, str) and re.fullmatch(r"[0-9a-f]{64}", sha256), "Invalid SHA-256.")
     require(type(size) is int and 0 < size <= MAX_BYTES, "Invalid archive size.")
     return {"database": database, "sha256": sha256, "bytes": size}
@@ -182,6 +184,8 @@ def download(run, cfg, spec, version, destination, require_lock=False):
 
 
 def publish(source, spec, cfg, receipt_path, run=run_aws):
+    require(isinstance(spec, dict), "Invalid archive specification.")
+    spec = digest_spec(spec.get("database"), spec.get("sha256"), spec.get("bytes"))
     require(not os.path.lexists(receipt_path), "Receipt path already exists.")
     require(Path(receipt_path).parent.is_dir(), "Receipt parent directory does not exist.")
     # Snapshot source into a private directory so it cannot change after hashing.
@@ -211,7 +215,7 @@ def load_receipt(path, cfg):
         require(len(raw) <= 16384, "Receipt exceeds size limit.")
         receipt = json.loads(raw)
         require(isinstance(receipt, dict) and receipt.get("format") == 1, "Unsupported receipt format.")
-        spec = digest_spec(receipt.get("database"), receipt.get("sha256"), receipt.get("bytes"))
+        spec = digest_spec(receipt.get("database"), receipt.get("sha256"), receipt.get("bytes"), allow_retired=True)
         require(all(receipt.get(k) == v for k, v in cfg.items()), "Receipt does not match approved AWS destination.")
         require(receipt.get("key") == object_key(spec), "Receipt object key mismatch.")
         version = validate_version(receipt.get("version"))

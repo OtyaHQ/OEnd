@@ -125,6 +125,22 @@ class RecoveryTests(unittest.TestCase):
                     self.publish()
                 self.assertFalse(self.receipt.exists())
 
+    def test_retired_archives_are_readable_but_never_new_publish_targets(self):
+        old = "omy-prod-db"
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.digest_spec(old, self.spec["sha256"], self.spec["bytes"])
+        spec = recovery.digest_spec(old, self.spec["sha256"], self.spec["bytes"], allow_retired=True)
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.publish(self.source, spec, self.cfg, self.receipt, self.aws)
+        self.assertFalse(self.receipt.exists())
+        self.receipt.write_text(json.dumps({
+            "format": 1, **spec, **self.cfg, "key": recovery.object_key(spec),
+            "version": "version-1"
+        }))
+        restored, version = recovery.load_receipt(self.receipt, self.cfg)
+        self.assertEqual(restored, spec)
+        self.assertEqual(version, "version-1")
+
     def test_tampered_receipt_cannot_redirect_download(self):
         self.publish()
         original = json.loads(self.receipt.read_text())

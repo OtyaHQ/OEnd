@@ -29,7 +29,7 @@ test('O scheduled tasks fail independently and log a bounded sanitized reason', 
   assert.ok(scheduled.includes("console.error('[O scheduled] Task failed:',name,reason)"))
 })
 
-test('O dispatches exactly the eight current and legacy D1 bookmark workflows at 04:00 UTC', () => {
+test('O dispatches exactly the six current and legacy D1 bookmark workflows at 04:00 UTC', () => {
   assert.ok(wrangler.includes('binding = "OBACKUP_WORKFLOW"'))
   assert.ok(wrangler.includes('script_name = "obackup"'))
   assert.ok(scheduled.includes('dispatchDailyD1Backups({'))
@@ -48,8 +48,6 @@ test('O dispatches exactly the eight current and legacy D1 bookmark workflows at
     ['otya-id-db', 'oid'],
     ['o-prod-db', 'o'],
     ['opoint-prod-db', 'opoint'],
-    ['omy-prod-db', 'omy'],
-    ['omy-play-prod-db', 'legacy-omy'],
     ['otya-store-db', 'legacy-core'],
     ['otya-auth-db', 'legacy-auth'],
   ])

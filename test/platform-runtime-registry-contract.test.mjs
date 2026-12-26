@@ -12,7 +12,7 @@ const sorted = values => [...values].sort()
 
 test('registry records a dated, sanitized topology and separately dated historical evidence', () => {
   assert.equal(registry.schema_version, 2)
-  assert.equal(registry.verified_at, '2026-12-25')
+  assert.equal(registry.verified_at, '2026-12-26')
   assert.equal(cf.zone.name, 'otya.site')
   assert.equal(cf.zone.status, 'active')
   assert.equal(cf.edge_security.verified_at, '2026-11-24')
@@ -24,16 +24,16 @@ test('canonical product and service names are distinct from immutable runtime id
   assert.equal(worker('opoint').display_name, 'Atlas API')
   assert.equal(worker('opoint-dashboard-staging').display_name, 'Atlas Web — Staging')
   assert.equal(worker('oid').display_name, 'Otya ID')
-  assert.match(worker('omy').display_name, /^Legacy /)
+  assert.equal(worker('omy'), undefined)
   assert.equal(new Set(cf.workers.map(w => w.display_name)).size, cf.workers.length)
 })
 
-test('all ten live workers have direct public previews disabled', () => {
+test('all nine live workers have direct public previews disabled', () => {
   assert.deepEqual(sorted(cf.workers.map(w => w.name)), sorted([
-    'o', 'obackup', 'oend', 'oid', 'omy', 'opoint', 'oid-staging',
+    'o', 'obackup', 'oend', 'oid', 'opoint', 'oid-staging',
     'opoint-api-staging', 'opoint-dashboard-staging', 'opoint-quickteller-staging-ingress',
   ]))
-  assert.equal(cf.workers.filter(w => w.environment === 'production').length, 6)
+  assert.equal(cf.workers.filter(w => w.environment === 'production').length, 5)
   assert.equal(cf.workers.filter(w => w.environment === 'staging').length, 4)
   for (const w of cf.workers) {
     assert.equal(w.workers_dev, false, w.name)
@@ -88,7 +88,7 @@ test('only the verified six public domains route to OEnd; no direct legacy overr
   ]))
   assert.ok(cf.custom_domains.every(x => x.worker === 'oend' && x.environment === 'production'))
   assert.deepEqual(cf.routes, [])
-  assert.deepEqual(worker('omy').bindings, [])
+  assert.equal(worker('omy'), undefined)
   assert.ok(cf.workers.every(w => w.bindings.every(b => b.type !== 'service' || b.resource !== 'omy')))
 })
 

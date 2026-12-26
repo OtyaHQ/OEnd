@@ -14,8 +14,6 @@ const DAILY_D1_BACKUP_TARGETS=[
   ['otya-id-db','oid'],
   ['o-prod-db','o'],
   ['opoint-prod-db','opoint'],
-  ['omy-prod-db','omy'],
-  ['omy-play-prod-db','legacy-omy'],
   ['otya-store-db','legacy-core'],
   ['otya-auth-db','legacy-auth'],
 ]

@@ -14,26 +14,26 @@ const config = read("wrangler.obackup.toml");
 const legacyWorkflow = read(".github/workflows/backup-core-auth-d1.yml");
 
 test("the backend backup inventory covers production and legacy archived-source D1 databases", () => {
-  assert.equal(DATABASE_TARGETS.length, 8);
-  assert.equal(new Set(DATABASE_TARGETS.map(target => target.id)).size, 8);
+  assert.equal(DATABASE_TARGETS.length, 6);
+  assert.equal(new Set(DATABASE_TARGETS.map(target => target.id)).size, 6);
   assert.deepEqual(DATABASE_TARGETS.map(target => target.name), [
     "otya-end-db",
     "otya-id-db",
     "o-prod-db",
     "opoint-prod-db",
-    "omy-prod-db",
-    "omy-play-prod-db",
     "otya-store-db",
     "otya-auth-db",
   ]);
-  assert.equal(DATABASE_TARGETS.find(target => target.name === "omy-play-prod-db").legacy, true);
+  for (const removed of ["omy-prod-db", "omy-play-prod-db"]) {
+    assert.equal(resolveBackupTarget({ databaseName: removed }), null);
+  }
   assert.equal(DATABASE_TARGETS.find(target => target.name === "otya-store-db").legacy, true);
   assert.equal(DATABASE_TARGETS.find(target => target.name === "otya-auth-db").legacy, true);
 });
 
 test("each unique scheduled cron selects exactly one production database", () => {
   const crons = DATABASE_TARGETS.map(target => target.cron);
-  assert.equal(new Set(crons).size, 8);
+  assert.equal(new Set(crons).size, 6);
   for (const target of DATABASE_TARGETS) {
     assert.equal(resolveBackupTarget({ schedule: { cron: target.cron } })?.name, target.name);
   }
@@ -92,7 +92,7 @@ test("the backup Worker is private and supports native Time Travel without D1 Wr
   assert.ok(!config.includes("[[routes]]"));
   assert.ok(!config.includes("[triggers]"));
   assert.equal(config.includes('binding = "D1_BACKUP_API_TOKEN"'), false, "bookmark-only mode must not require D1 Write");
-  for (const binding of ["OEND_DB", "OID_DB", "O_DB", "OPOINT_DB", "OMY_DB", "LEGACY_CORE_DB", "LEGACY_AUTH_DB"]) {
+  for (const binding of ["OEND_DB", "OID_DB", "O_DB", "OPOINT_DB", "LEGACY_CORE_DB", "LEGACY_AUTH_DB"]) {
     assert.ok(config.includes('binding = "' + binding + '"'));
   }
   assert.ok(config.includes('TIME_TRAVEL_RETENTION_DAYS = "7"'));

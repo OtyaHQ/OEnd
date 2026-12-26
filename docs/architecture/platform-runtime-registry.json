@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "verified_at": "2026-12-25",
-  "scope": "Cloudflare topology after the approved KV title update and removal of the Omy gateway binding, verified on 25 December 2026. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses. Edge security and Resend are separately dated historical evidence.",
+  "verified_at": "2026-12-26",
+  "scope": "Cloudflare topology following removal of the disconnected Omy Worker on 26 December 2026. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses. Remaining binding inventory and historical edge security and Resend evidence retain their previous verification scope.",
   "cloudflare": {
     "zone": {
       "name": "otya.site",
@@ -228,17 +228,6 @@
             "resource": "otya-id-staging-kv"
           }
         ]
-      },
-      {
-        "name": "omy",
-        "display_name": "Legacy Omy compatibility",
-        "role": "Retiring media runtime; no listed resource bindings",
-        "environment": "production",
-        "workers_dev": false,
-        "preview_urls": false,
-        "observability_enabled": true,
-        "tags": [],
-        "bindings": []
       },
       {
         "name": "opoint",
@@ -580,9 +569,9 @@
     "known_gaps": [
       "The six OEnd custom domains are live; no zone Worker route override was returned.",
       "Atlas production remains the opoint service identifier; Atlas Web staging has a separate Worker and private API/identity bindings. Production browser ingress and acceptance have not been established by this inventory.",
-      "Omy is still deployed but OEnd and the other active production Workers have no service binding to it; legacy Omy databases remain bound to OBackup. Complete remaining dependency and restore checks before permanent deletion.",
+      "Omy Worker deleted without force on 26 December; two seed-only databases remain bound to live OBackup pending reviewed six-target deployment and exact dependency verification. Retain core/auth audit history.",
       "Worker, D1, R2 and queue identifiers remain compatibility names pending a verified migration. All four KV titles were updated in place; namespace IDs were preserved.",
-      "A backup workflow is not proof of restore. Complete an isolated restore rehearsal before dependency removal.",
+      "The 24 November disposable source-only Time Travel rehearsal passed; portable archive recovery remains unproven. Workflow instance counts do not certify portable restore.",
       "No Firebase project registration or FCM credential provisioning is established by this inventory."
     ],
     "edge_security": {

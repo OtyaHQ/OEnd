@@ -36,24 +36,7 @@ export const DATABASE_TARGETS = Object.freeze([
     bucketBinding: "OPOINT_BACKUPS",
     cron: "45 4 * * *",
   }),
-  Object.freeze({
-    product: "Omy",
-    name: "omy-prod-db",
-    databaseBinding: "OMY_DB",
-    id: "d12834f7-eb22-4e25-99b7-c7c6ef03b342",
-    bucketBinding: "CORE_BACKUPS",
-    cron: "55 4 * * *",
-  }),
-  // Preserve legacy production data after legacy Worker retirement until restore reconciliation is complete.
-  Object.freeze({
-    product: "Legacy Omy Play",
-    name: "omy-play-prod-db",
-    databaseBinding: "LEGACY_OMY_DB",
-    id: "1863a908-b89e-4787-8789-cd4a22d45417",
-    bucketBinding: "CORE_BACKUPS",
-    legacy: true,
-    cron: "25 5 * * *",
-  }),
+  // Legacy identity/core audit data remains covered until separately reconciled.
   Object.freeze({
     product: "Legacy Otya Core",
     name: "otya-store-db",

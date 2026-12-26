@@ -14,9 +14,7 @@ export const DATABASE_TARGETS = Object.freeze([
   { key: "ai", name: "o-prod-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
   { key: "legacy_core", name: "otya-store-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
   { key: "legacy_auth", name: "otya-auth-db", config: "wrangler.obackup.toml", bucket: "otya-auth-backups" },
-  { key: "legacy_omy", name: "omy-play-prod-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
   { key: "opoint", name: "opoint-prod-db", config: "wrangler.obackup.toml", bucket: "otyapoint-backups" },
-  { key: "omy", name: "omy-prod-db", config: "wrangler.obackup.toml", bucket: "otya-core-backups" },
 ]);
 
 function requireText(value, name) {

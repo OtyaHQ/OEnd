@@ -1,5 +1,7 @@
 # OBackup — Otya ecosystem production D1 recovery and backups
 
+> **26 December 2026 retirement checkpoint:** The historical eight-database results below remain evidence, not the desired future inventory. After the six-target release, capture/export coverage is limited to OEnd, Otya ID, O, Atlas, legacy Core and legacy Auth. The retired Omy Worker has been deleted. Its two databases contained six seed/configuration rows each and no customer rows; do not delete either until the deployed dispatcher and OBackup have removed their bindings and recovery checks pass. Legacy Core/Auth audit history and private historical archives are retained. Native Time Travel was rehearsed on a disposable database in November; portable production archives remain uncertified.
+
 ## Recovery layers and current status
 
 Otya uses two recovery layers because D1 Time Travel and an exported SQL archive solve different problems.

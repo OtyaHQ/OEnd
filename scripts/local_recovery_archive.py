@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import stat
 import tempfile
-from offsite_recovery import RecoveryError, TARGETS, digest_spec, require, verify_file
+from offsite_recovery import RecoveryError, TARGETS, RETIRED_ARCHIVE_TARGETS, digest_spec, require, verify_file
 
 
 def private_directory(path):
@@ -56,7 +56,7 @@ def publish(source, vault, database, sha256, size):
 
 
 def recover(vault, output, database, sha256, size):
-    spec = digest_spec(database, sha256, size)
+    spec = digest_spec(database, sha256, size, allow_retired=True)
     source = private_directory(vault) / archive_name(spec)
     copy_new(source, output, spec)
 
@@ -67,7 +67,7 @@ def main(argv=None):
     for mode in ("publish", "recover"):
         cmd = modes.add_parser(mode)
         cmd.add_argument("--vault", required=True)
-        cmd.add_argument("--database", choices=sorted(TARGETS), required=True)
+        cmd.add_argument("--database", choices=sorted(TARGETS | RETIRED_ARCHIVE_TARGETS if mode == "recover" else TARGETS), required=True)
         cmd.add_argument("--sha256", required=True)
         cmd.add_argument("--bytes", required=True, type=int)
         cmd.add_argument("--acknowledge-encrypted-volume", action="store_true", required=True)
