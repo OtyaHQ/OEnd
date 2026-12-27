@@ -7,7 +7,7 @@ export { OtyaReleaseWorkflow } from './release-workflow.mjs'
 
 const HEALTH_CHECK_CRON = '*/5 * * * *'
 const HEALTH_INCIDENT_KEY = 'monitor:health:incident:v2'
-const HEALTH_PATHS = ['/', '/download/omy-play', '/api/omy-play/latest']
+const HEALTH_PATHS = ['/', '/apps/', '/status/']
 const OTYA_NOREPLY_EMAIL = 'noreply@otya.site'
 const ACCESS_COOKIE = '__Host-otya_access'
 const ADMIN_COOKIE = '__Host-otya_admin_session'
@@ -107,6 +107,15 @@ async function runProductionHealthCheck(env,ctx){
     'oid',
     env.AUTH,
     new Request('https://oid/auth/me',{method:'GET',signal:AbortSignal.timeout(SERVICE_HEALTH_TIMEOUT_MS)}),
+    new Set([401]),
+  ))
+  // A protected Atlas data route must reject an unauthenticated request.
+  // A successful response is unhealthy here: it would mean the boundary
+  // no longer requires a valid Otya identity.
+  results.push(await checkPrivateService(
+    'atlas',
+    env.OPOINT_API,
+    new Request('https://opoint.internal/v1/products',{method:'GET',signal:AbortSignal.timeout(SERVICE_HEALTH_TIMEOUT_MS)}),
     new Set([401]),
   ))
   results.push(await checkPrivateService(

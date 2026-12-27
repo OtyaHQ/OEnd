@@ -30,7 +30,7 @@ test('push queue bounds upstream calls and avoids whole-broadcast replay after p
   assert.match(queue, /were not replayed because/)
 })
 
-test('production health checks include OID and O service bindings', () => {
+test('production health checks use active Otya surfaces and OID, Atlas and O service bindings', () => {
   const entry = read('src/entrypoint.mjs')
   assert.match(entry, /service:\$\{name\}/)
   assert.match(entry, /'oid'/)
@@ -38,6 +38,11 @@ test('production health checks include OID and O service bindings', () => {
   assert.match(entry, /https:\/\/oid\/auth\/me/)
   assert.match(entry, /https:\/\/o\/health/)
   assert.match(entry, /SERVICE_HEALTH_TIMEOUT_MS = 5000/)
+  assert.match(entry, /const HEALTH_PATHS = \['\/', '\/apps\/', '\/status\/'\]/)
+  assert.match(entry, /env\.OPOINT_API/)
+  assert.match(entry, /https:\/\/opoint\.internal\/v1\/products/)
+  assert.match(entry, /opoint\.internal\/v1\/products[^\n]*[\s\S]*?new Set\(\[401\]\)/)
+  assert.doesNotMatch(entry, /const HEALTH_PATHS[^\n]*(?:omy|omy-play)/)
 })
 
 test('generic admin release metadata endpoint cannot bypass canonical release workflow', () => {
