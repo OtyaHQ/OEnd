@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { hasSourceUrl } from './support/source-urls.mjs'
 import { readFileSync } from 'node:fs'
 const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 function jobBlock(name) {
@@ -81,12 +82,12 @@ test('production cutover verifies canonical Worker bindings and host ownership',
   assert.match(oFinal, /service == "oend"/)
   assert.match(oFinal, /service == "oid"/)
   assert.match(opoint, /service == "oid"/)
-  assert.ok(smoke.includes('https://api.otya.site/api/omy-play/health'))
-  assert.ok(smoke.includes('https://api.otya.site/omy-play/health'))
-  assert.ok(smoke.includes('https://api.otya.site/omy-play/latest'))
-  assert.ok(smoke.includes('https://otya.site/api/omy-play/latest'))
-  assert.ok(smoke.includes('https://api.otya.site/api/opoint/v1/products'))
-  assert.ok(smoke.includes('https://otya.site/api/security/turnstile/config'))
+  assert.ok(hasSourceUrl(smoke, 'https://api.otya.site/api/omy-play/health'))
+  assert.ok(hasSourceUrl(smoke, 'https://api.otya.site/omy-play/health'))
+  assert.ok(hasSourceUrl(smoke, 'https://api.otya.site/omy-play/latest'))
+  assert.ok(hasSourceUrl(smoke, 'https://otya.site/api/omy-play/latest'))
+  assert.ok(hasSourceUrl(smoke, 'https://api.otya.site/api/opoint/v1/products'))
+  assert.ok(hasSourceUrl(smoke, 'https://otya.site/api/security/turnstile/config'))
   assert.match(oend, /TURNSTILE_SITE_KEY/)
   assert.match(oend, /TURNSTILE_SECRET_KEY/)
   assert.ok(oend.includes('workflows/oend-release'))
