@@ -237,3 +237,26 @@ test('gateway adds Origin to Vary and preserves Vary wildcard', async () => {
     assert.equal(response.headers.get('vary'), expected)
   }
 })
+
+
+test('Appwrite callback is exact, forwards signed bytes unchanged and rejects extra paths', async () => {
+  assert.equal(resolveVersionedApiRoute('/v1/webhooks/appwrite')?.binding,'AUTH')
+  assert.equal(resolveVersionedApiRoute('/v1/webhooks/appwrite/other'),null)
+  assert.equal(resolveVersionedApiRoute('/v1/auth/appwrite/session')?.binding,'AUTH')
+  let forwarded
+  const raw='{"$id":"otya-synthetic","providerType":"push","status":"sent"}'
+  const request=new Request('https://otya.site/v1/webhooks/appwrite',{
+    method:'POST',body:raw,headers:{'x-appwrite-webhook-signature-256':'sha256='+'a'.repeat(64),
+      'x-appwrite-webhook-delivery-id':'fixture','x-appwrite-webhook-timestamp':'1760000000',
+      'x-otya-service-token':'spoofed'}
+  })
+  const result=await dispatchVersionedApiRequest(request,{AUTH:{async fetch(r){
+    forwarded=r; return new Response(null,{status:204})
+  }}})
+  assert.equal(result.status,204)
+  assert.equal(new URL(forwarded.url).pathname,'/internal/webhooks/appwrite')
+  assert.equal(forwarded.headers.get('x-appwrite-webhook-delivery-id'),'fixture')
+  assert.equal(forwarded.headers.get('x-appwrite-webhook-signature-256'),'sha256='+'a'.repeat(64))
+  assert.equal(forwarded.headers.get('x-otya-service-token'),null)
+  assert.equal(await forwarded.text(),raw)
+})

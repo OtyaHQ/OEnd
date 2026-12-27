@@ -26,6 +26,10 @@ binding = "AUTH_KV"
 id = "fc31c873d98e4c099e516a5b4737ad87"
 
 [vars]
+OTYA_APPWRITE_ENVIRONMENT = "staging"
+OTYA_APPWRITE_PROJECT_ID = "otya-client-staging"
+OTYA_APPWRITE_BRIDGE_ENABLED = "false"
+OTYA_APPWRITE_WEBHOOK_ENABLED = "false"
 APP_NAME = "OID staging"
 CORS_ORIGIN = "https://oid-staging.invalid"
 EGOSMS_ENABLED = "false"
@@ -33,3 +37,4 @@ EGOSMS_ENABLED = "false"
 # Provision distinct AUTH_JWT_SECRET and OID_STAGING_ACCESS_TOKEN as Worker
 # secrets. No Resend/EgoSMS/Google/provider credentials or production bindings.
 # No public routes, scheduled triggers, or production service bindings.
+

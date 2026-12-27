@@ -76,7 +76,7 @@ async function rateLimitBucketKey(env: SecureOtpEnv, key: string): Promise<strin
  * increments. The bucket key is an HMAC so raw emails, user IDs and IPs are
  * never stored in the quota table.
  */
-async function bump(env: SecureOtpEnv, key: string, max: number, ttl: number): Promise<boolean> {
+export async function bump(env: SecureOtpEnv, key: string, max: number, ttl: number): Promise<boolean> {
   const bucketKey = await rateLimitBucketKey(env, key)
   const now = Math.floor(Date.now() / 1000)
   const cutoff = now - ttl
@@ -295,3 +295,4 @@ export async function handleSecureOtpRoute(request: Request, env: SecureOtpEnv):
   ])
   return json({ ok: true, message: 'Email verified successfully.' })
 }
+

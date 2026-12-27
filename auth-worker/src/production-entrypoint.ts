@@ -1,10 +1,12 @@
 import authWorker from './entrypoint'
-import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } from './db'
+import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, getUserById, type D1Database } from './db'
+import { verifyJwt } from './crypto'
+import { authorizeAppwriteBridgeRequest, handleAppwriteSession, handleAppwriteWebhook, type AppwriteBridgeEnv } from './appwrite-bridge'
 import { handleAdminMfa, type AdminMfaEnv } from './admin-mfa'
 import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
 import { cleanupAccountEmailOtps } from './account-email-otp'
-import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
+import { bump, cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
 import { inspectEgoSmsReadiness } from './egosms'
@@ -29,7 +31,7 @@ interface GoogleTokenPayload {
   picture?: string
 }
 
-type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & {
+type ProductionEnv = Record<string, unknown> & AppwriteBridgeEnv & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & {
   GOOGLE_CLIENT_ID?: string
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
@@ -657,6 +659,30 @@ export default {
 
   async fetch(request: Request, env: ProductionEnv): Promise<Response> {
     const url = new URL(request.url)
+
+    const appwriteWebhook = await handleAppwriteWebhook(request, env, async event => {
+      await env.AUTH_DB.prepare(
+        'INSERT OR IGNORE INTO appwrite_delivery_receipts (delivery_id, message_id, provider_status) VALUES (?, ?, ?)',
+      ).bind(event.deliveryId, event.messageId, event.status).run()
+    })
+    if (appwriteWebhook) return appwriteWebhook
+
+    const appwriteSession = await handleAppwriteSession(request, env, {
+      authorize: request => authorizeAppwriteBridgeRequest(request, {
+        async verifyBearer(token) {
+          return (await verifyJwt(token, env.AUTH_JWT_SECRET))?.sub ?? null
+        },
+        // The production miniapp wrapper hashes raw refresh credentials before
+        // accessing KV; a revoked or unrelated refresh token fails.
+        refreshOwner: refresh => env.AUTH_KV.get('rt:' + refresh),
+        async eligibleAccount(subject) {
+          const user = await getUserById(env.AUTH_DB, subject)
+          return Boolean(user && (user.is_verified === 1 || user.phone_verified_at))
+        },
+      }),
+      reserve: subject => bump(env, 'appwrite-bridge:' + subject, 6, 60),
+    })
+    if (appwriteSession) return appwriteSession
 
     const mcpOauthResponse = await handleMcpOauthRequest(request, env)
     if (mcpOauthResponse) return audited(request, mcpOauthResponse, env)

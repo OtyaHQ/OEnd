@@ -45,6 +45,7 @@ const staging = {
     // and explicit staging acceptance tests; never bind production credentials.
     const allowed = (path === '/auth/consent' && ['GET', 'PATCH'].includes(request.method))
       || (path === '/auth/verify' && request.method === 'GET')
+      || (path === '/auth/appwrite/session' && request.method === 'POST')
     if (!allowed) return json({ error: 'not_found' }, 404)
     return oid.fetch(request, env)
   },
@@ -117,3 +118,4 @@ export default {
     await runSmoke(env)
   },
 }
+

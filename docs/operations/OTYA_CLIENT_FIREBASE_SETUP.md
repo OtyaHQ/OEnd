@@ -15,6 +15,13 @@ The project IDs are proposals until verified in Firebase Console. Register only 
 
 ## 2. Safe credential destination
 
+**Appwrite-managed delivery (preferred plan):** follow the [Otya Appwrite
+integration](OTYA_APPWRITE_INTEGRATION.md) for the project-specific disabled
+FCM provider and secure credential placement. Do not configure the direct FCM
+Cloudflare credential as well if Appwrite owns that delivery route. The
+following direct-FCM instructions are retained for the alternative adapter,
+not a second simultaneously active sender.
+
 1. In Google Cloud IAM for the **verified dedicated environment project**, select/create a dedicated message-sending service account. Grant only the FCM permission needed to send; the Firebase-recommended predefined role for a dedicated backend sender is Firebase Cloud Messaging API Admin (`roles/firebasecloudmessaging.admin`). Prefer a narrower approved custom role if appropriate; never grant Owner/Editor or broad Firebase Admin access. Prefer supported short-lived workload identity. If a key must be generated, handle the service-account JSON directly on the administrator device; do not send it through chat, email, or a repository.
 2. Open the existing OtyaHQ [Cloudflare Secrets Store](https://dash.cloudflare.com/?to=/:account/secrets-store) and select **Create secret**. Use the exact environment-specific name in the table. Paste the complete service-account JSON into the encrypted **Value** field and select **Workers** permission scope. Do not use placeholders or upload a `google-services.json` as a service account credential.
 3. Keep the production secret separate from staging. After the credential exists and the environment is verified, bind only the matching environment's secret to the authorized OEnd customer messaging runtime as a Secrets Store binding using the same variable name. Do not add an unresolved binding or enable a feature flag simply to make setup appear complete. The service-account JSON's project_id must match the reviewed project.
@@ -30,3 +37,4 @@ The disabled-by-default customer FCM transport is in `src/lib/customer-fcm-trans
 - Use staging delivery evidence and approved release checks before the production credential is bound and the feature flag enabled. Do not expose sensitive receipt/payment content in pushes.
 
 Firebase Auth, Firestore, Storage, App Distribution, or adding analytics are not prerequisites for customer messaging. The existing media-era project/configuration remains a legacy compatibility boundary; no project, app registration, key, or provider traffic is created by this source change.
+

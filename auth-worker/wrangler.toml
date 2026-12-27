@@ -60,6 +60,12 @@ binding = "EGOSMS_WEBHOOK_PATH_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "EGOSMS_WEBHOOK_PATH_TOKEN"
 
+# Prepared callback secret; listener remains disabled until acceptance.
+[[secrets_store_secrets]]
+binding = "OTYA_APPWRITE_WEBHOOK_SECRET"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "OTYA_APPWRITE_PRODUCTION_WEBHOOK_SECRET"
+
 [[d1_databases]]
 binding       = "AUTH_DB"
 database_name = "otya-id-db"
@@ -83,6 +89,10 @@ namespace_id = "2001"
   period = 60
 
 [vars]
+OTYA_APPWRITE_ENVIRONMENT = "production"
+OTYA_APPWRITE_PROJECT_ID = "6b30a85b0007421613d7"
+OTYA_APPWRITE_BRIDGE_ENABLED = "false"
+OTYA_APPWRITE_WEBHOOK_ENABLED = "false"
 CORS_ORIGIN = "https://otya.site"
 GOOGLE_CLIENT_ID = "82776565585-77b1t8epvmn3mpdvstdg1rtprlju4suv.apps.googleusercontent.com"
 GOOGLE_WEB_CLIENT_ID = "82776565585-obr8k53b8n6djsggissv8qne81cm3u5u.apps.googleusercontent.com"
@@ -100,3 +110,4 @@ OTYA_MCP_OAUTH_ENABLED = "false"
 [triggers]
 # Remove expired HMAC-only OTP quota windows once per hour.
 crons = ["0 * * * *"]
+

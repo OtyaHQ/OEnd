@@ -6,6 +6,7 @@ import { isRetiredMediaPath, retiredMediaResponse } from './retired-media.mjs'
 const UPSTREAM_HEADER_TIMEOUT_MS = 30000
 
 const ROUTES = Object.freeze([
+  { prefix: '/v1/webhooks/appwrite', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/internal/webhooks/appwrite', exact: true },
   { prefix: '/v1/webhooks/egosms', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/internal/webhooks/egosms', exact: true },
   { prefix: '/v1/auth', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/auth' },
   { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
@@ -107,5 +108,6 @@ export async function dispatchVersionedApiRequest(request, env) {
     return origin ? applyGatewayHeaders(response, origin) : response
   }
 }
+
 
 
