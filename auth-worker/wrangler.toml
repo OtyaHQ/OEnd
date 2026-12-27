@@ -1,7 +1,8 @@
 name = "oid"
 main = "src/production-entrypoint-miniapp.ts"
 compatibility_date = "2026-11-09"
-compatibility_flags = ["nodejs_compat"]
+# Explicitly opt into strict fetch redirect rejection on this older compatibility date.
+compatibility_flags = ["nodejs_compat", "fetch_redirect_error"]
 workers_dev = false
 tags = ["OID", "identity", "production"]
 
