@@ -57,7 +57,7 @@ This mode does not alter D1 rows, does not create a SQL dump and does not bypass
 
 ## Full SQL export mode (longer-term archive)
 
-When a dedicated `D1_BACKUP_API_TOKEN` Secrets Store binding is approved and provisioned, the Worker can switch to its existing SQL export path. Cloudflare requires D1 Write for the export endpoint; that permission is account-wide, not database-specific, and the connected account-token API reports D1 Write as non-selectable. No D1 Write token has been created or stored.
+27 December 2026: with owner approval, a dedicated account-scoped D1 Write token was provisioned directly into the existing Workers-scoped Secrets Store. The token expires on 26 January 2027 UTC. R2 access uses the existing private bucket bindings, not API permissions. Scheduled runs remain bookmark-only even with this token bound. SQL export requires a manual workflow payload with the exact target databaseName, mode: "sql-export" and confirm: "EXPORT". Execute one at a time within an approved maintenance window. Cloudflare requires account-wide D1 Write permission, not database-specific permission.
 
 Do not place D1 tokens in GitHub Actions, Wrangler plaintext variables, or public Workers. If the account owner provisions a dedicated expiring D1 Write token via an approved Cloudflare account-owner workflow, store it directly in the existing Workers-scoped Secrets Store and bind it only to this private Worker.
 
@@ -72,7 +72,7 @@ A read-only Cloudflare control-plane check was run against the live `opoint-prod
 
 This proves that the connected account session can invoke the D1 export operation, but it does **not** prove durable SQL backup or restore. Do not count this temporary export task as a backup. The next implementation must transfer the export to the private product backup bucket through a trusted Cloudflare-side path, verify the stored object's size and digest, and perform a disposable-D1 import/restore rehearsal.
 
-A standalone `D1_BACKUP_API_TOKEN` has still not been created or stored in Secrets Store. This export test used the existing connected Cloudflare account session; it did not provision a new credential for `obackup`.
+At the time of this historical 23 November test, no standalone credential had been provisioned; the test used the existing connected Cloudflare session.
 
 ## Disposable D1 Time Travel restore rehearsal — 24 November 2026
 
@@ -100,7 +100,7 @@ The 24-November rehearsal proves that a bookmark can rewind its own disposable s
 
 ### Portable SQL archive gate
 
-The existing SQL export implementation is present but deliberately inactive. Cloudflare requires account-wide D1 Write permission for the export endpoint; that permission is not scoped to one database. The separate workflow is manual-only and the dedicated `D1_BACKUP_API_TOKEN` has not been provisioned.
+SQL export is explicitly manual-only. The dedicated credential was provisioned on 27 December; scheduled captures remain bookmark-only. Cloudflare requires account-wide D1 Write permission for the export endpoint; that permission is not scoped to one database.
 
 Do not create that credential as part of routine prototype work. Before enabling portable SQL archives, require a separate owner risk decision that accepts the account-wide permission and export-time database unavailability. If approved later:
 
@@ -112,7 +112,7 @@ Do not create that credential as part of routine prototype work. Before enabling
 - verify the migration ledger, expected tables/indexes/triggers, row counts and application-specific invariants without copying production PII into logs or test reports;
 - record the source archive digest, disposable target ID, import/build version, elapsed restore time and validation outcome. Certify only that exact archive and source database; do not set a global flag for all eight databases from one successful rehearsal.
 
-The manual SQL export remains paused until the credential risk is approved, export-to-R2 is verified, and a disposable import rehearsal succeeds. No production export or D1 Write credential is authorized by this runbook.
+A production archive is not restore-certified until export-to-R2 and disposable import rehearsal independently succeed. This runbook alone does not authorize a production export or a new credential.
 
 ## Restore and retirement safety
 
@@ -145,12 +145,12 @@ Each capture-step output returned the expected private R2 manifest key under `ti
 
 This is evidence of successful scheduled bookmark capture for all eight configured databases on 26 November. It does **not** turn the manifests into SQL exports or certify a production restore: each run output explicitly returns `restoreCertified: false`. The 24 November disposable-D1 rehearsal validates the restore procedure only against that disposable database. Continue daily monitoring and complete separately approved isolated restore rehearsals and application-level integrity checks for each production database. Keep legacy databases and their recovery coverage until the data-retention and reconciliation gates are closed.
 
-The separate SQL-export path remains unprovisioned because the required account-wide D1 export permission has not been approved and installed. Do not weaken this boundary or store a broad D1 Write token in GitHub Actions as a shortcut.
+This earlier checkpoint preceded the 27 December approval and provisioning. Do not store a broad D1 Write token in GitHub Actions as a shortcut.
 
 
 ### Manual SQL archive runner coverage (review before enabling)
 
-The manual archive workflow uses the canonical OBackup configuration to export all eight configured production and retained legacy databases. The backup job is restricted to an explicit main-branch dispatch in the production environment. Pull requests and ordinary pushes only validate source. There is no cross-repository checkout or read-token requirement for backup exports.
+The manual archive workflow uses the canonical OBackup configuration to export all six configured production and retained legacy databases. The backup job is restricted to an explicit main-branch dispatch in the production environment. Pull requests and ordinary pushes only validate source. There is no cross-repository checkout or read-token requirement for backup exports.
 
 Each SQL file is capped at 512 MiB, uploaded to its designated private R2 bucket and read back for exact byte-count and SHA-256 comparison. The existing dedicated backup-token preflight remains fail-closed. Do not provision or broaden a credential without the separate owner risk decision described above. No deployment credential fallback is permitted. Prefer the private Worker credential path where approved; the manual runner is an alternative requiring explicit approval of its credential custody.
 
@@ -161,11 +161,10 @@ The December 22, 2026 ecosystem SQL archive attempt failed at credential preflig
 The native bookmark and optional portable SQL Worker paths use the same manifest
 writer. Both require matching upload and HEAD sizes/ETags, a conditional GET with
 the expected ETag, and exact UTF-8 JSON content/SHA-256 read-back before reporting
-success. The portable Worker continues streaming the SQL archive with a declared
-length; the new digest covers its JSON manifest only, not the SQL archive. The
-manual archive runner's separate SQL-content SHA-256 verification is unchanged.
+success. The portable Worker streams the SQL archive with a declared length, hashes the source stream, conditionally reads the stored object back and verifies the exact SHA-256 as well as byte count and ETag. Archive SHA-256 and JSON manifest SHA-256 are reported separately; the archive is still not restore-certified. The manual archive runner's separate SQL-content SHA-256 verification is unchanged.
 
 An automated synthetic SQLite rehearsal checks an isolated in-memory import,
 database integrity, foreign-key consistency and expected row counts. This is a
 regression test with fictional rows, not a Cloudflare D1 restore or certification
 of any production archive. Production restore certification remains false.
+

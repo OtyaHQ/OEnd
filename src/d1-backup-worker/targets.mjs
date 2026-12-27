@@ -68,6 +68,20 @@ function parseWorkflowPayload(value) {
   }
 }
 
+export function resolveBackupMode(event) {
+  const payload = parseWorkflowPayload(event?.payload)
+    ?? parseWorkflowPayload(event?.params)
+    ?? (event && typeof event === "object" ? event : null);
+  const mode = payload?.mode;
+  if (mode === undefined || mode === "bookmark") return "bookmark";
+  if (mode !== "sql-export" || event?.schedule || payload?.confirm !== "EXPORT"
+      || typeof payload?.databaseName !== "string"
+      || !DATABASE_TARGETS.some(target => target.name === payload.databaseName)) {
+    throw new Error("SQL export requires an explicit manual database target and EXPORT confirmation.");
+  }
+  return "sql-export";
+}
+
 export function resolveBackupTarget(event) {
   // Cloudflare Workflow API triggers can expose params/payload as JSON text,
   // while other trigger paths provide an already-parsed payload object.
@@ -101,3 +115,4 @@ export function buildBackupObjectKey(databaseName, dateUtc, instanceId) {
   }
   return `d1/${databaseName}/${dateUtc}/backup-${instanceId}.sql`;
 }
+

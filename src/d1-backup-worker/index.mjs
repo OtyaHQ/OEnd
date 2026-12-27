@@ -1,10 +1,12 @@
 import { WorkflowEntrypoint } from "cloudflare:workers";
 import { captureTimeTravelBookmark } from "./time-travel.mjs";
 import { writeVerifiedBackupManifest } from "./manifest.mjs";
+import { streamDigest, sha256Stream } from "./sql-integrity.mjs";
 import {
   MAX_BACKUP_BYTES,
   buildBackupObjectKey,
   resolveBackupTarget,
+  resolveBackupMode,
 } from "./targets.mjs";
 
 // 40 polling requests + start + completed-result lookup + SQL download =
@@ -101,7 +103,11 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     databaseName: target.name,
   });
 
-  const response = await fetch(download.signedUrl);
+  const signedUrl = new URL(download.signedUrl);
+  if (signedUrl.protocol !== "https:" || signedUrl.username || signedUrl.password) {
+    throw new Error("D1 export returned an invalid download location.");
+  }
+  const response = await fetch(signedUrl, { redirect: "error" });
   if (!response.ok || !response.body) {
     throw new Error(`D1 export download failed for ${target.name} (HTTP ${response.status}).`);
   }
@@ -129,8 +135,8 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
       workflowInstance: instanceId,
     },
   });
-  const streamPromise = response.body.pipeTo(fixedLengthBody.writable);
-  const [uploaded] = await Promise.all([uploadPromise, streamPromise]);
+  const streamPromise = streamDigest(response.body, fixedLengthBody.writable, new crypto.DigestStream("SHA-256"));
+  const [uploaded, sourceSha256] = await Promise.all([uploadPromise, streamPromise]);
 
   if (!uploaded || uploaded.size !== expectedBytes) {
     throw new Error(`D1 backup upload size check failed for ${target.name}.`);
@@ -141,8 +147,15 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     throw new Error(`D1 backup R2 read-after-write verification failed for ${target.name}.`);
   }
 
+  const readback = await bucket.get(objectKey, { onlyIf: { etagMatches: stored.etag } });
+  if (!readback?.body || readback.size !== expectedBytes || readback.etag !== stored.etag) {
+    throw new Error(`D1 backup read-back precondition failed for ${target.name}.`);
+  }
+  const archiveSha256 = await sha256Stream(readback.body, new crypto.DigestStream("SHA-256"));
+  if (archiveSha256 !== sourceSha256) throw new Error(`D1 backup SHA-256 mismatch for ${target.name}.`);
+
   const manifest = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     product: target.product,
     databaseName: target.name,
     databaseId: target.id,
@@ -155,7 +168,8 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     objectKey,
     bytes: expectedBytes,
     r2Etag: stored.etag,
-    verification: "R2_HEAD_SIZE_AND_ETAG_MATCH",
+    archiveSha256,
+    verification: "R2_READBACK_SHA256_SIZE_ETAG_MATCH",
     restoreCertified: false,
   };
 
@@ -173,6 +187,7 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
     bytes: expectedBytes,
     etag: stored.etag,
     manifestSha256: verifiedManifest.sha256,
+    archiveSha256,
     legacyDatabase: target.legacy === true,
     restoreCertified: false,
   };
@@ -181,16 +196,14 @@ async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, d
 export class OBackupWorkflow extends WorkflowEntrypoint {
   async run(event, step) {
     const accountId = this.env.CLOUDFLARE_ACCOUNT_ID;
-    const tokenBinding = this.env.D1_BACKUP_API_TOKEN;
+    const mode = resolveBackupMode(event);
     let apiToken = null;
-
-    // A D1 Write token is optional. Without one, the Workflow captures a
-    // D1 Sessions API bookmark and stores a recovery manifest in private R2.
-    // Add the Secrets Store binding only when a dedicated D1 Write token has
-    // been safely provisioned for the full SQL export tier.
-    if (tokenBinding !== undefined) {
+    // Scheduled and default/manual bookmark captures never read the export
+    // credential, even when the binding is installed or expires.
+    if (mode === "sql-export") {
+      const tokenBinding = this.env.D1_BACKUP_API_TOKEN;
       if (!tokenBinding || typeof tokenBinding.get !== "function") {
-        throw new Error("D1_BACKUP_API_TOKEN binding is invalid.");
+        throw new Error("Dedicated D1_BACKUP_API_TOKEN binding is required for confirmed SQL export.");
       }
       apiToken = await tokenBinding.get();
       if (typeof apiToken !== "string" || !apiToken.trim()) {
@@ -237,7 +250,7 @@ export class OBackupWorkflow extends WorkflowEntrypoint {
         throw new Error("Backup bucket binding " + target.bucketBinding + " is unavailable.");
       }
 
-      if (!apiToken) {
+      if (mode === "bookmark") {
         const database = this.env[target.databaseBinding];
         const retentionDays = Number(this.env.TIME_TRAVEL_RETENTION_DAYS || 7);
         const stepName = "capture Time Travel bookmark " + target.name;
@@ -339,4 +352,5 @@ export default {
     return new Response("Not Found", { status: 404 });
   },
 };
+
 
