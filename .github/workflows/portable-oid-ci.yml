@@ -10,6 +10,8 @@ on:
       - 'apps/oweb/**'
       - 'apps/otya-client/**'
       - 'scripts/rehearse-portable-ecosystem.sh'
+      - 'scripts/rehearse-client-receipt-http.mjs'
+      - 'scripts/rehearse-client-receipt-integration.mjs'
       - 'src/lib/customer-records-browser.mjs'
       - 'src/lib/browser-origin-policy.mjs'
       - 'src/app/api/customer-records/**'
@@ -40,6 +42,8 @@ on:
       - 'apps/oweb/**'
       - 'apps/otya-client/**'
       - 'scripts/rehearse-portable-ecosystem.sh'
+      - 'scripts/rehearse-client-receipt-http.mjs'
+      - 'scripts/rehearse-client-receipt-integration.mjs'
       - 'src/lib/customer-records-browser.mjs'
       - 'src/lib/browser-origin-policy.mjs'
       - 'src/app/api/customer-records/**'
@@ -97,3 +101,27 @@ jobs:
           node-version: '24.24.0'
           package-manager-cache: false
       - run: bash scripts/rehearse-portable-ecosystem.sh .atlas-rehearsal
+
+  receipt_integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: OtyaHQ/Atlas-Otya
+          ref: ea8083a084fadfd8df9b34876e634bf69a876171
+          path: .atlas-receipt-rehearsal
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verify pinned companion source
+        run: test "$(git -C .atlas-receipt-rehearsal rev-parse HEAD)" = ea8083a084fadfd8df9b34876e634bf69a876171
+      - name: Rehearse actual OID and Atlas customer receipt contract
+        run: |
+          node scripts/rehearse-client-receipt-integration.mjs .atlas-receipt-rehearsal
+          node scripts/rehearse-client-receipt-http.mjs .atlas-receipt-rehearsal
