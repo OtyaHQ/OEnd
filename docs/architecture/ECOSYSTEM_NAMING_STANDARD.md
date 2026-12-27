@@ -26,6 +26,28 @@ Existing Worker, D1, R2, KV, route, OAuth and Android identities are compatibili
 
 Firebase supports Otya Client push delivery only. Prefer project display names `Otya Client — Staging` and `Otya Client — Production`; verify unique available project IDs before registration. The Otya app uses its own verified Android package and signing identity; legacy Otya Player, Omy Play and OPoint projects are not customer app projects. Store dedicated service-account credentials in Cloudflare Secrets Store with the exact environment-specific names in the [setup runbook](../operations/OTYA_CLIENT_FIREBASE_SETUP.md). Do not store credentials in Firebase client config, public source, an APK or a chat. Keep customer messaging disabled until verified.
 
+## 27 December 2026 — verified display-name cleanup and migration targets
+
+The Appwrite administrator display name is now **OtyaHQ**. The organization remains OtyaHQ and the existing Otya Client — Production and Otya Client — Staging projects remain unchanged. The legacy media Firebase project display name is now **Otya Retired Media** and its Android registration nickname is **Retired Media Android**. These labels identify an archived product, not another active app. Its package and project ID are unchanged. Atlas and Otya Firebase project labels were already correct. The Atlas Google OAuth public name still requires correction in Google Cloud; access to its branding page was denied.
+
+Use the following target naming for a reviewed infrastructure cutover, not as an instruction to create replacement resources immediately.
+
+| Legacy implementation identifier | Canonical target or disposition |
+| --- | --- |
+| `opoint` | `atlas` |
+| `opoint-api-staging` | `atlas-api-staging` |
+| `opoint-dashboard-staging` | `atlas-web-staging` |
+| `opoint-quickteller-staging-ingress` | `atlas-quickteller-staging-ingress` (only if still required) |
+| `opoint-prod-db` | `atlas-prod-db` |
+| `opoint-staging-db` | `atlas-staging-db` |
+| `otya-end-db` | `oend-prod-db` |
+| `otya-id-db` | `oid-prod-db` |
+| `otyapoint-backups` | `atlas-backups` |
+| `otya-auth-db`, `otya-store-db` | Retain as recovery-only until independently verified safe to retire |
+| `otya-player-releases` | Retire only after removing live binding dependencies and verifying retention/recovery |
+
+The four existing KV titles remain canonical, and the O, OID, OEnd, OBackup, and OEnd/O AI queue identifiers remain unchanged. Do not rename an Android package or Firebase project ID as an ordinary branding operation. Before any Worker or data-store cutover, verify supported rename semantics, service/deployment references, backup jobs, signed client compatibility and rollback. Require exact-head CI and coordinated acceptance before enabling the new runtime names. Never delete or duplicate data as a cosmetic operation. Historical records may retain old identifiers for traceability; public-facing text, current documentation and new configuration must follow the canonical product naming.
+
 ## Review checklist
 
 - Name the two application products consistently; distinguish the website and internal services.
