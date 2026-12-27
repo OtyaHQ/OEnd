@@ -81,6 +81,9 @@ test("the Worker streams D1 exports to private R2 and verifies stored size and E
   assert.equal((worker.match(/body: \{ output_format: "polling", current_bookmark: bookmark \}/g) ?? []).length, 1);
   assert.ok(!worker.includes("getFreshDownload"));
   assert.ok(worker.includes('dump_options: { compatibility: "d1" }'));
+  assert.ok(worker.includes('fetch(signedUrl.href, { redirect: "manual" })'));
+  assert.ok(worker.includes("if (!response.ok || !response.body)"));
+  assert.ok(!worker.includes('redirect: "error"'));
   assert.ok(worker.includes("bucket.put(objectKey"));
   assert.ok(worker.includes("bucket.head(objectKey)"));
   assert.ok(worker.includes("stored.etag !== uploaded.etag"));
