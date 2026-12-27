@@ -57,7 +57,7 @@ async function waitForExport({ endpoint, apiToken, bookmark, databaseName, step 
         endpoint,
         apiToken,
         databaseName,
-        body: { current_bookmark: bookmark },
+        body: { output_format: "polling", current_bookmark: bookmark },
       });
 
       if (payload.status === "complete") return { status: "complete" };
@@ -80,7 +80,7 @@ async function getFreshDownload({ endpoint, apiToken, bookmark, databaseName }) 
     endpoint,
     apiToken,
     databaseName,
-    body: { current_bookmark: bookmark },
+    body: { output_format: "polling", current_bookmark: bookmark },
   });
 
   if (result.status !== "complete" || typeof result.result?.signed_url !== "string") {

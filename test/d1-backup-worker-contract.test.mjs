@@ -78,7 +78,8 @@ test("backup object keys are unique, scoped and reject unsafe input", () => {
 
 test("the Worker streams D1 exports to private R2 and verifies stored size and ETag", () => {
   assert.ok(worker.includes('output_format: "polling"'));
-  assert.ok(worker.includes("current_bookmark: bookmark"));
+  // Both the status poll and the fresh URL lookup require output_format.
+  assert.equal((worker.match(/body: \{ output_format: "polling", current_bookmark: bookmark \}/g) ?? []).length, 2);
   assert.ok(worker.includes('dump_options: { compatibility: "d1" }'));
   assert.ok(worker.includes("bucket.put(objectKey"));
   assert.ok(worker.includes("bucket.head(objectKey)"));
