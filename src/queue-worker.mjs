@@ -5,6 +5,7 @@
  * OEnd-owned push queue and the hourly abuse-maintenance schedule.
  */
 import openNextWorker from '../.open-next/worker.js'
+import { sendOtyaOperationalReport } from './lib/operational-report-mail.mjs'
 
 const UPSTREAM_TIMEOUT_MS = 8000
 const MAX_DIRECT_TARGETS = 40
@@ -119,10 +120,6 @@ async function runAbuseDetection(env) {
 
 async function sendDailyAbuseReport(env) {
   try {
-    if (!env.RESEND_API_KEY) {
-      console.warn('[CRON] Daily abuse report skipped: RESEND_API_KEY is not configured.')
-      return
-    }
     const { keys = [] } = await env.KV.list({ prefix: 'blocked:', limit: 1000 })
     const row = await env.DB.prepare(
       "SELECT COUNT(*) AS count FROM downloads WHERE created_at >= datetime('now', '-1 day')",
@@ -136,24 +133,11 @@ async function sendDailyAbuseReport(env) {
       `Generated: ${new Date().toISOString()}`,
     ].join('\n')
 
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: 'Otya <noreply@otya.site>',
-        to: [env.ADMIN_REPORT_EMAIL || 'otyahq@gmail.com'],
-        subject: `[OTYA Backend] Daily Abuse Report — ${new Date().toDateString()}`,
-        text,
-      }),
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    })
-    if (!response.ok) {
-      throw new Error(`Resend abuse report failed: HTTP ${response.status}`)
-    }
-    console.log('[CRON] Daily abuse report sent through Resend.')
+    const day = new Date().toISOString().slice(0, 10)
+    const result = await sendOtyaOperationalReport(env, 'daily-abuse-report',
+      `[Otya Backend] Daily Abuse Report — ${day}`, text, { day })
+    if (result.sent) console.log('[CRON] Daily abuse report accepted.')
+    else console.warn('[CRON] Daily abuse report not configured.')
   } catch (error) {
     console.error('[CRON] sendDailyAbuseReport failed:', error?.message)
   }

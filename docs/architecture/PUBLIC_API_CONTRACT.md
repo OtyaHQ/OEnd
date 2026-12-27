@@ -35,7 +35,8 @@ The public route groups below define ownership. “Verified in source” means t
 | `/v1/auth/*` | OID via OEnd | Verified in source | Sign-in, OTP, refresh, logout, account recovery and identity security |
 | `/v1/me` | OID / OEnd | Target / exact response contract to publish | Safe summary for the authenticated person |
 | `/v1/omy/*` | OEnd retirement handler | Retired in source | HTTP 410; no upstream service |
-| `/v1/opoint/*` | OPOINT via OEnd | Verified in source | Company-scoped business operations |
+| `/v1/atlas/*` | Atlas API via OEnd | Canonical in source | Company-scoped business operations |
+| `/v1/opoint/*` | Same Atlas API | Compatibility only | Exact same authorization, no second backend |
 | `/v1/notifications/*` | OEnd / owning service | Target; endpoint ownership to finalize | Notification preferences, delivery state and user-visible notices |
 | `/v1/webhooks/*` | OEnd ingress, product-owned processing | Target; provider contracts are individually gated | Signed provider callbacks |
 | `/v1/owner/*` | O via restricted OEnd route | Target; not a general public API | Owner-only operations with separate authorization, step-up and approvals |

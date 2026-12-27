@@ -13,6 +13,8 @@ import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook,
 import { inspectEgoSmsReadiness } from './egosms'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
+import { handleOEndOperationalMail } from './oend-operational-mail'
+import { readBoundedJsonObject } from './bounded-json'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
 import { cleanupExpiredMcpOauth, handleMcpOauthRequest } from './mcp-oauth'
 import {
@@ -38,6 +40,8 @@ type ProductionEnv = Record<string, unknown> & AppwriteBridgeEnv & AdminMfaEnv &
   RESEND_API_KEY?: string
   OPOINT_INVITE_SERVICE_TOKEN?: string | { get(): Promise<string> }
   OTYA_O_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  OTYA_OEND_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  OTYA_OEND_MAIL_VIA_OID?: string
   RESEND_WEBHOOK_SERVICE_TOKEN?: string | { get(): Promise<string> }
   RESEND_WEBHOOK_ID?: string
   RESEND_WEBHOOK_SECRET?: string
@@ -695,6 +699,13 @@ export default {
     if (accountEventResponse) return accountEventResponse
     const invitationResponse = await handleOpointStaffInvitation(request, env)
     if (invitationResponse) return invitationResponse
+    const oendReport = await handleOEndOperationalMail(request, env, {
+      authenticate: async (provided, secret) => matchesInternalServiceSecret(provided, await resolveSecretStoreValue(secret)),
+      read: readBoundedJsonObject,
+      reserve: purpose => bump(env, 'oend-operational-mail:' + purpose, 20, 3600),
+      send: mail => sendResendEmail(env.RESEND_API_KEY, mail, env.OTYA_EMAIL_TRANSPORT),
+    })
+    if (oendReport) return oendReport
     const opsEmailResponse = await handleOtyaNextOpsEmail(request, env)
     if (opsEmailResponse) return opsEmailResponse
     const supportEmailResponse = await handleOtyaSupportReply(request, env)

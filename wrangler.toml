@@ -30,6 +30,8 @@ head_sampling_rate = 0.05
 enabled = true
 
 [vars]
+# Both caller and OID must pass guarded cutover before changing this flag.
+OTYA_OEND_MAIL_VIA_OID = "false"
 ENVIRONMENT = "production"
 APP_NAME    = "OEnd"
 WEBSITE_URL = "https://otya.site"
@@ -151,3 +153,9 @@ binding = "OPOINT_API"
 service = "opoint"
 # Staged cron migration: O now owns the legacy otya-next hourly, daily and weekly owner tasks.
 # 2026-12-25: owner-authorized coordinated production rollout of Otya ID, O, OEnd, Atlas API and OBackup after source, security and integrity validation. Retired Omy is not a release target.
+
+# Dedicated private report capability; not a Resend provider API key.
+[[secrets_store_secrets]]
+binding = "OTYA_OEND_MAIL_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "OTYA_OEND_MAIL_SERVICE_TOKEN"

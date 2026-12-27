@@ -17,7 +17,9 @@ test('the public API has one canonical route group per service and bounded legac
     '/v1/auth/mcp/consent/respond',
     '/v1/auth/.well-known/oauth-authorization-server',
   ]) assert.equal(resolveVersionedApiRoute(path), null)
+  assert.equal(resolveVersionedApiRoute('/v1/atlas/products')?.binding, 'OPOINT_API')
   assert.equal(resolveVersionedApiRoute('/v1/opoint/products')?.binding, 'OPOINT_API')
+  assert.equal(resolveVersionedApiRoute('/v1/atlasing/products'), null)
   assert.equal(resolveVersionedApiRoute('/v1/omy/health'), null)
   assert.equal(resolveVersionedApiRoute('/v1/omy-play/health'), null)
   assert.equal(resolveVersionedApiRoute('/omy-play/health'), null)
@@ -259,4 +261,33 @@ test('Appwrite callback is exact, forwards signed bytes unchanged and rejects ex
   assert.equal(forwarded.headers.get('x-appwrite-webhook-signature-256'),'sha256='+'a'.repeat(64))
   assert.equal(forwarded.headers.get('x-otya-service-token'),null)
   assert.equal(await forwarded.text(),raw)
+})
+
+
+test('canonical Atlas and compatibility Opoint routes use one private backend and strip spoofed service headers', async () => {
+  const calls=[]
+  const binding={fetch:async request=>{
+    calls.push({url:request.url,auth:request.headers.get('authorization'),internal:request.headers.get('x-otya-service-token')})
+    return new Response(null,{status:401})
+  }}
+  for(const name of ['atlas','opoint']){
+    const r=await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/'+name+'/products?limit=4',{
+      headers:{Authorization:'Bearer synthetic','X-Otya-Service-Token':'not-a-trusted-service-token'}
+    }),{OPOINT_API:binding})
+    assert.equal(r.status,401)
+  }
+  assert.deepEqual(calls[0],calls[1])
+  assert.deepEqual(calls[0],{url:'https://opoint.internal/v1/products?limit=4',auth:'Bearer synthetic',internal:null})
+})
+
+test('private operational mail cannot be reached through versioned public routes', async()=>{
+  const forbidden=['/internal/notifications/oend/operational-report','/v1/internal/notifications/oend/operational-report','/v1/auth/internal/notifications/oend/operational-report']
+  let calls=0
+  const env={AUTH:{async fetch(){calls++;return new Response(null,{status:202})}}}
+  for(const path of forbidden){
+    const response=await dispatchVersionedApiRequest(new Request('https://api.otya.site'+path,{method:'POST',body:'{}'}),env)
+    // /v1/auth/internal maps to /auth/internal, not /internal; explicitly deny it.
+    assert.equal(response.status,404,path)
+  }
+  assert.equal(calls,0)
 })
