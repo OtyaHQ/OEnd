@@ -1,5 +1,6 @@
 import authWorker from './entrypoint'
-import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, getUserById, type D1Database } from './db'
+import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } from './db'
+import { getUserById } from './db'
 import { verifyJwt } from './crypto'
 import { authorizeAppwriteBridgeRequest, handleAppwriteSession, handleAppwriteWebhook, type AppwriteBridgeEnv } from './appwrite-bridge'
 import { handleAdminMfa, type AdminMfaEnv } from './admin-mfa'

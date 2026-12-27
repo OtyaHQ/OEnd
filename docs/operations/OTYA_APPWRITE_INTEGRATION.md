@@ -9,8 +9,7 @@ Do not enable Appwrite's independent OTP/signup methods or Firebase Auth.
 Cloudflare D1, R2, Workers and Queues retain business state and orchestration.
 Appwrite is a replaceable advisory push/realtime provider, not an inbox,
 financial ledger, identity authority or a new database/hosting service.
-Appwrite-managed FCM is the proposed customer push transport; the existing
-direct FCM adapter is not a concurrent delivery route or automatic fallback.
+Appwrite-managed FCM is the single customer push transport; remove the unused direct customer FCM adapter and its dedicated credential helper. No automatic fallback or duplicate customer sender.
 The previous legacy release-push path is separate and must not be silently
 redirected to this client.
 
@@ -21,16 +20,40 @@ redirected to this client.
 | Production | `6b30a85b0007421613d7` | `https://fra.cloud.appwrite.io/v1` |
 | Staging | `otya-client-staging` | `https://fra.cloud.appwrite.io/v1` |
 
-Both projects are in the same Free organization. Use the second free project
+Both projects are in the same Free organization, OtyaHQ. Use the second free project
 slot for isolation because named Appwrite environments require a paid plan.
 Do not upgrade the plan. Share no users, keys or provider credentials.
 The production project was renamed Otya Client — Production without changing
-its ID. The FCM provider `otya-firebase-push` exists but is disabled in both;
-`otya-native-push` is a disabled staging-only evaluation alternative.
+its ID. The FCM provider `otya-firebase-push` exists but is disabled in both; use only the FCM provider, with no separate staging experiment sender.
 Independent email/password, email OTP, magic URL, phone, anonymous, invitations
 and JWT login methods were disabled, and auxiliary session duration set to
 15 minutes. No Appwrite database, function, site, bucket, SMS or email
 provider was created. Do not create them merely to mirror existing services.
+The project service switches for databases, tablesdb, storage, teams, functions,
+sites, vcs, migrations, graphql and oauth2 are disabled in both projects.
+Account, users and messaging remain enabled for the bridge; the console and
+health/locale/avatar/advisor/proxy helpers remain available. OID owns business
+roles, sessions and authorization; Appwrite is not an alternate OAuth server.
+Use Appwrite's REST API only for this server integration.
+
+## Infrastructure retirement boundaries
+
+The live 27 December Cloudflare inventory is 9 Workers, 8 D1 databases,
+5 R2 buckets, 4 KV namespaces, 4 queues and 2 workflows; there are no
+Pages projects. Do not provision another database, worker, queue, or bucket
+for Appwrite, Firebase, EgoSMS or Resend.
+
+The two legacy D1 databases are backup-only migration candidates, not empty:
+the legacy authentication DB has 85 audit records and zero users. The legacy
+core DB has release metadata, delivery evidence (306 Resend events), and
+migration history. Retire their OBackup bindings and recurring captures only
+after a portable export, independent restore rehearsal, retention decision,
+verified absence of all non-backup consumers and guarded release.
+The apparently unbound shared-assets R2 bucket contains objects; the release
+bucket also contains objects and is still bound to OEnd. Inventory public
+links and direct clients before considering storage retirement. Do not delete
+them just to reduce a resource count. Preserve separate staging, identity
+and financial data boundaries and dead-letter queues.
 
 ## Bidirectional boundaries
 

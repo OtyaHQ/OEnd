@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import {createCustomerAppwriteTransport} from '../src/lib/customer-appwrite-transport.mjs'
 const projectId='otya-client-staging',environment='staging',key='x'.repeat(64)
 const device={product:'otya-client',environment,projectId,active:true,pushAllowed:true,appwriteTargetId:'test-target'}
@@ -29,5 +30,12 @@ test('ambiguous provider outcomes and duplicate IDs never trigger automatic fall
   let calls=0
   const sender=createCustomerAppwriteTransport({...options,fetchImpl:async()=>{calls++;return new Response(null,{status:result.status})}})
   assert.equal((await sender(device,'event')).status,result.want);assert.equal(calls,1)
+ }
+})
+
+// Keep one customer sender; legacy release push is a distinct contract.
+test('direct customer FCM implementation and dedicated direct credential helper stay retired',()=>{
+ for(const path of ['../src/lib/customer-fcm-transport.mjs','../src/lib/customer-fcm-credentials.mjs']){
+  assert.equal(existsSync(new URL(path,import.meta.url)),false,path)
  }
 })

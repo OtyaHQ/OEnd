@@ -9,32 +9,25 @@
 | Suggested Firebase display name | Otya Client — Staging | Otya Client — Production |
 | Suggested project ID (verify availability) | `otya-client-staging` | `otya-client-prod` |
 | Android application ID in the new CI runner | `com.otya.client` | `com.otya.client` |
-| Server credential name | `OTYA_CLIENT_FCM_STAGING_SERVICE_ACCOUNT_JSON` | `OTYA_CLIENT_FCM_PRODUCTION_SERVICE_ACCOUNT_JSON` |
+| Credential destination | Staging Appwrite FCM provider | Production Appwrite FCM provider |
 
 The project IDs are proposals until verified in Firebase Console. Register only the actual package and signing identity after APK verification; do not share a Firebase project or reuse legacy `otya-player`, `omyplay-otya-prod`, `opoint-otya-prod` registration/credential. Keep build-time Firebase client configuration distinct by environment. A downloaded Android `google-services.json` is client configuration, not the service-account private key; never put private server credentials in it. Do not commit client config before reviewing privacy, project identity and API-key restrictions.
 
 ## 2. Safe credential destination
 
-**Appwrite-managed delivery (preferred plan):** follow the [Otya Appwrite
-integration](OTYA_APPWRITE_INTEGRATION.md) for the project-specific disabled
-FCM provider and secure credential placement. Do not configure the direct FCM
-Cloudflare credential as well if Appwrite owns that delivery route. The
-following direct-FCM instructions are retained for the alternative adapter,
-not a second simultaneously active sender.
+**Appwrite-managed delivery is the single customer push path.** See the [Otya Appwrite integration](OTYA_APPWRITE_INTEGRATION.md). Do not create a direct-FCM Cloudflare key or a competing push transport.
 
-1. In Google Cloud IAM for the **verified dedicated environment project**, select/create a dedicated message-sending service account. Grant only the FCM permission needed to send; the Firebase-recommended predefined role for a dedicated backend sender is Firebase Cloud Messaging API Admin (`roles/firebasecloudmessaging.admin`). Prefer a narrower approved custom role if appropriate; never grant Owner/Editor or broad Firebase Admin access. Prefer supported short-lived workload identity. If a key must be generated, handle the service-account JSON directly on the administrator device; do not send it through chat, email, or a repository.
-2. Open the existing OtyaHQ [Cloudflare Secrets Store](https://dash.cloudflare.com/?to=/:account/secrets-store) and select **Create secret**. Use the exact environment-specific name in the table. Paste the complete service-account JSON into the encrypted **Value** field and select **Workers** permission scope. Do not use placeholders or upload a `google-services.json` as a service account credential.
-3. Keep the production secret separate from staging. After the credential exists and the environment is verified, bind only the matching environment's secret to the authorized OEnd customer messaging runtime as a Secrets Store binding using the same variable name. Do not add an unresolved binding or enable a feature flag simply to make setup appear complete. The service-account JSON's project_id must match the reviewed project.
-4. Delete the temporary downloaded key file after secure entry and validation according to the administrator's key-handling policy. Never log credential contents, copy a secret into a GitHub issue, or grant provider access to the mobile client.
-
-The disabled-by-default customer FCM transport is in `src/lib/customer-fcm-transport.mjs`. The server-side `createCustomerFcmAccessTokenPort` in `src/lib/customer-fcm-credentials.mjs` reads only its environment-specific secret and verifies project ownership before delegating to the existing Google OAuth exchange with the single Firebase Messaging scope. A legacy FCM or App Distribution secret is not a fallback. The helper is not a deployed dispatcher, device registration or proof of delivery.
+1. In Google Cloud IAM for the verified dedicated environment project, select a dedicated message-sending service account. Grant only the FCM permission needed to send (the Firebase-recommended predefined role is Firebase Cloud Messaging API Admin, `roles/firebasecloudmessaging.admin`). Never grant Owner or Editor.
+2. In the matching Appwrite project, open Messaging → Providers → Otya Firebase Push. Enter the complete dedicated service-account JSON in the provider's private credential field. Keep the provider disabled until that environment is tested. Do not send the key through chat, email, GitHub, or a mobile application.
+3. Verify the credential project ID against the reviewed registration, keep staging and production separate, and remove the temporary downloaded key file according to the administrator's key-handling policy.
+4. OEnd uses only the scoped Appwrite messaging API key. Firebase's public Android configuration is not the private service-account key. Keep legacy Google OAuth, Remote Config, App Check and release push separate until their own retirement gates pass.
 
 ## 3. Validate before activation
 
 - Verify the configured project, APK application ID, app registration and signing fingerprint across staging and production.
 - Integrate the native Firebase core/messaging client, permission and token lifecycle with authoritative Otya installation authorization; never require Firebase during startup or login.
-- Bind the dedicated staging credential only after it has been installed. Validate generic inbox-refresh notifications after foreground/background/reinstall/sign-out, token rotation, invalid tokens, opt-out and project mismatch; verify the no-FCM inbox still works.
-- Use staging delivery evidence and approved release checks before the production credential is bound and the feature flag enabled. Do not expose sensitive receipt/payment content in pushes.
+- Validate the staging Appwrite provider only after its credential has been installed. Validate generic inbox-refresh notifications after foreground/background/reinstall/sign-out, token rotation, invalid tokens, opt-out and project mismatch; verify the no-FCM inbox still works.
+- Use staging delivery evidence and approved release checks before the production Appwrite provider is enabled and the feature flag enabled. Do not expose sensitive receipt/payment content in pushes.
 
 Firebase Auth, Firestore, Storage, App Distribution, or adding analytics are not prerequisites for customer messaging. The existing media-era project/configuration remains a legacy compatibility boundary; no project, app registration, key, or provider traffic is created by this source change.
 
