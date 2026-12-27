@@ -1,5 +1,21 @@
 # Otya ecosystem readiness
 
+## Current scope and evidence — 27 December 2026
+
+This section takes precedence over historical entries below. It is an evidence register, not a production-readiness certification.
+
+- **Otya** is the customer application and public brand. The public website is informational only: no sign-in, catalog, checkout or payment execution on the website.
+- **Atlas** is the private, company-operated business workspace (existing Opoint runtime/database names are compatibility identifiers). Customer ordering, receipts, inventory, pickup and account activity belong in the customer app and authenticated business APIs. Atlas does not operate a customer wallet or an independent telecom/payment network.
+- **OEnd, Otya ID (OID), O and OBackup** remain shared backend, identity, AI and recovery services. Omy Play is retired; historical media, OWeb, multi-tenant and standalone customer-installation proposals are not current product requirements.
+- Source is consolidated in three repositories: OEnd, Atlas-Otya and the organization profile. Do not recreate retired repositories solely to match product names.
+- All six current and preserved legacy database recovery bookmarks and portable SQL archives have been verified in private storage. Archive integrity is not restore certification. Isolated restoration, application integrity, access controls, off-provider recovery, and recovery-time objectives remain separate acceptance gates. Do not delete or overwrite databases on the basis of an export alone.
+- The coordinated customer and Atlas release remains gated on authenticated acceptance, actual device behavior, migrations, receipts and operational integrity. Do not treat successful CI as proof of live delivery. Public and private MCP activation remains independently gated. Production provider credentials and payment execution must not be exposed or activated as a side effect of dependency or documentation changes.
+- Continue the Cloudflare-first deployment model and use external providers only where needed. Respect explicit production authorization, least privilege and cost constraints.
+
+## Historical evidence (superseded where inconsistent)
+
+The earlier register is retained for traceability. Names, product plans, repository links, database counts and implementation statuses below reflect their original dates, not the current production inventory.
+
 Base register dated 2026-09-11; production evidence is supplemented through 2026-11-26. This is a coverage register, not certification or a claim of complete testing. Source checks, builds, live configuration, and device behavior are different evidence levels. Every area below remains open until its acceptance checks have evidence.
 
 | Area | Evidence / known gap | Acceptance needed |
