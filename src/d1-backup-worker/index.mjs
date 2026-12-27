@@ -75,11 +75,24 @@ async function waitForExport({ endpoint, apiToken, bookmark, databaseName, step,
 }
 
 async function uploadAndVerify({ target, bucket, download, bookmark, dateUtc, instanceId }) {
-  const signedUrl = new URL(download.signedUrl);
+  let signedUrl;
+  try {
+    signedUrl = new URL(download.signedUrl);
+  } catch {
+    throw new Error("D1 export returned an invalid download location.");
+  }
   if (signedUrl.protocol !== "https:" || signedUrl.username || signedUrl.password) {
     throw new Error("D1 export returned an invalid download location.");
   }
-  const response = await fetch(signedUrl, { redirect: "error" });
+  // Workers supports manual redirect handling without an additional flag.
+  // A redirect (3xx) is not ok and must never be followed. Do not expose the
+  // signed URL through exceptions or Workflow execution logs.
+  let response;
+  try {
+    response = await fetch(signedUrl.href, { redirect: "manual" });
+  } catch {
+    throw new Error(`D1 export download request failed for ${target.name}.`);
+  }
   if (!response.ok || !response.body) {
     throw new Error(`D1 export download failed for ${target.name} (HTTP ${response.status}).`);
   }
