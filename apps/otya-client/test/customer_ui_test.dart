@@ -29,6 +29,11 @@ void main() {
           return {'ok': true, 'access_token': 'renewed'};
         case CustomerOperation.profile:
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
+        case CustomerOperation.onboardingStatus:
+          return {'ok': true, 'ready': true, 'email_verified': true, 'phone_verified': true};
+        case CustomerOperation.requestPhoneCode:
+        case CustomerOperation.verifyPhoneCode:
+          throw StateError('Unexpected phone verification for verified fixture');
         case CustomerOperation.receipts:
           return {'receipts': [{'receiptNumber':'TEST-001','totalAmount':150000,'completedAt':'2026-12-24','statusAtCapture':'COMPLETED'}]};
         case CustomerOperation.readObject:

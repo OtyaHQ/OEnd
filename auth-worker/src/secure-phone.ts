@@ -411,7 +411,7 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
   const url = new URL(request.url)
   const publicPaths = new Set(['/auth/phone/request', '/auth/phone/verify'])
   if (publicPaths.has(url.pathname)) {
-    return json({ error: 'Phone verification is available only through Opoint.', code: 'OPOINT_PHONE_VERIFICATION_ONLY' }, 404)
+    return json({ error: 'Use your authorized Otya or Atlas account to verify your phone.', code: 'OPOINT_PHONE_VERIFICATION_ONLY' }, 404)
   }
 
   const clientPaths = new Map([

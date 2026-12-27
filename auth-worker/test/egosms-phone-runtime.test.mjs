@@ -24,7 +24,7 @@ try {
 
 function database() {
   const sql = new DatabaseSync(':memory:')
-  sql.exec('PRAGMA foreign_keys = ON; CREATE TABLE users (id TEXT PRIMARY KEY, phone_number TEXT, phone_verified_at TEXT, phone_verification_method TEXT, updated_at TEXT); INSERT INTO users(id) VALUES (\'synthetic-user\');')
+  sql.exec('PRAGMA foreign_keys = ON; CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT, is_verified INTEGER NOT NULL DEFAULT 0, phone_number TEXT UNIQUE, phone_verified_at TEXT, phone_verification_method TEXT, updated_at TEXT); INSERT INTO users(id,email,is_verified) VALUES (\'synthetic-user\',\'customer@example.test\',1);')
   sql.exec(read('migrations/20261125_phone_verification_challenges.sql'))
   const db = {
     prepare(query) {
@@ -56,6 +56,8 @@ async function fixture() {
     EGOSMS_USERNAME: { get: async () => 'synthetic-provider-user' },
     EGOSMS_PASSWORD: { get: async () => 'synthetic-provider-password' },
     EGOSMS_WEBHOOK_PATH_TOKEN: 'a'.repeat(64), EGOSMS_ENABLED: 'true',
+    AUTH_KV: { get: async key => key === 'rt:' + 'b'.repeat(64) ? 'synthetic-user' : null },
+    OTYA_CLIENT_PHONE_VERIFICATION_ENABLED: 'false', OTYA_CLIENT_PHONE_HOURLY_LIMIT: '2', OTYA_CLIENT_PHONE_DAILY_LIMIT: '5',
     AUTH_EDGE_RATE_LIMITER: { limit: async () => ({ success: true }) },
   }
   const now = Math.floor(Date.now() / 1000)
@@ -91,7 +93,7 @@ async function fixture() {
     close() { globalThis.fetch = originalFetch; sql.close() } }
 }
 
-test('private OPoint OTP request, delivery and verification execute end to end against synthetic EgoSMS and SQLite', async () => {
+test('private Atlas OTP request, delivery and verification execute end to end against synthetic EgoSMS and SQLite', async () => {
   const f = await fixture()
   try {
     assert.equal((await f.request('/auth/phone/request', { phone_number: f.recipient })).status, 404)
@@ -193,5 +195,26 @@ test('private phone endpoints reject malformed and oversized bodies before chall
     assert.equal(f.sent.length, 0)
     assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 0)
     assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM auth_otp_rate_limits').get().n, 0)
+  } finally { f.close() }
+})
+
+test('customer phone proof requires verified email, active refresh session and explicit feature enablement', async () => {
+  const f = await fixture()
+  try {
+    const path = '/auth/client/phone/request'
+    const proof = { phone_number: f.recipient, refresh_token: 'b'.repeat(64) }
+    assert.equal((await f.request(path, proof)).status, 404)
+    f.env.OTYA_CLIENT_PHONE_VERIFICATION_ENABLED = 'true'
+    assert.equal((await f.request(path, { ...proof, refresh_token: 'c'.repeat(64) })).status, 403)
+    f.sql.exec("UPDATE users SET is_verified=0 WHERE id='synthetic-user'")
+    assert.equal((await f.request(path, proof)).status, 403)
+    f.sql.exec("UPDATE users SET is_verified=1 WHERE id='synthetic-user'")
+    assert.equal(f.sent.length, 0)
+    assert.equal((await f.request(path, proof)).status, 202)
+    const wrong = f.code() === 'A0000' ? 'A0001' : 'A0000'
+    assert.equal((await f.request('/auth/client/phone/verify', { otp: wrong, refresh_token: proof.refresh_token })).status, 400)
+    assert.equal((await f.request('/auth/client/phone/verify', { otp: f.code(), refresh_token: proof.refresh_token })).status, 200)
+    assert.equal(f.sql.prepare("SELECT phone_number FROM users WHERE id='synthetic-user'").get().phone_number, f.recipient)
+    assert.equal(f.sent.length, 1)
   } finally { f.close() }
 })
