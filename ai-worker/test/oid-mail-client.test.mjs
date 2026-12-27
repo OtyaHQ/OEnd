@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { hasSourceOrigin } from '../../test/support/source-urls.mjs'
 import { readFileSync } from 'node:fs'
 import { sendOtyaOwnerReport, sendOtyaSupportReply } from '../src/oid-mail-client.mjs'
 
@@ -97,9 +98,9 @@ test('O worker email operations have no direct Resend credentials or HTTP endpoi
   const mailClient = readFileSync(new URL('../src/oid-mail-client.mjs', import.meta.url), 'utf8')
   const gmailConnector = readFileSync(new URL('../src/gmail-connector.mjs', import.meta.url), 'utf8')
   assert.equal(ownerActions.includes('RESEND_API_KEY'), false)
-  assert.equal(ownerActions.includes('https://api.resend.com'), false)
+  assert.equal(hasSourceOrigin(ownerActions, 'https://api.resend.com'), false)
   assert.equal(supportEmail.includes('RESEND_API_KEY'), false)
-  assert.equal(supportEmail.includes('https://api.resend.com'), false)
+  assert.equal(hasSourceOrigin(supportEmail, 'https://api.resend.com'), false)
   assert.equal(gmailConnector.includes('RESEND_API_KEY'), false)
   assert.ok(gmailConnector.includes('resolveOtyaMailToken'))
   assert.ok(mailClient.includes('env.AUTH.fetch'))

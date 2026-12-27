@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { hasSourceUrl, hasSourceUrlPrefix } from './support/source-urls.mjs'
 import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -65,7 +66,7 @@ test('future explicit OEnd deploys provision the existing Resend API key without
   assert.match(deploy, /wrangler secret put RESEND_API_KEY/)
   assert.ok(smoke.includes('--request POST'))
   assert.ok(smoke.includes('--max-redirs 0'))
-  assert.ok(smoke.includes('https://otya.site/webhooks/'))
+  assert.ok(hasSourceUrl(smoke, 'https://otya.site/webhooks/'))
   assert.match(smoke,/webhook_status=.*401/s)
   assert.match(deploy, /github\.event_name == 'workflow_dispatch'/)
   assert.match(deploy, /github\.ref == 'refs\/heads\/main'/)
@@ -75,7 +76,7 @@ test('future explicit OEnd deploys provision the existing Resend API key without
 test('OEnd can forward the original signed webhook through its private OID service binding', () => {
   assert.ok(route.includes("RESEND_WEBHOOK_VIA_OID === 'true'"))
   assert.ok(route.includes('env.AUTH.fetch'))
-  assert.ok(route.includes('https://oid/internal/webhooks/resend'))
+  assert.ok(hasSourceUrl(route, 'https://oid/internal/webhooks/resend'))
   assert.ok(route.includes("'X-OTYA-Service': 'oend'"))
   assert.ok(route.includes("'X-OTYA-Service-Token': serviceToken"))
   assert.ok(route.includes("['svix-id', 'svix-timestamp', 'svix-signature']"))
@@ -92,7 +93,7 @@ test('OID authenticates OEnd, verifies Svix, and persists only deduplicated mini
   assert.ok(oid.includes('RESEND_WEBHOOK_TOLERANCE_SECONDS = 5 * 60'))
   assert.ok(oid.includes('HMAC'))
   assert.ok(oid.includes('SHA-256'))
-  assert.ok(oid.includes('https://api.resend.com/webhooks/'))
+  assert.ok(hasSourceUrlPrefix(oid, 'https://api.resend.com/webhooks/'))
   assert.ok(oid.includes('INSERT OR IGNORE INTO resend_webhook_events'))
   assert.ok(oid.includes("'email.delivered'"))
   assert.ok(oid.includes("'email.complained'"))

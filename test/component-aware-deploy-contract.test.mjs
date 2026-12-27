@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { hasSourceUrl } from './support/source-urls.mjs'
 import { readFileSync } from 'node:fs'
 const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8')
 const smoke = readFileSync(new URL('../scripts/verify-production-smoke.sh', import.meta.url), 'utf8')
@@ -109,9 +110,9 @@ test('OEnd no longer deploys or binds retired media; legacy paths are smoke-test
   assert.doesNotMatch(oend, /route_payload=.*api\.otya\.site\/omy-play/, 'deployment verification must not rewrite the live compatibility route')
   const verify = jobBlock('verify-production')
   assert.ok(verify.includes('bash scripts/verify-production-smoke.sh'))
-  assert.ok(smoke.includes('https://api.otya.site/omy-play/health'))
-  assert.ok(smoke.includes('https://api.otya.site/v1/omy-play/health'))
-  assert.ok(smoke.includes('https://api.otya.site/api/omy-play/health'))
+  assert.ok(hasSourceUrl(smoke, 'https://api.otya.site/omy-play/health'))
+  assert.ok(hasSourceUrl(smoke, 'https://api.otya.site/v1/omy-play/health'))
+  assert.ok(hasSourceUrl(smoke, 'https://api.otya.site/api/omy-play/health'))
 })
 test('live verification remains behind selected deployment jobs and authorization', () => {
   const verify=jobBlock('verify-production')
