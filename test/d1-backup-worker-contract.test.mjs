@@ -53,9 +53,8 @@ test("each database run stays below the Free-plan subrequest budget", () => {
   assert.ok(!worker.includes("manual-${Date.now()}"));
   assert.ok(worker.includes('const EXPORT_POLL_INTERVAL = "15 seconds"'));
   assert.ok(worker.includes("const NO_RETRY = { retries: { limit: 0"));
-  // One start request, at most 40 polls, one result URL lookup and one file
-  // download: 43 external requests, leaving headroom below the 50 limit.
-  assert.equal(1 + 40 + 1 + 1, 43);
+  // One start request, at most 40 polls, and one file download.
+  assert.equal(1 + 40 + 1, 42);
 });
 
 test("all exports stay within the 512 MiB per-database safety boundary", () => {
@@ -78,8 +77,9 @@ test("backup object keys are unique, scoped and reject unsafe input", () => {
 
 test("the Worker streams D1 exports to private R2 and verifies stored size and ETag", () => {
   assert.ok(worker.includes('output_format: "polling"'));
-  // Both the status poll and the fresh URL lookup require output_format.
-  assert.equal((worker.match(/body: \{ output_format: "polling", current_bookmark: bookmark \}/g) ?? []).length, 2);
+  // The first terminal response is consumed without another lookup.
+  assert.equal((worker.match(/body: \{ output_format: "polling", current_bookmark: bookmark \}/g) ?? []).length, 1);
+  assert.ok(!worker.includes("getFreshDownload"));
   assert.ok(worker.includes('dump_options: { compatibility: "d1" }'));
   assert.ok(worker.includes("bucket.put(objectKey"));
   assert.ok(worker.includes("bucket.head(objectKey)"));
@@ -126,8 +126,9 @@ test("R2 verification and manifest use the validated Content-Length consistently
 });
 
 test("D1 export polling keeps waiting for non-terminal responses", () => {
-  assert.ok(worker.includes('if (payload.status === "complete") return { status: "complete" }'));
-  assert.ok(worker.includes("Treat any"));
+  assert.ok(worker.includes('if (result.status === "complete") return result.archive'));
+  assert.ok(worker.includes('started.status === "complete" ? started.archive'));
+  assert.ok(worker.includes("consumeExportResponse"));
 });
 
 
