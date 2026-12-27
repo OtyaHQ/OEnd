@@ -12,6 +12,13 @@ This section takes precedence over historical entries below. It is an evidence r
 - The coordinated customer and Atlas release remains gated on authenticated acceptance, actual device behavior, migrations, receipts and operational integrity. Do not treat successful CI as proof of live delivery. Public and private MCP activation remains independently gated. Production provider credentials and payment execution must not be exposed or activated as a side effect of dependency or documentation changes.
 - Continue the Cloudflare-first deployment model and use external providers only where needed. Respect explicit production authorization, least privilege and cost constraints.
 
+### Latest database, AI and SMS evidence
+
+- Read-only checks against all eight D1 databases returned successful `quick_check` results and no foreign-key violations over 284 tables. This does not substitute for an isolated restore of the archived SQL or application-level acceptance. No production database was overwritten.
+- The legacy AI gateway now requires authentication; the active gateway already required it and was left unchanged. PR #598 replaced a retired text model in the O Worker configuration and fallback code; source and security checks passed. Release verification requires a new successful production deployment and a fresh Cloudflare binding check, followed by controlled inference acceptance. No production inference success is claimed by this entry.
+- The OID SMS integration remains intentionally fail-closed: provider access is available, the approved personal account has credit, and the username, password and callback secret bindings are present. The provider delivery-report URL has a legacy 48-character token; the current runtime requires 64 lowercase hexadecimal characters. Synchronize a newly generated token in Secrets Store and the provider dashboard without logging or exporting either value. Query-string redaction is enabled on OID and OEnd. Confirm authenticated balance and delivery-receipt behavior before enabling sends. Inbound forwarding is separate and is not required for delivery reports.
+- The scoped O release uses the existing explicit production deployment workflow. Its dependency plan includes private OBackup; it does not authorize an OEnd, OID, or Atlas release. Record actual workflow results and verify the running O report model before closing the release gate.
+
 ## Historical evidence (superseded where inconsistent)
 
 The earlier register is retained for traceability. Names, product plans, repository links, database counts and implementation statuses below reflect their original dates, not the current production inventory.
