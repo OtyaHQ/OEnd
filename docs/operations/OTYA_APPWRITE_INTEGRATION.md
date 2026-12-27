@@ -9,7 +9,7 @@ Do not enable Appwrite's independent OTP/signup methods or Firebase Auth.
 Cloudflare D1, R2, Workers and Queues retain business state and orchestration.
 Appwrite is a replaceable advisory push/realtime provider, not an inbox,
 financial ledger, identity authority or a new database/hosting service.
-Appwrite-managed FCM is the single customer push transport; remove the unused direct customer FCM adapter and its dedicated credential helper. No automatic fallback or duplicate customer sender.
+Direct FCM is the simpler default recommendation for a portable Otya deployment. Appwrite-managed FCM remains an optional adapter only if a verified requirement justifies its session/target lifecycle. The provider-neutral source port requires a single explicit mode (disabled by default), rejects dual enablement, and never falls back. Neither provider is wired to the live customer queue.
 The previous legacy release-push path is separate and must not be silently
 redirected to this client.
 
@@ -108,7 +108,7 @@ Do not use it for staging. Do not enable the production webhook yet.
 Firebase: register and verify the dedicated signed Otya Client package,
 then configure the dedicated FCM service-account JSON in Appwrite's
 environment-specific disabled FCM provider. Do not also copy that credential
-into Cloudflare if using Appwrite-managed delivery. The mobile public
+into Cloudflare if using Appwrite-managed delivery. In direct-FCM mode, skip this entire Appwrite workflow and use only the dedicated environment-specific Cloudflare credential. The mobile public
 Firebase configuration is distinct from the private service-account key.
 Do not reuse the legacy media Firebase project. No credentials or live
 messages were created by this source branch.
