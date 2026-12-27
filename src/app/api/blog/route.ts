@@ -3,15 +3,12 @@ import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { secureJson, errorJson } from '@/lib/response'
 import { getDB } from '@/lib/d1'
 import { verifyAdminSession } from '@/lib/admin_auth'
+import { slugifyBlogTitle } from '@/lib/route-input.mjs'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': 'https://otya.site',
   'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-}
-
-function slugify(title: string) {
-  return title.toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/[\s_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80)
 }
 
 export async function GET() {
@@ -37,8 +34,13 @@ export async function POST(req: NextRequest) {
   if (!envMap) return errorJson('Unauthorized', 401)
   let body: { title?: string; content?: string; slug?: string; excerpt?: string; category?: string; author_name?: string }
   try { body = await req.json() } catch { return errorJson('Invalid JSON body') }
-  if (!body.title?.trim() || !body.content?.trim()) return errorJson('title and content are required')
-  const slug = body.slug?.trim() || slugify(body.title)
+  if (!body || typeof body !== 'object' || typeof body.title !== 'string' || typeof body.content !== 'string' || !body.title.trim() || !body.content.trim()) return errorJson('title and content are required')
+  if (body.title.length > 10000 || body.content.length > 250000) return errorJson('Article is too long', 413)
+  for (const key of ['slug', 'excerpt', 'category', 'author_name'] as const) {
+    if (body[key] !== undefined && (typeof body[key] !== 'string' || body[key].length > 10000)) return errorJson('Invalid article metadata')
+  }
+  const slug = body.slug?.trim() || slugifyBlogTitle(body.title)
+  if (!slug || slug.length > 80 || !/^[a-zA-Z0-9_-]+$/.test(slug)) return errorJson('Invalid article slug')
   const db = getDB(envMap)
   try {
     const result = await db.prepare('INSERT INTO blog_posts (slug, title, content, excerpt, category, author_name, published) VALUES (?, ?, ?, ?, ?, ?, 1)')
@@ -93,3 +95,4 @@ export async function DELETE(req: NextRequest) {
 }
 
 export async function OPTIONS() { return new NextResponse(null, { status: 204, headers: CORS_HEADERS }) }
+
