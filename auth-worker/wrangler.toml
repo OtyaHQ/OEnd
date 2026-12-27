@@ -93,6 +93,10 @@ namespace_id = "2001"
 OTYA_OEND_MAIL_VIA_OID = "false"
 # Enable only after Atlas, OID and verified customer onboarding are rehearsed together.
 OTYA_CLIENT_RECEIPT_IDENTITY_ENABLED = "false"
+# Require verified provider acceptance and operator wallet quota before enabling.
+OTYA_CLIENT_PHONE_VERIFICATION_ENABLED = "false"
+OTYA_CLIENT_PHONE_HOURLY_LIMIT = "0"
+OTYA_CLIENT_PHONE_DAILY_LIMIT = "0"
 OTYA_APPWRITE_ENVIRONMENT = "production"
 OTYA_APPWRITE_PROJECT_ID = "6b30a85b0007421613d7"
 OTYA_APPWRITE_BRIDGE_ENABLED = "false"

@@ -1,5 +1,5 @@
 import authWorker from './entrypoint'
-import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } from './db'
+import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database, type UserRow } from './db'
 import { getUserById } from './db'
 import { verifyJwt } from './crypto'
 import { authorizeAppwriteBridgeRequest, handleAppwriteSession, handleAppwriteWebhook, type AppwriteBridgeEnv } from './appwrite-bridge'
@@ -703,7 +703,7 @@ export default {
       async findPhoneOwners(phone) {
         const result = await env.AUTH_DB.prepare(
           'SELECT id,email,is_verified,phone_number,phone_verified_at,phone_verification_method FROM users WHERE phone_number = ? LIMIT 2',
-        ).bind(phone).all<import('./db').UserRow>()
+        ).bind(phone).all<UserRow>()
         if (!Array.isArray(result.results)) throw new Error('Identity lookup unavailable')
         return result.results
       },

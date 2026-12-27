@@ -78,3 +78,19 @@ test('canonical customer receipt URL forwards only to Atlas and retains the auth
   assert.deepEqual(await response.json(),{receipts:[],nextCursor:null})
   assert.equal(resolveVersionedApiRoute('/v1/customer/receipts/other'),null)
 })
+test('new customer phone operations share the OID gateway; retired staff and private paths stay inaccessible',async()=>{
+  for(const action of ['request','verify']) {
+    const result=await dispatchVersionedApiRequest(new Request('https://otya.site/v1/auth/client/phone/'+action,{
+      method:'POST',headers:{authorization:'Bearer synthetic-owner','content-type':'application/json',
+        'x-otya-service':'opoint','x-otya-service-token':secret},body:'{}',
+    }),{AUTH:{async fetch(request){
+      assert.equal(request.url,'https://oid.internal/auth/client/phone/'+action)
+      assert.equal(request.headers.get('authorization'),'Bearer synthetic-owner')
+      assert.equal(request.headers.has('x-otya-service-token'),false)
+      return Response.json({error:'not_available'},{status:404})
+    }}})
+    assert.equal(result.status,404)
+    assert.equal(resolveVersionedApiRoute('/v1/auth/phone/'+action),null)
+    assert.equal(resolveVersionedApiRoute('/internal/opoint/phone/'+action),null)
+  }
+})

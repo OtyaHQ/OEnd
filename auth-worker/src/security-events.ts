@@ -17,6 +17,8 @@ const DIRECT_EVENT_TYPES: Record<string, string> = {
   '/auth/verify-email': 'email_verification',
   '/auth/delete-account': 'account_deletion',
   '/auth/google/link': 'google_link',
+  '/auth/client/phone/request': 'client_phone_verification_requested',
+  '/auth/client/phone/verify': 'client_phone_verification_checked',
 }
 
 function safeSuffix(value: string): string {
@@ -113,3 +115,4 @@ export async function withAuthSecurityEvent(
   await recordAuthSecurityEvent(request, response, env)
   return response
 }
+

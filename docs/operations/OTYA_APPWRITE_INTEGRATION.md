@@ -191,3 +191,39 @@ synthetic OID authentication. Full portable loopback host integration is still
 gated; do not widen that host's allowlist or enable live business writes until
 its private OID adapter, isolated runtime configuration and integration checks
 are completed.
+
+## Controlled customer enrollment and portable HTTP rehearsal
+
+The customer app's receipt verification uses the exact OID routes
+`POST /v1/auth/client/phone/request` and `POST /v1/auth/client/phone/verify`.
+The older shared `/v1/auth/phone/*` paths remain retired; Atlas staff continue
+using private membership-gated service paths. OID issues the same short-lived
+HMAC OTP challenge and atomically binds a verified phone to the same account.
+Public enrollment requires current verified email, valid bearer, and the live
+matching refresh credential. The customer path reserves per-account quotas
+and a global hourly/daily SMS budget before each provider attempt. Never query
+phone occupancy before possession verification; the unique phone constraint
+and recovery workflow prevent transfer of an existing binding. The SMS body
+uses the Otya name without a staff-product label. Wrong codes do not trigger
+session refresh; no automatic resend on an ambiguous provider response.
+
+Production `OTYA_CLIENT_PHONE_VERIFICATION_ENABLED=false`,
+`OTYA_CLIENT_PHONE_HOURLY_LIMIT=0` and `OTYA_CLIENT_PHONE_DAILY_LIMIT=0`.
+Only after provider sender, wallet and authenticated callback acceptance,
+set explicit affordable positive quotas (hard code ceilings: 60/hour,
+500/day), then stage and verify. These ceilings are technical guardrails,
+not the recommended budget. Keep actual SMS disabled until acceptance.
+
+Run `node scripts/rehearse-client-receipt-http.mjs /path/to/exact/Atlas` on
+Node 24 against the companion Atlas branch. It boots the real OID production
+handler with isolated SQLite/KV, synthetic phone proofs and fresh random
+test-only keys, and Atlas with its full canonical migration catalog.
+The real Atlas sale atomically assigns a receipt after the private OID HTTP
+lookup; the OEnd customer gateway then reads that same receipt through
+Atlas's read-only HTTP host and current OID onboarding proof. No duplicate
+customer receipt record store is created. Foreign cursors, other accounts,
+unauthenticated access, writes via the read-only host, and the public
+private-capability route are denied. Explicit synthetic flags and loopback
+origins are mandatory; no live provider credentials or SMS requests exist
+in this rehearsal. This is portability evidence, not authorization to run
+a public multi-writer SQLite production service.

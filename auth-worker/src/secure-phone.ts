@@ -12,6 +12,10 @@ export interface SecurePhoneEnv extends EgoSmsEnv {
   AUTH_JWT_SECRET: string
   AUTH_EDGE_RATE_LIMITER?: RateLimitBinding
   OPOINT_PHONE_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  AUTH_KV?: { get(key: string): Promise<string | null> }
+  OTYA_CLIENT_PHONE_VERIFICATION_ENABLED?: string
+  OTYA_CLIENT_PHONE_HOURLY_LIMIT?: string
+  OTYA_CLIENT_PHONE_DAILY_LIMIT?: string
 }
 
 const OTP_TTL_SECONDS = 10 * 60
@@ -65,7 +69,7 @@ async function burstAllowed(request: Request, env: SecurePhoneEnv, path: string)
 }
 async function userForRequest(request: Request, env: SecurePhoneEnv) {
   const header = request.headers.get('Authorization')
-  if (!header?.startsWith('Bearer ')) return null
+  if (!header?.startsWith('Bearer ') || header.length > 8192) return null
   const claims = await verifyJwt(header.slice(7), env.AUTH_JWT_SECRET)
   return claims?.sub ? getUserById(env.AUTH_DB, claims.sub) : null
 }
@@ -198,28 +202,60 @@ export async function handleEgoSmsDeliveryWebhook(
   }
 }
 
-async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, path: string): Promise<Response | null> {
+// Fixed upper bounds protect the SMS wallet even if thousands of verified
+// accounts or distributed IPs attempt to enqueue sends. Missing or zero
+// operator configuration fails closed; the staff-only path is unchanged.
+function clientPhoneLimits(env: SecurePhoneEnv): { hourly: number; daily: number } | null {
+  const hour = env.OTYA_CLIENT_PHONE_HOURLY_LIMIT ?? ''
+  const day = env.OTYA_CLIENT_PHONE_DAILY_LIMIT ?? ''
+  if (!/^[1-9][0-9]{0,2}$/.test(hour) || !/^[1-9][0-9]{0,2}$/.test(day)) return null
+  const hourly = Number(hour), daily = Number(day)
+  return hourly <= 60 && daily <= 500 && hourly <= daily ? { hourly, daily } : null
+}
+
+async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, path: string, customer = false): Promise<Response | null> {
   if (path !== '/auth/phone/request' && path !== '/auth/phone/verify') return null
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   if (!(await burstAllowed(request, env, path))) return json({ error: 'Too many requests. Try again shortly.' }, 429)
 
   const user = await userForRequest(request, env)
   if (!user) return json({ error: 'Sign in to Otya first.' }, 401)
+  if (customer && (user.is_verified !== 1 || !user.email)) return json({ error: 'Verify your Otya email first.', code: 'EMAIL_VERIFICATION_REQUIRED' }, 403)
   if (!(env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === 'true')) {
     return json({ error: 'Phone verification is temporarily unavailable. Try again later.' }, 503)
   }
 
+  const limits = customer ? clientPhoneLimits(env) : null
+  if (customer && !limits) return json({ error: 'Phone verification is temporarily unavailable.', code: 'PHONE_VERIFICATION_UNAVAILABLE' }, 503)
+  if (customer && !await bump(env, 'client-phone-action:' + user.id, 12, 60)) return json({ error: 'Too many requests.' }, 429)
+  if (customer && !/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') ?? '')) return json({ error: 'Invalid JSON body' }, 400)
+  const body = await readBoundedJsonObject(request, customer ? 1024 : 4096)
+  if (!body) return json({ error: 'Invalid JSON body' }, 400)
+  if (customer) {
+    const field = path === '/auth/phone/request' ? 'phone_number' : 'otp'
+    if (Object.keys(body).length !== 2 || typeof body[field] !== 'string' ||
+        typeof body.refresh_token !== 'string' || !/^[a-f0-9]{64}$/.test(body.refresh_token)) {
+      return json({ error: 'Invalid verification request' }, 400)
+    }
+    if (!env.AUTH_KV || await env.AUTH_KV.get('rt:' + body.refresh_token) !== user.id) {
+      return json({ error: 'Sign in again to verify your phone.', code: 'LIVE_SESSION_REQUIRED' }, 403)
+    }
+  }
+
   if (path === '/auth/phone/request') {
-    const body = await readBoundedJsonObject(request, 4096)
-    if (!body) return json({ error: 'Invalid JSON body' }, 400)
     const phone = typeof body.phone_number === 'string' ? body.phone_number.trim() : ''
     if (!UGANDA_E164_PHONE_RE.test(phone)) return json({ error: 'Enter a valid Uganda phone number in +256 format.' }, 400)
     if (user.phone_verified_at && user.phone_number === phone) return json({ ok: true, status: 'already_verified' })
     if (user.phone_verified_at) return json({ error: 'Changing a verified phone number requires account recovery.', code: 'PHONE_CHANGE_REQUIRES_RECOVERY' }, 409)
 
-    const existing = await env.AUTH_DB.prepare('SELECT id FROM users WHERE phone_number=? AND id<>? LIMIT 1')
-      .bind(phone, user.id).first<{ id: string }>()
-    if (existing) return json({ error: 'This phone number cannot be used for this account.' }, 409)
+    // The public customer flow never looks up account occupancy before proof
+    // of possession, so a phone number is not an account-discovery oracle.
+    // The private, membership-gated staff path retains its established check.
+    if (!customer) {
+      const existing = await env.AUTH_DB.prepare('SELECT id FROM users WHERE phone_number=? AND id<>? LIMIT 1')
+        .bind(phone, user.id).first<{ id: string }>()
+      if (existing) return json({ error: 'This phone number cannot be used for this account.' }, 409)
+    }
 
     // Reserve a resend window before counting hourly sends or replacing the current code.
     // The database counter is atomic across Worker isolates.
@@ -233,6 +269,13 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
       bump(env, `phone-send-ip:${clientIp(request)}`, MAX_SENDS_PER_IP, 3600),
     ])
     if (!byUser || !byPhone || !byIp) return json({ error: 'Too many verification messages requested. Try again later.' }, 429)
+    if (customer && limits) {
+      // Quota consumption precedes every provider attempt, including unknown outcomes.
+      if (!await bump(env, 'client-phone-send-global-hour', limits.hourly, 3600)
+        || !await bump(env, 'client-phone-send-global-day', limits.daily, 86400)) {
+        return json({ error: 'Phone verification quota reached. Try again later.' }, 429)
+      }
+    }
 
     const challengeId = crypto.randomUUID()
     const code = generateOtp()
@@ -255,7 +298,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
       return json({ error: 'Phone verification is temporarily unavailable.' }, 503)
     }
 
-    const message = `Otya Opoint: Your verification code is ${code}. It expires in 10 minutes. Never share it.`
+    const message = `Otya: Your verification code is ${code}. It expires in 10 minutes. Never share it.`
     try {
       const sent = await sendEgoSms(env, phone, message)
       await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges
@@ -295,10 +338,11 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
     }
   }
 
-  const body = await readBoundedJsonObject(request, 4096)
-  if (!body) return json({ error: 'Invalid JSON body' }, 400)
+  // A wrong OTP must not be mistaken by the customer app for an expired
+  // bearer (401); retain the established private staff response.
+  const invalidCode = () => json({ error: 'Invalid or expired verification code.', ...(customer ? { code: 'INVALID_PHONE_CODE' } : {}) }, customer ? 400 : 401)
   const code = typeof body.otp === 'string' ? body.otp.trim().toUpperCase() : ''
-  if (!CODE_RE.test(code)) return json({ error: 'Invalid or expired verification code.' }, 401)
+  if (!CODE_RE.test(code)) return invalidCode()
   const challenge = await env.AUTH_DB.prepare(`
     SELECT challenge_id,phone_number,code_digest,attempt_count,status,expires_at
     FROM phone_verification_challenges WHERE user_id=? LIMIT 1
@@ -307,7 +351,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
     attempt_count: number; status: string; expires_at: string;
   }>()
   if (!challenge || challenge.status !== 'PENDING' || Date.parse(challenge.expires_at) <= Date.now()
-      || challenge.attempt_count >= MAX_ATTEMPTS) return json({ error: 'Invalid or expired verification code.' }, 401)
+      || challenge.attempt_count >= MAX_ATTEMPTS) return invalidCode()
 
   if (!(await bump(env, `phone-verify-user:${user.id}`, MAX_ATTEMPTS, 600))) {
     return json({ error: 'Too many verification attempts. Request a new code later.' }, 429)
@@ -319,7 +363,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
           status=CASE WHEN attempt_count+1>=? THEN 'LOCKED' ELSE status END
       WHERE user_id=? AND challenge_id=? AND status='PENDING' AND attempt_count<?`)
       .bind(MAX_ATTEMPTS, user.id, challenge.challenge_id, MAX_ATTEMPTS).run()
-    return json({ error: 'Invalid or expired verification code.' }, 401)
+    return invalidCode()
   }
 
   const batchDb = env.AUTH_DB as BatchDb
@@ -331,11 +375,12 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
         UPDATE users SET phone_number=?,phone_verified_at=?,phone_verification_method='egosms',
           updated_at=datetime('now')
         WHERE id=? AND phone_verified_at IS NULL
+          AND (?=0 OR (is_verified=1 AND email IS NOT NULL AND length(email)>0))
           AND EXISTS (SELECT 1 FROM phone_verification_challenges c
             WHERE c.user_id=users.id AND c.challenge_id=? AND c.phone_number=?
               AND c.code_digest=? AND c.status='PENDING' AND c.attempt_count<?
               AND datetime(c.expires_at)>datetime('now'))
-      `).bind(challenge.phone_number, verifiedAt, user.id, challenge.challenge_id,
+      `).bind(challenge.phone_number, verifiedAt, user.id, customer ? 1 : 0, challenge.challenge_id,
         challenge.phone_number, expected, MAX_ATTEMPTS),
       env.AUTH_DB.prepare(`
         UPDATE phone_verification_challenges SET status='CONSUMED',consumed_at=?
@@ -353,20 +398,34 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
   } catch (error) {
     // The existing unique phone index prevents two accounts claiming one number.
     console.error('[auth/phone] Atomic phone verification failed:', error instanceof Error ? error.name : 'UnknownError')
-    return json({ error: 'Phone verification could not be completed safely.' }, 409)
+    return json({ error: 'Phone verification could not be completed safely.', ...(customer ? { code: 'PHONE_LINK_REQUIRES_RECOVERY' } : {}) }, 409)
   }
 }
 
 /**
- * Phone verification is an Opoint-only capability. Public shared OID paths
- * are retired; Opoint calls the private service-binding paths only after its
- * API has verified an active company membership.
+ * Legacy shared OID paths remain retired. Atlas calls private service-binding
+ * paths after membership authorization. Customer enrollment is separately
+ * gated and uses the same OTP engine, quotas and identity record.
  */
 export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
   const url = new URL(request.url)
   const publicPaths = new Set(['/auth/phone/request', '/auth/phone/verify'])
   if (publicPaths.has(url.pathname)) {
     return json({ error: 'Phone verification is available only through Opoint.', code: 'OPOINT_PHONE_VERIFICATION_ONLY' }, 404)
+  }
+
+  const clientPaths = new Map([
+    ['/auth/client/phone/request', '/auth/phone/request'],
+    ['/auth/client/phone/verify', '/auth/phone/verify'],
+  ])
+  const clientPath = clientPaths.get(url.pathname)
+  if (clientPath) {
+    if (env.OTYA_CLIENT_PHONE_VERIFICATION_ENABLED !== 'true' || url.search) return json({ error: 'Not available' }, 404)
+    try {
+      return await handleSecurePhoneRequest(request, env, clientPath, true)
+    } catch {
+      return json({ error: 'Phone verification is temporarily unavailable.', code: 'PHONE_VERIFICATION_UNAVAILABLE' }, 503)
+    }
   }
 
   const privatePaths = new Map([
@@ -389,3 +448,4 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
   // the request body is not: avoid buffering it before bounded parsing.
   return handleSecurePhoneRequest(request, env, targetPath)
 }
+
