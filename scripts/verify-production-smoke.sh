@@ -53,6 +53,9 @@ check "https://otya.site/opoint" "^(200|301|302|307|308)$"
 check "https://api.otya.site/v1/auth/me" "^401$"
 check "https://otya.site/api/auth/telegram/status" "^410$"
 check "https://api.otya.site/v1/opoint/products" "^401$"
+if [[ "${OTYA_VERIFY_ATLAS_CANONICAL:-false}" == "true" ]]; then
+  check "https://api.otya.site/v1/atlas/products" "^401$"
+fi
 check "https://api.otya.site/v1/omy-play/health" "^410$"
 check "https://api.otya.site/v1/omy/releases/latest" "^410$"
 check "https://api.otya.site/v1/omy-play/releases/latest" "^410$"
