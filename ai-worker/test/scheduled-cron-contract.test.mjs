@@ -60,3 +60,16 @@ test('O Worker public and preview subdomains are disabled in top-level Wrangler 
   assert.ok(wrangler.indexOf('workers_dev = false') < wrangler.indexOf('[triggers]'))
   assert.ok(wrangler.indexOf('preview_urls = false') < wrangler.indexOf('[triggers]'))
 })
+
+
+test('O uses the active configured text model for reports and fallbacks', () => {
+  const model = '@cf/zai-org/glm-4.7-flash'
+  assert.ok(wrangler.includes('OTYA_AI_MODEL = "' + model + '"'))
+  assert.ok(wrangler.includes('OTYA_REPORT_MODEL = "' + model + '"'))
+  for (const path of ['index.mjs', 'support-email.mjs', 'owner-console.mjs', 'scheduled-entry.mjs']) {
+    const source = readFileSync(new URL('../src/' + path, import.meta.url), 'utf8')
+    assert.ok(source.includes(model), path + ' must have an active fallback')
+    assert.ok(!source.includes('@cf/meta/llama-3.1-8b-instruct-' + 'fast'), path + ' must not use the retired model')
+  }
+  assert.match(readFileSync(new URL('../src/index.mjs', import.meta.url), 'utf8'), /model = env\.OTYA_AI_MODEL \|\| DEFAULT_MODEL/)
+})

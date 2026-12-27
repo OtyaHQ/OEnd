@@ -1,6 +1,6 @@
 import { coreRequest } from './core-client.mjs'
 
-const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast'
+const DEFAULT_MODEL = '@cf/zai-org/glm-4.7-flash'
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -23,7 +23,7 @@ const parseJson = (text) => {
   }
 }
 
-async function runAi(env, messages, model = DEFAULT_MODEL) {
+async function runAi(env, messages, model = env.OTYA_AI_MODEL || DEFAULT_MODEL) {
   if (!env.AI?.run) throw new Error('AI binding unavailable')
   return clean(aiText(await env.AI.run(model, { messages })))
 }

@@ -7,7 +7,7 @@ import { sendOtyaOwnerReport } from './oid-mail-client.mjs'
 import { ownerAgentFetch } from './owner-agent.mjs'
 import { dispatchDailyD1Backups } from './backup-dispatch.mjs'
 
-const FAST_MODEL='@cf/meta/llama-3.1-8b-instruct-fast'
+const FAST_MODEL='@cf/zai-org/glm-4.7-flash'
 const MAX_CHURN_SIGNALS=50
 const DAILY_D1_BACKUP_TARGETS=[
   ['otya-end-db','oend'],
