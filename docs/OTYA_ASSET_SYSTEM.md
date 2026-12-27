@@ -1,31 +1,15 @@
 # Otya Official Logo Assets — Integration Standard
 
-The permanent source of truth is the owner's `Otya_Complete_Ecosystem_Logos_v2.zip` and its `WHERE_TO_USE_GUIDE.txt`. This package supersedes the previous banner-derived v4 logo set.
+The owner's `Otya_Complete_Ecosystem_Logos_v2.zip` is the permanent artwork source of truth. The later single-brand product decision supersedes the archive's legacy product placements. Otya is the customer-facing brand and Atlas is the private company app. O, OID, OEnd and OBackup are internal service identities. Omy Play and Opoint promotional assets are retired.
 
-## Four official logo identities
+## Current source and build
+- Website mark: `public/brand/otya-master-mark.webp`, exact original WebP from the approved archive (SHA-256 `2f1694daa4aada8777ee3d4a593d380c091ed96eeb0af6b561a637f6d54138b3`).
+- Native and web install icon: `apps/otya-client/assets/brand/otya-master-icon.png`, exact original 1024px app icon (SHA-256 `455e9c381210997752dfd9af15454822ca0253ce3082aff5ed45241e200d4a3b`).
+- The build verifies exact source bytes and dimensions, creates 192px and 512px versions and generates a social card without older product imagery. It can run without the asset host.
+- Active interfaces display product names as text alongside the Otya identity. Use no new substitute logo, and keep original source files untouched.
+- Account emails load first-party Otya app artwork with readable brand text. Legacy SVG wrappers retain their URL for compatibility but identify O correctly.
 
-- Otya parent/umbrella: `01_Main_Logo_Otya/Otya_Main_Logo_Transparent.webp` (plus the exact PNG, SVG, app-icon, favicon, monochrome, white-background and print variants in that folder).
-- O AI: `02_AI_Logo_O_4Dots/O_AI_4Dots_Logo_Transparent.webp` (plus exact SVG, PNG, app-icon, monochrome, white-background and print variants).
-- Omy media player: `03_Media_Player_Logo_Omy/Omy_Media_Player_Logo_Transparent.webp` (plus exact SVG, PNG, app-icon, monochrome, white-background and print variants).
-- Opoint retail/mobile money: `04_Retail_MoMo_Logo_Opoint/Opoint_Retail_MoMo_Logo_Transparent.webp` (plus exact SVG, PNG, app-icon, monochrome, white-background, full-lockup and print variants).
+## Placement and release gates
+Use the original mark and the appropriate launcher variant. Keep old source archives and old R2 assets separately for retention/rollback until dependencies and recoverability are checked. No permanent storage deletion is implied by removing generated website artwork.
 
-Use the exact matching logo file. Do not create one generic Otya logo component that displays the umbrella mark on every product. Product identity must be selected explicitly: Otya, O, Omy or Opoint. OEnd/OID are service identifiers and do not have separate logo folders in this package.
-
-## Placement
-
-Follow the package guide: parent wordmark for Otya umbrella surfaces; four-dot O for AI app/assistant and the AI OAuth project; Omy for the media player and its OAuth project; Opoint for the merged retail/mobile-money product and its OAuth project.
-
-Dedicated `*_App_Icon_1024x1024.png` files are the source for launcher/store/app-icon placements. Use transparent artwork for interface placements and the correct white-background/monochrome/print variant where required.
-
-## Hosting
-
-The existing `brand/otya/v4/` assets are older artwork, not an approved substitute for this ZIP. The new source family is reserved under `brand/otya/official/v2/`. Do not change production URLs to this family until every original file is uploaded and checked against the ZIP's file size and SHA-256. Preserve the old objects for rollback until production checks pass.
-
-## Release gates
-
-- Verify source file hash, object size, content type and public delivery.
-- Update websites, metadata, favicons, authentication emails, app bundles, launcher icons, OAuth pages and documentation.
-- Build and test each affected product, including offline media startup.
-- Inspect actual deployed pages/apps before marking a surface complete.
-
-No logo is considered deployed merely because a manifest or documentation entry exists.
+Verify exact source hashes, generated dimensions and install metadata, mobile rendering in light/dark mode, email layout, native launchers and OAuth branding before declaring all surfaces complete. The company registration status is not changed by this visual update.
