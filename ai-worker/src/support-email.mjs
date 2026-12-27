@@ -3,7 +3,7 @@ import { sendOtyaSupportReply } from './oid-mail-client.mjs'
 
 const SUPPORT_ADDRESS = 'support@otya.site'
 const LEGACY_SUPPORT_ADDRESS = 'support@petersmartlink.com'
-const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast'
+const DEFAULT_MODEL = '@cf/zai-org/glm-4.7-flash'
 const SUPPORT_INBOX_LIMIT = 20
 const SUPPORT_SUMMARY_LIMIT = 10
 

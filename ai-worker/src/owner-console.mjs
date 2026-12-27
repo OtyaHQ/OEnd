@@ -158,7 +158,7 @@ For support_reply return {"action":"support_reply","payload":{"selector":"latest
 Otherwise return {"action":"none"}.
 Never claim anything has been sent. Never select a support recipient yourself. Keep the owner's meaning; do not invent release dates, outage facts, fixes or product claims.`
   try {
-    const result = await env.AI.run(env.OTYA_AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast', {
+    const result = await env.AI.run(env.OTYA_AI_MODEL || '@cf/zai-org/glm-4.7-flash', {
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: clean(message, 3500) },

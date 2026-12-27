@@ -42,7 +42,7 @@ TELEGRAM_CHANNEL_URL = "https://t.me/otyaplayer"
 AI_GATEWAY_ID = "o-gateway"
 AI_SEARCH_STATUS = "paused_pending_provider_review"
 OTYA_AI_MODEL = "@cf/zai-org/glm-4.7-flash"
-OTYA_REPORT_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"
+OTYA_REPORT_MODEL = "@cf/zai-org/glm-4.7-flash"
 GMAIL_GOOGLE_CLIENT_ID = "82776565585-obr8k53b8n6djsggissv8qne81cm3u5u.apps.googleusercontent.com"
 [ai]
 binding = "AI"
