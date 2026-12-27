@@ -2,6 +2,7 @@ import { WorkflowEntrypoint } from "cloudflare:workers";
 import { captureTimeTravelBookmark } from "./time-travel.mjs";
 import { writeVerifiedBackupManifest } from "./manifest.mjs";
 import { streamDigest, sha256Stream } from "./sql-integrity.mjs";
+import { consumeExportResponse } from "./export-progress.mjs";
 import {
   MAX_BACKUP_BYTES,
   buildBackupObjectKey,
@@ -9,8 +10,8 @@ import {
   resolveBackupMode,
 } from "./targets.mjs";
 
-// 40 polling requests + start + completed-result lookup + SQL download =
-// at most 43 external subrequests for one database backup on Workers Free.
+// 40 polling requests + start + SQL download =
+// at most 42 external subrequests for one database backup on Workers Free.
 const EXPORT_POLL_LIMIT = 40;
 const EXPORT_POLL_INTERVAL = "15 seconds";
 const NO_RETRY = { retries: { limit: 0, delay: "1 second", backoff: "constant" } };
@@ -50,7 +51,7 @@ async function postExport({ endpoint, apiToken, body, databaseName }) {
   return result;
 }
 
-async function waitForExport({ endpoint, apiToken, bookmark, databaseName, step }) {
+async function waitForExport({ endpoint, apiToken, bookmark, databaseName, step, onComplete }) {
   for (let attempt = 1; attempt <= EXPORT_POLL_LIMIT; attempt += 1) {
     const result = await step.do(`poll ${databaseName} export ${attempt}`, NO_RETRY, async () => {
       const payload = await postExport({
@@ -59,14 +60,12 @@ async function waitForExport({ endpoint, apiToken, bookmark, databaseName, step 
         databaseName,
         body: { output_format: "polling", current_bookmark: bookmark },
       });
-
-      if (payload.status === "complete") return { status: "complete" };
-      // Cloudflare documents complete/error as terminal states. Treat any
-      // non-terminal response as still active, matching Wrangler polling behavior.
-      return { status: "active" };
+      // A completed response is consumed in this same Workflow step.
+      // The signed URL is never persisted in the step result or polled again.
+      return consumeExportResponse(payload, databaseName, download => onComplete(download, bookmark));
     });
 
-    if (result.status === "complete") return;
+    if (result.status === "complete") return result.archive;
     if (attempt < EXPORT_POLL_LIMIT) {
       await step.sleep(`wait ${databaseName} export ${attempt}`, EXPORT_POLL_INTERVAL);
     }
@@ -75,34 +74,7 @@ async function waitForExport({ endpoint, apiToken, bookmark, databaseName, step 
   throw new Error(`D1 export did not complete within the polling window for ${databaseName}.`);
 }
 
-async function getFreshDownload({ endpoint, apiToken, bookmark, databaseName }) {
-  const result = await postExport({
-    endpoint,
-    apiToken,
-    databaseName,
-    body: { output_format: "polling", current_bookmark: bookmark },
-  });
-
-  if (result.status !== "complete" || typeof result.result?.signed_url !== "string") {
-    throw new Error(`Cloudflare did not return a completed export URL for ${databaseName}.`);
-  }
-
-  return {
-    signedUrl: result.result.signed_url,
-    filename: typeof result.result.filename === "string" ? result.result.filename : `${databaseName}.sql`,
-  };
-}
-
-async function uploadAndVerify({ target, bucket, endpoint, apiToken, bookmark, dateUtc, instanceId }) {
-  // Fetch the signed URL immediately before downloading so its one-hour
-  // validity window is not consumed while the export is still polling.
-  const download = await getFreshDownload({
-    endpoint,
-    apiToken,
-    bookmark,
-    databaseName: target.name,
-  });
-
+async function uploadAndVerify({ target, bucket, download, bookmark, dateUtc, instanceId }) {
   const signedUrl = new URL(download.signedUrl);
   if (signedUrl.protocol !== "https:" || signedUrl.username || signedUrl.password) {
     throw new Error("D1 export returned an invalid download location.");
@@ -267,6 +239,9 @@ export class OBackupWorkflow extends WorkflowEntrypoint {
         completed.push(result);
       } else {
         const endpoint = exportEndpoint(accountId.trim(), target.id);
+        const onComplete = (download, bookmark) => uploadAndVerify({
+          target, bucket, download, bookmark, dateUtc, instanceId,
+        });
         const started = await step.do("start export " + target.name, NO_RETRY, async () => {
           const result = await postExport({
             endpoint,
@@ -280,28 +255,19 @@ export class OBackupWorkflow extends WorkflowEntrypoint {
           if (typeof result.at_bookmark !== "string" || !result.at_bookmark) {
             throw new Error("D1 export did not return a bookmark for " + target.name + ".");
           }
-          return { bookmark: result.at_bookmark };
+          // Even the first API response can be complete for a small database.
+          const progress = await consumeExportResponse(result, target.name, download => onComplete(download, result.at_bookmark));
+          return { ...progress, bookmark: result.at_bookmark };
         });
 
-        await waitForExport({
+        const result = started.status === "complete" ? started.archive : await waitForExport({
           endpoint,
           apiToken,
           bookmark: started.bookmark,
           databaseName: target.name,
           step,
+          onComplete,
         });
-
-        const result = await step.do("store and verify " + target.name, NO_RETRY, () =>
-          uploadAndVerify({
-            target,
-            bucket,
-            endpoint,
-            apiToken,
-            bookmark: started.bookmark,
-            dateUtc,
-            instanceId,
-          }),
-        );
         completed.push({ ...result, backupMode: "SQL_EXPORT_TO_R2" });
       }
     } catch (error) {
