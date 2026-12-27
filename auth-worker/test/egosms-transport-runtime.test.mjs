@@ -180,3 +180,12 @@ test('readiness identifies the deadline without retrying or exposing an error me
   })
   assert.equal(calls, 1)
 })
+
+
+test('OID compatibility configuration supports strict redirect rejection', () => {
+  const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
+  const date = config.match(/^compatibility_date\s*=\s*"([^"]+)"/m)?.[1]
+  assert.ok(date, 'OID must explicitly pin its compatibility date')
+  assert.ok(date >= '2026-12-22' || /^compatibility_flags\s*=\s*\[[^\]]*"fetch_redirect_error"/m.test(config),
+    'OID must opt into fetch redirect error mode before the default compatibility date')
+})
