@@ -1,15 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { safeAfterAuthPath } from '../src/lib/route-input.mjs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
 test('browser auth defaults to OTYA Space and only accepts safe same-site return paths', () => {
   const signIn = read('src/app/sign-in/page.tsx')
   assert.match(signIn, /DEFAULT_AFTER_AUTH = 'https:\/\/space\.otya\.site\/'/)
-  assert.match(signIn, /requested\.startsWith\('\/'\)/)
-  assert.match(signIn, /!requested\.startsWith\('\/\/'\)/)
-  assert.match(signIn, /!requested\.includes\('\\\\'\)/)
+  assert.match(signIn, /safeAfterAuthPath\(requested, window\.location\.origin\) \?\? DEFAULT_AFTER_AUTH/)
+  assert.equal(safeAfterAuthPath('/account', 'https://otya.site'), '/account')
+  for (const route of ['//other.example', '/\\other.example', '/\t/other.example']) assert.equal(safeAfterAuthPath(route, 'https://otya.site'), null)
   assert.match(signIn, /window\.location\.replace\(afterAuthDestination\(\)\)/)
 })
 
