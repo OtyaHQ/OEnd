@@ -15,6 +15,7 @@ import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import { handleOEndOperationalMail } from './oend-operational-mail'
 import { readBoundedJsonObject } from './bounded-json'
+import { handleClientReceiptIdentity, type ClientReceiptIdentityEnv } from './client-receipt-identity'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
 import { cleanupExpiredMcpOauth, handleMcpOauthRequest } from './mcp-oauth'
 import {
@@ -34,7 +35,7 @@ interface GoogleTokenPayload {
   picture?: string
 }
 
-type ProductionEnv = Record<string, unknown> & AppwriteBridgeEnv & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & {
+type ProductionEnv = Record<string, unknown> & AppwriteBridgeEnv & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & ClientReceiptIdentityEnv & {
   GOOGLE_CLIENT_ID?: string
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
@@ -688,6 +689,26 @@ export default {
       reserve: subject => bump(env, 'appwrite-bridge:' + subject, 6, 60),
     })
     if (appwriteSession) return appwriteSession
+
+    const clientReceiptIdentity = await handleClientReceiptIdentity(request, env, {
+      async authenticate(request) {
+        const header = request.headers.get('authorization') ?? ''
+        if (!header.startsWith('Bearer ') || header.length > 8192) return null
+        const claims = await verifyJwt(header.slice(7), env.AUTH_JWT_SECRET)
+        return claims?.sub ? getUserById(env.AUTH_DB, claims.sub) : null
+      },
+      authenticateService: async (provided, secret) => matchesInternalServiceSecret(provided, await resolveSecretStoreValue(secret)),
+      reserve: actor => bump(env, 'atlas-receipt-recipient:' + actor, 60, 60),
+      read: readBoundedJsonObject,
+      async findPhoneOwners(phone) {
+        const result = await env.AUTH_DB.prepare(
+          'SELECT id,email,is_verified,phone_number,phone_verified_at,phone_verification_method FROM users WHERE phone_number = ? LIMIT 2',
+        ).bind(phone).all<import('./db').UserRow>()
+        if (!Array.isArray(result.results)) throw new Error('Identity lookup unavailable')
+        return result.results
+      },
+    })
+    if (clientReceiptIdentity) return clientReceiptIdentity
 
     const mcpOauthResponse = await handleMcpOauthRequest(request, env)
     if (mcpOauthResponse) return audited(request, mcpOauthResponse, env)

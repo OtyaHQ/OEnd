@@ -91,6 +91,8 @@ namespace_id = "2001"
 [vars]
 # Both caller and OID must pass guarded cutover before changing this flag.
 OTYA_OEND_MAIL_VIA_OID = "false"
+# Enable only after Atlas, OID and verified customer onboarding are rehearsed together.
+OTYA_CLIENT_RECEIPT_IDENTITY_ENABLED = "false"
 OTYA_APPWRITE_ENVIRONMENT = "production"
 OTYA_APPWRITE_PROJECT_ID = "6b30a85b0007421613d7"
 OTYA_APPWRITE_BRIDGE_ENABLED = "false"
@@ -119,3 +121,9 @@ crons = ["0 * * * *"]
 binding = "OTYA_OEND_MAIL_SERVICE_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OTYA_OEND_MAIL_SERVICE_TOKEN"
+
+# The same production-only capability is bound to Atlas. It is not a client key.
+[[secrets_store_secrets]]
+binding = "CLIENT_RECEIPT_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "OTYA_CLIENT_RECEIPT_SERVICE_TOKEN"

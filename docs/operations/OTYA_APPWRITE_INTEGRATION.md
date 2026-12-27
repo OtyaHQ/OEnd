@@ -141,3 +141,53 @@ messages were created by this source branch.
 Both bridge/webhook flags are false in production and staging source.
 These changes implement the server contracts and provider configuration,
 not completed end-to-end native-client delivery or live SMS activation.
+
+## Unified receipt and identity contract
+
+Atlas owns receipt issuance and its immutable customer ownership mapping.
+OID owns the verified phone and email binding. The Otya customer app reads
+`GET /v1/customer/receipts?after=<cursor>` from OEnd, which uses the same
+versioned gateway and Atlas binding as the rest of the ecosystem. Atlas returns
+`{receipts,nextCursor}`, using receipt-issued/voided status, recorded UGX
+amounts, and issued timestamps; it never invents payment settlement status.
+An unrecognized or foreign cursor is rejected. A receipt is never transferred
+because an Appwrite target, Firebase token, or phone number has changed.
+
+OID implements `GET /auth/client/onboarding/status` (own bearer only) and
+`POST /internal/atlas/receipt-recipient` (Atlas service binding plus a
+dedicated production-only token plus a current verified staff bearer).
+The second endpoint is not publicly routed. Atlas authorizes the staff
+member's branch and sale context before invoking it. OID uses its existing
+identity and atomic rate-limit tables and returns only an opaque OID subject.
+The verification proof must come from OID's existing possession challenge;
+the currently trusted stored method is `egosms`. Replacing an SMS carrier
+requires updating and testing that proof policy, not migrating identity data.
+
+Production Secrets Store entry `OTYA_CLIENT_RECEIPT_SERVICE_TOKEN` is shared
+only as a binding named `CLIENT_RECEIPT_SERVICE_TOKEN` on the two intended
+workers. No client, Appwrite, database export, logs or staging environment gets
+that secret. The portable policy uses injected authentication, quota, JSON and
+identity-lookup ports rather than provider SDKs; Atlas receipt pagination uses
+the same SQL through D1 or the local SQLite rehearsal adapter. Keep separate
+secrets per environment, never copy production values into a portable archive.
+The existing synthetic customer-record store in the old portable fixture is
+not a production authority. Do not deploy a second receipt store.
+
+Cutover remains fail-closed: OID's `OTYA_CLIENT_RECEIPT_IDENTITY_ENABLED`
+and Atlas's `CLIENT_AUTOMATIC_RECEIPTS_ENABLED` and
+`CLIENT_RECEIPT_HISTORY_ENABLED` are false. The implementation must be
+tested on both exact branch heads with the current main bases, with verified
+customer onboarding (public phone verification is not yet enabled), an actual
+authorized test receipt and an independent restore before switching flags.
+The receipt routing token currently also keys Atlas's phone-routing fingerprint;
+design/test key rotation with existing idempotency records before rotating it.
+Do not delete old databases, archives or provider credentials until the relevant
+restore, dependency and cutover checks are green.
+
+Run the synthetic cross-check from OEnd against the exact companion Atlas
+checkout: `node scripts/rehearse-client-receipt-integration.mjs /path/to/Atlas`.
+This runs the actual gateway and receipt policy against in-memory SQLite with
+synthetic OID authentication. Full portable loopback host integration is still
+gated; do not widen that host's allowlist or enable live business writes until
+its private OID adapter, isolated runtime configuration and integration checks
+are completed.

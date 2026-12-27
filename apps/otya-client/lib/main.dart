@@ -260,6 +260,9 @@ class _CustomerHomeState extends State<CustomerHome> {
   // Receipt copies are historical records; no live payment/settlement state is
   // inferred from statusAtCapture. Atlas remains the operational authority.
   String receiptCaptureLabel(Map<String, dynamic> receipt) {
+    if (receipt['receiptStatus'] == 'ISSUED') return 'Receipt issued';
+    if (receipt['receiptStatus'] == 'VOIDED') return 'Receipt voided';
+    // Historical portable copies use the earlier capture-only contract.
     return receipt['statusAtCapture'] == 'COMPLETED'
         ? 'Completed when recorded' : 'Recorded status unavailable';
   }
@@ -292,7 +295,8 @@ class _CustomerHomeState extends State<CustomerHome> {
               Text(formatReceiptAmount(receipt['totalAmount']), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 28, color: Color(0xff08265c))),
               const SizedBox(height: 12),
               Text(receiptCaptureLabel(receipt)),
-              if (receipt['completedAt'] is String) Text("Recorded: ${receipt['completedAt']}"),
+              if (receipt['issuedAt'] is String) Text("Issued: ${receipt['issuedAt']}")
+              else if (receipt['completedAt'] is String) Text("Recorded: ${receipt['completedAt']}"),
               const SizedBox(height: 20),
               const Text('Historical receipt only. Current payment, refund, settlement and pickup status must be confirmed by Otya.'),
               const SizedBox(height: 20),
@@ -518,3 +522,4 @@ class _CustomerHomeState extends State<CustomerHome> {
     );
   }
 }
+
