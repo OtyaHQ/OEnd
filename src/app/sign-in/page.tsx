@@ -5,6 +5,7 @@ import ThemeControl from '@/app/ThemeControl'
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { OtyaBrandMark } from '@/components/OtyaBrandMark'
 import { TurnstileChallenge } from '@/components/TurnstileChallenge'
+import { safeAfterAuthPath, isAdminPath } from '@/lib/route-input.mjs'
 
 const API = '/api/account-session'
 const GOOGLE_WEB_CLIENT_ID = '82776565585-obr8k53b8n6djsggissv8qne81cm3u5u.apps.googleusercontent.com'
@@ -42,13 +43,12 @@ function sleep(ms: number) { return new Promise(resolve => setTimeout(resolve, m
 
 function afterAuthDestination(): string {
   if (typeof window === 'undefined') return DEFAULT_AFTER_AUTH
-  const requested = new URLSearchParams(window.location.search).get('next')?.trim() ?? ''
-  if (requested.startsWith('/') && !requested.startsWith('//') && !requested.includes('\\')) return requested
-  return DEFAULT_AFTER_AUTH
+  const requested = new URLSearchParams(window.location.search).get('next')
+  return safeAfterAuthPath(requested, window.location.origin) ?? DEFAULT_AFTER_AUTH
 }
 
 function isAdminDestination(destination: string) {
-  return destination === '/admin' || destination.startsWith('/admin/')
+  return isAdminPath(destination)
 }
 
 export default function SignInPage() {
@@ -482,4 +482,5 @@ export default function SignInPage() {
 
 function Field({ value, onChange, placeholder, type = 'text', autoComplete, disabled, autoFocus }: { value: string; onChange: (value: string) => void; placeholder: string; type?: string; autoComplete?: string; disabled?: boolean; autoFocus?: boolean }) { return <input value={value} onChange={event => onChange(event.target.value)} type={type} aria-label={placeholder} placeholder={placeholder} autoComplete={autoComplete} disabled={disabled} autoFocus={autoFocus} className="w-full min-h-12 rounded-2xl border border-[color:var(--cosmos-divider)] px-4 outline-none bg-[color:var(--cosmos-surface-elevated)] placeholder:text-[color:var(--cosmos-text-secondary)] disabled:opacity-50 focus:border-[color:var(--cosmos-primary)] focus:shadow-[0_0_0_3px_rgba(0,189,235,.10)]" /> }
 function Check({ checked, onChange, children }: { checked: boolean; onChange: (value: boolean) => void; children: React.ReactNode }) { return <label className="flex gap-3 items-start"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} className="mt-1 accent-[color:var(--cosmos-primary)]"/><span>{children}</span></label> }
+
 

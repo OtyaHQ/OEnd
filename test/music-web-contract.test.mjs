@@ -13,9 +13,9 @@ test('Otya navigation uses the approved brand mark and current public product ro
   assert.doesNotMatch(nav,/\['Omy Play', '\/omy-play'\]/)
   assert.match(mark,/otya-app-icon\.webp/)
   assert.doesNotMatch(mark,/otya-mark-current\.png|otya-icon\.svg|otya-icon-dark\.svg|otya-ai\.svg/)
-  assert.match(sync,/assets\.otya\.site\/brand\/otya\/v4\/otya-master-icon-512\.webp/)
+  assert.match(sync,/apps\/otya-client\/assets\/brand\/otya-master-icon\.png/)
   assert.match(sync,/sha256: '[a-f0-9]{64}'/)
-  assert.match(sync,/target: 'public\/otya-app-icon\.webp'/)
+  assert.match(sync,/public\/otya-app-icon\.webp/)
   assert.doesNotMatch(nav,/web-app-manifest-192x192\.png/)
 })
 test('Music web page describes the local product and has no streaming catalog runtime', () => {
@@ -36,3 +36,4 @@ test('legacy Online Music documentation redirects to the current local Music pag
   assert.ok(docs.includes("permanentRedirect('/music')"))
   assert.doesNotMatch(docs,/Jamendo|streamed from the provider/i)
 })
+

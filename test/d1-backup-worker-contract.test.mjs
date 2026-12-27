@@ -6,6 +6,7 @@ import {
   MAX_BACKUP_BYTES,
   buildBackupObjectKey,
   resolveBackupTarget,
+  resolveBackupMode,
 } from "../src/d1-backup-worker/targets.mjs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -52,9 +53,8 @@ test("each database run stays below the Free-plan subrequest budget", () => {
   assert.ok(!worker.includes("manual-${Date.now()}"));
   assert.ok(worker.includes('const EXPORT_POLL_INTERVAL = "15 seconds"'));
   assert.ok(worker.includes("const NO_RETRY = { retries: { limit: 0"));
-  // One start request, at most 40 polls, one result URL lookup and one file
-  // download: 43 external requests, leaving headroom below the 50 limit.
-  assert.equal(1 + 40 + 1 + 1, 43);
+  // One start request, at most 40 polls, and one file download.
+  assert.equal(1 + 40 + 1, 42);
 });
 
 test("all exports stay within the 512 MiB per-database safety boundary", () => {
@@ -63,7 +63,7 @@ test("all exports stay within the 512 MiB per-database safety boundary", () => {
   assert.ok(worker.includes("new FixedLengthStream(expectedBytes)"));
   assert.ok(!worker.includes("pipeThrough(new TransformStream"));
   assert.ok(worker.includes('response.headers.get("content-length")'));
-  assert.ok(worker.includes("pipeTo(fixedLengthBody.writable)"));
+  assert.ok(worker.includes("streamDigest(response.body, fixedLengthBody.writable"));
   assert.ok(worker.includes("uploaded.size !== expectedBytes"));
 });
 
@@ -77,7 +77,9 @@ test("backup object keys are unique, scoped and reject unsafe input", () => {
 
 test("the Worker streams D1 exports to private R2 and verifies stored size and ETag", () => {
   assert.ok(worker.includes('output_format: "polling"'));
-  assert.ok(worker.includes("current_bookmark: bookmark"));
+  // The first terminal response is consumed without another lookup.
+  assert.equal((worker.match(/body: \{ output_format: "polling", current_bookmark: bookmark \}/g) ?? []).length, 1);
+  assert.ok(!worker.includes("getFreshDownload"));
   assert.ok(worker.includes('dump_options: { compatibility: "d1" }'));
   assert.ok(worker.includes("bucket.put(objectKey"));
   assert.ok(worker.includes("bucket.head(objectKey)"));
@@ -91,13 +93,15 @@ test("the backup Worker is private and supports native Time Travel without D1 Wr
   assert.ok(config.includes("preview_urls = false"));
   assert.ok(!config.includes("[[routes]]"));
   assert.ok(!config.includes("[triggers]"));
-  assert.equal(config.includes('binding = "D1_BACKUP_API_TOKEN"'), false, "bookmark-only mode must not require D1 Write");
+  assert.ok(config.includes('binding = "D1_BACKUP_API_TOKEN"'));
+  assert.ok(config.includes('secret_name = "D1_BACKUP_API_TOKEN"'));
+  assert.match(worker, /if \(mode === "sql-export"\) \{\s+const tokenBinding/);
   for (const binding of ["OEND_DB", "OID_DB", "O_DB", "OPOINT_DB", "LEGACY_CORE_DB", "LEGACY_AUTH_DB"]) {
     assert.ok(config.includes('binding = "' + binding + '"'));
   }
   assert.ok(config.includes('TIME_TRAVEL_RETENTION_DAYS = "7"'));
   assert.ok(worker.includes("captureTimeTravelBookmark"));
-  assert.ok(worker.includes("if (!apiToken)"));
+  assert.ok(worker.includes('if (mode === "bookmark")'));
   for (const bucket of ["otya-core-backups", "otya-auth-backups", "otyapoint-backups"]) {
     assert.ok(config.includes('bucket_name = "' + bucket + '"'));
   }
@@ -122,8 +126,9 @@ test("R2 verification and manifest use the validated Content-Length consistently
 });
 
 test("D1 export polling keeps waiting for non-terminal responses", () => {
-  assert.ok(worker.includes('if (payload.status === "complete") return { status: "complete" }'));
-  assert.ok(worker.includes("Treat any"));
+  assert.ok(worker.includes('if (result.status === "complete") return result.archive'));
+  assert.ok(worker.includes('started.status === "complete" ? started.archive'));
+  assert.ok(worker.includes("consumeExportResponse"));
 });
 
 
@@ -139,4 +144,24 @@ test("recovery documentation separates destructive native Time Travel from porta
   assert.ok(runbook.includes("Native Time Travel** restores the selected source D1 database in place"));
   assert.ok(runbook.includes("Portable SQL recovery** requires a verified SQL export"));
   assert.ok(runbook.includes("portable SQL archive and isolated production-data restore proof not yet certified"));
+});
+
+
+test("only a manual named target with explicit EXPORT confirmation may export SQL", () => {
+  for (const event of [{}, {payload:{databaseName:"otya-end-db"}},
+    {payload:{databaseName:"otya-end-db",mode:"bookmark"}},
+    {schedule:{cron:"15 4 * * *"}}]) assert.equal(resolveBackupMode(event),"bookmark");
+  const request={databaseName:"otya-end-db",mode:"sql-export",confirm:"EXPORT"};
+  assert.equal(resolveBackupMode({payload:request}),"sql-export");
+  assert.equal(resolveBackupMode({params:JSON.stringify(request)}),"sql-export");
+  for (const event of [{payload:{...request,confirm:"yes"}},{payload:{...request,databaseName:"unknown"}},
+    {payload:{...request,mode:"anything"}},{payload:request,schedule:{cron:"15 4 * * *"}},
+    {payload:{mode:"sql-export",confirm:"EXPORT"}}]) assert.throws(()=>resolveBackupMode(event),/explicit manual/);
+});
+
+test("SQL archive verification compares exact source and R2 read-back SHA-256", () => {
+  assert.ok(worker.includes("readback = await bucket.get(objectKey"));
+  assert.ok(worker.includes("archiveSha256 !== sourceSha256"));
+  assert.ok(worker.includes("R2_READBACK_SHA256_SIZE_ETAG_MATCH"));
+  assert.ok(worker.includes("restoreCertified: false"));
 });

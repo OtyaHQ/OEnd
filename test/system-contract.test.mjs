@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { hasSourceUrl } from './support/source-urls.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -201,20 +202,20 @@ test('Telegram private chats are announcement-only and never invoke AI or media 
 test('public website footer links to the four official Otya social profiles safely', () => {
   const footer = read('src/components/SiteFooter.tsx')
   assert.ok(footer.includes('aria-label="Official Otya social channels"'))
-  assert.ok(footer.includes('https://www.tiktok.com/@otyahq'))
-  assert.ok(footer.includes('https://www.youtube.com/@otyahq'))
-  assert.ok(footer.includes('https://www.instagram.com/otyahq/'))
-  assert.ok(footer.includes('https://x.com/otyahq'))
+  assert.ok(hasSourceUrl(footer, 'https://www.tiktok.com/@otyahq'))
+  assert.ok(hasSourceUrl(footer, 'https://www.youtube.com/@otyahq'))
+  assert.ok(hasSourceUrl(footer, 'https://www.instagram.com/otyahq/'))
+  assert.ok(hasSourceUrl(footer, 'https://x.com/otyahq'))
   assert.ok(footer.includes('target="_blank" rel="noopener noreferrer"'))
 
   const layout = read('src/app/layout.tsx')
   assert.ok(layout.includes("site: '@otyahq'"))
   assert.ok(layout.includes("creator: '@otyahq'"))
   assert.ok(layout.includes('sameAs: ['))
-  assert.ok(layout.includes('https://www.tiktok.com/@otyahq'))
-  assert.ok(layout.includes('https://www.youtube.com/@otyahq'))
-  assert.ok(layout.includes('https://www.instagram.com/otyahq/'))
-  assert.ok(layout.includes('https://x.com/otyahq'))
+  assert.ok(hasSourceUrl(layout, 'https://www.tiktok.com/@otyahq'))
+  assert.ok(hasSourceUrl(layout, 'https://www.youtube.com/@otyahq'))
+  assert.ok(hasSourceUrl(layout, 'https://www.instagram.com/otyahq/'))
+  assert.ok(hasSourceUrl(layout, 'https://x.com/otyahq'))
 })
 
 test('browser session routes issue host-only cookies and retire legacy domain cookies', () => {

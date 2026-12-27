@@ -6,7 +6,7 @@ test('admin assistant uses the approved Otya identity while generic loading stay
   const mark=read('src/components/OtyaBrandMark.tsx'), ui=read('src/app/admin/ai/ConsoleClient.tsx'), loading=read('src/app/loading.tsx'), css=read('src/app/brand-overrides.css')
   assert.match(mark,/ai\?: boolean/)
   assert.match(mark,/O owner workspace/)
-  assert.match(mark,/src=\{product === 'omy-play' \? '\/otya-product-omy-play\.webp' : '\/otya-app-icon\.webp'\}/)
+  assert.match(mark,/src="\/otya-app-icon\.webp"/)
   assert.doesNotMatch(mark,/otya-product-(opoint|otya-os|ohub|oid)\.webp/)
   assert.match(mark,/thinking \? 'otya-brand-thinking' : ''/)
   assert.doesNotMatch(mark,/otya-ai-thinking\.svg|otya-ai\.svg|otya-icon\.svg|otya-icon-dark\.svg/)
@@ -32,9 +32,10 @@ test('website metadata and visual tokens match the approved Otya brand', () => {
   assert.ok(manifest.includes('otya-app-icon.webp'))
   assert.ok(webmanifest.includes('otya-app-icon.webp'))
   assert.match(sync,/sha256: '[a-f0-9]{64}'/)
-  assert.match(sync,/otya-master-icon-512\.webp/)
+  assert.match(sync,/otya-master-icon\.png/)
   assert.match(sync,/width: 512/)
   assert.match(sync,/height: 512/)
   assert.doesNotMatch(css,/--otya-red:|--otya-yellow:|--otya-blue: #2979FF/i)
 })
+
 

@@ -10,9 +10,10 @@ test('Otya customer account prioritizes account/security and removes media recov
   assert.match(space, /<WorkspaceDirectory\s*\/>/)
   assert.doesNotMatch(space, /https:\/\/t\.me\/otyaplayer/)
 })
-test('active brand remains shared while legacy recovery artwork remains compatible', () => {
+test('active brand remains shared on legacy recovery surfaces without retired artwork', () => {
   const mark = read('src/components/OtyaBrandMark.tsx')
-  assert.match(mark, /product === 'omy-play' \? '\/otya-product-omy-play\.webp' : '\/otya-app-icon\.webp'/)
-  assert.doesNotMatch(mark, /otya-product-(opoint|oid|ohub|otya-os)\.webp/)
+  assert.match(mark, /src="\/otya-app-icon\.webp"/)
+  assert.doesNotMatch(mark, /otya-product-(opoint|omy-play|oid|ohub|otya-os)\.webp/)
   assert.match(read('docs/architecture/OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md'), /Three active repositories/)
 })
+

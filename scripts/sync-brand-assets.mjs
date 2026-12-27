@@ -1,73 +1,33 @@
-import { writeFile, rm } from 'node:fs/promises'
+import { readFile, writeFile, rm } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 
-// Master artwork and each product icon are exact crops from the owner's supplied banner.
-// The original product-strip crop is retained in R2 for reference only: its labels predate
-// the current product names, so public cards use the individual exact icon crops instead.
-const ASSETS = [
-  {
-    url: 'https://assets.otya.site/brand/otya/v4/otya-master-icon-512.webp',
-    sha256: '977722e97ce4ebe6a1857c8fce31b04ac34ae35826aa413d4f1ac759cf731445',
-    target: 'public/otya-app-icon.webp',
-    width: 512,
-    height: 512,
+// The exact approved v2 originals are versioned with the project. No runtime
+// network or older Cloudflare artwork is needed to build the website.
+const root = fileURLToPath(new URL('../', import.meta.url))
+const ASSETS = {
+  icon: {
+    source: 'apps/otya-client/assets/brand/otya-master-icon.png',
+    sha256: '455e9c381210997752dfd9af15454822ca0253ce3082aff5ed45241e200d4a3b',
+    format: 'png', width: 1024, height: 1024,
   },
-  {
-    url: 'https://assets.otya.site/brand/otya/v4/otya-master-lockup.webp',
-    sha256: 'f9bff0511c552a13bb90ac50428caf1c01911ffa9835f5b06b055517f681c3b2',
-    target: 'public/otya-master-lockup.webp',
-    width: 560,
-    height: 208,
+  mark: {
+    source: 'public/brand/otya-master-mark.webp',
+    sha256: '2f1694daa4aada8777ee3d4a593d380c091ed96eeb0af6b561a637f6d54138b3',
+    format: 'webp', width: 1024, height: 1024,
   },
-  {
-    url: 'https://assets.otya.site/brand/otya/v4/otya-company-footer.webp',
-    sha256: 'c501f59665e87e9d4539a40730bbb5d9d5c81192fc90b43906f3f69f4c2b9fed',
-    target: 'public/otya-company-footer.webp',
-    width: 560,
-    height: 85,
-  },
-  {
-    url: 'https://assets.otya.site/brand/otya/v4/icons/opoint.webp',
-    sha256: '2579c511ba5ee518eb1a582d95c236648621e2d46218c91e9f5a483b8b450d9a',
-    target: 'public/otya-product-opoint.webp',
-    width: 150,
-    height: 140,
-  },
-  {
-    url: 'https://assets.otya.site/brand/otya/v4/icons/omy-play.webp',
-    sha256: '64a1fd216c4304ddd2d59361532cdc358836e328a562d0d3c1a87d22854c0d27',
-    target: 'public/otya-product-omy-play.webp',
-    width: 150,
-    height: 140,
-  },
-  {
-    url: 'https://assets.otya.site/brand/otya/v4/icons/otya-os.webp',
-    sha256: 'a4d8bb1c245d7f0b4413e2bcff9d1d2e25eecbdd7ab0ff376046343c0067667a',
-    target: 'public/otya-product-otya-os.webp',
-    width: 155,
-    height: 140,
-  },
-  {
-    url: 'https://assets.otya.site/brand/otya/v4/icons/ohub.webp',
-    sha256: '7dd43b6aa9f6a5a4d1560c1fa02934b20150630539dbe45d03cce790f86d1bef',
-    target: 'public/otya-product-ohub.webp',
-    width: 155,
-    height: 140,
-  },
-  {
-    url: 'https://assets.otya.site/brand/otya/v4/icons/oid.webp',
-    sha256: '73f6e19997cbf28f65380ec9d6b25a5cdd27c34c3c8ee0fde0981fe082f0089e',
-    target: 'public/otya-product-oid.webp',
-    width: 155,
-    height: 140,
-  },
-]
-
+}
 const RETIRED_GENERATED_TARGETS = [
   'public/otya-mark-current.png',
   'public/otya-product-strip.webp',
+  'public/otya-product-opoint.webp',
+  'public/otya-product-omy-play.webp',
+  'public/otya-product-otya-os.webp',
+  'public/otya-product-ohub.webp',
+  'public/otya-product-oid.webp',
+  'public/otya-master-lockup.webp',
+  'public/otya-company-footer.webp',
   'public/android-chrome-192x192.png',
   'public/android-chrome-512x512.png',
   'public/apple-touch-icon.png',
@@ -77,65 +37,43 @@ const RETIRED_GENERATED_TARGETS = [
   'public/web-app-manifest-512x512.png',
 ]
 
-async function fetchApprovedAsset(asset) {
-  const response = await fetch(asset.url, { cache: 'no-store' })
-  if (!response.ok) throw new Error(`Could not fetch approved Otya artwork: HTTP ${response.status}`)
-  const bytes = Buffer.from(await response.arrayBuffer())
-  const checksum = createHash('sha256').update(bytes).digest('hex')
-  if (checksum !== asset.sha256) {
-    throw new Error(`Approved Otya artwork checksum mismatch: ${asset.target}`)
+async function readApprovedAsset(asset) {
+  const bytes = await readFile(root + asset.source)
+  if (createHash('sha256').update(bytes).digest('hex') !== asset.sha256) {
+    throw new Error(`Approved Otya artwork checksum mismatch: ${asset.source}`)
   }
   const metadata = await sharp(bytes).metadata()
-  if (metadata.format !== 'webp' || metadata.width !== asset.width || metadata.height !== asset.height) {
-    throw new Error(`Approved Otya artwork dimensions/format mismatch: ${asset.target}`)
+  if (metadata.format !== asset.format || metadata.width !== asset.width || metadata.height !== asset.height) {
+    throw new Error(`Approved Otya artwork dimensions/format mismatch: ${asset.source}`)
   }
-  return { asset, bytes }
+  return bytes
 }
 
 async function sync() {
-  const downloaded = await Promise.all(ASSETS.map(fetchApprovedAsset))
-  for (const { asset, bytes } of downloaded) {
-    await writeFile(resolve(process.cwd(), asset.target), bytes)
-  }
+  // Validate all inputs before modifying any output.
+  const [icon, mark] = await Promise.all([readApprovedAsset(ASSETS.icon), readApprovedAsset(ASSETS.mark)])
+  const icon512 = await sharp(icon).resize({ width: 512, height: 512 }).webp({ lossless: true }).toBuffer()
+  const icon192 = await sharp(icon).resize({ width: 192, height: 192 }).webp({ lossless: true }).toBuffer()
 
-  await Promise.all(
-    RETIRED_GENERATED_TARGETS.map(target => rm(resolve(process.cwd(), target), { force: true })),
-  )
-
-  const byTarget = Object.fromEntries(downloaded.map(({ asset, bytes }) => [asset.target, bytes]))
-  await sharp(byTarget['public/otya-app-icon.webp'])
-    .resize(192, 192, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .webp({ quality: 95 })
-    .toFile(resolve(process.cwd(), 'public/otya-app-icon-192.webp'))
-  const lockup = await sharp(byTarget['public/otya-master-lockup.webp']).resize({ width: 720 }).toBuffer()
-  const footer = await sharp(byTarget['public/otya-company-footer.webp']).resize({ width: 720 }).toBuffer()
-  const productCards = [
-    { file: 'public/otya-product-opoint.webp', center: 150 },
-    { file: 'public/otya-product-omy-play.webp', center: 375 },
-    { file: 'public/otya-product-otya-os.webp', center: 600 },
-    { file: 'public/otya-product-ohub.webp', center: 825 },
-    { file: 'public/otya-product-oid.webp', center: 1050 },
-  ]
-  const productImages = await Promise.all(productCards.map(async product => ({
-    input: await sharp(byTarget[product.file]).resize({ width: 68, height: 64, fit: 'contain', background: '#FFFFFF' }).toBuffer(),
-    left: product.center - 34,
-    top: 330,
-  })))
-  const canvas = Buffer.from('<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg"><rect width="1200" height="630" fill="#FFFFFF"/></svg>')
-
-  // The master wordmark and corporate footer remain exact image crops.
-  // Product icons are exact crops; no replacement typography is added.
-  await sharp(canvas)
-    .composite([
-      { input: lockup, left: 240, top: 0 },
-      ...productImages,
-      { input: footer, left: 240, top: 510 },
-    ])
-    .jpeg({ quality: 92 })
-    .toFile(resolve(process.cwd(), 'public/otya-release-card.jpg'))
-
-  console.log('Verified the approved Otya master icon, master lockup, company footer and five exact product icon crops.')
-  console.log('Generated the release card from exact master and product artwork only; no retired labels or substitute wordmarks are used.')
+  // The social card uses the unchanged approved mark and ordinary text.
+  // Retired product icons and the corporate banner are not part of the card.
+  const canvas = Buffer.from(`<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
+    <rect width="1200" height="630" fill="#F7FAFF"/>
+    <rect x="0" y="0" width="1200" height="12" fill="#1677FF"/>
+    <text x="530" y="270" font-family="DejaVu Sans,sans-serif" font-size="106" font-weight="700" fill="#08265C">Otya</text>
+    <text x="534" y="332" font-family="DejaVu Sans,sans-serif" font-size="31" fill="#08265C">One ecosystem.</text>
+    <text x="534" y="376" font-family="DejaVu Sans,sans-serif" font-size="31" fill="#08265C">Endless possibilities.</text>
+    <text x="534" y="538" font-family="DejaVu Sans,sans-serif" font-size="22" fill="#315575">otya.site</text>
+  </svg>`)
+  const markForCard = await sharp(mark).resize(460, 460).png().toBuffer()
+  const releaseCard = await sharp(canvas).composite([{ input: markForCard, left: 38, top: 85 }]).jpeg({ quality: 92 }).toBuffer()
+  await Promise.all([
+    writeFile(root + 'public/otya-app-icon.webp', icon512),
+    writeFile(root + 'public/otya-app-icon-192.webp', icon192),
+    writeFile(root + 'public/otya-release-card.jpg', releaseCard),
+  ])
+  await Promise.all(RETIRED_GENERATED_TARGETS.map(target => rm(root + target, { force: true })))
+  console.log('Verified approved Otya v2 originals and generated a single-brand release card and icons locally.')
 }
 
 await sync()
