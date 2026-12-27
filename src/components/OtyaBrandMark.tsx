@@ -11,11 +11,11 @@ type Props = {
 
 /** Canonical Otya identity shared with the Android app. */
 export function OtyaBrandMark({ size = 36, thinking = false, ai = false, className = '', label, product }: Props) {
-  // Historical media recovery retains its recognizable artwork; active surfaces share Otya.
+  // Historical product keys remain accepted for compatibility; every surface shares the Otya mark.
   const productLabels = { opoint: 'Atlas', 'omy-play': 'Omy Play (legacy)', 'otya-os': 'Otya', ohub: 'Otya documentation', oid: 'Otya account' } as const
   const accessibleLabel = label ?? (product ? productLabels[product] : ai ? 'O owner workspace' : 'Otya')
   return <img
-    src={product === 'omy-play' ? '/otya-product-omy-play.webp' : '/otya-app-icon.webp'}
+    src="/otya-app-icon.webp"
     width={size}
     height={size}
     alt={accessibleLabel || 'Otya'}
@@ -24,3 +24,4 @@ export function OtyaBrandMark({ size = 36, thinking = false, ai = false, classNa
     style={{ width: size, height: size, background: 'transparent' }}
   />
 }
+

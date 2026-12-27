@@ -93,9 +93,9 @@ test('website, install surfaces and build pipeline use one Otya mark and name', 
   const brandReadme = read('public/brand/README.md')
   const layout = read('src/app/layout.tsx')
 
-  assert.match(component, /src=\{product === 'omy-play' \? '\/otya-product-omy-play\.webp' : '\/otya-app-icon\.webp'\}/)
-  assert.match(sync, /assets\.otya\.site\/brand\/otya\/v4\/otya-master-icon-512\.webp/)
-  assert.match(sync, /target: 'public\/otya-app-icon\.webp'/)
+  assert.match(component, /src="\/otya-app-icon\.webp"/)
+  assert.match(sync, /apps\/otya-client\/assets\/brand\/otya-master-icon\.png/)
+  assert.match(sync, /public\/otya-app-icon\.webp/)
   assert.match(sync, /sha256: '[a-f0-9]{64}'/)
   assert.equal(manifest.name, 'Otya')
   assert.equal(manifest.short_name, 'Otya')
@@ -129,3 +129,4 @@ test('appearance control stays in existing website and Space chrome, outside the
   for (const shell of [navigation, space, signIn]) assert.match(shell, /<ThemeControl compact/)
   assert.match(signIn, /<TurnstileChallenge/)
 })
+
