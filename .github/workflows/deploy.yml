@@ -707,7 +707,7 @@ jobs:
           assert_r2_binding CORE_BACKUPS otya-core-backups
           assert_r2_binding AUTH_BACKUPS otya-auth-backups
           assert_r2_binding OPOINT_BACKUPS otyapoint-backups
-          printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "OBACKUP_WORKFLOW" and .type == "workflow" and .workflow_name == "obackup") and (any(.result.bindings[]; .name == "D1_BACKUP_API_TOKEN") | not)' >/dev/null
+          printf '%s' "$settings" | jq -e '.success == true and any(.result.bindings[]; .name == "OBACKUP_WORKFLOW" and .type == "workflow" and .workflow_name == "obackup") and any(.result.bindings[]; .name == "D1_BACKUP_API_TOKEN" and .type == "secrets_store_secret" and .store_id == "a1df6b906c6e4c1da6e7687330ea0f9c" and .secret_name == "D1_BACKUP_API_TOKEN")' >/dev/null
           deployments="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/scripts/obackup/deployments?per_page=1")"
           printf '%s' "$deployments" | jq -e '.success == true and (.result.deployments | length) > 0 and .result.deployments[0].versions[0].percentage == 100' >/dev/null
           subdomain="$(curl --fail --silent --show-error "${auth[@]}" "$base/workers/scripts/obackup/subdomain")"
@@ -740,3 +740,4 @@ jobs:
         env:
           OTYA_VERIFY_ATLAS_CANONICAL: ${{ needs.deploy-oend.result == 'success' && 'true' || 'false' }}
         run: bash scripts/verify-production-smoke.sh
+
