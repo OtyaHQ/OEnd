@@ -291,3 +291,21 @@ test('private operational mail cannot be reached through versioned public routes
   }
   assert.equal(calls,0)
 })
+
+test('Atlas canonical route and compatibility route use identical service authorization and request mapping', async () => {
+  const forwarded = []
+  const env = { OPOINT_API: { async fetch(request) {
+    forwarded.push({url:request.url,method:request.method,token:request.headers.get('authorization'),cookie:request.headers.get('cookie'),injected:request.headers.get('x-otya-service-token'),body:await request.text()})
+    return new Response('denied',{status:403,headers:{'set-cookie':'private=never','access-control-allow-origin':'*'}})
+  } } }
+  for (const prefix of ['atlas','opoint']) {
+    const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/'+prefix+'/sales?fixture=1',{
+      method:'POST',headers:{authorization:'Bearer test-access-token',cookie:'test=never','x-otya-service-token':'spoofed','content-type':'application/json',origin:'https://otya.site'},body:'{}'
+    }),env)
+    assert.equal(response.status,403)
+    assert.equal(response.headers.get('set-cookie'),null)
+    assert.equal(response.headers.get('access-control-allow-origin'),'https://otya.site')
+  }
+  assert.deepEqual(forwarded[0],forwarded[1])
+  assert.deepEqual(forwarded[0],{url:'https://opoint.internal/v1/sales?fixture=1',method:'POST',token:'Bearer test-access-token',cookie:null,injected:null,body:'{}'})
+})
