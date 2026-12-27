@@ -737,4 +737,6 @@ jobs:
         with: { persist-credentials: false }
       - name: Verify core trust surfaces and Smoke-test OTYA public surfaces
         shell: bash
+        env:
+          OTYA_VERIFY_ATLAS_CANONICAL: ${{ needs.deploy-oend.result == 'success' }}
         run: bash scripts/verify-production-smoke.sh

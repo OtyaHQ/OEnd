@@ -52,9 +52,13 @@ check "https://otya.site/opoint" "^(200|301|302|307|308)$"
 
 check "https://api.otya.site/v1/auth/me" "^401$"
 check "https://otya.site/api/auth/telegram/status" "^410$"
-check "https://api.otya.site/v1/atlas/products" "^401$"
 check "https://api.otya.site/v1/opoint/products" "^401$"
-check "https://api.otya.site/v1/auth/internal/notifications/oend/operational-report" "^404$"
+# New route assertions belong to the exact OEnd post-deployment release, not
+# a pull request's read-only verification of the previously deployed version.
+if [[ "${OTYA_VERIFY_ATLAS_CANONICAL:-false}" == "true" ]]; then
+  check "https://api.otya.site/v1/atlas/products" "^401$"
+  check "https://api.otya.site/v1/auth/internal/notifications/oend/operational-report" "^404$"
+fi
 check "https://api.otya.site/v1/omy-play/health" "^410$"
 check "https://api.otya.site/v1/omy/releases/latest" "^410$"
 check "https://api.otya.site/v1/omy-play/releases/latest" "^410$"
