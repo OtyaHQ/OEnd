@@ -12,6 +12,12 @@ The owner has approved Firebase Cloud Messaging for Otya Client, alongside an Ot
 - FCM may deliver a generic Otya inbox-refresh hint to an authorized, consented customer installation only; the content and receipt state remain behind authenticated Otya APIs. The current customer adapter is disabled by default, does not use legacy media credentials, and has no live registration or sender wiring. Sign-in, receipts, catalog and inbox must continue without Firebase. Firebase Auth, Firestore, and Firebase Storage are outside the approved scope.
 - Retail messages use confirmed purchase/return/warranty events and account/security status only; never advertise installment repayment, lending, or agency-wallet balances. No account identifiers, phone numbers or financial amounts in push data. SMS OTP and urgent receipts require a separately approved transport and consent/policy controls. Preserve all legacy delivery and recovery paths until tested retirement.
 
+## Shared account verification amendment — 28 December 2026
+
+OID is the sole SMS OTP authority. The existing Atlas membership-gated Opoint routes remain private at the OID boundary; the explicit authenticated OID account phone routes are a separate, disabled-by-default rollout. They use the same challenge, per-user/phone/IP quotas and provider-wide send reservation, and require an already verified account. The legacy generic phone routes stay retired. No phone-first enrollment, sign-in, password recovery, marketing or arbitrary-message sending is authorized by this amendment.
+
+EgoSMS is a transport, not an identity provider. Keep the master send switch and shared-account rollout switch disabled until the selected account's credentials, approved sender, wallet, authenticated delivery callback, schema and controlled end-to-end delivery are proven. The shared 24-hour reservation limit defaults to 100; review it against the funded wallet and expected traffic before enabling it. Ambiguous sends consume a reservation and are not retried automatically. Provider acceptance is not delivery.
+
 ## 1. Shared communications identity
 
 **Otya** is the common, user-visible communications identity for official Otya ecosystem messages. It is a communications brand and operating capability, not a new company, product login, identity provider or independent customer account.
@@ -155,3 +161,4 @@ Before enabling a channel or message category in production, verify:
 8. A rollback and incident runbook exists, and monitoring alerts on delivery failures, complaints, queue age and unusual volume.
 
 A source change or passing unit test is not a production activation. Migrations, secret provisioning, provider enablement and live sends remain separate reviewed release steps.
+

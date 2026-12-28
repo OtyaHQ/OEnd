@@ -143,7 +143,7 @@ https://api.otya.site/v1/webhooks/egosms?token=YOUR_64_CHARACTER_TOKEN
 
 Replace the placeholder with the exact value stored as `EGOSMS_WEBHOOK_PATH_TOKEN`. Do not publish or share the completed URL. Otya checks the token in constant time, limits the callback body, stores a privacy-minimal receipt, and acknowledges a valid callback with HTTP 200. The callback body is matched using `MsgFollowUpUniqueCode` and a keyed digest of the recipient. It does not accept callback data as proof of account identity.
 
-The OID and OEnd Worker observability settings must redact query strings. Do not enable callback delivery until the redaction setting is confirmed on both Workers. The callback token is a separate secret; it is not the EgoSMS API password. A legacy 48-character token is not accepted by OID; replace it in both Secrets Store and the provider callback without exposing it. SMS transport refuses to send when the bound callback token is absent or malformed. This check does not by itself verify that the provider URL holds the same token; complete authenticated staging acceptance first.
+The OID and OEnd Worker observability settings must redact query strings. Do not enable callback delivery until the redaction setting is confirmed on both Workers. The callback token is a separate secret; it is not the EgoSMS API password. OID accepts existing 48-character lowercase hexadecimal tokens for compatibility and 64-character lowercase hexadecimal tokens for new rotations. Coordinate any rotation in Secrets Store and the provider callback without exposing either value. SMS transport refuses to send when the bound callback token is absent or malformed. This check does not by itself verify that the provider URL holds the same token; complete authenticated staging acceptance first.
 
 ### Private Opoint service-binding API
 
@@ -153,7 +153,7 @@ The OID and OEnd Worker observability settings must redact query strings. Do not
 - The private calls require the dedicated `OPOINT_PHONE_SERVICE_TOKEN` and `x-otya-service: opoint`. This credential is distinct from `OPOINT_INVITE_SERVICE_TOKEN`.
 - Legacy public `/auth/phone/*` and `/v1/auth/phone/*` paths stay retired. All products should use the explicit new OID account endpoints when the shared rollout is enabled.
 
-A code expires after 10 minutes. Sends are capped per account, phone number and source IP. Verification is capped at five attempts. A verified number cannot be silently replaced from a normal profile edit; account recovery is required. Phone verification does not enable phone login or phone-based password recovery.
+A code expires after 10 minutes. Sends are capped per account, phone number and source IP, and share an atomic provider-wide reservation limit across Atlas and OID. The default is 100 attempted sends per 24-hour counter window; configure EGOSMS_DAILY_SEND_LIMIT (1–10,000) to a reviewed wallet/traffic budget. Invalid overrides fail closed. Reservations count even on ambiguous or failed sends; this is a volume cap, not an exact currency cap. Verification is capped at five attempts. A verified number cannot be silently replaced from a normal profile edit; account recovery is required. Phone verification does not enable phone login or phone-based password recovery.
 
 ### Live rollout gates
 
@@ -163,7 +163,7 @@ A code expires after 10 minutes. Sends are capped per account, phone number and 
 4. Apply `20261125_phone_verification_challenges.sql` to the existing OID D1 database through the reviewed deployment migration. The migration adds phone challenges, delivery receipts and the required index; it does not replace account tables.
 5. Keep `EGOSMS_ENABLED=false` until OID and Opoint both have the dedicated service-secret binding, the OID D1 schema is verified, and the Opoint membership-gated path passes staging acceptance.
 6. After a successful balance check, callback preflight and staging acceptance, authorize one controlled live test message to an Otya-controlled number. Confirm the provider follow-up code, receive the delivery report, and verify that the receipt is associated with the same challenge. If verification fails, keep or return both OID SMS sending and Atlas phone verification to disabled; do not retry blindly.
-7. Monitor the EgoSMS Local wallet balance and message costs. Do not bulk-send tests or send OTPs to users without a user-requested verification flow.
+7. Review the shared send limit, monitor the EgoSMS Local wallet balance and message costs. Do not bulk-send tests or send OTPs to users without a user-requested verification flow.
 
 There is no sandbox assumption in this production configuration. Automated development tests mock the provider response and do not spend live SMS credit. Production live sends must be explicitly enabled after the gates above pass.
 
@@ -182,3 +182,4 @@ OID owns the MCP OAuth authorization server. The implementation is additive and 
 - OAuth lifecycle events record client/user references and scopes only. Tokens, codes, PKCE verifiers and raw request payloads are not written to the audit table.
 
 Migration 20261215_mcp_oauth.sql is source-only until deliberately applied to isolated development OID D1. Do not apply it to production or enable the flag as part of this source implementation.
+

@@ -1,7 +1,7 @@
 import { generateOtp, verifyJwt } from './crypto'
-import { readBoundedJsonObject } from './bounded-json'
+import { readBoundedJsonObject, readBoundedJsonObjectResult } from './bounded-json'
 import { getUserById, type D1Database, type D1Statement } from './db'
-import { EgoSmsConfigurationError, EgoSmsRejectedError, isEgoSmsCallbackToken, resolveEgoSmsSecret, sendEgoSms, UGANDA_E164_PHONE_RE, type EgoSmsEnv } from './egosms'
+import { EgoSmsConfigurationError, EgoSmsRejectedError, isEgoSmsCallbackToken, resolveEgoSmsSecret, sendEgoSms, EGOSMS_TRACKING_CODE_RE, UGANDA_E164_PHONE_RE, type EgoSmsEnv } from './egosms'
 
 interface RateLimitBinding { limit(input: { key: string; delta?: number }): Promise<{ success: boolean }> }
 interface BatchDb extends D1Database {
@@ -12,6 +12,7 @@ export interface SecurePhoneEnv extends EgoSmsEnv {
   AUTH_JWT_SECRET: string
   AUTH_EDGE_RATE_LIMITER?: RateLimitBinding
   OID_SHARED_PHONE_VERIFICATION_ENABLED?: string | boolean
+  EGOSMS_DAILY_SEND_LIMIT?: string
   OPOINT_PHONE_SERVICE_TOKEN?: string | { get(): Promise<string> }
 }
 
@@ -20,6 +21,9 @@ const RESEND_COOLDOWN_SECONDS = 60
 const MAX_SENDS_PER_USER = 3
 const MAX_SENDS_PER_PHONE = 3
 const MAX_SENDS_PER_IP = 12
+const DEFAULT_DAILY_SEND_LIMIT = 100
+const MAX_DAILY_SEND_LIMIT = 10_000
+const DAILY_WINDOW_SECONDS = 24 * 60 * 60
 const MAX_ATTEMPTS = 5
 const CODE_RE = /^[A-Z][0-9]{4}$/
 
@@ -29,6 +33,14 @@ function json(data: unknown, status = 200): Response {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
   } })
+}
+// A provider-wide quota complements per-account, recipient and IP quotas.
+function dailySendLimit(env: SecurePhoneEnv): number | null {
+  const raw = env.EGOSMS_DAILY_SEND_LIMIT
+  if (raw === undefined) return DEFAULT_DAILY_SEND_LIMIT
+  if (!/^\d{1,5}$/.test(raw)) return null
+  const limit = Number(raw)
+  return limit >= 1 && limit <= MAX_DAILY_SEND_LIMIT ? limit : null
 }
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes).map(byte => byte.toString(16).padStart(2, '0')).join('')
@@ -113,25 +125,11 @@ export async function handleEgoSmsDeliveryWebhook(
     return json({ error: 'Webhook authentication failed' }, 401)
   }
 
-  const contentLength = Number(request.headers.get('content-length') ?? 0)
-  if (Number.isFinite(contentLength) && contentLength > 4096) {
-    return json({ error: 'Webhook payload too large' }, 413)
-  }
-  const rawBody = await request.text()
-  if (new TextEncoder().encode(rawBody).byteLength > 4096) {
-    return json({ error: 'Webhook payload too large' }, 413)
-  }
-
-  let body: Record<string, unknown>
-  try {
-    const parsed = JSON.parse(rawBody)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return json({ error: 'Invalid webhook payload' }, 400)
-    }
-    body = parsed as Record<string, unknown>
-  } catch {
-    return json({ error: 'Invalid webhook JSON' }, 400)
-  }
+  const parsed = await readBoundedJsonObjectResult(request, 4096)
+  if (!parsed.ok) return parsed.error === 'too-large'
+    ? json({ error: 'Webhook payload too large' }, 413)
+    : json({ error: 'Invalid webhook JSON' }, 400)
+  const body = parsed.value
 
   const trackingCode = typeof body.MsgFollowUpUniqueCode === 'string'
     ? body.MsgFollowUpUniqueCode.trim()
@@ -144,7 +142,7 @@ export async function handleEgoSmsDeliveryWebhook(
     ? new Date(deliveryDateMs).toISOString()
     : null
 
-  if (!/^[A-Za-z0-9._-]{8,256}$/.test(trackingCode)
+  if (!EGOSMS_TRACKING_CODE_RE.test(trackingCode)
     || !/^256[0-9]{9}$/.test(number)
     || !providerStatus) {
     return json({ error: 'Invalid delivery report fields' }, 400)
@@ -165,11 +163,16 @@ export async function handleEgoSmsDeliveryWebhook(
       ON CONFLICT(tracking_code) DO UPDATE SET
         provider_status=CASE
           WHEN egosms_delivery_receipts.provider_status='DELIVERED' THEN 'DELIVERED'
+          WHEN egosms_delivery_receipts.provider_status='FAILED' AND excluded.provider_status='UNKNOWN' THEN 'FAILED'
           ELSE excluded.provider_status
         END,
         provider_delivery_at=CASE
           WHEN egosms_delivery_receipts.provider_status='DELIVERED'
             THEN COALESCE(egosms_delivery_receipts.provider_delivery_at, CASE WHEN excluded.provider_status='DELIVERED' THEN excluded.provider_delivery_at END)
+          WHEN egosms_delivery_receipts.provider_status='FAILED' AND excluded.provider_status='UNKNOWN'
+            THEN egosms_delivery_receipts.provider_delivery_at
+          WHEN egosms_delivery_receipts.provider_status<>excluded.provider_status
+            THEN excluded.provider_delivery_at
           ELSE COALESCE(excluded.provider_delivery_at, egosms_delivery_receipts.provider_delivery_at)
         END,
         received_at=datetime('now')
@@ -242,6 +245,14 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
       bump(env, `phone-send-ip:${clientIp(request)}`, MAX_SENDS_PER_IP, 3600),
     ])
     if (!byUser || !byPhone || !byIp) return json({ error: 'Too many verification messages requested. Try again later.' }, 429)
+
+    const dailyLimit = dailySendLimit(env)
+    if (dailyLimit === null) return json({ error: 'Phone verification is temporarily unavailable.' }, 503)
+    // Reserve before any possible provider submission. Unknown and rejected
+    // outcomes still count, so an attacker cannot bypass the shared spend cap.
+    if (!(await bump(env, 'egosms-provider-send-budget', dailyLimit, DAILY_WINDOW_SECONDS))) {
+      return json({ error: 'Phone verification is temporarily unavailable. Try again later.' }, 429)
+    }
 
     const challengeId = crypto.randomUUID()
     const code = generateOtp()
@@ -405,4 +416,5 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
   // the request body is not: avoid buffering it before bounded parsing.
   return handleSecurePhoneRequest(request, env, targetPath)
 }
+
 

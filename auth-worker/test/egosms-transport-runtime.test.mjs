@@ -207,3 +207,16 @@ test('existing and rotated callback formats both permit one send and report vali
   }
   assert.deepEqual(methods, ['SendSms', 'Balance', 'SendSms', 'Balance'])
 })
+
+
+test('a provider acceptance is conclusive only with a callback-compatible tracking code', async t => {
+  const invalid = ['short', 'spaces inside', 'a'.repeat(257), 'bad/track-code', 'invalid\ntracking']
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    Status: 'OK', MsgFollowUpUniqueCode: invalid[calls++],
+  }))
+  for (const _ of invalid) {
+    await assert.rejects(sendEgoSms(env, phone, 'Fixture'), { name: 'EgoSmsOutcomeUnknownError', detail: 'missing-tracking' })
+  }
+  assert.equal(calls, invalid.length)
+})
