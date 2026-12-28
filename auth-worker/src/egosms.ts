@@ -17,6 +17,7 @@ export interface EgoSmsEnv {
 const EGOSMS_LIVE_ENDPOINT = "https://comms.egosms.co/api/v1/json/";
 const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024;
 const PROVIDER_DEADLINE_MS = 10_000;
+export const EGOSMS_TRACKING_CODE_RE = /^[A-Za-z0-9._-]{8,256}$/;
 export const UGANDA_E164_PHONE_RE = /^\+256[0-9]{9}$/;
 // Existing Otya callbacks use 192-bit random hex tokens; new rotations use 256 bits.
 // Exact constant-time token comparison remains mandatory at ingress.
@@ -201,7 +202,7 @@ export async function sendEgoSms(
   const trackingCode = typeof payload.MsgFollowUpUniqueCode === "string"
     ? payload.MsgFollowUpUniqueCode.trim()
     : "";
-  if (!trackingCode || trackingCode.length > 256) throw new EgoSmsOutcomeUnknownError("missing-tracking");
+  if (!EGOSMS_TRACKING_CODE_RE.test(trackingCode)) throw new EgoSmsOutcomeUnknownError("missing-tracking");
   const costValue = payload.Cost;
   const cost = typeof costValue === "number"
     ? costValue
@@ -251,5 +252,6 @@ export async function inspectEgoSmsReadiness(env: EgoSmsEnv): Promise<{
     return { provider, wallet: "unknown", callbackFormat, callbackStatus, failureReason, ...(error instanceof EgoSmsOutcomeUnknownError ? { failureDetail: error.detail } : {}), sendingEnabled };
   }
 }
+
 
 
