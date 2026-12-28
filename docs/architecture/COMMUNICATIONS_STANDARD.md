@@ -18,6 +18,14 @@ OID is the sole SMS OTP authority. The existing Atlas membership-gated Opoint ro
 
 EgoSMS is a transport, not an identity provider. Keep the master send switch and shared-account rollout switch disabled until the selected account's credentials, approved sender, wallet, authenticated delivery callback, schema and controlled end-to-end delivery are proven. The shared 24-hour reservation limit defaults to 100; review it against the funded wallet and expected traffic before enabling it. Ambiguous sends consume a reservation and are not retried automatically. Provider acceptance is not delivery.
 
+## Direct integration decision — 28 December 2026
+
+The owner has retired Appwrite from the intended Otya ecosystem. Do not introduce an Appwrite project, session bridge, webhook, API key, managed FCM transport or duplicate account store. OID owns authentication, verification, recovery and verified contact ownership; OEnd exposes the existing Cloudflare service-bound APIs; Atlas owns retail transactions and receipt authority. EgoSMS and Resend integrate with the OID/OEnd boundary directly. The dedicated Otya Client FCM HTTP v1 transport sends only generic inbox hints, with the existing Cloudflare runtime and environment-specific server credential; it is not an identity or business-data dependency.
+
+The earlier Appwrite draft (OEnd #583) is superseded and must not be merged. Recover its independent Atlas gateway, receipt authorization, communications consolidation and portable rehearsal changes on current main, without Appwrite and with coordinated Atlas contract tests. Existing production services, data and legacy client paths are retained until their replacements pass acceptance. Empty Appwrite infrastructure is not needed by this architecture; verify there are no remaining callers, revoke any obsolete dedicated credentials/callbacks, and obtain explicit resource-retirement approval before deleting projects.
+
+An activation request does not override authentication, consent, credential scope, callback integrity, spend limits or exact-head release validation. Enable each intended production capability after its own acceptance evidence; do not activate unrelated/retired routes or duplicate infrastructure. Track live delivery separately from source readiness.
+
 ## 1. Shared communications identity
 
 **Otya** is the common, user-visible communications identity for official Otya ecosystem messages. It is a communications brand and operating capability, not a new company, product login, identity provider or independent customer account.
@@ -161,4 +169,3 @@ Before enabling a channel or message category in production, verify:
 8. A rollback and incident runbook exists, and monitoring alerts on delivery failures, complaints, queue age and unusual volume.
 
 A source change or passing unit test is not a production activation. Migrations, secret provisioning, provider enablement and live sends remain separate reviewed release steps.
-
