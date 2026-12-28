@@ -91,8 +91,9 @@ FIREBASE_PROJECT_ID = "otya-player"
 APP_NAME = "OID"
 ADMIN_EMAILS = "otyahq@gmail.com"
 EGOSMS_ENABLED = "false"
-# Maximum send reservations per shared 24-hour quota window; reviewed before enabling.
-EGOSMS_DAILY_SEND_LIMIT = "100"
+# Email-first: initial shared 24-hour SMS budget for essential phone ownership verification.
+# Increase only after reviewing funded wallet, provider pricing and actual demand.
+EGOSMS_DAILY_SEND_LIMIT = "10"
 # Independent rollout gate for the common OID account route.
 OID_SHARED_PHONE_VERIFICATION_ENABLED = "false"
 # Read-only hourly balance check; does not authorize SMS sends.
@@ -105,4 +106,3 @@ OTYA_MCP_OAUTH_ENABLED = "false"
 [triggers]
 # Remove expired HMAC-only OTP quota windows once per hour.
 crons = ["0 * * * *"]
-
