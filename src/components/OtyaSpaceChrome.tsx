@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { visibleDialogItems, restoreDialogTrigger } from '@/lib/dialog-focus.mjs'
 import { usePathname } from 'next/navigation'
 import ThemeControl from '@/app/ThemeControl'
 import { AccountNotices } from '@/components/AccountNotices'
@@ -84,13 +85,14 @@ export function OtyaSpaceChrome({ children, initialUser }: { children: ReactNode
 
   useEffect(() => {
     if (!mobileNavOpen) return
+    const trigger = mobileToggle.current
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     mobileClose.current?.focus()
     function handleKey(event: KeyboardEvent) {
       if (event.key === 'Escape') { event.preventDefault(); setMobileNavOpen(false) }
       if (event.key !== 'Tab') return
-      const items = Array.from(mobilePanel.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled])') ?? [])
+      const items = visibleDialogItems(mobilePanel.current)
       const first = items[0], last = items[items.length - 1]
       if (!mobilePanel.current?.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first)?.focus() }
       else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
@@ -99,7 +101,7 @@ export function OtyaSpaceChrome({ children, initialUser }: { children: ReactNode
     const resize = () => { if (window.matchMedia('(min-width: 1024px)').matches) setMobileNavOpen(false) }
     window.addEventListener('keydown', handleKey)
     window.addEventListener('resize', resize)
-    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', handleKey); window.removeEventListener('resize', resize); if (mobileToggle.current?.getClientRects().length) mobileToggle.current.focus() }
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', handleKey); window.removeEventListener('resize', resize); restoreDialogTrigger(trigger) }
   }, [mobileNavOpen])
 
   const displayName = user.name?.trim() || user.email?.split('@')[0] || user.otya_id || 'Otya user'
