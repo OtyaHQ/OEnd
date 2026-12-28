@@ -18,20 +18,17 @@ test('Otya navigation uses the approved brand mark and current public product ro
   assert.match(sync,/public\/otya-app-icon\.webp/)
   assert.doesNotMatch(nav,/web-app-manifest-192x192\.png/)
 })
-test('Music web page describes the local product and has no streaming catalog runtime', () => {
+test('historical Music page redirects to retirement support and has no player or catalog runtime', () => {
   const page=read('src/app/music/page.tsx')
-  assert.match(page,/Local-first music/)
-  assert.match(page,/No (?:built-in )?online music catalog/i)
-  assert.match(page,/songs already on your Android device/i)
-  assert.doesNotMatch(page,/api\/music\/jamendo/i)
-  assert.doesNotMatch(page,/streamUrl|audioRef|<audio/i)
+  assert.ok(page.includes("permanentRedirect('/omy-play/')"))
+  assert.doesNotMatch(page,/Download Omy Play|OtyaBrandMark|api\/music\/jamendo|streamUrl|audioRef|<audio/i)
 })
 test('retired Online Music provider endpoints stay physically absent', () => {
   for(const path of ['src/app/api/music/jamendo/route.ts','src/app/api/music/jamendo/status/route.ts','src/app/api/music/jamendo/download/[id]/route.ts','src/app/api/music/jamendo/oauth/start/route.ts','src/app/api/music/jamendo/oauth/callback/route.ts']) {
     assert.equal(existsSync(new URL('../' + path,import.meta.url)),false,path + ' must stay removed')
   }
 })
-test('legacy Online Music documentation redirects to the current local Music page', () => {
+test('legacy Online Music documentation redirects through the retirement compatibility route', () => {
   const docs=read('src/app/docs/online-music/page.tsx')
   assert.ok(docs.includes("permanentRedirect('/music')"))
   assert.doesNotMatch(docs,/Jamendo|streamed from the provider/i)
