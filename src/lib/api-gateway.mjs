@@ -15,7 +15,7 @@ const ROUTES = Object.freeze([
 const ALLOWED_ORIGINS = new Set(['https://otya.site', 'https://space.otya.site', 'https://omy.otya.site'])
 const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'])
 const ALLOWED_HEADERS = new Set(['accept', 'authorization', 'content-type', 'x-request-id'])
-const ATLAS_HEADERS = new Set([...ALLOWED_HEADERS, 'idempotency-key', 'x-company-id'])
+const ATLAS_HEADERS = new Set([...ALLOWED_HEADERS, 'idempotency-key', 'x-company-id', 'x-branch-id'])
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store, max-age=0','x-content-type-options':'nosniff','x-otya-api-version':'1'}})
 function vary(headers, value) {
   const values = (headers.get('vary') || '').split(',').map(x => x.trim()).filter(Boolean)
