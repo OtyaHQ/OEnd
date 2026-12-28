@@ -1,7 +1,7 @@
 // Uses the current OEnd versioned router, not a second route implementation.
 // Only the tested synthetic identity and Atlas read contracts are exposed.
 import { createCustomerRecordsHandler } from "./customer-records-api.mjs";
-import { dispatchVersionedApiRequest } from "../lib/api-gateway.mjs";
+import { dispatchVersionedApiRequest, resolveVersionedApiRoute } from "../lib/api-gateway.mjs";
 import { loopbackHost,privateRehearsalBinding } from "./loopback-http.mjs";
 const auth=new Set(["POST /auth/register","POST /auth/login/otp/request","POST /auth/login/otp/verify","POST /auth/forgot-password","POST /auth/reset-password","POST /auth/send-verification","POST /auth/verify-email","POST /auth/login","POST /auth/refresh","POST /auth/logout","GET /auth/verify","GET /auth/me","GET /auth/2fa/status","POST /auth/2fa/setup","POST /auth/2fa/enable","POST /auth/2fa/disable","POST /auth/2fa/recovery-codes","GET /auth/sessions","DELETE /auth/sessions","POST /auth/sessions/revoke-all"]);
 const atlas=new Set(["GET /v1/capabilities","GET /v1/me","GET /v1/branches","GET /v1/products","GET /v1/overview","GET /v1/ledger/entries"]);
@@ -28,7 +28,12 @@ export function createPortableGateway({oidOrigin,atlasOrigin,records}){
   });
 }
 function isAllowed(method,path){
-  if(path.startsWith("/v1/auth/"))return permitted(auth,method,path.slice(3));
-  if(path.startsWith("/v1/opoint/"))return permitted(atlas,method,"/v1"+path.slice("/v1/opoint".length));
+  // Reuse the production route map but retain the rehearsal-specific
+  // method and resource allowlists. New public routes are not auto-enabled.
+  const route=resolveVersionedApiRoute(path);
+  if(!route)return false;
+  const upstream=route.upstreamPrefix+path.slice(route.prefix.length);
+  if(route.binding==="AUTH")return permitted(auth,method,upstream);
+  if(route.binding==="OPOINT_API")return permitted(atlas,method,upstream);
   return false;
 }
