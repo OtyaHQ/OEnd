@@ -27,9 +27,9 @@ test('disabled SMS never calls provider', async t => {
   await assert.rejects(sendEgoSms({ ...env, EGOSMS_ENABLED: 'false' }, phone, 'Fixture'), EgoSmsConfigurationError)
 })
 
-test('missing, legacy or unavailable callback credentials cannot spend SMS credit', async t => {
+test('missing, malformed or unavailable callback credentials cannot spend SMS credit', async t => {
   t.mock.method(globalThis, 'fetch', async () => { assert.fail('unexpected provider call') })
-  for (const callbackToken of [undefined, '', 'a'.repeat(48), 'z'.repeat(64), { async get() { throw new Error('unavailable') } }]) {
+  for (const callbackToken of [undefined, '', 'a'.repeat(47), 'a'.repeat(49), 'a'.repeat(63), 'a'.repeat(65), 'z'.repeat(64), { async get() { throw new Error('unavailable') } }]) {
     await assert.rejects(sendEgoSms({ ...env, EGOSMS_WEBHOOK_PATH_TOKEN: callbackToken }, phone, 'Fixture'), EgoSmsConfigurationError)
   }
 })
@@ -111,7 +111,7 @@ test('readiness monitor is opt-in, does not send, and reports only privacy-minim
   })
   assert.equal(await inspectEgoSmsReadiness(env), null)
   assert.equal(calls, 0)
-  const probe = { ...env, EGOSMS_ENABLED: 'false', EGOSMS_MONITOR_ENABLED: 'true', EGOSMS_WEBHOOK_PATH_TOKEN: 'a'.repeat(48) }
+  const probe = { ...env, EGOSMS_ENABLED: 'false', EGOSMS_MONITOR_ENABLED: 'true', EGOSMS_WEBHOOK_PATH_TOKEN: 'a'.repeat(47) }
   for (const wallet of ['empty', 'low', 'funded']) {
     assert.deepEqual(await inspectEgoSmsReadiness(probe), { provider: 'available', wallet, callbackFormat: 'invalid', callbackStatus: 'invalid-format', sendingEnabled: false })
   }
@@ -188,4 +188,22 @@ test('OID compatibility configuration supports strict redirect rejection', () =>
   assert.ok(date, 'OID must explicitly pin its compatibility date')
   assert.ok(date >= '2026-12-22' || /^compatibility_flags\s*=\s*\[[^\]]*"fetch_redirect_error"/m.test(config),
     'OID must opt into fetch redirect error mode before the default compatibility date')
+})
+
+
+test('existing and rotated callback formats both permit one send and report valid readiness', async t => {
+  const methods = []
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    const { method } = JSON.parse(init.body)
+    methods.push(method)
+    return method === 'SendSms'
+      ? Response.json({ Status: 'OK', MsgFollowUpUniqueCode: 'fixture-tracking' })
+      : Response.json({ Status: 'OK', Balance: '3000' })
+  })
+  for (const length of [48, 64]) {
+    const configured = { ...env, EGOSMS_MONITOR_ENABLED: true, EGOSMS_WEBHOOK_PATH_TOKEN: 'b'.repeat(length) }
+    assert.deepEqual(await sendEgoSms(configured, phone, 'Fixture'), { trackingCode: 'fixture-tracking' })
+    assert.deepEqual(await inspectEgoSmsReadiness(configured), { provider: 'available', wallet: 'funded', callbackFormat: 'valid', callbackStatus: 'valid', sendingEnabled: true })
+  }
+  assert.deepEqual(methods, ['SendSms', 'Balance', 'SendSms', 'Balance'])
 })
