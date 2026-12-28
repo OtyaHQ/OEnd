@@ -1,0 +1,128 @@
+name: Otya Client signed Android candidate
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type BUILD-SIGNED-CANDIDATE
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: otya-client-signed-candidate
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'BUILD-SIGNED-CANDIDATE'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: otya-client-release
+    defaults:
+      run:
+        working-directory: apps/otya-client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: false
+      - name: Generate isolated Android runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e android
+          runner="$(mktemp -d)"
+          trap 'rm -rf "$runner"' EXIT
+          flutter create --no-pub --project-name=client --org=com.otya --platforms=android "$runner/project"
+          cp -a "$runner/project/android" ./android
+          manifest=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="client"/android:label="Otya"/; /<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$manifest"
+          sed -i '/<application/a\    android:usesCleartextTraffic="false"\n    android:allowBackup="false"' "$manifest"
+          grep -F 'android:icon="@mipmap/ic_launcher"' "$manifest"
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          cp assets/brand/otya-master-icon.png android/app/src/main/res/drawable-nodpi/otya_launcher.png
+          sed -i 's|android:icon="@mipmap/ic_launcher"|android:icon="@drawable/otya_launcher"|' "$manifest"
+          echo '455e9c381210997752dfd9af15454822ca0253ce3082aff5ed45241e200d4a3b  assets/brand/otya-master-icon.png' | sha256sum -c -
+          grep -F 'android:label="Otya"' "$manifest"
+          grep -E 'applicationId[[:space:]]*=[[:space:]]*"com\.otya\.client"' android/app/build.gradle*
+          grep -F 'android.permission.INTERNET' "$manifest"
+      - name: Verify locked dependencies and release source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s pubspec.lock
+          flutter pub get --enforce-lockfile
+          git diff --exit-code -- pubspec.lock
+          flutter analyze --no-pub
+          flutter test --no-pub
+      - name: Build intermediate release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build apk --release --no-pub --dart-define=OTYA_API_ORIGIN=https://api.otya.site
+          test -s build/app/outputs/flutter-apk/app-release.apk
+          git diff --exit-code -- pubspec.lock
+      - name: Sign with dedicated Otya Client certificate and verify
+        shell: bash
+        env:
+          OTYA_CLIENT_KEYSTORE_BASE64: ${{ secrets.OTYA_CLIENT_KEYSTORE_BASE64 }}
+          OTYA_CLIENT_KEY_ALIAS: ${{ secrets.OTYA_CLIENT_KEY_ALIAS }}
+          OTYA_CLIENT_KEY_PASSWORD: ${{ secrets.OTYA_CLIENT_KEY_PASSWORD }}
+          OTYA_CLIENT_STORE_PASSWORD: ${{ secrets.OTYA_CLIENT_STORE_PASSWORD }}
+          OTYA_CLIENT_SIGNING_CERT_SHA256: ${{ vars.OTYA_CLIENT_SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${OTYA_CLIENT_KEYSTORE_BASE64:?Missing dedicated signing keystore}"
+          : "${OTYA_CLIENT_KEY_ALIAS:?Missing dedicated signing alias}"
+          : "${OTYA_CLIENT_KEY_PASSWORD:?Missing key password}"
+          : "${OTYA_CLIENT_STORE_PASSWORD:?Missing keystore password}"
+          : "${OTYA_CLIENT_SIGNING_CERT_SHA256:?Missing independently recorded certificate fingerprint}"
+          expected="$(printf '%s' "$OTYA_CLIENT_SIGNING_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK missing}}"
+          tools="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$tools/apksigner"
+          test -x "$tools/aapt"
+          temp="$(mktemp -d "$RUNNER_TEMP/otya-signing.XXXXXX")"
+          trap 'rm -rf "$temp"' EXIT
+          printf '%s' "$OTYA_CLIENT_KEYSTORE_BASE64" | base64 --decode > "$temp/client.p12"
+          unset OTYA_CLIENT_KEYSTORE_BASE64
+          intermediate=build/app/outputs/flutter-apk/app-release.apk
+          "$tools/apksigner" sign --ks "$temp/client.p12" --ks-key-alias "$OTYA_CLIENT_KEY_ALIAS" --ks-pass env:OTYA_CLIENT_STORE_PASSWORD --key-pass env:OTYA_CLIENT_KEY_PASSWORD --out "$temp/Otya.apk" "$intermediate"
+          unset OTYA_CLIENT_STORE_PASSWORD OTYA_CLIENT_KEY_PASSWORD
+          "$tools/apksigner" verify --verbose --print-certs "$temp/Otya.apk" > "$temp/cert.txt"
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$temp/cert.txt" | tr '[:upper:]' '[:lower:]')"
+          test "$actual" = "$expected"
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$temp/cert.txt")" -eq 1
+          "$tools/aapt" dump badging "$temp/Otya.apk" > "$temp/badging.txt"
+          grep -q "^package: name='com.otya.client' " "$temp/badging.txt"
+          if grep -q '^application-debuggable' "$temp/badging.txt"; then
+            echo 'Debuggable APK refused'
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/otya-client-verified"
+          cp "$temp/Otya.apk" "$RUNNER_TEMP/otya-client-verified/Otya.apk"
+          (cd "$RUNNER_TEMP/otya-client-verified" && sha256sum Otya.apk > Otya.apk.sha256)
+          printf 'Certificate SHA-256: %s\n' "$actual" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/otya-client-verified/Otya.apk.sha256" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain candidate only in a private repository
+        if: github.event.repository.private == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: otya-client-signed-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/otya-client-verified/
+          retention-days: 3
+          if-no-files-found: error
+      - name: Prevent public candidate distribution
+        if: github.event.repository.private != true
+        run: echo 'Signature verification only; no APK distribution from a public repository.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove intermediate and verified candidate
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$RUNNER_TEMP/otya-client-verified"
+          rm -f build/app/outputs/flutter-apk/app-release.apk
