@@ -35,7 +35,7 @@ export async function coreRequest(env, path, options = {}) {
     for (const [key, value] of Object.entries(options.query)) {
       if (!QUERY_KEYS.has(key) || value == null) throw new Error("core_api_query_not_allowed");
       const safe = String(value);
-      if (safe.length > 32 || /[\\r\\n]/.test(safe)) throw new Error("core_api_query_invalid");
+      if (safe.length > 32 || /[\r\n]/.test(safe)) throw new Error("core_api_query_invalid");
       target.searchParams.set(key, safe);
     }
   }
