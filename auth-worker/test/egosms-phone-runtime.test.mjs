@@ -48,7 +48,7 @@ function database() {
   return { db, sql }
 }
 
-async function fixture() {
+async function fixture({ multipleRecipients = false } = {}) {
   const { db, sql } = database()
   const env = {
     AUTH_DB: db, AUTH_JWT_SECRET: 'synthetic-only-test-jwt-secret',
@@ -69,7 +69,8 @@ async function fixture() {
     assert.equal(options.redirect, 'error')
     const payload = JSON.parse(options.body)
     assert.equal(payload.method, 'SendSms')
-    assert.equal(payload.msgdata[0].number, recipient.slice(1))
+    if (multipleRecipients) assert.match(payload.msgdata[0].number, /^2567000000[0-9]{2}$/)
+    else assert.equal(payload.msgdata[0].number, recipient.slice(1))
     code = payload.msgdata[0].message.match(/\b[A-Z][0-9]{4}\b/)[0]
     sent.push({ code, count: payload.msgdata.length })
     return Response.json({ Status: 'OK', MsgFollowUpUniqueCode: 'synthetic-tracking', Cost: 35 })
@@ -298,5 +299,42 @@ test('an invalid configured global spend reservation limit makes sending fail cl
     assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 503)
     assert.equal(f.sent.length, 0)
     assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 0)
+  } finally { f.close() }
+})
+
+test('email verification precedes both paid SMS routes; ordinary email OTP paths cannot send SMS', async () => {
+  const f = await fixture()
+  try {
+    f.env.OID_SHARED_PHONE_VERIFICATION_ENABLED = 'true'
+    f.sql.exec('UPDATE users SET is_verified=0')
+    for (const path of ['/auth/account/phone/request','/internal/opoint/phone/request']) {
+      const response = await f.request(path, { phone_number: f.recipient })
+      assert.equal(response.status, 403, path)
+      assert.match((await response.json()).error,/Verify your Otya account email/)
+    }
+    for (const path of ['/auth/login/otp/request','/auth/login/otp/verify','/auth/forgot-password','/auth/reset-password','/auth/send-verification','/auth/verify-email']) {
+      assert.equal(await f.request(path, { phone_number: f.recipient }), null, path)
+    }
+    assert.equal(f.sent.length, 0)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 0)
+  } finally { f.close() }
+})
+
+test('email-first default reserves at most ten SMS attempts across both account routes', async () => {
+  const f = await fixture({ multipleRecipients: true })
+  try {
+    f.env.OID_SHARED_PHONE_VERIFICATION_ENABLED = 'true'
+    const now = Math.floor(Date.now() / 1000)
+    for (let i=1; i<=11; i++) {
+      const id = 'synthetic-budget-' + i
+      f.sql.prepare('INSERT INTO users(id) VALUES (?)').run(id)
+      const jwt = await cryptoModule.signJwt({ sub: id, email: null, iat: now, exp: now + 600 }, f.env.AUTH_JWT_SECRET)
+      const recipient = '+2567000000' + String(i).padStart(2, '0')
+      const path = i%2 ? '/auth/account/phone/request' : '/internal/opoint/phone/request'
+      const response = await f.request(path, { phone_number: recipient }, { Authorization: 'Bearer ' + jwt })
+      assert.equal(response.status, i<=10 ? 202 : 429, 'reservation ' + i)
+    }
+    assert.equal(f.sent.length,10)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n,10)
   } finally { f.close() }
 })

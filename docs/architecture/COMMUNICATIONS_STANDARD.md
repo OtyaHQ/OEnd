@@ -8,7 +8,7 @@
 
 The owner has approved Firebase Cloud Messaging for Otya Client, alongside an Otya-owned durable inbox, and confirmed that Otya is retail-only (no lending, installment or customer debt messages). This amendment governs the *target* for the new customer app; the older Opoint/Omy-specific restrictions below describe existing legacy routes and are not authorization to activate customer messaging.
 
-- OID remains sole authentication authority. Phone-first customer enrollment may use an approved SMS adapter after dedicated account-enrollment and challenge controls, cost limits, delivery verification and staging acceptance. Existing authenticated staff verification and retired generic OID phone routes must not be repurposed or weakened.
+- OID remains sole authentication authority. Customer enrollment is email-first. Phone ownership proof is a separate exceptional step for an already email-verified account; do not introduce phone-first sign-in or enrollment. Existing authenticated staff verification and retired generic OID phone routes must not be repurposed or weakened.
 - FCM may deliver a generic Otya inbox-refresh hint to an authorized, consented customer installation only; the content and receipt state remain behind authenticated Otya APIs. The current customer adapter is disabled by default, does not use legacy media credentials, and has no live registration or sender wiring. Sign-in, receipts, catalog and inbox must continue without Firebase. Firebase Auth, Firestore, and Firebase Storage are outside the approved scope.
 - Retail messages use confirmed purchase/return/warranty events and account/security status only; never advertise installment repayment, lending, or agency-wallet balances. No account identifiers, phone numbers or financial amounts in push data. SMS OTP and urgent receipts require a separately approved transport and consent/policy controls. Preserve all legacy delivery and recovery paths until tested retirement.
 
@@ -16,7 +16,13 @@ The owner has approved Firebase Cloud Messaging for Otya Client, alongside an Ot
 
 OID is the sole SMS OTP authority. The existing Atlas membership-gated Opoint routes remain private at the OID boundary; the explicit authenticated OID account phone routes are a separate, disabled-by-default rollout. They use the same challenge, per-user/phone/IP quotas and provider-wide send reservation, and require an already verified account. The legacy generic phone routes stay retired. No phone-first enrollment, sign-in, password recovery, marketing or arbitrary-message sending is authorized by this amendment.
 
-EgoSMS is a transport, not an identity provider. Keep the master send switch and shared-account rollout switch disabled until the selected account's credentials, approved sender, wallet, authenticated delivery callback, schema and controlled end-to-end delivery are proven. The shared 24-hour reservation limit defaults to 100; review it against the funded wallet and expected traffic before enabling it. Ambiguous sends consume a reservation and are not retried automatically. Provider acceptance is not delivery.
+EgoSMS is a transport, not an identity provider. Keep the master send switch and shared-account rollout switch disabled until the selected account's credentials, approved sender, wallet, authenticated delivery callback, schema and controlled end-to-end delivery are proven. The shared 24-hour reservation limit defaults to 10; review it against the funded wallet and expected traffic before enabling it. It counts attempted sends, not guaranteed currency spend. Ambiguous sends consume a reservation and are not retried automatically. Provider acceptance is not delivery.
+
+## Email-first security delivery decision — 28 December 2026
+
+The owner prioritizes email OTPs and reserves paid SMS for serious or essential use. OID uses direct Resend for regular sign-in codes, account verification and password recovery. Ordinary purchase receipts and status updates belong in the authenticated Otya inbox; email may carry appropriate transactional notices. Direct FCM is an optional generic inbox-refresh hint. No routine receipt SMS, broadcast SMS, automatic fallback to SMS when email fails, or SMS sign-in/password recovery is enabled.
+
+Both the existing private Atlas phone verification and any separately approved shared OID phone-ownership rollout require a signed-in, email-verified account and an explicit verification request. An already verified phone does not receive another OTP. Changes to verified numbers require account recovery, not silent replacement. The launch budget is 10 total provider reservations per 24-hour window across both routes, with existing account, number, IP, resend cooldown and retry controls. Keep provider credentials server-side, confirm the approved sender and callback, and enable only after controlled evidence. A separately approved serious-security-alert SMS category may be considered after recipient, trigger, consent, rate, deduplication and delivery policies are implemented; no arbitrary-message API is introduced.
 
 ## Direct integration decision — 28 December 2026
 
@@ -79,7 +85,7 @@ Products must not embed provider credentials or send email/SMS by calling provid
 | Channel | Allowed purpose | Product boundary |
 |---|---|---|
 | Email / Resend | Account verification, password recovery, security alerts, staff lifecycle notices, service notices and consented product updates | Shared Otya sender; product-scoped templates and event permissions |
-| SMS / EgoSMS | Opoint phone-number verification requested by an authenticated Opoint member | Opoint only; no Omy Play SMS and no generic shared-account SMS endpoint |
+| SMS / EgoSMS | Essential phone-number ownership verification explicitly requested by a signed-in, email-verified account | Existing private Atlas membership route and separately gated shared OID account route; no generic SMS, login, recovery, bulk or routine receipt messages |
 | App push / FCM | Time-sensitive Omy app notifications and release/service hints | Omy app and its dedicated Firebase project; payload is a hint, authoritative state comes from Omy API |
 | Telegram | Public announcements, posts, product/release updates and event notices | Public broadcast only; never sign-in, account linking, OTP, MFA, recovery or private staff notification |
 | In-app notices | Product workflow status, approvals, service messages and relevant operational alerts | Rendered by the owning product; message source remains attributable to Otya |
@@ -111,7 +117,7 @@ The release order for the pending staff/update email path is OID migration and p
 
 The next implementation stage must add these capabilities without storing raw OTPs or unnecessary message bodies in an outbox: durable event identity and recipient reference, category/channel classification, send-time consent/suppression checks, signed unsubscribe tokens, idempotent attempts, bounded retries for safe failures, dead-letter review, and delivery-state reconciliation from verified provider events. Ambiguous provider outcomes must be recorded as unknown rather than blindly resent.
 
-## 5. Opoint-only SMS security contract
+## 5. Existing Atlas SMS security contract (shared OID rollout is separately gated)
 
 Phone SMS verification is an Opoint business-workspace capability. It is not an Omy Play feature, a public Otya ID sign-in method, a password-reset method or a Telegram replacement.
 
