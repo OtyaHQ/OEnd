@@ -55,3 +55,70 @@ test("provider errors remain distinct and no raw response or token is returned",
   assert.deepEqual(await createCustomerFcmTransport({...cfg,fetchImpl:async()=>{throw Error("network unavailable")}})(device),{status:"unknown"});
   assert.deepEqual(await createCustomerFcmTransport({...cfg,getAccessToken:async()=>{throw Error("missing credentials")}})(device),{status:"configuration_required"});
 });
+
+
+test("legacy project, invalid deadline and unsafe bearer values cannot reach FCM", async () => {
+  const fail = async () => assert.fail("unexpected provider call");
+  for (const projectId of ["otya-player", "opoint-otya-prod", "omyplay-otya-prod"]) {
+    const send = createCustomerFcmTransport({...cfg, projectId, getAccessToken: fail, fetchImpl: fail});
+    assert.deepEqual(await send({...device, projectId}), {status:"configuration_required"});
+  }
+  for (const timeoutMs of [0, -1, Infinity, 30001, 0.5]) {
+    assert.deepEqual(await createCustomerFcmTransport({...cfg, timeoutMs, getAccessToken:fail, fetchImpl:fail})(device), {status:"configuration_required"});
+  }
+  for (const token of ["unsafe-token-with:punctuation", "unsafe-token-with\nnewline", "a".repeat(8193)]) {
+    assert.deepEqual(await createCustomerFcmTransport({...cfg, getAccessToken:async()=>token, fetchImpl:fail})(device), {status:"configuration_required"});
+  }
+});
+
+test("credential deadline prevents a delayed token from initiating a send", async () => {
+  let resolveToken;
+  let calls = 0;
+  const send = createCustomerFcmTransport({...cfg, timeoutMs: 25, getAccessToken: () => new Promise(resolve => {resolveToken = resolve}), fetchImpl: async () => {calls++; return new Response("{}");}});
+  assert.deepEqual(await send(device), {status:"configuration_required"});
+  resolveToken("synthetic-late-access-token");
+  await Promise.resolve();
+  assert.equal(calls, 0);
+});
+
+test("provider-header deadline aborts the request and preserves uncertain delivery", async () => {
+  let signal, calls = 0;
+  const send = createCustomerFcmTransport({...cfg, timeoutMs:25, fetchImpl: async (_, options) => {
+    calls++; signal=options.signal;
+    return new Promise(() => {});
+  }});
+  assert.deepEqual(await send(device), {status:"unknown"});
+  assert.equal(calls, 1);
+  assert.equal(signal.aborted, true);
+});
+
+test("only complete bounded FCM error JSON can invalidate an installation", async () => {
+  const unregistered = {error:{details:[{"@type":"type.googleapis.com/google.firebase.fcm.v1.FcmError",errorCode:"UNREGISTERED"}]}};
+  for (const response of [
+    new Response(JSON.stringify({...unregistered, padding:"x".repeat(17000)}),{status:404}),
+    new Response(JSON.stringify(unregistered),{status:404,headers:{"content-length":"20000"}}),
+    new Response(JSON.stringify({error:{details:{"0":unregistered.error.details[0]}}}),{status:404}),
+    new Response(JSON.stringify(unregistered).slice(0,-1),{status:404}),
+  ]) {
+    assert.deepEqual(await createCustomerFcmTransport({...cfg,fetchImpl:async()=>response})(device),{status:"configuration_required"});
+  }
+});
+
+test("stalled error body consumes the same deadline and is cancelled", async () => {
+  let cancelled = false;
+  let signal;
+  const stream = new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('{"error":'));},cancel(){cancelled=true;}});
+  const send = createCustomerFcmTransport({...cfg,timeoutMs:25,fetchImpl:async(_,options)=>{signal=options.signal;return new Response(stream,{status:404});}});
+  assert.deepEqual(await send(device), {status:"configuration_required"});
+  assert.equal(signal.aborted,true);
+  assert.equal(cancelled,true);
+});
+
+test("success and retry responses discard unneeded bodies without reading them", async () => {
+  for (const [status, expected] of [[200,"accepted"],[429,"retry_later"],[503,"retry_later"]]) {
+    let cancelled = false;
+    const stream = new ReadableStream({cancel(){cancelled=true;}});
+    assert.deepEqual(await createCustomerFcmTransport({...cfg,fetchImpl:async()=>new Response(stream,{status})})(device), {status:expected});
+    assert.equal(cancelled,true);
+  }
+});
