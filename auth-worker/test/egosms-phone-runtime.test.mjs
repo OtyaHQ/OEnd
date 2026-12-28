@@ -218,3 +218,19 @@ test('shared OID phone verification is opt-in, authenticated, normalized and use
     assert.equal(f.sql.prepare('SELECT phone_number FROM users').get().phone_number, f.recipient)
   } finally { f.close() }
 })
+
+
+test('existing 192-bit callbacks and new 256-bit callbacks share exact authentication; short or mismatched tokens fail', async () => {
+  const f = await fixture()
+  try {
+    f.env.EGOSMS_WEBHOOK_PATH_TOKEN = 'b'.repeat(48)
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 202)
+    assert.equal((await f.delivery('Delivered', 'c'.repeat(48))).status, 401)
+    assert.equal((await f.delivery('Delivered', 'b'.repeat(47))).status, 401)
+    assert.equal((await f.delivery('Delivered', 'b'.repeat(64))).status, 401)
+    assert.equal((await f.delivery('Delivered')).status, 200)
+    f.env.EGOSMS_WEBHOOK_PATH_TOKEN = 'b'.repeat(32)
+    assert.equal((await f.delivery('Delivered')).status, 401)
+  } finally { f.close() }
+})
+

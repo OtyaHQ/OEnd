@@ -1,7 +1,7 @@
 import { generateOtp, verifyJwt } from './crypto'
 import { readBoundedJsonObject } from './bounded-json'
 import { getUserById, type D1Database, type D1Statement } from './db'
-import { EgoSmsConfigurationError, EgoSmsRejectedError, resolveEgoSmsSecret, sendEgoSms, UGANDA_E164_PHONE_RE, type EgoSmsEnv } from './egosms'
+import { EgoSmsConfigurationError, EgoSmsRejectedError, isEgoSmsCallbackToken, resolveEgoSmsSecret, sendEgoSms, UGANDA_E164_PHONE_RE, type EgoSmsEnv } from './egosms'
 
 interface RateLimitBinding { limit(input: { key: string; delta?: number }): Promise<{ success: boolean }> }
 interface BatchDb extends D1Database {
@@ -108,7 +108,7 @@ export async function handleEgoSmsDeliveryWebhook(
 
   const expectedToken = await resolveEgoSmsSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN)
   const suppliedToken = url.searchParams.get('token') ?? ''
-  if (!expectedToken || !/^[a-f0-9]{64}$/.test(expectedToken)
+  if (!expectedToken || !isEgoSmsCallbackToken(expectedToken)
     || !constantTimeEqual(suppliedToken, expectedToken)) {
     return json({ error: 'Webhook authentication failed' }, 401)
   }
@@ -405,3 +405,4 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
   // the request body is not: avoid buffering it before bounded parsing.
   return handleSecurePhoneRequest(request, env, targetPath)
 }
+
