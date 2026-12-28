@@ -64,7 +64,10 @@ test('mobile navigation uses the same breakpoint for dismissal and visibility an
   assert.match(nav, /closeMenuButton\.current\?\.focus\(\)/)
   assert.match(nav, /tabIndex=\{-1\} aria-hidden="true"/)
   assert.match(nav, /aria-expanded=\{menuOpen\}/)
-  assert.match(nav, /getClientRects\(\)\.length/)
+  assert.match(nav, /const trigger = menuButton\.current/)
+  assert.match(nav, /restoreDialogTrigger\(trigger\)/)
+  assert.match(read('src/lib/dialog-focus.mjs'), /getClientRects\(\)\.length/)
+  assert.match(nav, /visibleDialogItems\(menuPanel\.current\)/)
   assert.doesNotMatch(nav, /account-session|signOutBrowser|signedIn|space\.otya\.site/)
 })
 

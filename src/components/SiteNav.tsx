@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { visibleDialogItems, restoreDialogTrigger } from '@/lib/dialog-focus.mjs'
 import { OtyaWordmark } from '@/components/OtyaWordmark'
 import { OTYA } from '@/lib/constants'
 import { useEffect, useRef, useState } from 'react'
@@ -40,9 +41,10 @@ export function SiteNav() {
 
   useEffect(() => {
     if (!menuOpen) return
+    const trigger = menuButton.current
     const old = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const focusable = () => Array.from(menuPanel.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled])') ?? [])
+    const focusable = () => visibleDialogItems(menuPanel.current)
     closeMenuButton.current?.focus()
     const esc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); setMenuOpen(false) }
@@ -56,7 +58,7 @@ export function SiteNav() {
     const resize = () => { if (window.matchMedia('(min-width: 1280px)').matches) setMenuOpen(false) }
     window.addEventListener('resize', resize)
     window.addEventListener('keydown', esc)
-    return () => { document.body.style.overflow = old; window.removeEventListener('keydown', esc); window.removeEventListener('resize', resize); if (menuButton.current?.getClientRects().length) menuButton.current.focus() }
+    return () => { document.body.style.overflow = old; window.removeEventListener('keydown', esc); window.removeEventListener('resize', resize); restoreDialogTrigger(trigger) }
   }, [menuOpen])
 
   return <>
