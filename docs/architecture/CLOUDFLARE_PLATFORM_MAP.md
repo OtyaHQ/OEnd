@@ -23,7 +23,7 @@
 | Atlas Web — Staging | `atlas-dashboard-staging` | Staging | Browser workspace |
 | Atlas Quickteller ingress — Staging | `atlas-quickteller-staging-ingress` | Staging | Provider-test ingress |
 
-All nine Workers have workers.dev and preview URLs disabled. The staging Atlas API binds only its staging D1 and staging Otya ID service; Atlas Web staging binds staging Atlas API and staging Otya ID. No production business database is bound to a staging Worker in the inspected settings. The registry records exact current bindings, including backup bindings and any resources that do not appear in those bindings.
+All nine Workers have workers.dev and preview URLs disabled and observability enabled. Atlas Web staging uses sampled diagnostics and redacted query strings, with raw invocation logs disabled. The staging Atlas API binds only its staging D1 and staging Otya ID service; Atlas Web staging binds staging Atlas API and staging Otya ID. No production business database is bound to a staging Worker in the inspected settings. The registry records exact current bindings, including backup bindings and any resources that do not appear in those bindings.
 
 Atlas staging uses `atlas-staging.otya.site` under Cloudflare Access, restricted to owner acceptance. This is not production staff access. The custom-domain API reports Cloudflare's deployment environment as `production`; the bound service, identity and database are staging-only. The live D1 catalogue contains eight databases; OBackup binds six production/legacy identity and core databases. The retired media databases and their bindings are absent from this inventory; nothing here authorizes additional deletion.
 
