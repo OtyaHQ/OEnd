@@ -35,7 +35,7 @@ export async function handleInternalOperationsSummary(request,env){
     const result=await env.AI.run(env.OTYA_AI_MODEL,{messages:[
       {role:"system",content:"Summarize only the supplied aggregate Otya operations counts. Describe uncertainty. Do not claim financial execution or authorize actions. No tools. Under 150 words."},
       {role:"user",content:JSON.stringify(input)}
-    ],max_tokens:240});
+    ],max_tokens:240},{gateway:{id:env.AI_GATEWAY_ID,skipCache:true,collectLog:false}});
     const summary=typeof result?.response==="string"?result.response.trim().slice(0,1200):"";
     if(!summary)return reply({error:"service_unavailable"},503);
     return reply({summary,advisoryOnly:true,scope:input.scope,window:input.window});

@@ -11,7 +11,7 @@
 
 ## First shared service capability
 
-`POST /internal/o/assist/operations-summary` accepts only allowlisted operational count metrics, a service scope and a fixed time window. It is advisory only, rate-limited, bounded, authenticated with a dedicated service token, uses the existing AI gateway and cannot invoke tools or owner memory. OEnd may call it through its existing private O binding after applying the product's authorization boundary. No public gateway route is created. No production credential or flag is added by this source change.
+`POST /internal/o/assist/operations-summary` accepts only allowlisted operational count metrics, a service scope and a fixed time window. It is advisory only, rate-limited, bounded, authenticated with a dedicated service token, uses the existing AI gateway and cannot invoke tools or owner memory. OEnd may call it through its existing private O binding after applying the product's authorization boundary. No public gateway route is created. The dedicated Workers-scoped service token was provisioned in the existing secret store on 28 December 2026; source bindings and a 10-per-minute limiter are configured for the next reviewed deployment. The flag remains false until private live acceptance.
 
 Activation requires the dedicated service secret `OTYA_O_INTERNAL_ASSIST_TOKEN` bound only to the authorized OEnd caller and O, a scoped rate limiter `O_INTERNAL_ASSIST_RATE_LIMITER`, `O_INTERNAL_ASSIST_ENABLED=true`, secure gateway logging configuration and authenticated staging/negative tests. Until then requests fail closed. These are new capability-specific settings, not changes to the privileged owner session configuration.
 
