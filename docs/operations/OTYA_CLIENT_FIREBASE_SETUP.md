@@ -6,12 +6,14 @@
 
 | Setting | Staging | Production |
 | --- | --- | --- |
-| Suggested Firebase display name | Otya Client — Staging | Otya Client — Production |
-| Suggested project ID (verify availability) | `otya-client-staging` | `otya-client-prod` |
+| Firebase display name | Not yet verified | Otya |
+| Firebase project ID | Not yet verified | `otya-client-prod` (verified 28 December 2026) |
+| Project number | Not yet verified | `183017965338` |
+| Android app ID | Not yet verified | `1:183017965338:android:6eff43f5a283c440138ea3` |
 | Android application ID in the new CI runner | `com.otya.client` | `com.otya.client` |
 | Server credential name | `OTYA_CLIENT_FCM_STAGING_SERVICE_ACCOUNT_JSON` | `OTYA_CLIENT_FCM_PRODUCTION_SERVICE_ACCOUNT_JSON` |
 
-The project IDs are proposals until verified in Firebase Console. Register only the actual package and signing identity after APK verification; do not share a Firebase project or reuse legacy `otya-player`, `omyplay-otya-prod`, `opoint-otya-prod` registration/credential. Keep build-time Firebase client configuration distinct by environment. A downloaded Android `google-services.json` is client configuration, not the service-account private key; never put private server credentials in it. Do not commit client config before reviewing privacy, project identity and API-key restrictions.
+The Firebase console confirms the production Android registration and FCM HTTP v1 is enabled. No signing SHA fingerprint was listed. The staging customer Firebase project was not verified; do not create another staging project automatically or use production credentials for sandbox messages. Google Cloud IAM service-account access was unavailable during this check. Register only the actual package and signing identity after APK verification; do not share a Firebase project or reuse legacy `otya-player`, `omyplay-otya-prod`, `opoint-otya-prod` registration/credential. Keep build-time Firebase client configuration distinct by environment. A downloaded Android `google-services.json` is client configuration, not the service-account private key; never put private server credentials in it. Do not commit client config before reviewing privacy, project identity and API-key restrictions.
 
 ## 2. Safe credential destination
 
