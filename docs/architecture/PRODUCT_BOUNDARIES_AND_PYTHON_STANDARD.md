@@ -1,6 +1,8 @@
 # Otya product boundaries and Python adoption standard
 
-> **Company-only decision — 2026-12-21:** OPoint and its OWeb browser client are for Otya’s own company and authorized staff. Omy Play is the public worldwide application. Public corporate and OHub documentation surfaces are informational only. OWeb is not the corporate website; the existing public Otya website remains on OEnd. Standalone customer distribution and tenant onboarding are out of scope. Older customer-owned profiles in this document are historical, not production targets.
+> **Historical architecture proposal — superseded 25 December 2026.** The following 21 December proposal is retained for engineering history, not current product or infrastructure guidance. Follow the [current naming standard](ECOSYSTEM_NAMING_STANDARD.md), [current product scope](../OTYA_CURRENT_SCOPE.md), and [live platform map](CLOUDFLARE_PLATFORM_MAP.md). In particular Otya is the customer app, Atlas is the staff workspace, and retired media is not an active product.
+>
+> **Historical company-only decision — 2026-12-21:** OPoint and its OWeb browser client are for Otya’s own company and authorized staff. Omy Play is the public worldwide application. Public corporate and OHub documentation surfaces are informational only. OWeb is not the corporate website; the existing public Otya website remains on OEnd. Standalone customer distribution and tenant onboarding are out of scope. Older customer-owned profiles in this document are historical, not production targets.
 
 **Status:** target architecture and phased migration plan. This document does not change deployed Workers, databases, DNS or credentials.
 

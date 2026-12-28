@@ -1,12 +1,12 @@
 # Cloudflare platform map for Otya and Atlas
 
-**Live topology checked: 2026-12-25.** [Machine-readable platform runtime registry](platform-runtime-registry.json) is the source for observed names, environments, bindings and routing. [Ecosystem naming standard](ECOSYSTEM_NAMING_STANDARD.md) defines branding. This map does not represent production launch acceptance.
+**Live topology checked: 2026-12-28.** [Machine-readable platform runtime registry](platform-runtime-registry.json) is the source for observed names, environments, bindings and routing. [Ecosystem naming standard](ECOSYSTEM_NAMING_STANDARD.md) defines branding. This map does not represent production launch acceptance.
 
 ## Products and hostnames
 
 - **Otya** is the public customer app; the Otya website is its corporate information, support and distribution channel. OEnd owns all six observed production custom domains: `otya.site`, `www.otya.site`, `api.otya.site`, `space.otya.site`, `docs.otya.site`, `status.otya.site`.
 - **Atlas** is the private staff and management product. Atlas Web is its browser experience. Existing OPoint and OWeb identifiers are compatibility names, not separate product brands. The production browser ingress has not been accepted; do not conflate staging with production.
-- Otya ID is the shared identity authority. OEnd, O, and OBackup are internal engineering services, not public apps. Omy is a deployed legacy compatibility runtime with no listed resource bindings; do not reinstate a retired public brand or delete before dependency validation.
+- Otya ID is the shared identity authority. OEnd, O, and OBackup are internal engineering services, not public apps. The disconnected retired media Worker is absent from the current inventory. Historical records and compatibility support must not be mistaken for an active product.
 - No explicit zone-level Worker route override was returned on 25 December. The older direct Omy route and missing-staging observations are historical, not current deployment instructions.
 
 ## Verified runtime map
@@ -18,13 +18,14 @@
 | Atlas API | `opoint` | Production | Staff and business API |
 | O | `o` | Production | Owner intelligence |
 | OBackup | `obackup` | Production | Backup and recovery |
-| Legacy Omy compatibility | `omy` | Production | Retirement/compatibility |
 | Otya ID — Staging | `oid-staging` | Staging | Isolated identity |
 | Atlas API — Staging | `atlas-api-staging` | Staging | Isolated business API |
 | Atlas Web — Staging | `atlas-dashboard-staging` | Staging | Browser workspace |
 | Atlas Quickteller ingress — Staging | `atlas-quickteller-staging-ingress` | Staging | Provider-test ingress |
 
-All ten Workers have workers.dev and preview URLs disabled. The staging Atlas API binds only its staging D1 and staging Otya ID service; Atlas Web staging binds staging Atlas API and staging Otya ID. No production business database is bound to a staging Worker in the inspected settings. The registry records exact current bindings, including backup bindings and any resources that do not appear in those bindings.
+All nine Workers have workers.dev and preview URLs disabled. The staging Atlas API binds only its staging D1 and staging Otya ID service; Atlas Web staging binds staging Atlas API and staging Otya ID. No production business database is bound to a staging Worker in the inspected settings. The registry records exact current bindings, including backup bindings and any resources that do not appear in those bindings.
+
+Atlas staging uses `atlas-staging.otya.site` under Cloudflare Access, restricted to owner acceptance. This is not production staff access. The custom-domain API reports Cloudflare's deployment environment as `production`; the bound service, identity and database are staging-only. The live D1 catalogue contains eight databases; OBackup binds six production/legacy identity and core databases. The retired media databases and their bindings are absent from this inventory; nothing here authorizes additional deletion.
 
 ## Naming and resource safety
 

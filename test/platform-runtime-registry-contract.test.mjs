@@ -12,7 +12,7 @@ const sorted = values => [...values].sort()
 
 test('registry records a dated, sanitized topology and separately dated historical evidence', () => {
   assert.equal(registry.schema_version, 2)
-  assert.equal(registry.verified_at, '2026-12-26')
+  assert.equal(registry.verified_at, '2026-12-28')
   assert.equal(cf.zone.name, 'otya.site')
   assert.equal(cf.zone.status, 'active')
   assert.equal(cf.edge_security.verified_at, '2026-11-24')
@@ -82,11 +82,16 @@ test('every listed service, D1, KV, R2, queue and workflow binding resolves', ()
   }
 })
 
-test('only the verified six public domains route to OEnd; no direct legacy override', () => {
-  assert.deepEqual(sorted(cf.custom_domains.map(x => x.hostname)), sorted([
+test('six public domains route to OEnd; Atlas staging has a separate restricted hostname', () => {
+  assert.deepEqual(sorted(cf.custom_domains.filter(x => x.worker === 'oend').map(x => x.hostname)), sorted([
     'otya.site','www.otya.site','api.otya.site','space.otya.site','docs.otya.site','status.otya.site',
   ]))
-  assert.ok(cf.custom_domains.every(x => x.worker === 'oend' && x.environment === 'production'))
+  const staging = cf.custom_domains.filter(x => x.worker !== 'oend')
+  assert.deepEqual(staging, [{hostname:'atlas-staging.otya.site', worker:'atlas-dashboard-staging', environment:'production', access:'owner-restricted staging'}])
+  assert.equal(worker(staging[0].worker).environment, 'staging')
+  assert.equal(cf.data.d1.length, 8)
+  assert.ok(cf.data.d1.every(db => !['omy-prod-db','omy-play-prod-db'].includes(db.name)))
+  assert.equal(resources('obackup', 'd1').length, 6)
   assert.deepEqual(cf.routes, [])
   assert.equal(worker('omy'), undefined)
   assert.ok(cf.workers.every(w => w.bindings.every(b => b.type !== 'service' || b.resource !== 'omy')))
