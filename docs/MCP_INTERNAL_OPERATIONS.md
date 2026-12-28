@@ -30,7 +30,7 @@ Firebase Remote Config uses its own optional OEnd Worker secret:
 FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON
 ```
 
-It is deliberately separate from `FCM_SERVICE_ACCOUNT_JSON`, which remains the identity used for approved FCM messaging. The current OEnd/OID configuration pins this reader to `otya-player`, and the adapter rejects credentials whose `project_id` does not match that configured value. This is the legacy Firebase project still named by OEnd/OID; Omy Play's current product setup separately names `omyplay-otya-prod`. The live project-purpose map remains an owner verification item. Do not infer that Omy's app should be moved or changed by this reader.
+It is deliberately separate from `FCM_SERVICE_ACCOUNT_JSON`, which remains the identity used for approved FCM messaging. The current OEnd/Otya ID configuration pins this reader to the legacy project ID `otya-player`; the adapter rejects a credential whose `project_id` does not match. The old `omyplay-otya-prod` reference belongs to the retired media product and must not be used to provision the active client. Verify project ownership, current app registrations and purpose in Google Cloud before changing either ID. Do not create a duplicate Firebase project or migrate app identity merely to match branding.
 
 The adapter requests only the OAuth scope:
 
@@ -93,7 +93,7 @@ The adapter calls only repository metadata and `GET /actions/runs?per_page=5`. I
 
 See GitHub's [fine-grained token permission matrix](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens) and [workflow runs API](https://docs.github.com/en/rest/actions/workflow-runs).
 
-The deployment workflow can copy these two optional values into their own Worker secrets only when the corresponding GitHub Actions repository secrets are deliberately configured. Neither secret has been created, uploaded or enabled by this source change. The Cloudflare account ID must be separately verified and added as a non-secret runtime variable before that adapter can connect.
+The deployment workflow can copy these two optional values into their own Worker secrets only when the corresponding GitHub Actions repository secrets are deliberately configured. The GitHub read-only secret was absent from the live OEnd settings on 26 December 2026; the Cloudflare read-only token binding was present in Secret Store. No token values were inspected. The Cloudflare account ID is configured as a non-secret runtime variable; on 26 December 2026 the read-only token's Secret Store binding was present. A configured binding does not establish successful provider authentication.
 
 ## O owner-console integration
 
@@ -102,7 +102,7 @@ The private O console uses its existing authenticated owner route and the O-to-O
 - Firebase Remote Config metadata.
 - Google Cloud project metadata.
 - Cloudflare Worker inventory.
-- GitHub repository and latest Actions-run summaries for the seven allowlisted repositories.
+- GitHub repository and latest Actions-run summaries for the three allowlisted repositories.
 
 The owner-console client repeats the repository/argument allowlist before making the service-binding request. The internal OEnd service-token check is not a substitute for the owner login/MFA check: both boundaries remain required. The O console does not receive provider credentials and cannot use these read tools to request source code, logs, artifacts, arbitrary API paths or writes.
 
@@ -133,4 +133,4 @@ No production deployment, secret creation, credential upload, IAM change, API en
 
 ### Repository consolidation and project identity
 
-The OtyaHQ organization profile repository (.github) is included in the fixed read-only allowlist. O, OWeb and OHub remain listed until consolidation acceptance and retirement. The Google Cloud adapter requests the narrower Resource Manager project read-only OAuth scope, validates project number configuration before acquiring credentials, and only reports connected when Resource Manager returns both the exact resource name and project ID. Both Google credential readers accept the existing Secret Store binding interface. Token exchanges are size-bounded and redirects are rejected. This does not provision a service identity or enable any cloud API.
+The fixed read-only allowlist contains `OtyaHQ/OEnd`, `OtyaHQ/Atlas-Otya`, and `OtyaHQ/.github`. Retired repository names are not valid inputs; O, Otya ID and OBackup use the consolidated OEnd source repository. The Google Cloud adapter requests the narrower Resource Manager project read-only OAuth scope, validates project number configuration before acquiring credentials, and only reports connected when Resource Manager returns both the exact resource name and project ID. Both Google credential readers accept the existing Secret Store binding interface. Token exchanges are size-bounded and redirects are rejected. This does not provision a service identity or enable any cloud API.
