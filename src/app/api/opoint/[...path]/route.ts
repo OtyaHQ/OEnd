@@ -189,7 +189,7 @@ async function forward(
     else if (refreshed) updateCookies(response, refreshed)
     else clearLegacySessionCookies(response)
     return response
-  } catch (error) {
+  } catch {
     // A dependency failure must not log private upstream text or lose a
     // newly rotated refresh credential before the browser can recover.
     console.error('[opoint-gateway] Dependency unavailable')
