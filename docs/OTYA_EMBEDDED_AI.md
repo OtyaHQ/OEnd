@@ -1,31 +1,22 @@
-# Otya product intelligence
+# O — shared internal ecosystem intelligence
 
-Otya's products have separate responsibilities and user-facing boundaries.
+**Current decision: 28 December 2026.** O is the one shared AI service for Otya's internal systems, not a standalone public app or a service restricted in purpose to the owner. OID owns identity, OEnd owns service integration and APIs, Atlas owns staff/business records, and OBackup owns recovery. The customer app must never inherit staff or owner access. The retired media product is not an active service.
 
-## Product boundaries
+## Scoped access
 
-- **OID** owns account identity, authentication and account security.
-- **OEnd** owns shared internal APIs, service integrations, release delivery, audit and operational data.
-- **O** is the private owner workspace for company operations, system oversight and approval-gated actions.
-- **Omy Play** remains a local-first media product. Local playback and library functions must not depend on O, OID or OEnd being online.
-- **Opoint** owns the company's private retail, inventory, cash, staff and mobile-money operations. Its financial records remain isolated from other products.
+- Internal services may request bounded, purpose-specific advice through private service bindings. They must resolve caller authorization and data scope server-side before making a request. Use product-owned APIs, never cross-database reads or owner memory.
+- Owner operations are a separate privileged interface: retain OID authorization, MFA, step-up checks, explicit approval and audit. Access to O's advisory service never grants owner authorization.
+- The public legacy chat endpoint remains retired; no anonymous chat, public model selection, public chatbot or direct client-to-model access.
+- O may explain operational status, draft communications and recommend actions. AI output is not permission, a payment confirmation, an accounting event or evidence of task completion. No raw personal records, credentials, PINs, OTPs, provider secrets or session tokens in prompts.
 
-## Private owner intelligence
+## First shared service capability
 
-O is available only through the authenticated owner workspace at `https://space.otya.site/admin/ai`. The website does not provide an anonymous or public chatbot.
+`POST /internal/o/assist/operations-summary` accepts only allowlisted operational count metrics, a service scope and a fixed time window. It is advisory only, rate-limited, bounded, authenticated with a dedicated service token, uses the existing AI gateway and cannot invoke tools or owner memory. OEnd may call it through its existing private O binding after applying the product's authorization boundary. No public gateway route is created. No production credential or flag is added by this source change.
 
-The public `/api/ai/chat` endpoint is intentionally disabled and returns an owner-only response. Do not add guest chat, public model selection, or public conversation persistence to the O Worker.
+Activation requires the dedicated service secret `OTYA_O_INTERNAL_ASSIST_TOKEN` bound only to the authorized OEnd caller and O, a scoped rate limiter `O_INTERNAL_ASSIST_RATE_LIMITER`, `O_INTERNAL_ASSIST_ENABLED=true`, secure gateway logging configuration and authenticated staging/negative tests. Until then requests fail closed. These are new capability-specific settings, not changes to the privileged owner session configuration.
 
-O may inspect approved internal data through authenticated OEnd service APIs. Provider credentials, customer records and business secrets remain server-side. High-impact or destructive actions require the owner's authorization and an explicit approval gate.
+## Payment boundary
 
-## Product support
+Retail merchant collections are limited to Otya's own goods. Agency transactions, bills, airtime and data are executed on authorized external agent SIMs, phones or portals. Atlas records and reconciles external activity. O cannot execute or approve any money movement, release goods on unknown evidence or make provider calls.
 
-Public product help and support live on the official Otya website. Customer support tools, inbox access and reply drafting are private owner capabilities; they must never be exposed as an anonymous chat surface.
-
-## Release and privacy rules
-
-- Keep product-specific databases isolated and use documented service contracts.
-- Do not treat a successful model response, a notification or an AI-generated summary as proof that a business or financial action occurred.
-- Do not expose passwords, OTPs, session tokens, API keys, provider credentials or private operational data to model prompts or browser code.
-- Local-first product functionality must keep working when cloud services or AI are unavailable.
-- A code merge, build or staging run is not evidence of a production deployment.
+A successful build or merge is not evidence of deployment.

@@ -13,7 +13,7 @@
       {
         "name": "o",
         "display_name": "O",
-        "role": "Owner intelligence and orchestration",
+        "role": "Shared internal intelligence and orchestration",
         "environment": "production",
         "workers_dev": false,
         "preview_urls": false,

@@ -16,7 +16,7 @@
 | OEnd | `oend` | Production | Website, versioned gateway, shared integrations |
 | Otya ID | `oid` | Production | Identity, account security |
 | Atlas API | `opoint` | Production | Staff and business API |
-| O | `o` | Production | Owner intelligence |
+| O | `o` | Production | Shared internal intelligence |
 | OBackup | `obackup` | Production | Backup and recovery |
 | Otya ID — Staging | `oid-staging` | Staging | Isolated identity |
 | Atlas API — Staging | `atlas-api-staging` | Staging | Isolated business API |

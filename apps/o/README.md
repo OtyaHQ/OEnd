@@ -1,6 +1,6 @@
 # O
 
-**O** is the private owner intelligence application within the Otya ecosystem.
+This is the privileged owner interface to **O**, the shared internal intelligence service of the Otya ecosystem.
 
 It is not a second backend and it is not a browser admin dashboard. O is the secure Android-first interface to the existing OTYA intelligence and operations plane: conversation, voice, approvals, incidents, support, releases, system health, connected services, memory and device actions.
 
@@ -70,7 +70,7 @@ Never commit:
 
 ## Communications identity
 
-Owner security notices, operational reports and approved alerts use **Otya** as the common ecosystem sender identity. O remains owner-only: its alert events are server-authorized, auditable and routed through OID/OEnd; they must never expose owner memory, approval data or internal operations to public product channels. O uses email and its dedicated owner FCM alert path where configured. Phone SMS verification is an Opoint-only capability and is not part of O.
+Owner security notices, operational reports and approved alerts use **Otya** as the common ecosystem sender identity. The owner interface remains restricted: its alert events are server-authorized, auditable and routed through OID/OEnd; they must never expose owner memory, approval data or internal operations to public product channels. O uses email and its dedicated owner FCM alert path where configured. Phone SMS verification is an Opoint-only capability and is not part of O.
 
 See the [Otya Standard](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/COMMUNICATIONS_STANDARD.md).
 
@@ -91,7 +91,7 @@ Existing AI/admin capabilities are not copied into the client. Their browser UI 
 
 See `docs/ARCHITECTURE.md`, `docs/MIGRATION_MAP.md`, and `docs/AI_EXECUTION_AND_EVALUATION_CONTRACT.md` for the AI execution, safety, hybrid operation, and evaluation gates.
 
-The Otya-wide product and permission boundaries are defined in `docs/AI_PRODUCT_ISOLATION.md`. O is owner-only; Opoint Copilot is tenant-scoped and read-only initially; Omy Play remains local-first and does not share business or owner memory.
+The Otya-wide product and permission boundaries are defined in `docs/AI_PRODUCT_ISOLATION.md`. O is shared internal intelligence; this owner client retains privileged, separately authorized access. Atlas embeddings are scoped and advisory. Retired media is not an active product.
 
 
 ---
