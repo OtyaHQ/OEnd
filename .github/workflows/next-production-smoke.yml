@@ -15,30 +15,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Verify O service catalog through OTYA core
+      - name: Verify retired public model catalog remains unavailable
         shell: bash
         run: |
           set -euo pipefail
           response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
           status="$(curl -sS --max-time 20 -o "$response" -w '%{http_code}' \
             'https://otya.site/api/ai/chat?models=1')"
-          cat "$response"; echo; echo "HTTP $status"
-          test "$status" = "200"
-          grep -q '"models"' "$response"
-          grep -q '"guest_model"' "$response"
+          echo "HTTP $status"
+          test "$status" = "410"
+          jq -e '.error == "owner_only"' "$response" >/dev/null
 
-      - name: Verify O can generate a live response
+      - name: Verify anonymous public requests cannot invoke O
         shell: bash
         run: |
           set -euo pipefail
           response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
           status="$(curl -sS --max-time 35 -o "$response" -w '%{http_code}' \
             -X POST \
             -H 'Content-Type: application/json' \
             -H 'Accept: application/json' \
-            --data '{"message":"Reply with a very short greeting.","guest_id":"production-smoke"}' \
+            --data '{"message":"Boundary check only","guest_id":"production-smoke"}' \
             'https://otya.site/api/ai/chat')"
-          cat "$response"; echo; echo "HTTP $status"
-          test "$status" = "200"
-          grep -q '"answer"' "$response"
-          grep -q '"model"' "$response"
+          echo "HTTP $status"
+          test "$status" = "410"
+          jq -e '.error == "owner_only"' "$response" >/dev/null
+
+      - name: Record scope of smoke verification
+        run: echo 'Public owner-only boundary verified. Authenticated owner inference requires separate controlled acceptance.'
