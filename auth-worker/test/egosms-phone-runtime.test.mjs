@@ -24,7 +24,7 @@ try {
 
 function database() {
   const sql = new DatabaseSync(':memory:')
-  sql.exec('PRAGMA foreign_keys = ON; CREATE TABLE users (id TEXT PRIMARY KEY, phone_number TEXT, phone_verified_at TEXT, phone_verification_method TEXT, updated_at TEXT); INSERT INTO users(id) VALUES (\'synthetic-user\');')
+  sql.exec('PRAGMA foreign_keys = ON; CREATE TABLE users (id TEXT PRIMARY KEY, phone_number TEXT, phone_verified_at TEXT, phone_verification_method TEXT, updated_at TEXT, is_verified INTEGER DEFAULT 1); INSERT INTO users(id) VALUES (\'synthetic-user\');')
   sql.exec(read('migrations/20261125_phone_verification_challenges.sql'))
   const db = {
     prepare(query) {
@@ -193,5 +193,28 @@ test('private phone endpoints reject malformed and oversized bodies before chall
     assert.equal(f.sent.length, 0)
     assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 0)
     assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM auth_otp_rate_limits').get().n, 0)
+  } finally { f.close() }
+})
+
+
+test('shared OID phone verification is opt-in, authenticated, normalized and uses the same challenge', async () => {
+  const f = await fixture()
+  try {
+    const requestPath = '/auth/account/phone/request'
+    const verifyPath = '/auth/account/phone/verify'
+    const local = '0' + f.recipient.slice(4)
+    assert.equal((await f.request(requestPath, { phone_number: local })).status, 503)
+    f.env.OID_SHARED_PHONE_VERIFICATION_ENABLED = 'true'
+    assert.equal((await f.request(requestPath, { phone_number: local }, { Authorization: 'Bearer invalid' })).status, 401)
+    f.sql.exec('UPDATE users SET is_verified=0')
+    assert.equal((await f.request(requestPath, { phone_number: local })).status, 403)
+    assert.equal(f.sent.length, 0)
+    f.sql.exec('UPDATE users SET is_verified=1')
+    assert.equal((await f.request(requestPath, { phone_number: local }, { 'x-otya-service': '', 'x-otya-service-token': '' })).status, 202)
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 429)
+    assert.equal(f.sent.length, 1)
+    assert.equal((await f.request(verifyPath, { otp: f.code() }, { 'x-otya-service': '', 'x-otya-service-token': '' })).status, 200)
+    assert.equal((await f.request(verifyPath, { otp: f.code() })).status, 401)
+    assert.equal(f.sql.prepare('SELECT phone_number FROM users').get().phone_number, f.recipient)
   } finally { f.close() }
 })

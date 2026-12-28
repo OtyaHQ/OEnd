@@ -57,5 +57,5 @@ test('shared OID phone verification route is retired for Opoint-only SMS', async
   assert.equal(response.status, 404)
   const body = await response.json()
   assert.equal(body.code, 'OPOINT_PHONE_VERIFICATION_ONLY')
-  assert.match(String(body.error ?? ''), /available only through Opoint/i)
+  assert.match(String(body.error ?? ''), /Otya account phone verification/i)
 })
