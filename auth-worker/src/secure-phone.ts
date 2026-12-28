@@ -21,7 +21,7 @@ const RESEND_COOLDOWN_SECONDS = 60
 const MAX_SENDS_PER_USER = 3
 const MAX_SENDS_PER_PHONE = 3
 const MAX_SENDS_PER_IP = 12
-const DEFAULT_DAILY_SEND_LIMIT = 100
+const DEFAULT_DAILY_SEND_LIMIT = 10
 const MAX_DAILY_SEND_LIMIT = 10_000
 const DAILY_WINDOW_SECONDS = 24 * 60 * 60
 const MAX_ATTEMPTS = 5
@@ -209,7 +209,9 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
 
   const user = await userForRequest(request, env)
   if (!user) return json({ error: 'Sign in to Otya first.' }, 401)
-  if (shared && user.is_verified !== 1) return json({ error: 'Verify your Otya account email before adding a phone number.' }, 403)
+  // Email is the ordinary identity channel; even the private Atlas path
+  // cannot initiate a paid SMS before the account's email is verified.
+  if (user.is_verified !== 1) return json({ error: 'Verify your Otya account email before adding a phone number.' }, 403)
   if (shared && !(env.OID_SHARED_PHONE_VERIFICATION_ENABLED === true || env.OID_SHARED_PHONE_VERIFICATION_ENABLED === 'true')) return json({ error: 'Phone verification is temporarily unavailable. Try again later.' }, 503)
   if (!(env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === 'true')) {
     return json({ error: 'Phone verification is temporarily unavailable. Try again later.' }, 503)
@@ -416,5 +418,3 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
   // the request body is not: avoid buffering it before bounded parsing.
   return handleSecurePhoneRequest(request, env, targetPath)
 }
-
-
