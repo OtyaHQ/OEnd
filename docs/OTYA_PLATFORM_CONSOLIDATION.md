@@ -21,7 +21,7 @@ External API clients use one host and two active route groups:
 | Public path | Internal target | Authentication |
 |---|---|---|
 | `/v1/auth/*` | OID service binding | OID's route-specific login, OTP or bearer rules |
-| `/v1/opoint/*` | Private Atlas API Worker (runtime identifier `opoint`), mapped to its `/v1/*` API | Otya ID bearer token; Atlas resolves company, role, branch and work-area from D1 |
+| `/v1/atlas/*` (canonical), `/v1/opoint/*` (compatibility) | Private Atlas API Worker (runtime identifier `opoint`), mapped to its `/v1/*` API | Otya ID bearer token; Atlas resolves company, role, branch and work-area from D1 |
 
 OEnd dispatches these routes internally through `AUTH` and `OPOINT_API`. The versioned gateway uses explicit Bearer authorization, allows CORS only from `otya.site` and `space.otya.site`, rejects unknown `/v1` groups, sets no-store responses, and never exposes a Worker-specific hostname. The Atlas API Worker (`opoint`) remains private. OEnd also calls the private owner-intelligence service O through `AI_SUPPORT`.
 
@@ -58,3 +58,22 @@ No public route should call a product Worker by a `workers.dev` URL or a second 
 ### 26 December retirement checkpoint
 
 Cloudflare reported 24 successful scheduled captures over 24–26 December. The two inactive media databases have six seed/configuration rows each and no customer rows. The next runtime release removes both from the dispatcher, backup manifest/export inventory and readiness checks, while retaining the two legacy identity/core databases containing security and delivery audit history. The live topology inventory intentionally records their existing OBackup bindings until the deployment is verified. No database deletion is performed by CI or the release itself. Verify zero inbound bindings and the six-target backup run before releasing the two database slots. Historical private backup objects remain untouched.
+
+## Single Otya operational-mail authority
+
+Release and daily abuse reports use one OEnd reporting contract. The private
+OID `/internal/notifications/oend/operational-report` capability accepts only
+those two report purposes and fixes the destination from OID configuration.
+An independently scoped Cloudflare Secret Store credential authenticates
+the caller. It cannot submit a support reply, an OTP, a recipient, an
+attachment or an arbitrary sender. OID's existing Resend transport remains
+the provider authority. The account's live OEnd report destination and the
+single OID administrator address were verified to match on 27 December.
+The production flags in both Workers are off. Activate OID first in a
+guarded rehearsal, validate local/synthetic acceptance and denial, then
+switch the OEnd report caller. Never fall back to Resend after an ambiguous
+OID request; a provider acceptance is not proof of delivery.
+Keep health alerting independent pending an outage-safe alert path; the
+legacy resend webhook verifier also remains until signed live acceptance.
+Do not remove OEnd's existing provider key until those distinct dependencies
+are retired. No new Worker, queue, database or paid subscription is required.

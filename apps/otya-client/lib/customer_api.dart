@@ -8,6 +8,9 @@ enum CustomerOperation {
   requestCode('POST', '/v1/auth/login/otp/request'),
   verifyCode('POST', '/v1/auth/login/otp/verify'),
   profile('GET', '/v1/auth/me'),
+  onboardingStatus('GET', '/v1/auth/client/onboarding/status'),
+  requestPhoneCode('POST', '/v1/auth/client/phone/request'),
+  verifyPhoneCode('POST', '/v1/auth/client/phone/verify'),
   refresh('POST', '/v1/auth/refresh'),
   logout('POST', '/v1/auth/logout'),
   notices('GET', '/v1/customer/notices'),
@@ -205,6 +208,20 @@ class CustomerAccount {
   }
 
   Future<Map<String, dynamic>> profile() => _authorized(CustomerOperation.profile);
+  Future<Map<String, dynamic>> onboardingStatus() => _authorized(CustomerOperation.onboardingStatus);
+  Future<Map<String, dynamic>> requestPhoneCode(String phone) {
+    if (!RegExp(r'^\+256[0-9]{9}$').hasMatch(phone)) throw const CustomerFailure(400, 'INVALID_PHONE_NUMBER');
+    final refresh = _refresh;
+    if (refresh == null) throw const CustomerFailure(401);
+    return _authorized(CustomerOperation.requestPhoneCode, body: {'phone_number': phone, 'refresh_token': refresh});
+  }
+  Future<Map<String, dynamic>> verifyPhoneCode(String code) {
+    final normalized = code.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z][0-9]{4}$').hasMatch(normalized)) throw const CustomerFailure(400, 'INVALID_PHONE_CODE');
+    final refresh = _refresh;
+    if (refresh == null) throw const CustomerFailure(401);
+    return _authorized(CustomerOperation.verifyPhoneCode, body: {'otp': normalized, 'refresh_token': refresh});
+  }
   Future<Map<String, dynamic>> notices({String? after}) => _authorized(CustomerOperation.notices, after: after);
   Future<Map<String, dynamic>> receipts({String? after}) => _authorized(CustomerOperation.receipts, after: after);
   Future<Map<String, dynamic>> storage({String? after}) => _authorized(CustomerOperation.storage, after: after);
@@ -320,3 +337,4 @@ class CustomerAccount {
     if (!localCleared) throw const CustomerFailure(503, 'SECURE_STORAGE_UNAVAILABLE');
   }
 }
+

@@ -99,6 +99,15 @@ void main() {
         case CustomerOperation.profile:
           expect(token, 'access');
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
+        case CustomerOperation.onboardingStatus:
+          expect(token, 'access');
+          return {'ok': true, 'ready': false, 'email_verified': true, 'phone_verified': false};
+        case CustomerOperation.requestPhoneCode:
+          expect(body, {'phone_number': '+256700000001', 'refresh_token': 'refresh'});
+          return {'ok': true, 'status': 'accepted'};
+        case CustomerOperation.verifyPhoneCode:
+          expect(body, {'otp': 'A1234', 'refresh_token': 'refresh'});
+          return {'ok': true, 'status': 'verified'};
         case CustomerOperation.receipts:
           return {'receipts': []};
         case CustomerOperation.readObject:
@@ -122,6 +131,9 @@ void main() {
     await account.signIn('customer@example.test', 'A1234', totp: '123456');
     expect(account.signedIn, isTrue);
     expect((await account.profile())['ok'], isTrue);
+    expect((await account.onboardingStatus())['phone_verified'], isFalse);
+    expect((await account.requestPhoneCode('+256700000001'))['status'], 'accepted');
+    expect((await account.verifyPhoneCode('a1234'))['status'], 'verified');
     expect((await account.notices())['notices'], isEmpty);
     await expectLater(account.signOut(), throwsA(isA<CustomerFailure>()));
     expect(account.signedIn, isFalse);

@@ -1,3 +1,4 @@
+import { sendOtyaOperationalReport } from './operational-report-mail.mjs'
 // Queue acceptance is not device delivery. Keep both concepts separate.
 export async function queueReleaseOnce(env, tag, message) {
   if (!env.PUSH_QUEUE?.send || !env.DB) {
@@ -34,28 +35,5 @@ export async function queueReleaseOnce(env, tag, message) {
 }
 
 export async function sendReleaseReport(env, subject, text, request = fetch) {
-  const binding = env.RESEND_API_KEY
-  if (!binding || !env.ADMIN_REPORT_EMAIL) return { sent: false, reason: 'not-configured' }
-  const token = typeof binding === 'string' ? binding : await binding.get()
-  if (!token) return { sent: false, reason: 'not-configured' }
-  const body = JSON.stringify({
-    from: 'Otya <noreply@otya.site>',
-    to: [env.ADMIN_REPORT_EMAIL], subject, text,
-  })
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body))
-  const key = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
-  const response = await request('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': `otya-release-report/${key}`,
-    },
-    body,
-    signal: AbortSignal.timeout(10000),
-  })
-  if (!response.ok) throw new Error(`Release report rejected (HTTP ${response.status})`)
-  const data = await response.json()
-  if (typeof data.id !== 'string' || !data.id.trim()) throw new Error('Release report acceptance was not confirmed')
-  return { sent: true, id: data.id }
+  return sendOtyaOperationalReport(env, 'release-report', subject, text, { request })
 }

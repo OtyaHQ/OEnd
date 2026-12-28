@@ -59,6 +59,10 @@ class _CustomerHomeState extends State<CustomerHome> {
   final email = TextEditingController();
   final code = TextEditingController();
   final factor = TextEditingController();
+  final phone = TextEditingController();
+  final phoneCode = TextEditingController();
+  Map<String, dynamic>? onboarding;
+  bool phoneCodeRequested = false;
   int section = 0;
   bool sent = false;
   bool mfa = false;
@@ -79,6 +83,8 @@ class _CustomerHomeState extends State<CustomerHome> {
   void clearRecords() {
     section = 0;
     profile = null; notices = null; receipts = null; storage = null;
+    onboarding = null; phoneCodeRequested = false;
+    phone.clear(); phoneCode.clear();
     noticeCursor = receiptCursor = storageCursor = null;
     openedRecord = openedText = null;
     receiptSearch.clear();
@@ -100,6 +106,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     email.dispose();
     code.dispose();
     factor.dispose();
+    phone.dispose(); phoneCode.dispose();
     receiptSearch.dispose();
     recordId.dispose(); recordText.dispose();
     super.dispose();
@@ -123,6 +130,16 @@ class _CustomerHomeState extends State<CustomerHome> {
         message = 'Could not establish a secure connection. Do not change your security settings.';
       } else if (failure.code == 'SECURE_STORAGE_UNAVAILABLE') {
         message = 'Saved session could not be accessed. Try signing in again.';
+      } else if (failure.code == 'INVALID_PHONE_CODE') {
+        message = 'Enter the current phone verification code.';
+      } else if (failure.code == 'INVALID_PHONE_NUMBER') {
+        message = 'Enter your Uganda number in +256 format.';
+      } else if (failure.code == 'PHONE_CHANGE_REQUIRES_RECOVERY' || failure.code == 'PHONE_LINK_REQUIRES_RECOVERY') {
+        message = 'This number cannot be linked safely. Contact Otya for account recovery.';
+      } else if (failure.code == 'LIVE_SESSION_REQUIRED') {
+        message = 'Sign out and sign in again before verifying your phone.';
+      } else if (failure.code == 'EMAIL_VERIFICATION_REQUIRED') {
+        message = 'Verify your Otya email before linking a phone.';
       } else if (failure.status == 429) {
         message = 'Too many attempts. Please wait before trying again.';
       } else if (failure.code == 'RETRY_EXPLICITLY') {
@@ -150,6 +167,16 @@ class _CustomerHomeState extends State<CustomerHome> {
     if (!mounted) return;
     final user = data['user'];
     profile = user is Map<String, dynamic> ? user : null;
+  }
+
+  Future<void> loadOnboarding() async {
+    final data = await widget.account.onboardingStatus();
+    if (data['ok'] != true || data['ready'] is! bool || data['email_verified'] is! bool || data['phone_verified'] is! bool) {
+      throw const CustomerFailure(503);
+    }
+    if (!mounted) return;
+    onboarding = data;
+    if (data['phone_verified'] == true) { phone.clear(); phoneCode.clear(); phoneCodeRequested = false; }
   }
 
   List<Map<String,dynamic>> page(Map<String,dynamic> data, String key) {
@@ -260,6 +287,9 @@ class _CustomerHomeState extends State<CustomerHome> {
   // Receipt copies are historical records; no live payment/settlement state is
   // inferred from statusAtCapture. Atlas remains the operational authority.
   String receiptCaptureLabel(Map<String, dynamic> receipt) {
+    if (receipt['receiptStatus'] == 'ISSUED') return 'Receipt issued';
+    if (receipt['receiptStatus'] == 'VOIDED') return 'Receipt voided';
+    // Historical portable copies use the earlier capture-only contract.
     return receipt['statusAtCapture'] == 'COMPLETED'
         ? 'Completed when recorded' : 'Recorded status unavailable';
   }
@@ -292,7 +322,8 @@ class _CustomerHomeState extends State<CustomerHome> {
               Text(formatReceiptAmount(receipt['totalAmount']), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 28, color: Color(0xff08265c))),
               const SizedBox(height: 12),
               Text(receiptCaptureLabel(receipt)),
-              if (receipt['completedAt'] is String) Text("Recorded: ${receipt['completedAt']}"),
+              if (receipt['issuedAt'] is String) Text("Issued: ${receipt['issuedAt']}"),
+              if (receipt['issuedAt'] is! String && receipt['completedAt'] is String) Text("Recorded: ${receipt['completedAt']}"),
               const SizedBox(height: 20),
               const Text('Historical receipt only. Current payment, refund, settlement and pickup status must be confirmed by Otya.'),
               const SizedBox(height: 20),
@@ -479,6 +510,42 @@ class _CustomerHomeState extends State<CustomerHome> {
             if (profile != null) Text((profile!['email'] ?? '').toString()),
             OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
             const SizedBox(height: 20),
+            Text('Receipt verification', style: Theme.of(context).textTheme.titleLarge),
+            const Text('Verify your phone once to link future eligible purchases to your Otya account.'),
+            OutlinedButton(onPressed: busy ? null : () => perform(loadOnboarding), child: const Text('Check verification')),
+            if (onboarding != null) ...[
+              Text(onboarding!['ready'] == true ? 'Account ready for digital receipts'
+                  : onboarding!['email_verified'] != true ? 'Email verification required'
+                  : 'Phone verification required'),
+              if (onboarding!['email_verified'] == true && onboarding!['phone_verified'] != true) ...[
+                TextField(controller: phone, enabled: !busy && !phoneCodeRequested,
+                  keyboardType: TextInputType.phone, autofillHints: const [AutofillHints.telephoneNumber],
+                  decoration: const InputDecoration(labelText: 'Uganda phone number (+256)')),
+                OutlinedButton(onPressed: busy ? null : () => perform(() async {
+                  final result = await widget.account.requestPhoneCode(phone.text.trim());
+                  if (!mounted) return;
+                  if (result['ok'] != true) throw const CustomerFailure(503);
+                  if (result['status'] == 'already_verified') { await loadOnboarding(); return; }
+                  phoneCodeRequested = true;
+                  message = 'Check your phone for the code. If the message did not arrive, wait before requesting again.';
+                }), child: Text(phoneCodeRequested ? 'Request another phone code' : 'Request phone code')),
+                if (phoneCodeRequested) ...[
+                  TextField(controller: phoneCode, enabled: !busy, obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Phone verification code')),
+                  FilledButton(onPressed: busy ? null : () => perform(() async {
+                    final result = await widget.account.verifyPhoneCode(phoneCode.text);
+                    if (result['ok'] != true || result['status'] != 'verified') throw const CustomerFailure(503);
+                    if (!mounted) return;
+                    phoneCode.clear();
+                    await loadOnboarding();
+                    message = 'Phone verified.';
+                  }), child: const Text('Verify phone')),
+                  TextButton(onPressed: busy ? null : () => setState(() { phoneCodeRequested = false; phoneCode.clear(); }),
+                    child: const Text('Change entered number')),
+                ],
+              ],
+            ],
+            const SizedBox(height: 20),
             Text('Private storage', style: Theme.of(context).textTheme.titleLarge),
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadStorage()), child: const Text('View stored records')),
             if (storage != null) ...[
@@ -518,3 +585,4 @@ class _CustomerHomeState extends State<CustomerHome> {
     );
   }
 }
+

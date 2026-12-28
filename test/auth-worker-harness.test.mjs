@@ -50,12 +50,12 @@ test('Telegram login fails closed when provider credentials are unavailable', as
 })
 
 
-test('shared OID phone verification route is retired for Opoint-only SMS', async () => {
+test('legacy shared OID phone verification route stays retired with current Otya and Atlas branding', async () => {
   const response = await server.fetch('http://localhost/auth/phone/request', {
     method: 'POST', headers: { Authorization: 'Bearer invalid' }, body: '{}',
   })
   assert.equal(response.status, 404)
   const body = await response.json()
   assert.equal(body.code, 'OPOINT_PHONE_VERIFICATION_ONLY')
-  assert.match(String(body.error ?? ''), /available only through Opoint/i)
+  assert.match(String(body.error ?? ''), /authorized Otya or Atlas account/i)
 })

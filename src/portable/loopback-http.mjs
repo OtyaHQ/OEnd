@@ -10,7 +10,8 @@ async function boundedBody(stream,cap){
   for await(const block of stream){total+=block.byteLength;if(total>cap)throw new Error("body_limit");chunks.push(Buffer.from(block));}
   return Buffer.concat(chunks);
 }
-export function loopbackHost(handler){
+export function loopbackHost(handler,{privateServiceHeaders=false}={}){
+  const requestHeaders=privateServiceHeaders?[...allowedHeaders,"x-otya-service","x-otya-service-token"]:allowedHeaders;
   const server=createServer({maxHeaderSize:16384,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
     try{
       const host="127.0.0.1:"+server.address().port;
@@ -19,7 +20,7 @@ export function loopbackHost(handler){
       const target=new URL(req.url,"http://"+host);
       if(target.pathname!==req.url.split("?")[0]||!["GET","POST","DELETE","OPTIONS"].includes(req.method)){res.writeHead(400,{"connection":"close"});res.end();return;}
       const headers=new Headers();
-      for(const name of allowedHeaders){
+      for(const name of requestHeaders){
         const v=req.headersDistinct[name];if(v?.length>1)throw new Error("duplicate_header");if(v?.length===1)headers.set(name,v[0]);
       }
       if(req.headers["transfer-encoding"]||(req.headers["content-length"]&&(!/^\d+$/.test(req.headers["content-length"])||Number(req.headers["content-length"])>MAX_BODY))){res.writeHead(413,{"connection":"close"});res.end();return;}

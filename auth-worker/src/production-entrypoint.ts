@@ -1,15 +1,21 @@
 import authWorker from './entrypoint'
-import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database } from './db'
+import { assertSchemaReady, assertAccountEmailOtpSchemaReady, assertEmailLoginOtpSchemaReady, type D1Database, type UserRow } from './db'
+import { getUserById } from './db'
+import { verifyJwt } from './crypto'
+import { authorizeAppwriteBridgeRequest, handleAppwriteSession, handleAppwriteWebhook, type AppwriteBridgeEnv } from './appwrite-bridge'
 import { handleAdminMfa, type AdminMfaEnv } from './admin-mfa'
 import { handleGoogleLink } from './google-link'
 import { deliverNewDeviceAlert, deliverRegistrationEmails } from './production-email'
 import { cleanupAccountEmailOtps } from './account-email-otp'
-import { cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
+import { bump, cleanupOtpRateLimits, handleSecureOtpRoute, type SecureOtpEnv } from './secure-otp'
 import { handleSecureAccountRoute, type SecureAccountEnv } from './secure-account'
 import { cleanupExpiredPhoneVerificationChallenges, handleEgoSmsDeliveryWebhook, handleSecurePhoneRoute, type SecurePhoneEnv } from './secure-phone'
 import { inspectEgoSmsReadiness } from './egosms'
 import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
+import { handleOEndOperationalMail } from './oend-operational-mail'
+import { readBoundedJsonObject } from './bounded-json'
+import { handleClientReceiptIdentity, type ClientReceiptIdentityEnv } from './client-receipt-identity'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
 import { cleanupExpiredMcpOauth, handleMcpOauthRequest } from './mcp-oauth'
 import {
@@ -29,12 +35,14 @@ interface GoogleTokenPayload {
   picture?: string
 }
 
-type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & {
+type ProductionEnv = Record<string, unknown> & AppwriteBridgeEnv & AdminMfaEnv & SecureOtpEnv & SecureAccountEnv & SecurePhoneEnv & ClientReceiptIdentityEnv & {
   GOOGLE_CLIENT_ID?: string
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
   OPOINT_INVITE_SERVICE_TOKEN?: string | { get(): Promise<string> }
   OTYA_O_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  OTYA_OEND_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  OTYA_OEND_MAIL_VIA_OID?: string
   RESEND_WEBHOOK_SERVICE_TOKEN?: string | { get(): Promise<string> }
   RESEND_WEBHOOK_ID?: string
   RESEND_WEBHOOK_SECRET?: string
@@ -658,6 +666,50 @@ export default {
   async fetch(request: Request, env: ProductionEnv): Promise<Response> {
     const url = new URL(request.url)
 
+    const appwriteWebhook = await handleAppwriteWebhook(request, env, async event => {
+      await env.AUTH_DB.prepare(
+        'INSERT OR IGNORE INTO appwrite_delivery_receipts (delivery_id, message_id, provider_status) VALUES (?, ?, ?)',
+      ).bind(event.deliveryId, event.messageId, event.status).run()
+    })
+    if (appwriteWebhook) return appwriteWebhook
+
+    const appwriteSession = await handleAppwriteSession(request, env, {
+      authorize: request => authorizeAppwriteBridgeRequest(request, {
+        async verifyBearer(token) {
+          return (await verifyJwt(token, env.AUTH_JWT_SECRET))?.sub ?? null
+        },
+        // The production miniapp wrapper hashes raw refresh credentials before
+        // accessing KV; a revoked or unrelated refresh token fails.
+        refreshOwner: refresh => env.AUTH_KV.get('rt:' + refresh),
+        async eligibleAccount(subject) {
+          const user = await getUserById(env.AUTH_DB, subject)
+          return Boolean(user && (user.is_verified === 1 || user.phone_verified_at))
+        },
+      }),
+      reserve: subject => bump(env, 'appwrite-bridge:' + subject, 6, 60),
+    })
+    if (appwriteSession) return appwriteSession
+
+    const clientReceiptIdentity = await handleClientReceiptIdentity(request, env, {
+      async authenticate(request) {
+        const header = request.headers.get('authorization') ?? ''
+        if (!header.startsWith('Bearer ') || header.length > 8192) return null
+        const claims = await verifyJwt(header.slice(7), env.AUTH_JWT_SECRET)
+        return claims?.sub ? getUserById(env.AUTH_DB, claims.sub) : null
+      },
+      authenticateService: async (provided, secret) => matchesInternalServiceSecret(provided, await resolveSecretStoreValue(secret)),
+      reserve: actor => bump(env, 'atlas-receipt-recipient:' + actor, 60, 60),
+      read: readBoundedJsonObject,
+      async findPhoneOwners(phone) {
+        const result = await env.AUTH_DB.prepare(
+          'SELECT id,email,is_verified,phone_number,phone_verified_at,phone_verification_method FROM users WHERE phone_number = ? LIMIT 2',
+        ).bind(phone).all<UserRow>()
+        if (!Array.isArray(result.results)) throw new Error('Identity lookup unavailable')
+        return result.results
+      },
+    })
+    if (clientReceiptIdentity) return clientReceiptIdentity
+
     const mcpOauthResponse = await handleMcpOauthRequest(request, env)
     if (mcpOauthResponse) return audited(request, mcpOauthResponse, env)
 
@@ -668,6 +720,13 @@ export default {
     if (accountEventResponse) return accountEventResponse
     const invitationResponse = await handleOpointStaffInvitation(request, env)
     if (invitationResponse) return invitationResponse
+    const oendReport = await handleOEndOperationalMail(request, env, {
+      authenticate: async (provided, secret) => matchesInternalServiceSecret(provided, await resolveSecretStoreValue(secret)),
+      read: readBoundedJsonObject,
+      reserve: purpose => bump(env, 'oend-operational-mail:' + purpose, 20, 3600),
+      send: mail => sendResendEmail(env.RESEND_API_KEY, mail, env.OTYA_EMAIL_TRANSPORT),
+    })
+    if (oendReport) return oendReport
     const opsEmailResponse = await handleOtyaNextOpsEmail(request, env)
     if (opsEmailResponse) return opsEmailResponse
     const supportEmailResponse = await handleOtyaSupportReply(request, env)

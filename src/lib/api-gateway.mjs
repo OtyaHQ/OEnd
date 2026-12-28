@@ -5,11 +5,14 @@ import { isRetiredMediaPath, retiredMediaResponse } from './retired-media.mjs'
 
 const UPSTREAM_HEADER_TIMEOUT_MS = 30000
 
+const ATLAS_ROUTE = Object.freeze({ binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' })
 const ROUTES = Object.freeze([
+  { prefix: '/v1/webhooks/appwrite', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/internal/webhooks/appwrite', exact: true },
   { prefix: '/v1/webhooks/egosms', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/internal/webhooks/egosms', exact: true },
   { prefix: '/v1/auth', binding: 'AUTH', origin: 'https://oid.internal', upstreamPrefix: '/auth' },
-  { prefix: '/v1/atlas', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
-  { prefix: '/v1/opoint', binding: 'OPOINT_API', origin: 'https://opoint.internal', upstreamPrefix: '/v1' },
+  { prefix: '/v1/customer/receipts', ...ATLAS_ROUTE, upstreamPrefix: '/v1/client/receipts', exact: true },
+  { prefix: '/v1/atlas', ...ATLAS_ROUTE },
+  { prefix: '/v1/opoint', ...ATLAS_ROUTE }, // compatibility route; same private service
 
 ])
 const ALLOWED_ORIGINS = new Set(['https://otya.site', 'https://space.otya.site', 'https://omy.otya.site'])
@@ -108,5 +111,6 @@ export async function dispatchVersionedApiRequest(request, env) {
     return origin ? applyGatewayHeaders(response, origin) : response
   }
 }
+
 
 

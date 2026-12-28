@@ -155,3 +155,12 @@ Before enabling a channel or message category in production, verify:
 8. A rollback and incident runbook exists, and monitoring alerts on delivery failures, complaints, queue age and unusual volume.
 
 A source change or passing unit test is not a production activation. Migrations, secret provisioning, provider enablement and live sends remain separate reviewed release steps.
+
+### OEnd operational reports — single private authority
+New release and daily abuse report code shares one bounded reporting client.
+The gated OID receiver accepts only authenticated OEnd service calls, limits
+each purpose, fixes the recipient to the single configured OID administrator
+and uses the existing OID Resend transport. No public arbitrary-email route,
+new email service or automatic fallback is introduced. Production flags
+remain disabled pending cutover tests; keep the independent outage alert and
+webhook compatibility paths until they can be replaced safely.
