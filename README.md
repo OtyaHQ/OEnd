@@ -1,6 +1,6 @@
 # OEnd
 
-**OEnd** is the shared backend, identity integration, Otya Client source and public information/download website source for Otya. Otya is the public customer experience; **Atlas** is the private business operating system for Otya's own company. These are the only two application products. OtyaHQ maintains both; O is an internal owner capability, not a third distributed product.
+**OEnd** is the shared backend, identity integration, Otya Client source and public information/download website source for Otya. Otya is the public customer experience; **Atlas** is the private business operating system for Otya's own company. These are the only two application products. OtyaHQ maintains both; O is shared internal ecosystem intelligence, not a third distributed product.
 
 Atlas is the private staff and management application (Atlas Web). OWeb is the historical implementation name for the private OPoint browser workspace (Atlas). It uses the existing OPoint API and a same-origin session/BFF, never direct database access. Omy Play is discontinued; only narrowly scoped recovery and compatibility surfaces are retained. The corporate website at otya.site remains on its existing OEnd asset route; it is separate from the private company workspace.
 
@@ -22,7 +22,7 @@ Use the [current ecosystem naming and branding standard](docs/architecture/ECOSY
 - **OID** — shared person identity, account security and sessions.
 - **Atlas** (legacy Opoint runtime) — private retail, workforce, inventory and agency operations for Otya.
 - **Omy Play** — discontinued; no active media runtime or new distribution. Retain only narrowly scoped recovery, privacy and compatibility support during safe offboarding.
-- **O** — internal owner intelligence and AI service, with a target owner-only Atlas entry point. Keep the legacy owner client available for verified recovery during migration; no new standalone product distribution. Privileged execution stays server-side and approval-gated.
+- **O** — shared internal AI service for authorized ecosystem workflows, with a separately protected privileged owner entry point. Keep the legacy owner client available for verified recovery during migration; no new standalone product distribution. Privileged execution stays server-side and approval-gated.
 - **OBackup** — isolated backup and recovery operations.
 - **OHub** — public developer and partner documentation. The corporate Otya website is separate from OWeb and remains served by the current OEnd asset path until its own source/runtime decision.
 
@@ -42,7 +42,7 @@ Legacy repository slugs, API paths and resource identifiers may remain where req
 - One person identity, with product-specific authorization and data ownership.
 - No browser-supplied roles, provider secrets, or trusted identity claims.
 - No cross-product direct writes to another product's database.
-- Financial operations must be idempotent, atomic where possible, auditable and reconciled.
+- Financial operations must be idempotent, atomic where possible, auditable and reconciled. Retail collection is for Otya's own goods only; agency, bill, airtime and data execution stays on authorized external agent channels.
 - Unknown provider outcomes remain UNKNOWN until independently confirmed.
 - Email and internal service routes require server-side secrets and bounded permissions.
 - AI can prepare and recommend actions; privileged execution requires explicit authorization.

@@ -6,6 +6,7 @@ import { handleOwnerActions } from './owner-actions.mjs'
 import { sendOtyaOwnerReport } from './oid-mail-client.mjs'
 import { ownerAgentFetch } from './owner-agent.mjs'
 import { dispatchDailyD1Backups } from './backup-dispatch.mjs'
+import { handleInternalOperationsSummary } from './internal-operations-summary.mjs'
 
 const FAST_MODEL='@cf/zai-org/glm-4.7-flash'
 const MAX_CHURN_SIGNALS=50
@@ -204,6 +205,9 @@ export default {
   async fetch(request,env,ctx){
     const runtimeEnv=withAiGateway(env)
     const url=new URL(request.url)
+    if(url.pathname.startsWith('/internal/o/assist/')) {
+      return (await handleInternalOperationsSummary(request,runtimeEnv)) || json({error:'not_found'},404)
+    }
     if(url.pathname.startsWith('/api/admin/ai/actions/')) return handleOwnerActions(request,runtimeEnv)
     if(url.pathname.startsWith('/api/admin/ai/support/')) return handleSupportEmailAdmin(request,runtimeEnv)
     if(url.pathname.startsWith('/api/admin/ai/console/')) return ownerAgentFetch(request,runtimeEnv)

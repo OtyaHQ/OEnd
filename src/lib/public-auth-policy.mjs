@@ -39,6 +39,7 @@ export function externalServiceHeaders(input) {
     'x-otya-internal-secret',
     'x-internal-secret',
     'x-otya-admin-action',
+    'x-otya-o-service-token',
   ]) headers.delete(name)
   return headers
 }

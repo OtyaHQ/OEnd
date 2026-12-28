@@ -1,6 +1,6 @@
 # Otya ecosystem naming and branding standard
 
-**Current naming decision: 25 December 2026.** This standard applies across product UX, support, documentation, source, releases, cloud dashboards and new app registrations. It follows the [one-brand architecture](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md). It describes naming and ownership, not proof of production release.
+**Current naming decision: 28 December 2026.** This standard applies across product UX, support, documentation, source, releases, cloud dashboards and new app registrations. It follows the [one-brand architecture](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md). It describes naming and ownership, not proof of production release.
 
 | Name | Role and placement | Existing implementation identity |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 | **OtyaHQ** | Developer organization and technical stewardship | GitHub organization `OtyaHQ` |
 | **Otya ID** | Shared sign-in and account security, not another product | `OID`, Worker `oid` |
 | **OEnd** | Internal shared API, integrations and gateway | `OtyaHQ/OEnd`, Worker `oend` |
-| **O** | Privileged owner intelligence, not a public app | Worker `o` and internal owner client |
+| **O** | Shared internal intelligence for authorized ecosystem services; privileged owner operations remain separately protected | Worker `o`; controlled owner client remains a privileged interface |
 | **OBackup** | Internal recovery and backup service | Worker `obackup` |
 | **Otya Communications** | Approved official sender capability | Internal OEnd/OID adapters |
 | **OHub / Space** | Documentation / account recovery compatibility surfaces, not apps | Existing routes and sources |
