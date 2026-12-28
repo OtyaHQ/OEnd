@@ -159,10 +159,10 @@ A code expires after 10 minutes. Sends are capped per account, phone number and 
 
 1. Add the EgoSMS username, password and callback token to the Otya Secrets Store using the exact names above. Provision the separate `OPOINT_PHONE_SERVICE_TOKEN` for both OID and Opoint; do not reuse the staff-invitation token.
 2. Confirm the sender ID configured in EgoSMS is approved for Otya traffic, or leave Otya's sender-ID override blank to use the account default.
-3. Set the EgoSMS Forward Message URL in the provider portal.
+3. Set the **Delivery Report URL** in the selected EgoSMS account to the HTTPS callback documented above, using exactly the same newly generated token as Cloudflare Secrets Store. Do not configure the inbound Forward Message URL for delivery receipts. Keep SMS sends disabled while coordinating both changes; never paste the token or completed callback URL into tickets, GitHub, logs or chat.
 4. Apply `20261125_phone_verification_challenges.sql` to the existing OID D1 database through the reviewed deployment migration. The migration adds phone challenges, delivery receipts and the required index; it does not replace account tables.
 5. Keep `EGOSMS_ENABLED=false` until OID and Opoint both have the dedicated service-secret binding, the OID D1 schema is verified, and the Opoint membership-gated path passes staging acceptance.
-6. Send one controlled live test message to an Otya-controlled number, confirm the provider follow-up code, receive the delivery report, and verify that the receipt is associated with the same challenge.
+6. After a successful balance check, callback preflight and staging acceptance, authorize one controlled live test message to an Otya-controlled number. Confirm the provider follow-up code, receive the delivery report, and verify that the receipt is associated with the same challenge. If verification fails, keep or return both OID SMS sending and Atlas phone verification to disabled; do not retry blindly.
 7. Monitor the EgoSMS Local wallet balance and message costs. Do not bulk-send tests or send OTPs to users without a user-requested verification flow.
 
 There is no sandbox assumption in this production configuration. Automated development tests mock the provider response and do not spend live SMS credit. Production live sends must be explicitly enabled after the gates above pass.
