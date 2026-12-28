@@ -11,7 +11,7 @@ test("OWeb staging is a separate unpublished Worker using only staging dependenc
   assert.match(staging, /^preview_urls = false$/m);
   assert.doesNotMatch(staging, /^(?:routes?|route)\s*=/m);
   assert.match(staging, /binding = "OID"\s+service = "oid-staging"/);
-  assert.match(staging, /binding = "OPOINT_API"\s+service = "opoint-api-staging"/);
+  assert.match(staging, /binding = "OPOINT_API"\s+service = "atlas-api-staging"/);
   assert.doesNotMatch(staging, /^service = "(?:oid|opoint)"$/m);
   assert.equal([...staging.matchAll(/^\[\[services\]\]$/gm)].length, 2);
 });

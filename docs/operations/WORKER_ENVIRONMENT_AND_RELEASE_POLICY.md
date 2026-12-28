@@ -25,7 +25,7 @@ The last read-only account inventory performed on 26 November 2026 found six can
 | `omy` | 10 | 100% to one version |
 | `opoint` | 16 | 100% to one version |
 
-The live account read-back found `workers.dev` disabled and Preview endpoints disabled for all six Workers. No staging Worker was present in that historical inventory. On 20 December 2026 the account inventory confirmed the six production Workers plus `oid-staging` and `opoint-api-staging`, with `oid-staging-db` and `opoint-staging-db`. No Omy staging Worker, database or bucket exists. Provision no permanent Omy staging resources. Do not infer deployment or acceptance from a Wrangler file or a passing dry-run.
+The live account read-back found `workers.dev` disabled and Preview endpoints disabled for all six Workers. No staging Worker was present in that historical inventory. On 20 December 2026 the account inventory confirmed the six production Workers plus `oid-staging` and `atlas-api-staging`, with `oid-staging-db` and `opoint-staging-db`. No Omy staging Worker, database or bucket exists. Provision no permanent Omy staging resources. Do not infer deployment or acceptance from a Wrangler file or a passing dry-run.
 
 Cloudflare already creates a Worker version when code or configuration is uploaded. A standard `wrangler deploy` deploys the new version to 100% of traffic by default. The current single-version 100% deployments are the right prototype posture.
 
