@@ -215,3 +215,11 @@ test('phone send cooldown uses an atomic shared reservation before issuing or co
     assert.equal(reserveAt('account-one', 1060).request_count, 1)
   } finally { db.close() }
 })
+
+
+test('provider send, readiness and webhook ingress share one callback token format policy', () => {
+  assert.match(provider, /isEgoSmsCallbackToken\(callbackToken\)/)
+  assert.match(provider, /isEgoSmsCallbackToken\(callback.value\)/)
+  assert.match(phone, /isEgoSmsCallbackToken\(expectedToken\)/)
+})
+

@@ -18,6 +18,9 @@ const EGOSMS_LIVE_ENDPOINT = "https://comms.egosms.co/api/v1/json/";
 const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024;
 const PROVIDER_DEADLINE_MS = 10_000;
 export const UGANDA_E164_PHONE_RE = /^\+256[0-9]{9}$/;
+// Existing Otya callbacks use 192-bit random hex tokens; new rotations use 256 bits.
+// Exact constant-time token comparison remains mandatory at ingress.
+export const isEgoSmsCallbackToken = (token: string): boolean => /^(?:[a-f0-9]{48}|[a-f0-9]{64})$/.test(token);
 
 export class EgoSmsRejectedError extends Error {
   constructor() {
@@ -179,7 +182,7 @@ export async function sendEgoSms(
   // A send with an unusable callback credential would spend wallet credit
   // without a trustworthy delivery receipt. Keep this preflight fail-closed.
   const callbackToken = await resolveEgoSmsSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN);
-  if (!/^[a-f0-9]{64}$/.test(callbackToken)) throw new EgoSmsConfigurationError();
+  if (!isEgoSmsCallbackToken(callbackToken)) throw new EgoSmsConfigurationError();
   if (!UGANDA_E164_PHONE_RE.test(recipientE164) || !message.trim() || message.length > 800) {
     throw new Error("Invalid Otya SMS request");
   }
@@ -235,7 +238,7 @@ export async function inspectEgoSmsReadiness(env: EgoSmsEnv): Promise<{
 } | null> {
   if (!(env.EGOSMS_MONITOR_ENABLED === true || env.EGOSMS_MONITOR_ENABLED === "true")) return null;
   const callback = await inspectSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN);
-  const callbackFormat = /^[a-f0-9]{64}$/.test(callback.value) ? "valid" : "invalid";
+  const callbackFormat = isEgoSmsCallbackToken(callback.value) ? "valid" : "invalid";
   const callbackStatus = callbackFormat === "valid" ? "valid" : callback.state === "available" ? "invalid-format" : callback.state;
   const sendingEnabled = env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === "true";
   try {
@@ -248,4 +251,5 @@ export async function inspectEgoSmsReadiness(env: EgoSmsEnv): Promise<{
     return { provider, wallet: "unknown", callbackFormat, callbackStatus, failureReason, ...(error instanceof EgoSmsOutcomeUnknownError ? { failureDetail: error.detail } : {}), sendingEnabled };
   }
 }
+
 
