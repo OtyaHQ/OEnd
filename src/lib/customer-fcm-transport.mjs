@@ -1,8 +1,7 @@
 // Firebase is a replaceable customer inbox hint transport, never an inbox,
 // identity provider or financial record. Only a trusted server-side dispatcher
 // may supply an installation resolved from an authorized Otya device record.
-import { isCustomerFcmProject } from "./customer-fcm-credentials.mjs";
-const PACKAGE = /^[a-zA-Z][\w]*(?:\.[a-zA-Z][\w]*){1,8}$/;
+import { CUSTOMER_FCM_PACKAGE, isCustomerFcmProject } from "./customer-fcm-credentials.mjs";
 const TOKEN = /^[a-zA-Z0-9:_.-]{20,4096}$/;
 
 const ERROR_BODY_LIMIT = 16 * 1024;
@@ -39,12 +38,12 @@ async function readErrorBody(response, signal) {
 }
 
 export function createCustomerFcmTransport({
-  enabled = false, projectId, packageName, environment, getAccessToken, fetchImpl = fetch,
+  enabled = false, projectId, packageName, environment, verifiedStagingProjectId, getAccessToken, fetchImpl = fetch,
   timeoutMs = 8000,
 } = {}) {
   const configured = enabled === true &&
-    isCustomerFcmProject(projectId) &&
-    typeof packageName === "string" && PACKAGE.test(packageName) &&
+    isCustomerFcmProject(projectId, environment, verifiedStagingProjectId) &&
+    packageName === CUSTOMER_FCM_PACKAGE &&
     ["staging", "production"].includes(environment) &&
     typeof getAccessToken === "function" && typeof fetchImpl === "function" &&
     Number.isSafeInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= 30000;
