@@ -234,3 +234,69 @@ test('existing 192-bit callbacks and new 256-bit callbacks share exact authentic
   } finally { f.close() }
 })
 
+
+
+test('EgoSMS callback bounds streamed bytes, rejects malformed UTF-8, and never writes malformed input', async () => {
+  const f = await fixture()
+  try {
+    const u = 'https://synthetic.invalid/internal/webhooks/egosms?token=' + f.env.EGOSMS_WEBHOOK_PATH_TOKEN
+    function callback(body, headers = {}) {
+      return phone.handleEgoSmsDeliveryWebhook(new Request(u, {
+        method: 'POST', headers, body,
+        ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+      }), f.env)
+    }
+    let cancelled = false
+    const oversized = new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(4097)) },
+      cancel() { cancelled = true },
+    })
+    assert.equal((await callback(oversized, { 'content-length': '1' })).status, 413)
+    assert.equal(cancelled, true)
+    assert.equal((await callback('{}', { 'content-length': '4097' })).status, 413)
+    assert.equal((await callback(new Uint8Array([0x7b, 0xff, 0x7d]))).status, 400)
+    assert.equal((await callback('[]')).status, 400)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM egosms_delivery_receipts').get().n, 0)
+  } finally { f.close() }
+})
+
+test('an unknown delivery event cannot downgrade a known failure; later success takes precedence', async () => {
+  const f = await fixture()
+  try {
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 202)
+    assert.equal((await f.delivery('Failed')).status, 200)
+    assert.equal((await f.delivery('Pending')).status, 200)
+    assert.equal(f.sql.prepare('SELECT delivery_status FROM phone_verification_challenges').get().delivery_status, 'FAILED')
+    assert.equal((await f.delivery('Success')).status, 200)
+    assert.equal((await f.delivery('Failed')).status, 200)
+    assert.equal(f.sql.prepare('SELECT delivery_status FROM phone_verification_challenges').get().delivery_status, 'DELIVERED')
+  } finally { f.close() }
+})
+
+test('global spend reservation is atomic across distinct users and both phone routes', async () => {
+  const f = await fixture()
+  try {
+    f.env.EGOSMS_DAILY_SEND_LIMIT = '1'
+    f.env.OID_SHARED_PHONE_VERIFICATION_ENABLED = 'true'
+    f.sql.exec("INSERT INTO users(id) VALUES ('synthetic-second')")
+    const now = Math.floor(Date.now() / 1000)
+    const secondJwt = await cryptoModule.signJwt({ sub: 'synthetic-second', email: null, iat: now, exp: now + 600 }, f.env.AUTH_JWT_SECRET)
+    const result = await Promise.all([
+      f.request('/auth/account/phone/request', { phone_number: f.recipient }),
+      f.request('/internal/opoint/phone/request', { phone_number: f.recipient }, { Authorization: 'Bearer ' + secondJwt }),
+    ])
+    assert.deepEqual(result.map(r => r.status).sort(), [202, 429])
+    assert.equal(f.sent.length, 1)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 1)
+  } finally { f.close() }
+})
+
+test('an invalid configured global spend reservation limit makes sending fail closed', async () => {
+  const f = await fixture()
+  try {
+    f.env.EGOSMS_DAILY_SEND_LIMIT = '0'
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 503)
+    assert.equal(f.sent.length, 0)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n, 0)
+  } finally { f.close() }
+})
