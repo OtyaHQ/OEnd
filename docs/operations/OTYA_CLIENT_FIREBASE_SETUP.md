@@ -2,6 +2,8 @@
 
 **Scope:** optional customer push only, not authentication, business data, analytics or a staff service. The customer app is named **Otya**, its development/source label is **Otya Client**, and it is distinct from Atlas Web. Core account and inbox flows remain independent of Firebase.
 
+**Direct integration decision (28 December 2026):** Appwrite is not part of the Otya customer messaging topology. The existing Cloudflare runtime connects directly to the dedicated FCM HTTP v1 endpoint through the Otya server-side transport. OID remains the only account identity and session authority; EgoSMS and Resend remain direct channel providers. Do not create Appwrite sessions, callbacks, managed messaging providers, parallel credential paths or customer data stores.
+
 ## 1. Confirm the project and app registration
 
 | Setting | Staging | Production |
@@ -22,7 +24,7 @@ The Firebase console confirms the production Android registration and FCM HTTP v
 3. Keep the production secret separate from staging. After the credential exists and the environment is verified, bind only the matching environment's secret to the authorized OEnd customer messaging runtime as a Secrets Store binding using the same variable name. Do not add an unresolved binding or enable a feature flag simply to make setup appear complete. The service-account JSON's project_id must match the reviewed project.
 4. Delete the temporary downloaded key file after secure entry and validation according to the administrator's key-handling policy. Never log credential contents, copy a secret into a GitHub issue, or grant provider access to the mobile client.
 
-The disabled-by-default customer FCM transport is in `src/lib/customer-fcm-transport.mjs`. The server-side `createCustomerFcmAccessTokenPort` in `src/lib/customer-fcm-credentials.mjs` reads only its environment-specific secret and verifies project ownership before delegating to the existing Google OAuth exchange with the single Firebase Messaging scope. A legacy FCM or App Distribution secret is not a fallback. The helper is not a deployed dispatcher, device registration or proof of delivery.
+The disabled-by-default customer FCM transport is in `src/lib/customer-fcm-transport.mjs`. The server-side `createCustomerFcmAccessTokenPort` in `src/lib/customer-fcm-credentials.mjs` reads only its environment-specific secret and verifies project ownership before delegating to the existing Google OAuth exchange with the single Firebase Messaging scope. A legacy FCM or App Distribution secret is not a fallback. The helper is not a deployed dispatcher, device registration or proof of delivery. The transport applies a single eight-second default deadline across credential resolution, request headers and bounded 404 error parsing; ambiguous sends do not trigger a duplicate provider fallback. Only a complete FCM UNREGISTERED response within 16 KiB is eligible for installation invalidation. Never revoke a token on a generic, oversized or timed-out error. All result states are sanitized.
 
 ## 3. Validate before activation
 
