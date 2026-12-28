@@ -1,6 +1,6 @@
 # Isolated OWeb acceptance
 
-Existing Cloudflare inventory was checked on 20 December 2026: `oid-staging` and `opoint-api-staging` exist, have their own database bindings, and the Opoint API binds to OID staging. They must remain separate from production. The new `wrangler.staging.toml` uses exactly those service names and configures no public route, workers.dev hostname or preview URLs.
+Existing Cloudflare inventory was checked on 20 December 2026: `oid-staging` and `atlas-api-staging` exist, have their own database bindings, and the Opoint API binds to OID staging. They must remain separate from production. The new `wrangler.staging.toml` uses exactly those service names and configures no public route, workers.dev hostname or preview URLs.
 
 Local and CI validation: `npm run check && npm test && npm run build`; dry-run both Wrangler manifests. A successful dry-run checks packaging, not live sign-in. No Worker deployment, route, account, D1 migration or secret change is performed by this change.
 

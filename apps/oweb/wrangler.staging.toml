@@ -19,7 +19,7 @@ service = "oid-staging"
 
 [[services]]
 binding = "OPOINT_API"
-service = "opoint-api-staging"
+service = "atlas-api-staging"
 
 [observability]
 enabled = true

@@ -256,7 +256,7 @@
         ]
       },
       {
-        "name": "opoint-api-staging",
+        "name": "atlas-api-staging",
         "display_name": "Atlas API — Staging",
         "role": "Isolated staff and management API",
         "environment": "staging",
@@ -294,7 +294,7 @@
           {
             "name": "OPOINT_API",
             "type": "service",
-            "resource": "opoint-api-staging"
+            "resource": "atlas-api-staging"
           },
           {
             "name": "OTYA_ID",
@@ -304,7 +304,7 @@
         ]
       },
       {
-        "name": "opoint-quickteller-staging-ingress",
+        "name": "atlas-quickteller-staging-ingress",
         "display_name": "Atlas Quickteller ingress — Staging",
         "role": "Provider test ingress",
         "environment": "staging",
@@ -316,7 +316,7 @@
           {
             "name": "OPOINT_STAGING",
             "type": "service",
-            "resource": "opoint-api-staging"
+            "resource": "atlas-api-staging"
           }
         ]
       }
@@ -361,7 +361,7 @@
           "display_name": "Atlas staging database",
           "environment": "staging",
           "bound_workers": [
-            "opoint-api-staging"
+            "atlas-api-staging"
           ]
         },
         {

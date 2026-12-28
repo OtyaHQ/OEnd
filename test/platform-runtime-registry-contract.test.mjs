@@ -31,7 +31,7 @@ test('canonical product and service names are distinct from immutable runtime id
 test('all nine live workers have direct public previews disabled', () => {
   assert.deepEqual(sorted(cf.workers.map(w => w.name)), sorted([
     'o', 'obackup', 'oend', 'oid', 'opoint', 'oid-staging',
-    'opoint-api-staging', 'atlas-dashboard-staging', 'opoint-quickteller-staging-ingress',
+    'atlas-api-staging', 'atlas-dashboard-staging', 'atlas-quickteller-staging-ingress',
   ]))
   assert.equal(cf.workers.filter(w => w.environment === 'production').length, 5)
   assert.equal(cf.workers.filter(w => w.environment === 'staging').length, 4)
@@ -44,8 +44,8 @@ test('all nine live workers have direct public previews disabled', () => {
 test('identity and Atlas business data stay isolated by environment', () => {
   assert.deepEqual(sorted(resources('oend', 'service')), sorted(['oid','o','opoint']))
   assert.deepEqual(resources('opoint', 'service'), ['oid'])
-  assert.deepEqual(resources('opoint-api-staging', 'service'), ['oid-staging'])
-  assert.deepEqual(sorted(resources('atlas-dashboard-staging', 'service')), sorted(['opoint-api-staging','oid-staging']))
+  assert.deepEqual(resources('atlas-api-staging', 'service'), ['oid-staging'])
+  assert.deepEqual(sorted(resources('atlas-dashboard-staging', 'service')), sorted(['atlas-api-staging','oid-staging']))
   for (const w of cf.workers.filter(w => w.environment === 'staging')) {
     for (const db of resources(w.name, 'd1')) {
       assert.equal(cf.data.d1.find(d => d.name === db).environment, 'staging')
