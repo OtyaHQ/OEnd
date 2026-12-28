@@ -3,6 +3,10 @@
 const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 const PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 const LEGACY_PROJECTS = new Set(["otya-player", "opoint-otya-prod", "omyplay-otya-prod"]);
+export function isCustomerFcmProject(projectId) {
+  return typeof projectId === "string" && PROJECT.test(projectId) && !LEGACY_PROJECTS.has(projectId);
+}
+
 export const CUSTOMER_FCM_CREDENTIAL_NAMES = Object.freeze({
   staging: "OTYA_CLIENT_FCM_STAGING_SERVICE_ACCOUNT_JSON",
   production: "OTYA_CLIENT_FCM_PRODUCTION_SERVICE_ACCOUNT_JSON",
@@ -12,8 +16,7 @@ export function createCustomerFcmAccessTokenPort({ env, environment, projectId, 
   return async function getAccessToken(request = {}) {
     const name = Object.hasOwn(CUSTOMER_FCM_CREDENTIAL_NAMES, environment)
       ? CUSTOMER_FCM_CREDENTIAL_NAMES[environment] : null;
-    if (!name || typeof projectId !== "string" || !PROJECT.test(projectId) ||
-        LEGACY_PROJECTS.has(projectId) || request.environment !== environment ||
+    if (!name || !isCustomerFcmProject(projectId) || request.environment !== environment ||
         request.projectId !== projectId || typeof exchangeGoogleToken !== "function") {
       throw new Error("Otya Client FCM configuration required");
     }
