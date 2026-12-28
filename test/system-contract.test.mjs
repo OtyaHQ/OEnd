@@ -177,7 +177,7 @@ test('Online Music is retired across the canonical control plane', () => {
   assert.match(appConfig, /aiAssistant:\s*false/)
   assert.match(appConfig, /scope:\s*'support-only'/)
   assert.doesNotMatch(appConfig, /action:\s*'\/myspace'/)
-  assert.match(musicPage, /No (?:built-in )?online music catalog/i)
+  assert.match(musicPage, /permanentRedirect\(\x27\/omy-play\/\x27\)/)
   assert.doesNotMatch(musicPage, /api\/music\/jamendo|streamUrl|<audio/i)
 })
 
