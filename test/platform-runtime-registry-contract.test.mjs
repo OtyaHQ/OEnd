@@ -22,7 +22,7 @@ test('registry records a dated, sanitized topology and separately dated historic
 
 test('canonical product and service names are distinct from immutable runtime identifiers', () => {
   assert.equal(worker('opoint').display_name, 'Atlas API')
-  assert.equal(worker('opoint-dashboard-staging').display_name, 'Atlas Web — Staging')
+  assert.equal(worker('atlas-dashboard-staging').display_name, 'Atlas Web — Staging')
   assert.equal(worker('oid').display_name, 'Otya ID')
   assert.equal(worker('omy'), undefined)
   assert.equal(new Set(cf.workers.map(w => w.display_name)).size, cf.workers.length)
@@ -31,7 +31,7 @@ test('canonical product and service names are distinct from immutable runtime id
 test('all nine live workers have direct public previews disabled', () => {
   assert.deepEqual(sorted(cf.workers.map(w => w.name)), sorted([
     'o', 'obackup', 'oend', 'oid', 'opoint', 'oid-staging',
-    'opoint-api-staging', 'opoint-dashboard-staging', 'opoint-quickteller-staging-ingress',
+    'opoint-api-staging', 'atlas-dashboard-staging', 'opoint-quickteller-staging-ingress',
   ]))
   assert.equal(cf.workers.filter(w => w.environment === 'production').length, 5)
   assert.equal(cf.workers.filter(w => w.environment === 'staging').length, 4)
@@ -45,7 +45,7 @@ test('identity and Atlas business data stay isolated by environment', () => {
   assert.deepEqual(sorted(resources('oend', 'service')), sorted(['oid','o','opoint']))
   assert.deepEqual(resources('opoint', 'service'), ['oid'])
   assert.deepEqual(resources('opoint-api-staging', 'service'), ['oid-staging'])
-  assert.deepEqual(sorted(resources('opoint-dashboard-staging', 'service')), sorted(['opoint-api-staging','oid-staging']))
+  assert.deepEqual(sorted(resources('atlas-dashboard-staging', 'service')), sorted(['opoint-api-staging','oid-staging']))
   for (const w of cf.workers.filter(w => w.environment === 'staging')) {
     for (const db of resources(w.name, 'd1')) {
       assert.equal(cf.data.d1.find(d => d.name === db).environment, 'staging')

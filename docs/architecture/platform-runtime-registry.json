@@ -278,7 +278,7 @@
         ]
       },
       {
-        "name": "opoint-dashboard-staging",
+        "name": "atlas-dashboard-staging",
         "display_name": "Atlas Web — Staging",
         "role": "Private browser workspace",
         "environment": "staging",

@@ -21,7 +21,7 @@
 | Legacy Omy compatibility | `omy` | Production | Retirement/compatibility |
 | Otya ID — Staging | `oid-staging` | Staging | Isolated identity |
 | Atlas API — Staging | `opoint-api-staging` | Staging | Isolated business API |
-| Atlas Web — Staging | `opoint-dashboard-staging` | Staging | Browser workspace |
+| Atlas Web — Staging | `atlas-dashboard-staging` | Staging | Browser workspace |
 | Atlas Quickteller ingress — Staging | `opoint-quickteller-staging-ingress` | Staging | Provider-test ingress |
 
 All ten Workers have workers.dev and preview URLs disabled. The staging Atlas API binds only its staging D1 and staging Otya ID service; Atlas Web staging binds staging Atlas API and staging Otya ID. No production business database is bound to a staging Worker in the inspected settings. The registry records exact current bindings, including backup bindings and any resources that do not appear in those bindings.
