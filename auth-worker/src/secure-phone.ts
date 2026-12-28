@@ -11,6 +11,7 @@ export interface SecurePhoneEnv extends EgoSmsEnv {
   AUTH_DB: D1Database
   AUTH_JWT_SECRET: string
   AUTH_EDGE_RATE_LIMITER?: RateLimitBinding
+  OID_SHARED_PHONE_VERIFICATION_ENABLED?: string | boolean
   OPOINT_PHONE_SERVICE_TOKEN?: string | { get(): Promise<string> }
 }
 
@@ -198,13 +199,15 @@ export async function handleEgoSmsDeliveryWebhook(
   }
 }
 
-async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, path: string): Promise<Response | null> {
+async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, path: string, shared = false): Promise<Response | null> {
   if (path !== '/auth/phone/request' && path !== '/auth/phone/verify') return null
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   if (!(await burstAllowed(request, env, path))) return json({ error: 'Too many requests. Try again shortly.' }, 429)
 
   const user = await userForRequest(request, env)
   if (!user) return json({ error: 'Sign in to Otya first.' }, 401)
+  if (shared && user.is_verified !== 1) return json({ error: 'Verify your Otya account email before adding a phone number.' }, 403)
+  if (shared && !(env.OID_SHARED_PHONE_VERIFICATION_ENABLED === true || env.OID_SHARED_PHONE_VERIFICATION_ENABLED === 'true')) return json({ error: 'Phone verification is temporarily unavailable. Try again later.' }, 503)
   if (!(env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === 'true')) {
     return json({ error: 'Phone verification is temporarily unavailable. Try again later.' }, 503)
   }
@@ -212,7 +215,13 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
   if (path === '/auth/phone/request') {
     const body = await readBoundedJsonObject(request, 4096)
     if (!body) return json({ error: 'Invalid JSON body' }, 400)
-    const phone = typeof body.phone_number === 'string' ? body.phone_number.trim() : ''
+    let phone = typeof body.phone_number === 'string' ? body.phone_number.trim() : ''
+    if (shared) {
+      // Accept familiar Uganda local and international forms; persist one canonical E.164 value.
+      phone = phone.replace(/[ ()-]/g, '')
+      if (/^0[0-9]{9}$/.test(phone)) phone = '+256' + phone.slice(1)
+      else if (/^256[0-9]{9}$/.test(phone)) phone = '+' + phone
+    }
     if (!UGANDA_E164_PHONE_RE.test(phone)) return json({ error: 'Enter a valid Uganda phone number in +256 format.' }, 400)
     if (user.phone_verified_at && user.phone_number === phone) return json({ ok: true, status: 'already_verified' })
     if (user.phone_verified_at) return json({ error: 'Changing a verified phone number requires account recovery.', code: 'PHONE_CHANGE_REQUIRES_RECOVERY' }, 409)
@@ -255,7 +264,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
       return json({ error: 'Phone verification is temporarily unavailable.' }, 503)
     }
 
-    const message = `Otya Opoint: Your verification code is ${code}. It expires in 10 minutes. Never share it.`
+    const message = `Otya: Your verification code is ${code}. It expires in 10 minutes. Never share it.`
     try {
       const sent = await sendEgoSms(env, phone, message)
       await env.AUTH_DB.prepare(`UPDATE phone_verification_challenges
@@ -358,15 +367,22 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
 }
 
 /**
- * Phone verification is an Opoint-only capability. Public shared OID paths
- * are retired; Opoint calls the private service-binding paths only after its
- * API has verified an active company membership.
+ * Account-owned phone verification is shared by authenticated Otya products.
+ * Legacy Atlas private routes retain their company membership and service proof.
+ * Legacy public aliases remain retired; the new explicit account paths are gated.
  */
 export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
   const url = new URL(request.url)
+  const sharedPaths = new Map([
+    ['/auth/account/phone/request', '/auth/phone/request'],
+    ['/auth/account/phone/verify', '/auth/phone/verify'],
+  ])
+  const sharedPath = sharedPaths.get(url.pathname)
+  if (sharedPath) return handleSecurePhoneRequest(request, env, sharedPath, true)
+
   const publicPaths = new Set(['/auth/phone/request', '/auth/phone/verify'])
   if (publicPaths.has(url.pathname)) {
-    return json({ error: 'Phone verification is available only through Opoint.', code: 'OPOINT_PHONE_VERIFICATION_ONLY' }, 404)
+    return json({ error: 'Use your Otya account phone verification screen.', code: 'OPOINT_PHONE_VERIFICATION_ONLY' }, 404)
   }
 
   const privatePaths = new Map([

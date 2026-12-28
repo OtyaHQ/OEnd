@@ -107,9 +107,9 @@ Use `wrangler.staging.toml` only for `oid-staging`, with its isolated D1 and KV.
 
 The internal identity service is **OID** (Otya ID for user-facing account language). The account is a supporting part of Otya, not a separate product. Otya is the public product brand. For provider accounts still contracted in an individual's name, the verified account holder remains the legal account identity until incorporation and formal provider approval.
 
-## Opoint-only SMS phone verification (EgoSMS)
+## Shared OID SMS phone verification (EgoSMS)
 
-OID remains the verification authority, but phone SMS is available only to Opoint. Opoint first validates the user's Otya ID bearer token and active company membership, then invokes OID through a private service binding. OID generates the `A1234` code, stores only a keyed digest, enforces expiry/rate limits and consumes the code once. EgoSMS is transport only. The public shared OID API does not offer phone SMS; Omy Play and other consumer products remain email-based and do not use SMS.
+OID is the single verification authority for all Otya products. Atlas retains its membership-gated private service-binding route. The new account-level endpoints are `POST /v1/auth/account/phone/request` with `{ "phone_number": "+2567XXXXXXXX" }` and `POST /v1/auth/account/phone/verify` with `{ "otp": "A1234" }`. Both require an OID bearer token and a verified account; both use the same challenge, shared quotas and one-time consumption as Atlas. The request accepts Uganda local, 256 and +256 phone formats and stores E.164. Enable `OID_SHARED_PHONE_VERIFICATION_ENABLED` only after the live EgoSMS rollout gates pass. EgoSMS is transport only. Phone-based sign-in and recovery remain out of scope until separately secured.
 
 ### Live API
 
@@ -151,7 +151,7 @@ The OID and OEnd Worker observability settings must redact query strings. Do not
 - Opoint clients call `POST /v1/opoint/account/phone/verify` with JSON `{ "otp": "A1234" }`.
 - OEnd routes these calls to Opoint; Opoint checks active company membership and uses the private OID service routes `/internal/opoint/phone/request` and `/internal/opoint/phone/verify`.
 - The private calls require the dedicated `OPOINT_PHONE_SERVICE_TOKEN` and `x-otya-service: opoint`. This credential is distinct from `OPOINT_INVITE_SERVICE_TOKEN`.
-- Shared public `/auth/phone/*` and `/v1/auth/phone/*` paths are retired. Omy Play must not call them.
+- Legacy public `/auth/phone/*` and `/v1/auth/phone/*` paths stay retired. All products should use the explicit new OID account endpoints when the shared rollout is enabled.
 
 A code expires after 10 minutes. Sends are capped per account, phone number and source IP. Verification is capped at five attempts. A verified number cannot be silently replaced from a normal profile edit; account recovery is required. Phone verification does not enable phone login or phone-based password recovery.
 

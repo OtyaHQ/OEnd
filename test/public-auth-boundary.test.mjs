@@ -41,7 +41,7 @@ test('both public API aliases enforce the same private identity boundary', async
 })
 
 test('supported authentication and public OAuth endpoints retain their existing mapping', async () => {
-  for (const path of ['/auth/me', '/auth/login/otp/request', '/auth/refresh', '/auth/mcp/authorize', '/auth/mcp/token', '/auth/mcp/revoke']) {
+  for (const path of ['/auth/me', '/auth/account/phone/request', '/auth/account/phone/verify', '/auth/login/otp/request', '/auth/refresh', '/auth/mcp/authorize', '/auth/mcp/token', '/auth/mcp/revoke']) {
     let forwarded
     const echo = { async fetch(req) { forwarded = req; return new Response(null, { status: 204 }) } }
     assert.equal(restrictedPublicAuthPath(path), false)

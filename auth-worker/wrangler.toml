@@ -91,6 +91,8 @@ FIREBASE_PROJECT_ID = "otya-player"
 APP_NAME = "OID"
 ADMIN_EMAILS = "otyahq@gmail.com"
 EGOSMS_ENABLED = "false"
+# Independent rollout gate for the common OID account route.
+OID_SHARED_PHONE_VERIFICATION_ENABLED = "false"
 # Read-only hourly balance check; does not authorize SMS sends.
 EGOSMS_MONITOR_ENABLED = "true"
 EGOSMS_SENDER_ID = ""
