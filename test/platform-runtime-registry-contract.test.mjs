@@ -125,3 +125,8 @@ test('registry contains no account IDs, resource UUIDs, emails or credential val
   assert.doesNotMatch(serialized, /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i)
   assert.doesNotMatch(serialized, /(?:api[_-]?key|secret[_-]?value|token[_-]?value)\s*[:=]\s*[^\s,]+/i)
 })
+
+
+test('each deployed Worker has observability enabled after Atlas staging diagnostics activation', () => {
+  assert.ok(cf.workers.every(w => w.observability_enabled === true))
+})
