@@ -153,7 +153,7 @@ The OID and OEnd Worker observability settings must redact query strings. Do not
 - The private calls require the dedicated `OPOINT_PHONE_SERVICE_TOKEN` and `x-otya-service: opoint`. This credential is distinct from `OPOINT_INVITE_SERVICE_TOKEN`.
 - Legacy public `/auth/phone/*` and `/v1/auth/phone/*` paths stay retired. All products should use the explicit new OID account endpoints when the shared rollout is enabled.
 
-A code expires after 10 minutes. Sends are capped per account, phone number and source IP, and share an atomic provider-wide reservation limit across Atlas and OID. The default is 100 attempted sends per 24-hour counter window; configure EGOSMS_DAILY_SEND_LIMIT (1–10,000) to a reviewed wallet/traffic budget. Invalid overrides fail closed. Reservations count even on ambiguous or failed sends; this is a volume cap, not an exact currency cap. Verification is capped at five attempts. A verified number cannot be silently replaced from a normal profile edit; account recovery is required. Phone verification does not enable phone login or phone-based password recovery.
+A code expires after 10 minutes. Sends are capped per account, phone number and source IP, and share an atomic provider-wide reservation limit across Atlas and OID. The email-first default is 10 attempted sends per 24-hour counter window; configure EGOSMS_DAILY_SEND_LIMIT (1–10,000) to a reviewed wallet/traffic budget. Invalid overrides fail closed. Reservations count even on ambiguous or failed sends; this is a volume cap, not an exact currency cap. Verification is capped at five attempts. A verified number cannot be silently replaced from a normal profile edit; account recovery is required. Both the authenticated account route and private Atlas membership route require a verified account email. Routine sign-in, account email verification, recovery and normal notices remain email-first; ordinary receipts remain in the authenticated app inbox. SMS is for an explicit essential phone-ownership proof, not an automatic fallback, routine sale notification or marketing message. Phone verification does not enable phone login or phone-based password recovery.
 
 ### Live rollout gates
 
@@ -182,4 +182,3 @@ OID owns the MCP OAuth authorization server. The implementation is additive and 
 - OAuth lifecycle events record client/user references and scopes only. Tokens, codes, PKCE verifiers and raw request payloads are not written to the audit table.
 
 Migration 20261215_mcp_oauth.sql is source-only until deliberately applied to isolated development OID D1. Do not apply it to production or enable the flag as part of this source implementation.
-
