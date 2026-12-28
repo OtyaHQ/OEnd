@@ -124,7 +124,7 @@ requireMatch('Search provider priority must remain local/help only', appConfig, 
 forbidMatch('Firebase client config must not re-enable Online Music', clientConfig, /'onlineMusic'/)
 forbidMatch('Music web page must not call Jamendo', musicPage, /api\/music\/jamendo|JAMENDO_/i)
 forbidMatch('Music web page must not embed remote stream playback', musicPage, /streamUrl|<audio/i)
-requireMatch('Music web page must describe local-first scope', musicPage, /Local-first music/)
+requireMatch('Retired Music web page must redirect to retirement support', musicPage, /permanentRedirect\('\/omy-play\/'\)/)
 
 const scanned = [
   core,

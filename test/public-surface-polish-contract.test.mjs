@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
-test('visitor-facing pages use the canonical Otya Player download path', () => {
+test('retired music page redirects to recovery information without promoting downloads', () => {
   const music = read('src/app/music/page.tsx')
-  assert.match(music, /href="\/download\/omy-play"/)
+  assert.match(music, /permanentRedirect\(\x27\/omy-play\/\x27\)/)
+  assert.doesNotMatch(music, /href="\/download\/omy-play"/)
   assert.doesNotMatch(music, /href="\/download\/otya"/)
 })
 
