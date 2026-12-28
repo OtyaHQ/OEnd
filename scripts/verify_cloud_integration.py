@@ -11,6 +11,12 @@ import urllib.request
 GCP = "https://cloudresourcemanager.googleapis.com/v3/projects/"
 FIREBASE = "https://firebase.googleapis.com/v1beta1/projects/"
 TARGETS = (
+    ("Otya Client", "otya-client-prod", "183017965338",
+     "1:183017965338:android:6eff43f5a283c440138ea3", ("com.otya.client",)),
+)
+# Historical identities are retained only for an explicit local retirement audit.
+# CI does not require access to retired product projects.
+LEGACY_TARGETS = (
     ("OEnd legacy", "otya-player", "82776565585",
      "1:82776565585:android:085cf9b4eecb76e9535570",
      ("com.otyaplayer.app", "com.otya.omyplay")),
@@ -53,13 +59,13 @@ def require(condition, message):
         raise VerificationError(message)
 
 
-def verify(get):
+def verify(get, *, include_legacy=False):
     project = get(GCP + "433947905280")
     require(project.get("name") == "projects/433947905280"
             and project.get("projectId") == "otya-hq"
             and project.get("state") == "ACTIVE", "Otya HQ project identity/state mismatch")
     results = [{"product": "Otya HQ", "projectId": "otya-hq", "projectNumber": "433947905280"}]
-    for product, expected_id, number, app_id, packages in TARGETS:
+    for product, expected_id, number, app_id, packages in TARGETS + (LEGACY_TARGETS if include_legacy else ()):
         project = get(FIREBASE + number)
         actual_id = project.get("projectId")
         require(isinstance(actual_id, str) and re.fullmatch(r"[a-z][a-z0-9-]{4,29}", actual_id)
@@ -78,8 +84,12 @@ def verify(get):
     return results
 
 
-def main():
+def main(argv=()):
     try:
+        require(list(argv) in ([], ["--include-legacy"]), "Unsupported preflight option")
+        include_legacy = bool(argv)
+        require(not include_legacy or os.environ.get("GITHUB_ACTIONS") != "true",
+                "Legacy identity inventory requires an explicitly authorized local session")
         # CI uses a short-lived, scoped federated token. Only local operators may
         # fall back to their existing gcloud session; never log either token.
         token = os.environ.get("GCP_PREFLIGHT_ACCESS_TOKEN", "")
@@ -89,12 +99,12 @@ def main():
                                   capture_output=True, text=True, timeout=30, check=True)
             token = auth.stdout.strip()
         require(bool(token) and not any(c.isspace() for c in token), "No usable access token")
-        results = verify(lambda url: get_json(url, token))
+        results = verify(lambda url: get_json(url, token), include_legacy=include_legacy)
         if os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("OTYA_PREFLIGHT_SUMMARY_ONLY") == "true":
             print(json.dumps({"identityChecks": "passed", "verifiedProjectCount": len(results)}))
         else:
             print(json.dumps({"identityChecks": "passed", "projects": results}, indent=2))
-        print("Identity only: verify legacy project purpose, signing, App Check, OAuth, "
+        print("Identity only: verify signing, App Check, OAuth, "
               "runtime federation and staging journeys before release.")
         return 0
     except (OSError, subprocess.SubprocessError):
@@ -105,4 +115,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
