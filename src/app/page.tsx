@@ -20,9 +20,8 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
-    <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-3 focus:bg-white focus:text-black">Skip to content</a>
     <SiteNav />
-    <main id="main-content" tabIndex={-1} className="flex-1">
+    <main id="main-content" tabIndex={-1} className="scroll-mt-20 flex-1">
       <section className="otya-home-hero otya-public-hero">
         <div className="otya-shell">
           <div className="otya-welcome-panel">

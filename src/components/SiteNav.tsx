@@ -62,6 +62,7 @@ export function SiteNav() {
   }, [menuOpen])
 
   return <>
+    <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:rounded-md focus:p-3 focus:bg-white focus:text-black focus:ring-2 focus:ring-black">Skip to content</a>
     <header className="sticky top-0 z-50 border-b border-black/[.06] dark:border-white/[.08] bg-[color:var(--nav-bg)] backdrop-blur-2xl">
       <div className="otya-shell h-16 flex items-center gap-2 sm:gap-3">
         <button ref={menuButton} aria-expanded={menuOpen} aria-controls="otya-mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu" className="xl:hidden shrink-0 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-black/[.05] dark:hover:bg-white/[.06]"><MenuGlyph/></button>

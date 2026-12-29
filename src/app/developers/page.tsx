@@ -20,7 +20,7 @@ const resources = [
 export default function DevelopersPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
     <SiteNav />
-    <main className="flex-1">
+    <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1">
       <section className="otya-shell py-16 sm:py-24">
         <div className="max-w-[900px]">
           <div className="flex items-center gap-3"><OtyaBrandMark product="ohub" size={44}/><div><div className="otya-kicker">OHub</div><div className="text-xs font-bold otya-muted">Build Together.</div></div></div>

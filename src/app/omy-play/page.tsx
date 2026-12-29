@@ -14,7 +14,7 @@ export default function OmyPlayPage() {
   return (
     <div className="min-h-screen flex flex-col otya-ambient">
       <SiteNav />
-      <main className="flex-1 otya-shell py-12 sm:py-16">
+      <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1 otya-shell py-12 sm:py-16">
         <section className="max-w-2xl modern-card p-6 sm:p-10">
           <h1 className="otya-catalog-title">Omy Play retirement notice</h1>
           <p className="mt-4 leading-relaxed otya-muted">Omy Play is discontinued. No new releases are planned. Keep your existing installation, local media and backups. Historical downloads are not guaranteed.</p>

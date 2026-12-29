@@ -27,7 +27,7 @@ const principles = [
 export default function CompanyPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
     <SiteNav />
-    <main className="flex-1">
+    <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1">
       <section className="otya-shell py-16 sm:py-24">
         <div data-otya-enter className="max-w-[900px]">
           <div className="otya-kicker">Otya · Built in Uganda</div>
