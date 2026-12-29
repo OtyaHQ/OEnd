@@ -15,7 +15,7 @@ The internal MCP is feature-gated by `MCP_INTERNAL_ENABLED = "false"`. The publi
 
 | Tool | Provider operation | Returned data | Not returned / permitted |
 | --- | --- | --- | --- |
-| `otya_firebase_remote_config_summary` | Firebase Remote Config `GET .../remoteConfig` for `otya-player` | Project ID, template version/update time, parameter names/count, condition/group counts, ETag presence | Parameter values, raw template, Firebase credentials, FCM tokens, users, writes/publish |
+| `otya_firebase_remote_config_summary` | Firebase Remote Config `GET .../remoteConfig` for `otya-client-prod` | Project ID, template version/update time, parameter names/count, condition/group counts, ETag presence | Parameter values, raw template, Firebase credentials, FCM tokens, users, writes/publish |
 | `otya_google_cloud_project_summary` | Google Cloud Resource Manager v3 `projects.get` for `otya-hq` | Project number, display name, state and create time | Project/resource enumeration, IAM policies, service accounts, keys, logs, databases, buckets, API enablement, deployments, writes |
 | `otya_cloudflare_workers_summary` | Cloudflare Workers List Workers `GET /accounts/{account_id}/workers/workers`, first page only | Worker names, created/deployed/updated timestamps, observability/logpush flags, result count and pagination metadata | Worker source, secrets, settings, logs, routes, bindings, deployments or configuration changes |
 | `otya_github_repository_summary` | GitHub repository metadata and latest Actions workflow runs, for a fixed repository allowlist | Visibility, default branch, archived state, updated/pushed timestamps, five latest workflow run statuses and links | Source contents, workflow logs, artifacts, secrets, issues, PR writes, workflow dispatch, repository mutations |
@@ -30,7 +30,7 @@ Firebase Remote Config uses its own optional OEnd Worker secret:
 FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON
 ```
 
-It is deliberately separate from `FCM_SERVICE_ACCOUNT_JSON`, which remains the identity used for approved FCM messaging. The current OEnd/Otya ID configuration pins this reader to the legacy project ID `otya-player`; the adapter rejects a credential whose `project_id` does not match. The old `omyplay-otya-prod` reference belongs to the retired media product and must not be used to provision the active client. Verify project ownership, current app registrations and purpose in Google Cloud before changing either ID. Do not create a duplicate Firebase project or migrate app identity merely to match branding.
+It is deliberately separate from the dedicated Otya Client FCM sender credentials. The reader pins the verified production project `otya-client-prod` through the canonical source identity module shared by the direct FCM adapter and the internal MCP tool. The legacy `FIREBASE_PROJECT_ID` setting is not a reader target; the adapter rejects retired or mismatched project credentials, including an issuer that belongs to another project. Verify that Remote Config is actually configured and the dedicated reader has the required read-only permission before live acceptance. Do not reuse the FCM sender, provision a retired project, or create another Firebase project merely to match branding.
 
 The adapter requests only the OAuth scope:
 
@@ -57,7 +57,7 @@ The target project is configured as:
 - Project ID: `otya-hq`
 - Project number: `433947905280`
 
-The tool requests the OAuth scope `https://www.googleapis.com/auth/cloudplatformprojects.readonly` and calls only Resource Manager v3 `projects.get`. That method requires `resourcemanager.projects.get`; no project listing or IAM API is called. Prefer a project-scoped custom role containing only `resourcemanager.projects.get`, rather than Project Editor, Owner, or a broad predefined role. See Google's [projects.get API reference](https://cloud.google.com/resource-manager/reference/rest/v3/projects/get).
+The adapter checks both configured project identifiers against the reviewed canonical identity before reading a credential. The tool requests the OAuth scope `https://www.googleapis.com/auth/cloudplatformprojects.readonly` and calls only Resource Manager v3 `projects.get`. That method requires `resourcemanager.projects.get`; no project listing or IAM API is called. Prefer a project-scoped custom role containing only `resourcemanager.projects.get`, rather than Project Editor, Owner, or a broad predefined role. See Google's [projects.get API reference](https://cloud.google.com/resource-manager/reference/rest/v3/projects/get).
 
 The GitHub deployment workflow can copy `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON` into a Wrangler secret only when that GitHub Actions secret is explicitly configured. It is not set by this PR, and no service account, key, IAM binding or Google Cloud project setting has been created or changed.
 
@@ -120,7 +120,7 @@ The owner-console client repeats the repository/argument allowlist before making
 
 ## Enablement checklist — not performed
 
-1. Create or identify a dedicated Firebase Remote Config reader identity for `otya-player`. Grant `roles/cloudconfig.viewer` at the Firebase project level, or a reviewed custom role containing only `cloudconfig.configs.get`. Keep this identity separate from the FCM sender service account; do not grant Remote Config Admin, Editor or Owner.
+1. Create or identify a dedicated Firebase Remote Config reader identity for `otya-client-prod`. Grant `roles/cloudconfig.viewer` at the Firebase project level, or a reviewed custom role containing only `cloudconfig.configs.get`. Keep this identity separate from the FCM sender service account; do not grant Remote Config Admin, Editor or Owner.
 2. For Google Cloud, create or identify a dedicated operations identity scoped only to project `otya-hq`. Grant only `resourcemanager.projects.get` at project scope. Prefer Workload Identity Federation/short-lived impersonation rather than generating a user-managed key.
 3. If JSON credentials are still required for an approved test, store the Firebase reader credential only as GitHub Actions secret `FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON` and the GCP credential only as `GCP_OPERATIONS_SERVICE_ACCOUNT_JSON`. Never commit either value, paste it in chat, put it in `[vars]`, or place it in O's configuration.
 4. Configure Cloudflare only with a verified 32-character account ID and a dedicated API token with Workers Metadata Read-Only; store the token as `CLOUDFLARE_READONLY_API_TOKEN`, not as `CLOUDFLARE_API_TOKEN`.
