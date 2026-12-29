@@ -12,7 +12,7 @@ const sorted = values => [...values].sort()
 
 test('registry records a dated, sanitized topology and separately dated historical evidence', () => {
   assert.equal(registry.schema_version, 2)
-  assert.equal(registry.verified_at, '2026-12-28')
+  assert.equal(registry.verified_at, '2026-12-29')
   assert.equal(cf.zone.name, 'otya.site')
   assert.equal(cf.zone.status, 'active')
   assert.equal(cf.edge_security.verified_at, '2026-11-24')
@@ -87,7 +87,7 @@ test('six public domains route to OEnd; Atlas staging has a separate restricted 
     'otya.site','www.otya.site','api.otya.site','space.otya.site','docs.otya.site','status.otya.site',
   ]))
   const staging = cf.custom_domains.filter(x => x.worker !== 'oend')
-  assert.deepEqual(staging, [{hostname:'atlas-staging.otya.site', worker:'atlas-dashboard-staging', environment:'production', access:'owner-restricted staging'}])
+  assert.deepEqual(staging, [{hostname:'atlas-staging.otya.site', worker:'atlas-dashboard-staging', environment:'staging', access:'owner-restricted staging'}])
   assert.equal(worker(staging[0].worker).environment, 'staging')
   assert.equal(cf.data.d1.length, 8)
   assert.ok(cf.data.d1.every(db => !['omy-prod-db','omy-play-prod-db'].includes(db.name)))
@@ -129,4 +129,27 @@ test('registry contains no account IDs, resource UUIDs, emails or credential val
 
 test('each deployed Worker has observability enabled after Atlas staging diagnostics activation', () => {
   assert.ok(cf.workers.every(w => w.observability_enabled === true))
+})
+
+
+test('custom domain environments agree with the destination Worker', () => {
+  for (const d of cf.custom_domains) assert.equal(d.environment, worker(d.worker).environment, d.hostname)
+})
+
+test('reverse D1, R2 and KV inventories exactly match direct bindings', () => {
+  for (const [type, items] of [['d1',cf.data.d1],['r2_bucket',cf.data.r2],['kv_namespace',cf.data.kv]]) {
+    for (const item of items) assert.deepEqual(sorted(item.bound_workers), sorted(cf.workers.filter(w => w.bindings.some(b=>b.type===type&&b.resource===item.name)).map(w=>w.name)), item.name)
+  }
+})
+
+test('retirement candidates resolve and currently bound historical records are retained', () => {
+  const catalog={r2:cf.data.r2,d1:cf.data.d1,worker:cf.workers}
+  const review=cf.retirement_review
+  assert.ok(review.required_gates.length>=4)
+  for (const c of review.candidates) {
+    assert.ok(catalog[c.type].some(r=>r.name===c.resource),c.resource)
+    assert.ok(['investigate','retain'].includes(c.state))
+  }
+  for (const d of ['otya-auth-db','otya-store-db','otya-player-releases']) assert.equal(review.candidates.find(c=>c.resource===d).state,'retain')
+  assert.equal(review.candidates.find(c=>c.resource==='otya-assets').state,'investigate')
 })
