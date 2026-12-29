@@ -338,3 +338,48 @@ test('email-first default reserves at most ten SMS attempts across both account 
     assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n,10)
   } finally { f.close() }
 })
+
+test('delivery receipt and challenge reconciliation are atomic even if the second write fails', async () => {
+  const f = await fixture()
+  try {
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 202)
+    f.sql.exec("CREATE TRIGGER reject_delivery_update BEFORE UPDATE OF delivery_status ON phone_verification_challenges BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END")
+    assert.equal((await f.delivery('Success')).status, 503)
+    assert.equal(f.sql.prepare('SELECT count(*) AS n FROM egosms_delivery_receipts').get().n, 0)
+    assert.equal(f.sql.prepare('SELECT delivery_status FROM phone_verification_challenges').get().delivery_status, 'PENDING')
+    f.sql.exec('DROP TRIGGER reject_delivery_update')
+    assert.equal((await f.delivery('Success')).status, 200)
+    assert.equal(f.sql.prepare('SELECT delivery_status FROM phone_verification_challenges').get().delivery_status, 'DELIVERED')
+  } finally { f.close() }
+})
+
+test('authenticated callback diagnostics contain only enumerated outcomes and distinguish early or unrelated receipts', async () => {
+  const f = await fixture()
+  const originalInfo = console.info
+  const events = []
+  console.info = value => events.push(JSON.parse(value))
+  try {
+    assert.equal((await f.delivery('Success')).status, 200)
+    assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 202)
+    assert.equal((await f.delivery('Success')).status, 200)
+    assert.equal((await f.delivery('Failed', undefined, '256700000002')).status, 200)
+    assert.deepEqual(events, [
+      {event:'egosms-delivery-report', outcome:'stored-unmatched', reportedStatus:'DELIVERED'},
+      {event:'egosms-delivery-report', outcome:'correlated', reportedStatus:'DELIVERED'},
+      {event:'egosms-delivery-report', outcome:'recipient-mismatch', reportedStatus:'FAILED'},
+    ])
+    assert.equal(f.sql.prepare('SELECT delivery_status FROM phone_verification_challenges').get().delivery_status, 'DELIVERED')
+  } finally { console.info = originalInfo; f.close() }
+})
+
+test('hourly cleanup bounds receipt retention without deleting recent receipts or sending SMS', async () => {
+  const f = await fixture()
+  try {
+    const insert = f.sql.prepare('INSERT INTO egosms_delivery_receipts(tracking_code,recipient_digest,provider_status,received_at) VALUES (?,?,?,?)')
+    insert.run('synthetic-old', 'hmac-sha256:'+'a'.repeat(64), 'DELIVERED', '2026-12-01 00:00:00')
+    insert.run('synthetic-recent', 'hmac-sha256:'+'b'.repeat(64), 'DELIVERED', '2026-12-08 01:00:00')
+    await phone.cleanupExpiredPhoneVerificationChallenges(f.env, Date.parse('2026-12-09T00:00:00Z'))
+    assert.deepEqual(f.sql.prepare('SELECT tracking_code FROM egosms_delivery_receipts').all().map(r=>r.tracking_code), ['synthetic-recent'])
+    assert.equal(f.sent.length, 0)
+  } finally { f.close() }
+})
