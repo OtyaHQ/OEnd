@@ -1,5 +1,6 @@
 import { McpBodyTooLargeError, readBoundedUtf8, validRpcRequest, validClientMeta, correlationId } from "./mcp/transport.mjs";
 import { INTERNAL_GITHUB_REPOSITORIES, internalMcpArguments } from "./mcp/internal-operations-policy.mjs";
+import { OTYA_CLIENT_FIREBASE_PROJECT, OTYA_HQ_GCP_PROJECT, OTYA_HQ_GCP_PROJECT_NUMBER } from "./otya-cloud-identity.mjs";
 
 function response(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -132,7 +133,7 @@ const INTERNAL_MCP_TOOLS = [
   {
     name: "otya_firebase_remote_config_summary",
     title: "Firebase Remote Config summary",
-    description: "Read-only summary for the Firebase Remote Config project currently pinned in OEnd/OID configuration (otya-player). Omy Play's current product setup separately names omyplay-otya-prod; this tool does not resolve that project-ownership question. Returns project identity, template version, update time, and parameter names only. Never returns parameter values, service-account data, FCM tokens, or user records.",
+    description: "Read-only summary for the verified Otya Client Firebase project (otya-client-prod). Requires a separate Remote Config reader; never falls back to a retired project or the FCM sender. Returns project identity, template version, update time, and parameter names only. Never returns parameter values, service-account data, FCM tokens, or user records.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -187,17 +188,22 @@ function utf8Bytes(value) {
 }
 
 function parseServiceAccount(raw, expectedProjectId) {
-  if (typeof raw !== "string" || !raw.trim()) return null;
+  if (typeof raw !== "string" || raw.length > 65536 || !raw.trim()) return null;
   let account;
   try { account = JSON.parse(raw); } catch { return null; }
-  if (!account || typeof account !== "object" || Array.isArray(account)) return null;
+  if (!account || typeof account !== "object" || Array.isArray(account) || account.type !== "service_account") return null;
   const projectId = typeof account.project_id === "string" ? account.project_id.trim() : "";
   const clientEmail = typeof account.client_email === "string" ? account.client_email.trim() : "";
   const privateKey = typeof account.private_key === "string" ? account.private_key : "";
   const tokenUri = typeof account.token_uri === "string" && account.token_uri.trim()
     ? account.token_uri.trim()
     : GOOGLE_TOKEN_ENDPOINT;
-  if (!projectId || projectId !== expectedProjectId || !clientEmail || !privateKey) return null;
+  const [accountName, accountDomain, ...extraEmailParts] = clientEmail.split("@");
+  if (!projectId || projectId !== expectedProjectId || extraEmailParts.length !== 0
+    || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(accountName)
+    || accountDomain !== projectId + ".iam.gserviceaccount.com"
+    || !privateKey.startsWith("-----BEGIN PRIVATE KEY-----")
+    || !privateKey.trimEnd().endsWith("-----END PRIVATE KEY-----")) return null;
   let parsed;
   try { parsed = new URL(tokenUri); } catch { return null; }
   if (
@@ -296,15 +302,17 @@ async function readBoundedJson(upstream, maxBytes = 512 * 1024) {
 }
 
 async function firebaseRemoteConfigSummary(env) {
-  const projectId = typeof env.FIREBASE_PROJECT_ID === "string" ? env.FIREBASE_PROJECT_ID.trim() : "";
+  // The legacy FIREBASE_PROJECT_ID setting serves unrelated compatibility
+  // paths; it must never redirect this owner-only metadata capability.
+  const projectId = OTYA_CLIENT_FIREBASE_PROJECT;
   const account = parseServiceAccount(await resolveSecretStoreValue(env.FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON), projectId);
-  if (!projectId || !account) {
+  if (!account) {
     return {
       provider: "firebase-remote-config",
       configured: false,
       status: "setup_required",
-      projectId: projectId || null,
-      detail: "The dedicated Firebase Remote Config reader secret is unavailable or does not match the configured Firebase project.",
+      projectId,
+      detail: "The dedicated Firebase Remote Config reader secret is unavailable or does not match the verified Otya Client project.",
     };
   }
 
@@ -360,10 +368,21 @@ async function firebaseRemoteConfigSummary(env) {
 }
 
 async function googleCloudProjectSummary(env) {
-  const projectId = typeof env.GCP_PROJECT_ID === "string" ? env.GCP_PROJECT_ID.trim() : "";
-  const expectedNumber = typeof env.GCP_PROJECT_NUMBER === "string" ? env.GCP_PROJECT_NUMBER.trim() : "";
+  const projectId = OTYA_HQ_GCP_PROJECT;
+  const expectedNumber = OTYA_HQ_GCP_PROJECT_NUMBER;
+  // Refuse configuration drift before reading the credential or making a
+  // token exchange, even if a credential matches the alternate project.
+  if (env.GCP_PROJECT_ID !== projectId || env.GCP_PROJECT_NUMBER !== expectedNumber) {
+    return {
+      provider: "google-cloud-resource-manager",
+      configured: false,
+      status: "setup_required",
+      projectId,
+      detail: "Google Cloud project identity does not match the reviewed Otya HQ project.",
+    };
+  }
   const account = parseServiceAccount(await resolveSecretStoreValue(env.GCP_OPERATIONS_SERVICE_ACCOUNT_JSON), projectId);
-  if (!projectId || !account) {
+  if (!account) {
     return {
       provider: "google-cloud-resource-manager",
       configured: false,
@@ -373,16 +392,6 @@ async function googleCloudProjectSummary(env) {
     };
   }
 
-  // Reject malformed configuration before making a credential exchange.
-  if (!/^[1-9][0-9]{0,19}$/.test(expectedNumber)) {
-    return {
-      provider: "google-cloud-resource-manager",
-      configured: false,
-      status: "setup_required",
-      projectId,
-      detail: "A valid Google Cloud project number is required for Resource Manager v3.",
-    };
-  }
   try {
     const accessToken = await googleAccessToken(account, GCP_READONLY_SCOPE);
     const upstream = await fetch(
