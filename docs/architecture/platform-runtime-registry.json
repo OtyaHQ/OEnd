@@ -622,8 +622,8 @@
         {
           "resource": "otya-assets",
           "type": "r2",
-          "state": "investigate",
-          "evidence": "No direct Worker binding in enumerated live inventory; check object usage, S3 clients, public/custom domain access and release pipelines before retirement."
+          "state": "retain",
+          "evidence": "No direct Worker binding, but live R2 inventory contains objects and an enabled active assets.otya.site custom domain; another legacy custom domain is disabled. Preserve the bucket; verify clients and legacy-domain retirement separately."
         },
         {
           "resource": "otya-auth-db",
