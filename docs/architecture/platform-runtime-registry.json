@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "verified_at": "2026-12-28",
-  "scope": "Cloudflare topology rechecked 28 December 2026: nine Workers, eight D1 databases, and the restricted Atlas staging custom domain. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses. Remaining binding inventory and historical edge security and Resend evidence retain their previous verification scope.",
+  "verified_at": "2026-12-29",
+  "scope": "Cloudflare topology and direct Worker service, D1 and R2 bindings rechecked 29 December 2026: nine Workers, eight D1 databases, five R2 buckets, six OEnd domains and the restricted Atlas staging custom domain. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses. Historical edge, Resend, queue, KV and workflow evidence retains its previous verification scope.",
   "cloudflare": {
     "zone": {
       "name": "otya.site",
@@ -345,7 +345,7 @@
       {
         "hostname": "atlas-staging.otya.site",
         "worker": "atlas-dashboard-staging",
-        "environment": "production",
+        "environment": "staging",
         "access": "owner-restricted staging"
       }
     ],
@@ -549,7 +549,7 @@
     "known_gaps": [
       "The six OEnd custom domains are live; no zone Worker route override was returned.",
       "Atlas production remains the opoint service identifier; Atlas Web staging has a separate Worker and private API/identity bindings. Production browser ingress and acceptance have not been established by this inventory.",
-      "Omy Worker deleted without force on 26 December; two seed-only databases remain bound to live OBackup pending reviewed six-target deployment and exact dependency verification. Retain core/auth audit history.",
+      "No standalone Omy Worker or media D1 was returned. Preserve public recovery and compatibility routes. Existing legacy identity and core databases are still directly bound to OBackup and must not be deleted without retention reconciliation and verified isolated restore.",
       "Worker, D1, R2 and queue identifiers remain compatibility names pending a verified migration. All four KV titles were updated in place; namespace IDs were preserved.",
       "The 24 November disposable source-only Time Travel rehearsal passed; portable archive recovery remains unproven. Workflow instance counts do not certify portable restore.",
       "No Firebase project registration or FCM credential provisioning is established by this inventory."
@@ -614,6 +614,47 @@
         "Zone SSL mode is Full, not Full (strict). Validate all non-Worker origins and certificate coverage before considering a change to Full (strict); do not change the mode during this audit.",
         "Zone security level is medium and Browser Check is on; tune against false positives using request analytics rather than raising challenges globally.",
         "DMARC remains p=none (monitoring). Review aggregate reports and confirm every legitimate sender before tightening policy."
+      ]
+    },
+    "retirement_review": {
+      "policy": "Candidates only, not authorization. A zero direct-binding count is not proof of no external dependencies. Preserve current public recovery routes and historical records.",
+      "candidates": [
+        {
+          "resource": "otya-assets",
+          "type": "r2",
+          "state": "retain",
+          "evidence": "No direct Worker binding, but live R2 inventory contains objects and an enabled active assets.otya.site custom domain; another legacy custom domain is disabled. Preserve the bucket; verify clients and legacy-domain retirement separately."
+        },
+        {
+          "resource": "otya-auth-db",
+          "type": "d1",
+          "state": "retain",
+          "evidence": "Still bound to OBackup for historical identity recovery."
+        },
+        {
+          "resource": "otya-store-db",
+          "type": "d1",
+          "state": "retain",
+          "evidence": "Still bound to OBackup for historical core recovery."
+        },
+        {
+          "resource": "atlas-quickteller-staging-ingress",
+          "type": "worker",
+          "state": "investigate",
+          "evidence": "Private provider test ingress still references the isolated Atlas API; confirm callback and route dependencies before merging or retiring."
+        },
+        {
+          "resource": "otya-player-releases",
+          "type": "r2",
+          "state": "retain",
+          "evidence": "OEnd has direct R2 binding; retain public download/recovery compatibility."
+        }
+      ],
+      "required_gates": [
+        "Identify internal and external callers, bindings, DNS and routes, queues, CI, credentials and installed client contracts.",
+        "Record retention, backups and independently tested recovery where applicable.",
+        "Observe representative traffic and verify replacement functionality, fail-closed access and rollback.",
+        "Obtain explicit resource-specific owner retirement approval before a destructive change."
       ]
     }
   },
