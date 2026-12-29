@@ -1,3 +1,5 @@
+import { OTYA_CLIENT_FIREBASE_PROJECT, OTYA_CLIENT_ANDROID_PACKAGE } from "./otya-cloud-identity.mjs";
+
 // Otya Client uses distinct environment-specific server credentials. The
 // legacy Omy/OPoint/FCM/App Distribution credentials are never fallbacks.
 const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
@@ -5,8 +7,8 @@ const PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 // Production identity was verified in Firebase on 28 December 2026.
 // Staging has not yet been verified. Never infer it from a project ID or
 // credential supplied by a device, request, or retired product.
-export const CUSTOMER_FCM_PRODUCTION_PROJECT = "otya-client-prod";
-export const CUSTOMER_FCM_PACKAGE = "com.otya.client";
+export const CUSTOMER_FCM_PRODUCTION_PROJECT = OTYA_CLIENT_FIREBASE_PROJECT;
+export const CUSTOMER_FCM_PACKAGE = OTYA_CLIENT_ANDROID_PACKAGE;
 export function isCustomerFcmProject(projectId, environment, verifiedStagingProjectId) {
   if (typeof projectId !== "string" || !PROJECT.test(projectId)) return false;
   if (environment === "production") return projectId === CUSTOMER_FCM_PRODUCTION_PROJECT;

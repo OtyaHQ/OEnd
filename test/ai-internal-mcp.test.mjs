@@ -163,7 +163,7 @@ test("Firebase tool reports setup-required without a matching service account an
     const body = await json(response);
     assert.equal(response.status, 200);
     assert.equal(body.result.structuredContent.status, "setup_required");
-    assert.equal(body.result.structuredContent.projectId, "otya-player");
+    assert.equal(body.result.structuredContent.projectId, "otya-client-prod");
     assert.equal(calls, 0);
   } finally {
     globalThis.fetch = previousFetch;
@@ -171,7 +171,7 @@ test("Firebase tool reports setup-required without a matching service account an
 });
 
 test("Firebase tool returns template metadata only and never parameter values or private key data", async () => {
-  const account = await makeServiceAccount("otya-player");
+  const account = await makeServiceAccount("otya-client-prod");
   const previousFetch = globalThis.fetch;
   const requests = [];
   globalThis.fetch = async (url, init = {}) => {
@@ -181,13 +181,14 @@ test("Firebase tool returns template metadata only and never parameter values or
       const form = new URLSearchParams(init.body);
       const claims = decodeJwtPayload(form.get("assertion"));
       assert.equal(claims.scope, "https://www.googleapis.com/auth/firebase.remoteconfig");
+      assert.equal(claims.iss, "otya-mcp-reader@otya-client-prod.iam.gserviceaccount.com");
       assert.equal("sub" in claims, false);
       return new Response(JSON.stringify({ access_token: "firebase-test-access-token" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
     }
-    assert.equal(address, "https://firebaseremoteconfig.googleapis.com/v1/projects/otya-player/remoteConfig");
+    assert.equal(address, "https://firebaseremoteconfig.googleapis.com/v1/projects/otya-client-prod/remoteConfig");
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer firebase-test-access-token");
     return new Response(JSON.stringify({
       version: { versionNumber: "18", updateTime: "2026-12-01T10:00:00Z" },
@@ -211,7 +212,7 @@ test("Firebase tool returns template metadata only and never parameter values or
     const body = await json(response);
     assert.equal(response.status, 200);
     assert.equal(body.result.structuredContent.status, "connected");
-    assert.equal(body.result.structuredContent.projectId, "otya-player");
+    assert.equal(body.result.structuredContent.projectId, "otya-client-prod");
     assert.equal(body.result.structuredContent.versionNumber, "18");
     assert.equal(body.result.structuredContent.parameterCount, 2);
     assert.deepEqual(body.result.structuredContent.parameterNames, [
@@ -597,4 +598,55 @@ test("retired repositories cannot trigger provider fetches", async () => {
     }
     assert.equal(calls, 0);
   } finally { globalThis.fetch = previousFetch; }
+});
+
+test("retired Remote Config credential cannot contact OAuth or the old Firebase project", async () => {
+  const legacy = await makeServiceAccount("otya-player");
+  let calls = 0;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => { calls++; return Response.json({access_token:"synthetic-test-token"}); };
+  try {
+    const response = await handleAiInternalRequest(rpcRequest("tools/call", {
+      name: "otya_firebase_remote_config_summary", arguments: {},
+    }), makeEnv({ FIREBASE_PROJECT_ID:"otya-player", FIREBASE_REMOTE_CONFIG_SERVICE_ACCOUNT_JSON:legacy }));
+    const result = (await json(response)).result.structuredContent;
+    assert.equal(result.status, "setup_required");
+    assert.equal(result.projectId, "otya-client-prod");
+    assert.equal(calls,0);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test("internal GCP target cannot be replaced by a matching alternate project and credential", async () => {
+  const alternative = await makeServiceAccount("alternate-project");
+  let calls = 0, reads = 0;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => { calls++; throw new Error("unexpected_fetch"); };
+  try {
+    const response = await handleAiInternalRequest(rpcRequest("tools/call", {
+      name: "otya_google_cloud_project_summary", arguments: {},
+    }), makeEnv({GCP_PROJECT_ID:"alternate-project", GCP_PROJECT_NUMBER:"123456789",GCP_OPERATIONS_SERVICE_ACCOUNT_JSON:{get:async()=>{reads++;return alternative;}}}));
+    assert.equal((await json(response)).result.structuredContent.status,"setup_required");
+    assert.equal(reads,0);
+    assert.equal(calls,0);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test("Google credentials with a mismatched issuer or non-service-account type fail before token exchange", async () => {
+  const original=JSON.parse(await makeServiceAccount("otya-hq"));
+  let calls=0;
+  const previousFetch=globalThis.fetch;
+  globalThis.fetch=async()=>{calls++; throw new Error("unexpected_fetch");};
+  try {
+    for (const overrides of [
+      {client_email:"synthetic-reader@alternate-project.iam.gserviceaccount.com"},
+      {type:"authorized_user"},
+      {private_key:"not-a-private-key"},
+      {padding:"x".repeat(65536)},
+    ]) {
+      const response=await handleAiInternalRequest(rpcRequest("tools/call",{name:"otya_google_cloud_project_summary",arguments:{}}),
+        makeEnv({GCP_OPERATIONS_SERVICE_ACCOUNT_JSON:JSON.stringify({...original,...overrides})}));
+      assert.equal((await json(response)).result.structuredContent.status,"setup_required");
+    }
+    assert.equal(calls,0);
+  } finally {globalThis.fetch=previousFetch;}
 });
