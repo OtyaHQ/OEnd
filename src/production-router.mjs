@@ -1,6 +1,7 @@
 import openNextWorker from '../.open-next/worker.js'
 import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
+import { handleGuestReceiptPortal } from './lib/guest-receipt-portal.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
 import { handleOtyaMcpAuthorizationServerMetadataRequest, handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
 import { isPublicClientDownloadPage, isPublicLegacyMediaPage, isRetiredMediaPath, retiredMediaResponse } from './lib/retired-media.mjs'
@@ -148,7 +149,7 @@ function applyCanonicalBrowserPolicy(response) {
   const headers = new Headers(response.headers)
   headers.set('Content-Security-Policy', CANONICAL_CSP)
   headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
-  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  headers.set('Referrer-Policy', url.hostname === APP_HOST && pathname === '/receipts' ? 'no-referrer' : 'strict-origin-when-cross-origin')
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
   headers.set('Strict-Transport-Security', 'max-age=31536000')
   headers.set('X-Frame-Options', 'DENY')
@@ -196,6 +197,9 @@ async function routeOtyaRequest(request, env, ctx) {
       const canonicalPath = url.pathname === '/' || url.pathname === '/status' || url.pathname === '/status/' ? '/status/' : url.pathname
       return redirectToHost(url, APP_HOST, canonicalPath, 308)
     }
+
+    // Guest receipt access is isolated from the public website and its analytics.
+    if (host === APP_HOST && url.pathname === '/receipts') return handleGuestReceiptPortal(request, env)
 
     // Public MCP is a separately scoped OEnd capability. It must not be
     // routed through the product API gateway or the private Admin AI surface.
@@ -294,7 +298,7 @@ function withRequestSecurityHeaders(response, requestId, url) {
   const headers = new Headers(response.headers)
   headers.set('X-Otya-Request-Id', requestId)
   headers.set('X-Content-Type-Options', 'nosniff')
-  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  headers.set('Referrer-Policy', url.hostname === APP_HOST && pathname === '/receipts' ? 'no-referrer' : 'strict-origin-when-cross-origin')
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
   headers.set('Strict-Transport-Security', 'max-age=31536000')
   headers.set('X-Frame-Options', 'DENY')
@@ -340,4 +344,5 @@ export default {
     }
   },
 }
+
 
