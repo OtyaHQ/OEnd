@@ -738,6 +738,7 @@ jobs:
       - name: Verify core trust surfaces and Smoke-test OTYA public surfaces
         shell: bash
         env:
+          OTYA_VERIFY_RETIRED_MEDIA_V1: ${{ needs.deploy-oend.result == 'success' && 'true' || vars.OTYA_V1_MEDIA_RETIREMENT_DEPLOYED || 'false' }}
           OTYA_VERIFY_ATLAS_CANONICAL: ${{ needs.deploy-oend.result == 'success' && 'true' || 'false' }}
         run: bash scripts/verify-production-smoke.sh
 

@@ -41,18 +41,15 @@ test('hero accent cannot reintroduce a background gradient behind the headline',
   assert.doesNotMatch(accent, /background-image|linear-gradient/)
 })
 
-test('public information retains three entry points and keeps retired media support-only', () => {
+test('public information retains three entry points and advertises only current business services', () => {
   const home = read('src/app/page.tsx')
   const directory = read('src/app/apps/page.tsx')
-  const product = read('src/app/omy-play/page.tsx')
   const start = read('src/components/HomeStart.tsx')
   assert.match(home, /otya-welcome-panel/)
   assert.match(home, /<HomeStart\s*\/>/)
   for (const href of ['/help', '/apps', '/shop']) assert.ok(start.includes(href))
   assert.match(directory, /App and shop information/)
   assert.doesNotMatch(home + directory, /otya-app-preview\.svg/)
-  assert.doesNotMatch(product, /otya-app-preview\.svg|Illustrative interface preview/)
-  assert.match(product, /Omy Play retirement notice/)
-  assert.match(product, /href="\/help"/)
+  assert.doesNotMatch(home + directory, /Omy Play|\/omy-play/)
   assert.doesNotMatch(home + directory, /opoint\.otya\.site|\/admin\/ai/)
 })

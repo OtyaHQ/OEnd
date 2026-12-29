@@ -165,7 +165,7 @@ test('O does not expose public chat model catalogs or guest conversation routes'
 test('Online Music is retired across the canonical control plane', () => {
   const clientConfig = read('src/lib/client_config.ts')
   const appConfig = read('src/app/api/app-config/route.ts')
-  const musicPage = read('src/app/music/page.tsx')
+  const retiredRoutes = read('src/lib/retired-media.mjs')
 
   assert.doesNotMatch(clientConfig, /'onlineMusic'/)
   assert.doesNotMatch(appConfig, /onlineMusic:\s*true/)
@@ -177,8 +177,8 @@ test('Online Music is retired across the canonical control plane', () => {
   assert.match(appConfig, /aiAssistant:\s*false/)
   assert.match(appConfig, /scope:\s*'support-only'/)
   assert.doesNotMatch(appConfig, /action:\s*'\/myspace'/)
-  assert.match(musicPage, /permanentRedirect\(\x27\/omy-play\/\x27\)/)
-  assert.doesNotMatch(musicPage, /api\/music\/jamendo|streamUrl|<audio/i)
+  assert.match(retiredRoutes, /status: 410/)
+  assert.doesNotMatch(retiredRoutes, /api\/music\/jamendo|streamUrl|<audio/i)
 })
 
 test('retired Jamendo provider routes stay physically absent', () => {

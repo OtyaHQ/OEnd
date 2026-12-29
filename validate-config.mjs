@@ -14,7 +14,7 @@ const appCheck = read('src/lib/firebase_app_check.ts')
 const googleWrapper = read('auth-worker/src/production-entrypoint.ts')
 const appConfig = read('src/app/api/app-config/route.ts')
 const clientConfig = read('src/lib/client_config.ts')
-const musicPage = read('src/app/music/page.tsx')
+const retiredRoutes = read('src/lib/retired-media.mjs')
 const telegramProxy = read('src/app/api/auth/telegram/[...path]/route.ts')
 const telegramCore = read('src/lib/telegram-bot.mjs')
 const telegramReceiptMigration = read('migrations/0010_telegram_update_receipts.sql')
@@ -122,9 +122,7 @@ requireMatch('App Check implementation must support monitor/enforce switch', app
 forbidMatch('Online Music must not return to canonical app config', appConfig, /onlineMusic\s*:\s*true/)
 requireMatch('Search provider priority must remain local/help only', appConfig, /providerPriority:\s*\['local',\s*'help'\]/)
 forbidMatch('Firebase client config must not re-enable Online Music', clientConfig, /'onlineMusic'/)
-forbidMatch('Music web page must not call Jamendo', musicPage, /api\/music\/jamendo|JAMENDO_/i)
-forbidMatch('Music web page must not embed remote stream playback', musicPage, /streamUrl|<audio/i)
-requireMatch('Retired Music web page must redirect to retirement support', musicPage, /permanentRedirect\('\/omy-play\/'\)/)
+requireMatch('Retired media routes return gone without active framework pages', retiredRoutes, /status: 410/)
 
 const scanned = [
   core,
@@ -135,7 +133,7 @@ const scanned = [
   googleWrapper,
   appConfig,
   clientConfig,
-  musicPage,
+  retiredRoutes,
   telegramProxy,
   telegramCore,
   telegramReceiptMigration,

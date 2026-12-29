@@ -4,11 +4,10 @@ import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
-test('retired music page redirects to recovery information without promoting downloads', () => {
-  const music = read('src/app/music/page.tsx')
-  assert.match(music, /permanentRedirect\(\x27\/omy-play\/\x27\)/)
-  assert.doesNotMatch(music, /href="\/download\/omy-play"/)
-  assert.doesNotMatch(music, /href="\/download\/otya"/)
+test('retired media is handled before public UI by the neutral 410 responder', () => {
+  const retired = read('src/lib/retired-media.mjs')
+  assert.match(retired,/status: 410/)
+  assert.doesNotMatch(retired,/Download Omy Play|href="\/download\/omy-play"/)
 })
 
 test('generic website loading stays quiet and does not expose the private assistant', () => {
