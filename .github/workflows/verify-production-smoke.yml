@@ -23,4 +23,6 @@ jobs:
         with: { persist-credentials: false }
       - name: Verify existing production public surfaces (no deployment or credentials)
         shell: bash
+        env:
+          OTYA_VERIFY_RETIRED_MEDIA_V1: ${{ vars.OTYA_V1_MEDIA_RETIREMENT_DEPLOYED || 'false' }}
         run: bash scripts/verify-production-smoke.sh

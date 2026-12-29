@@ -31,3 +31,7 @@ Use private, verified portable SQL archives and separately retained object/confi
 ## Release evidence
 
 Require source, static analysis, dependency/security checks, integration and regression tests, authenticated staging, accessibility and mobile acceptance, signed APK evidence, provider consent and delivery/reconciliation evidence, restoration and rollback evidence. Production releases are explicit, scoped, reviewable and recorded. No tag, public release claim or irreversible resource deletion until acceptance and approval. Old non-business endpoints fail closed; they must not lead to an active media service or be promoted by public navigation. Technical retirement markers and historical records are not features.
+
+### Retirement rollout evidence
+
+Candidate source tests require retired public media paths to return neutral HTTP 410. The independent read-only production smoke workflow uses the explicitly recorded `OTYA_V1_MEDIA_RETIREMENT_DEPLOYED` repository variable (default `false`) because live production remains unchanged until an authorized deployment. After deploying OEnd, require 410 post-deploy checks before recording `true`; a rollback restoring old pages requires resetting the baseline. Never treat both 200 and 410 as equivalent.
