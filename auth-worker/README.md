@@ -167,6 +167,8 @@ A code expires after 10 minutes. Sends are capped per account, phone number and 
 
 There is no sandbox assumption in this production configuration. Automated development tests mock the provider response and do not spend live SMS credit. Production live sends must be explicitly enabled after the gates above pass.
 
+Delivery reports are stored and reconciled to a matching challenge in a single D1 transaction. The authenticated callback emits only fixed diagnostic outcomes (`correlated`, `stored-unmatched`, `recipient-mismatch`, or `unknown`) and a normalized reported status. No phone number, digest, tracking code, token, or message is logged. `stored-unmatched` can be an early callback or an unrelated message; it is not evidence of successful account verification. Provider-dashboard delivery alone is not acceptance of the OID API path. The existing hourly cleanup retains delivery receipts for seven days after the last accepted report, pruning at most 500 older rows per run; challenges retain the existing 24-hour reconciliation window. Keep aggregate operational metrics instead of extending recipient-level storage. This does not change the email-first policy or enable paid sends.
+
 
 ## Otya Cloud Connector OAuth (development-only foundation)
 
