@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createCustomerFcmTransport } from "../src/lib/customer-fcm-transport.mjs";
 
-const cfg = { enabled: true, projectId: "otya-test-fixture", packageName: "com.example.otya_fixture", environment: "staging", getAccessToken: async () => "synthetic-test-access-token" };
+const cfg = { enabled: true, projectId: "otya-client-test-fixture", packageName: "com.otya.client", environment: "staging", verifiedStagingProjectId:"otya-client-test-fixture", getAccessToken: async () => "synthetic-test-access-token" };
 const device = { product: "otya-client", environment: "staging", projectId: cfg.projectId, packageName: cfg.packageName, active: true, pushAllowed: true, token: "synthetic-registration-token" };
 
 test("disabled or incomplete configuration does not request tokens or network", async () => {
@@ -25,7 +25,7 @@ test("only an opaque generic inbox-refresh hint is sent to the pinned path and p
     assert.deepEqual(scopes,{projectId:cfg.projectId,environment:"staging"});return "synthetic-test-access-token";
   }, fetchImpl: async (url, options) => {
     calls++;
-    assert.equal(url,"https://fcm.googleapis.com/v1/projects/otya-test-fixture/messages:send");
+    assert.equal(url,"https://fcm.googleapis.com/v1/projects/otya-client-test-fixture/messages:send");
     assert.equal(options.redirect,"error");
     assert.equal(options.headers.authorization,"Bearer synthetic-test-access-token");
     const {message} = JSON.parse(options.body);
@@ -121,4 +121,35 @@ test("success and retry responses discard unneeded bodies without reading them",
     assert.deepEqual(await createCustomerFcmTransport({...cfg,fetchImpl:async()=>new Response(stream,{status})})(device), {status:expected});
     assert.equal(cancelled,true);
   }
+});
+
+test("wrong production identity and unreviewed staging fail before token or provider calls", async () => {
+  let network = 0, token = 0;
+  const create = (options) => createCustomerFcmTransport({
+    ...cfg, ...options, getAccessToken:async()=>{token++;return "synthetic-test-access-token";},
+    fetchImpl:async()=>{network++; return Response.json({});},
+  });
+  for (const options of [
+    {projectId:"otya-hq",environment:"production",packageName:"com.otya.client"},
+    {projectId:"otya-client-prod",environment:"production",packageName:"com.other.app"},
+    {projectId:"otya-client-prod",environment:"staging",packageName:"com.otya.client",verifiedStagingProjectId:"otya-client-prod"},
+    {projectId:"otya-client-stage-example",environment:"staging",packageName:"com.otya.client",verifiedStagingProjectId:undefined},
+    {projectId:"otya-client-stage-example",environment:"staging",packageName:"com.otya.client",verifiedStagingProjectId:"otya-client-other"},
+  ]) {
+    assert.deepEqual(await create(options)({...device,...options}),{status:"configuration_required"});
+  }
+  assert.equal(token,0); assert.equal(network,0);
+});
+
+test("canonical production project and package target the direct FCM endpoint", async () => {
+  let calls = 0;
+  const config = { ...cfg, projectId:"otya-client-prod", environment:"production", verifiedStagingProjectId:undefined };
+  const send = createCustomerFcmTransport({...config, fetchImpl:async (url, request)=>{
+    calls++;
+    assert.equal(url, "https://fcm.googleapis.com/v1/projects/otya-client-prod/messages:send");
+    assert.equal(JSON.parse(request.body).message.android.restricted_package_name,"com.otya.client");
+    return Response.json({});
+  }});
+  assert.deepEqual(await send({...device,projectId:config.projectId,environment:config.environment}),{status:"accepted"});
+  assert.equal(calls,1);
 });
