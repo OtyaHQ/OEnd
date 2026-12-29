@@ -1,10 +1,10 @@
 # Otya ecosystem naming and branding standard
 
-**Current naming decision: 28 December 2026.** This standard applies across product UX, support, documentation, source, releases, cloud dashboards and new app registrations. It follows the [one-brand architecture](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md). It describes naming and ownership, not proof of production release.
+**Current naming decision: 29 December 2026.** This standard applies across product UX, support, documentation, source, releases, cloud dashboards and new app registrations. It follows the [one-brand architecture](OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md). It describes naming and ownership, not proof of production release.
 
 | Name | Role and placement | Existing implementation identity |
 | --- | --- | --- |
-| **Otya** | Public brand and customer app launcher/display name; use **Otya Client** when distinguishing the Android app from the information website | `apps/otya-client` in `OtyaHQ/OEnd`; new Android package target `com.otya.client` |
+| **Otya Client** | Customer application and Android launcher/display name; Otya is the company master brand | `apps/otya-client` in `OtyaHQ/OEnd`; new Android package target `com.otya.client` |
 | **Otya website** | Official information, shop services, support and verified downloads; not the customer app or staff workspace | `otya.site`, existing OEnd website implementation |
 | **Atlas** | Private staff and management workspace; use **Atlas Web** for its browser interface | `OtyaHQ/Atlas-Otya`; `apps/oweb` in OEnd; existing `opoint` Worker/API paths are compatibility identifiers |
 | **OtyaHQ** | Developer organization and technical stewardship | GitHub organization `OtyaHQ` |
@@ -16,7 +16,7 @@
 | **OHub / Space** | Documentation / account recovery compatibility surfaces, not apps | Existing routes and sources |
 | **Omy Play / OPoint / OWeb** | Legacy product or implementation terms; use only when explaining compatibility, support, or historical evidence | Preserve registered IDs, existing runtime bindings, API contracts and release history until a separately validated migration |
 
-Use the approved master Otya icon and brand palette across Otya and Atlas, with distinct product titles. Do not create a third product identity or use an obsolete media logo on new customer screens. Use descriptive text such as "Otya customer app" and "Atlas staff workspace" where ambiguity matters. Legal/company names must come from verified legal records; do not infer incorporation from branding.
+Use the approved master Otya icon and brand palette across Otya Client and Atlas, with distinct product titles. Do not create a third product identity or use an obsolete media logo on new customer screens. Use descriptive text such as "Otya customer app" and "Atlas staff workspace" where ambiguity matters. Legal/company names must come from verified legal records; do not infer incorporation from branding.
 
 ## Technical names and environments
 

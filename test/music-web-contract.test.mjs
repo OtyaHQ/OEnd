@@ -18,19 +18,15 @@ test('Otya navigation uses the approved brand mark and current public product ro
   assert.match(sync,/public\/otya-app-icon\.webp/)
   assert.doesNotMatch(nav,/web-app-manifest-192x192\.png/)
 })
-test('historical Music page redirects to retirement support and has no player or catalog runtime', () => {
-  const page=read('src/app/music/page.tsx')
-  assert.ok(page.includes("permanentRedirect('/omy-play/')"))
-  assert.doesNotMatch(page,/Download Omy Play|OtyaBrandMark|api\/music\/jamendo|streamUrl|audioRef|<audio/i)
+test('retired Music framework page is physically absent', () => {
+  assert.equal(existsSync(new URL('../src/app/music/page.tsx',import.meta.url)),false)
 })
 test('retired Online Music provider endpoints stay physically absent', () => {
   for(const path of ['src/app/api/music/jamendo/route.ts','src/app/api/music/jamendo/status/route.ts','src/app/api/music/jamendo/download/[id]/route.ts','src/app/api/music/jamendo/oauth/start/route.ts','src/app/api/music/jamendo/oauth/callback/route.ts']) {
     assert.equal(existsSync(new URL('../' + path,import.meta.url)),false,path + ' must stay removed')
   }
 })
-test('legacy Online Music documentation redirects through the retirement compatibility route', () => {
-  const docs=read('src/app/docs/online-music/page.tsx')
-  assert.ok(docs.includes("permanentRedirect('/music')"))
-  assert.doesNotMatch(docs,/Jamendo|streamed from the provider/i)
+test('retired music documentation is removed', () => {
+  assert.equal(existsSync(new URL('../src/app/docs/online-music/page.tsx',import.meta.url)),false)
 })
 

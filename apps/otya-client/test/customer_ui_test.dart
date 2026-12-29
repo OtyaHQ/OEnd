@@ -46,7 +46,7 @@ void main() {
     });
     await tester.pumpWidget(OtyaClient(account: account));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome to Otya'), findsOneWidget);
+    expect(find.text('Welcome to Otya Client'), findsOneWidget);
     expect(find.bySemanticsLabel('Otya logo'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'customer@example.test');
     await tester.ensureVisible(find.text('Request sign-in code'));

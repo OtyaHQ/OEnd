@@ -6,11 +6,10 @@ Shared identity and account-security service for **OID**. It powers registration
 
 OID owns identity and security. It does not own the user's local music, video or file library.
 
-- Local Omy Play playback must work without signing in.
 - Local media scanning must not depend on the auth service.
 - Account features can use the stable OTYA `user_id` from the JWT `sub` claim.
 - Backup, sync and connected features may require an account.
-- Opoint-only phone verification is a product-scoped workflow; it is not part of Omy Play or shared Otya Account sign-in.
+- Phone verification is centrally managed by OID; product-scoped access and identity-bound challenges must remain distinct from ordinary account sign-in.
 - The auth design stays reusable internally, but the public product is simply OTYA.
 
 ## Setup
@@ -105,7 +104,7 @@ Use `wrangler.staging.toml` only for `oid-staging`, with its isolated D1 and KV.
 
 ## Branding
 
-The internal identity service is **OID** (Otya ID for user-facing account language). The account is a supporting part of Otya, not a separate product. Otya is the public product brand. For provider accounts still contracted in an individual's name, the verified account holder remains the legal account identity until incorporation and formal provider approval.
+The internal identity service is **OID** (Otya ID for user-facing account language). The account is a supporting part of Otya, not a separate product. Otya Client is the public customer product. For provider accounts still contracted in an individual's name, the verified account holder remains the legal account identity until incorporation and formal provider approval.
 
 ## Shared OID SMS phone verification (EgoSMS)
 

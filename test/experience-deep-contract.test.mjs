@@ -47,5 +47,5 @@ test('all public pages using SiteNav have one shared keyboard bypass and focusab
     assert.match(main,/scroll-mt-20/,path)
     assert.doesNotMatch(page,/href="#main-content"/,path)
   }
-  assert.ok(count>=17,'All current public navigation pages must be tested')
+  assert.ok(count>=15,'All current public navigation pages must be tested')
 })

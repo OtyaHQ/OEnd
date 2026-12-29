@@ -23,7 +23,7 @@ class OtyaClient extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Otya',
+    title: 'Otya Client',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff1677ff)).copyWith(
@@ -280,7 +280,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               Row(children: [
                 Image.asset('assets/brand/otya-master-icon.png', width: 40, height: 40, semanticLabel: 'Otya logo'),
                 const SizedBox(width: 12),
-                const Expanded(child: Text('Otya', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+                const Expanded(child: Text('Otya Client', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
               ]),
               const SizedBox(height: 24),
               const Text('Purchase receipt', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
@@ -328,7 +328,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   Widget build(BuildContext context) {
     final signedIn = widget.account.signedIn;
     return Scaffold(
-      appBar: signedIn ? AppBar(title: const Text('Otya'), leading: Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/brand/otya-master-icon.png'))) : null,
+      appBar: signedIn ? AppBar(title: const Text('Otya Client'), leading: Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/brand/otya-master-icon.png'))) : null,
       bottomNavigationBar: signedIn ? NavigationBar(
         selectedIndex: section,
         onDestinationSelected: openSection,
@@ -351,7 +351,7 @@ class _CustomerHomeState extends State<CustomerHome> {
             Align(alignment: Alignment.centerLeft, child: Image.asset('assets/brand/otya-master-icon.png', width: 68, height: 68, semanticLabel: 'Otya logo')),
             const SizedBox(height: 16),
           ],
-          Text(signedIn ? const ['Your Otya', 'Purchase receipts', 'Messages', 'Your account'][section] : 'Welcome to Otya', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: const Color(0xff08265c))),
+          Text(signedIn ? const ['Your Otya', 'Purchase receipts', 'Messages', 'Your account'][section] : 'Welcome to Otya Client', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: const Color(0xff08265c))),
           const SizedBox(height: 12),
           if (busy) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator(semanticsLabel: 'Connecting to Otya')),
           if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(message, semanticsLabel: message)),
