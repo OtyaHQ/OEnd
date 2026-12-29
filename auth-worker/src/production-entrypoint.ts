@@ -12,6 +12,7 @@ import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
 import { cleanupExpiredMcpOauth, handleMcpOauthRequest } from './mcp-oauth'
+import { McpBodyTooLargeError, readBoundedUtf8 } from '../../src/lib/mcp/transport.mjs'
 import {
   isAllowedOpointStaffInvitationRole,
   isOpointStaffInvitationPath,
@@ -438,9 +439,13 @@ async function handleOtyaResendWebhook(request: Request, env: ProductionEnv): Pr
   const svixId = request.headers.get('svix-id')?.trim() ?? ''
   const svixTimestamp = request.headers.get('svix-timestamp')?.trim() ?? ''
   const svixSignature = request.headers.get('svix-signature')?.trim() ?? ''
-  if (!svixId || !svixTimestamp || !svixSignature || svixId.length > 256) return authError('Webhook signature required', 401)
-  const rawBody = await request.text()
-  if (new TextEncoder().encode(rawBody).byteLength > RESEND_WEBHOOK_MAX_BODY_BYTES) return authError('Webhook payload too large', 413)
+  if (!svixId || !svixTimestamp || !svixSignature || svixId.length > 256 || svixTimestamp.length > 32 || svixSignature.length > 4096) return authError('Webhook signature required', 401)
+  let rawBody: string
+  try { rawBody = await readBoundedUtf8(request, RESEND_WEBHOOK_MAX_BODY_BYTES, { preserveBom: true }) }
+  catch (error) {
+    if (error instanceof McpBodyTooLargeError) return authError('Webhook payload too large', 413)
+    return authError('Invalid webhook body', 400)
+  }
 
   let secret: string
   try { secret = await getResendWebhookSigningSecret(env) }
