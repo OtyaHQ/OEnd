@@ -8,7 +8,7 @@ function cancelBody(body) {
   try { void body?.cancel().catch(() => {}) } catch {}
 }
 
-export async function readBoundedUtf8(message, maxBytes) {
+export async function readBoundedUtf8(message, maxBytes, { preserveBom = false } = {}) {
   const declared = Number(message.headers.get('content-length') || 0)
   if (declared > maxBytes) {
     cancelBody(message.body)
@@ -16,7 +16,8 @@ export async function readBoundedUtf8(message, maxBytes) {
   }
   if (!message.body) return ''
   const reader = message.body.getReader()
-  const decoder = new TextDecoder('utf-8', { fatal: true })
+  // Signed raw bodies must round-trip every valid UTF-8 byte, including BOM.
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: preserveBom })
   const chunks = []
   let size = 0
   try {
