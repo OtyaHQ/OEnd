@@ -14,7 +14,7 @@ export default function DownloadOmyPlayPage() {
   return (
     <div className="min-h-screen flex flex-col otya-ambient">
       <SiteNav />
-      <main className="flex-1 otya-shell py-12 sm:py-16">
+      <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1 otya-shell py-12 sm:py-16">
         <section className="max-w-2xl modern-card p-6 sm:p-10">
           <h1 className="otya-catalog-title">Omy Play legacy download support</h1>
           <p className="mt-4 leading-relaxed otya-muted">Omy Play has been discontinued. No public download is offered on this page. Keep your existing installation and local backups. Contact Otya support for recovery assistance.</p>

@@ -23,7 +23,7 @@ const quickHelp = [
 export default function HelpPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
     <SiteNav />
-    <main className="flex-1">
+    <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1">
       <section className="otya-reading py-10 sm:py-14">
         <header className="mb-8">
           <div className="text-[11px] font-black uppercase tracking-[.15em] otya-muted">Otya support</div>
