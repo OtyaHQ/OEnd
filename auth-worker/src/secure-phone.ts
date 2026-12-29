@@ -25,6 +25,8 @@ const DEFAULT_DAILY_SEND_LIMIT = 10
 const MAX_DAILY_SEND_LIMIT = 10_000
 const DAILY_WINDOW_SECONDS = 24 * 60 * 60
 const MAX_ATTEMPTS = 5
+const DELIVERY_RECEIPT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
+const DELIVERY_RECEIPT_CLEANUP_BATCH = 500
 const CODE_RE = /^[A-Z][0-9]{4}$/
 
 function json(data: unknown, status = 200): Response {
@@ -104,6 +106,15 @@ export async function cleanupExpiredPhoneVerificationChallenges(
     WHERE datetime(expires_at) < datetime(?)
        OR datetime(created_at) < datetime(?)
   `).bind(cutoff, cutoff).run()
+  // Receipts are delivery diagnostics, not account-ownership evidence. Keep a
+  // short reconciliation window, then prune the indexed rows in bounded batches.
+  const receiptCutoff = new Date(now - DELIVERY_RECEIPT_RETENTION_MS).toISOString()
+  await env.AUTH_DB.prepare(`
+    DELETE FROM egosms_delivery_receipts WHERE tracking_code IN (
+      SELECT tracking_code FROM egosms_delivery_receipts
+      WHERE received_at < datetime(?) ORDER BY received_at LIMIT ?
+    )
+  `).bind(receiptCutoff, DELIVERY_RECEIPT_CLEANUP_BATCH).run()
 }
 
 /**
@@ -156,7 +167,13 @@ export async function handleEgoSmsDeliveryWebhook(
   const recipientDigest = await hmac(env, `egosms-delivery-recipient:${number}`)
 
   try {
-    await env.AUTH_DB.prepare(`
+    // The receipt and any matching challenge must commit together. An early
+    // authentic receipt may have no challenge tracking code yet; retain it
+    // for the existing post-send reconciliation rather than dropping it.
+    const db = env.AUTH_DB as BatchDb
+    if (typeof db.batch !== 'function') return json({ error: 'Webhook persistence unavailable' }, 503)
+    const results = await db.batch([
+      db.prepare(`
       INSERT INTO egosms_delivery_receipts
         (tracking_code, recipient_digest, provider_status, provider_delivery_at, received_at)
       VALUES (?, ?, ?, ?, datetime('now'))
@@ -177,9 +194,9 @@ export async function handleEgoSmsDeliveryWebhook(
         END,
         received_at=datetime('now')
       WHERE egosms_delivery_receipts.recipient_digest=excluded.recipient_digest
-    `).bind(trackingCode, recipientDigest, normalizedStatus, deliveryDate).run()
+    `).bind(trackingCode, recipientDigest, normalizedStatus, deliveryDate),
 
-    await env.AUTH_DB.prepare(`
+      db.prepare(`
       UPDATE phone_verification_challenges
       SET delivery_status=(
             SELECT provider_status FROM egosms_delivery_receipts
@@ -192,7 +209,18 @@ export async function handleEgoSmsDeliveryWebhook(
       WHERE provider_tracking_code=? AND replace(phone_number, '+', '')=?
         AND EXISTS (SELECT 1 FROM egosms_delivery_receipts
           WHERE tracking_code=phone_verification_challenges.provider_tracking_code AND recipient_digest=?)
-    `).bind(trackingCode, recipientDigest, trackingCode, recipientDigest, trackingCode, number, recipientDigest).run()
+    `).bind(trackingCode, recipientDigest, trackingCode, recipientDigest, trackingCode, number, recipientDigest),
+    ])
+
+    // Only fixed, non-identifying values are logged after an authenticated
+    // delivery report commits. Never log the callback URL, provider payload,
+    // tracking code, recipient digest, phone number or challenge identifier.
+    const receiptChanges = results[0]?.meta?.changes
+    const challengeChanges = results[1]?.meta?.changes
+    const outcome = receiptChanges === 0 ? 'recipient-mismatch'
+      : receiptChanges === 1 && challengeChanges === 1 ? 'correlated'
+      : receiptChanges === 1 && challengeChanges === 0 ? 'stored-unmatched' : 'unknown'
+    console.info(JSON.stringify({ event: 'egosms-delivery-report', outcome, reportedStatus: normalizedStatus }))
 
     // Acknowledge quickly; no customer-facing action is performed in the webhook.
     return new Response(null, { status: 200, headers: { 'Cache-Control': 'no-store' } })
