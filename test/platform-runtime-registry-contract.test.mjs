@@ -151,5 +151,5 @@ test('retirement candidates resolve and currently bound historical records are r
     assert.ok(['investigate','retain'].includes(c.state))
   }
   for (const d of ['otya-auth-db','otya-store-db','otya-player-releases']) assert.equal(review.candidates.find(c=>c.resource===d).state,'retain')
-  assert.equal(review.candidates.find(c=>c.resource==='otya-assets').state,'investigate')
+  assert.equal(review.candidates.find(c=>c.resource==='otya-assets').state,'retain')
 })
