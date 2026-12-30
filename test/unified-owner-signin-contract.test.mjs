@@ -26,8 +26,8 @@ test('browser admin routes stay unavailable while their protected backend bounda
 })
 
 test('Otya is the public umbrella brand and the parent entity is clearly pending registration', () => {
-  assert.match(home, /Built in Uganda/)
-  assert.match(home, /Otya Client information & downloads/)
+  assert.match(home, /Mbirizi, Lwengo · Uganda/)
+  assert.match(home, /href="\/apps"[^>]*>App information/)
   assert.doesNotMatch(home, /manage your Otya account|space\.otya\.site/)
   const company = read('src/app/company/page.tsx')
   assert.match(company, /Otya Holdings Limited is the intended parent entity/)

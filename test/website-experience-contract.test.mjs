@@ -34,16 +34,20 @@ test('footer surfaces contact, documentation, service status and press informati
 })
 
 
-test('corporate homepage reflects the approved Otya brand and gives equal access to key services', () => {
+test('shop-first homepage reflects the approved Otya brand and provides clear access to services, app information and support', () => {
   const home = read('src/app/page.tsx')
-  const start = read('src/components/HomeStart.tsx')
   const css = read('src/app/globals.css')
-  assert.match(home, /Digital products\.<br\/>/)
-  assert.match(home, /Real-world services\./)
-  assert.match(home, /Otya Client information & downloads/)
+  assert.match(home, /Your everyday shop/)
+  assert.match(home, /Mbirizi, Lwengo/)
+  assert.match(home, /\/brand\/otya-master-mark\.webp/)
+  assert.match(home, /App information/)
+  assert.doesNotMatch(home, /<HomeStart|href="\/(?:sign-in|account|checkout)\b/)
   assert.doesNotMatch(home, /\/download\/omy-play/)
-  assert.match(start, /md:grid-cols-3/)
-  for (const route of ['/help', '/apps', '/shop']) assert.ok(start.includes(route), route)
+  for (const route of ['/help', '/apps', '/shop', '/contact']) assert.ok(home.includes(route), route)
+  const experience = read('src/app/web-experience.css')
+  assert.match(experience, /\.otya-landing-hero/)
+  assert.match(experience, /@media\(max-width:767px\)/)
+  assert.match(experience, /\.otya-public-home a:focus-visible/)
   for (const token of ['#08265C', '#0758CF', '#087F8C', '#F6F9FD']) assert.ok(css.includes(token), token)
   assert.match(css, /\.otya-start-card/)
 })
