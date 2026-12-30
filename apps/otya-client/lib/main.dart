@@ -59,6 +59,9 @@ class _CustomerHomeState extends State<CustomerHome> {
   final email = TextEditingController();
   final code = TextEditingController();
   final factor = TextEditingController();
+  final phoneNumber = TextEditingController();
+  final phoneCode = TextEditingController();
+  bool phoneChallengePending = false;
   int section = 0;
   bool sent = false;
   bool mfa = false;
@@ -82,6 +85,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     noticeCursor = receiptCursor = storageCursor = null;
     openedRecord = openedText = null;
     receiptSearch.clear();
+    phoneNumber.clear(); phoneCode.clear(); phoneChallengePending = false;
     recordId.clear(); recordText.clear();
   }
 
@@ -100,6 +104,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     email.dispose();
     code.dispose();
     factor.dispose();
+    phoneNumber.dispose(); phoneCode.dispose();
     receiptSearch.dispose();
     recordId.dispose(); recordText.dispose();
     super.dispose();
@@ -125,6 +130,18 @@ class _CustomerHomeState extends State<CustomerHome> {
         message = 'Saved session could not be accessed. Try signing in again.';
       } else if (failure.status == 429) {
         message = 'Too many attempts. Please wait before trying again.';
+      } else if (failure.code == 'PHONE_NUMBER_INVALID') {
+        message = 'Enter a valid Ugandan mobile number.';
+      } else if (failure.code == 'PHONE_CODE_INVALID') {
+        message = 'The phone verification code is invalid or expired.';
+      } else if (failure.code == 'PHONE_CHANGE_REQUIRES_RECOVERY') {
+        message = 'Changing a verified number requires account recovery. Contact Otya support.';
+      } else if (failure.code == 'PHONE_NUMBER_UNAVAILABLE') {
+        message = 'This number cannot be used for this account. Contact Otya support.';
+      } else if (failure.code == 'PHONE_VERIFICATION_CONFLICT') {
+        message = 'Phone verification could not be completed. Refresh your account before requesting another code.';
+      } else if (failure.code == 'PHONE_RETRY_EXPLICITLY') {
+        message = 'Session renewed. Check your phone and account before retrying verification.';
       } else if (failure.code == 'RETRY_EXPLICITLY') {
         message = 'Session renewed. Check the current record before retrying the action.';
       } else if (failure.status == 409) {
@@ -479,6 +496,48 @@ class _CustomerHomeState extends State<CustomerHome> {
             if (profile != null) Text((profile!['email'] ?? '').toString()),
             OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
             const SizedBox(height: 20),
+            Text('Phone verification', style: Theme.of(context).textTheme.titleLarge),
+            if (profile?['phone_verified'] == true)
+              const Text('Your phone number is verified.')
+            else if (profile?['phone_verification_available'] == true) ...[
+              const Text('Verify ownership of your number. This does not change how you sign in.'),
+              TextField(controller: phoneNumber, enabled: !busy, maxLength: 24,
+                keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Ugandan mobile number')),
+              OutlinedButton(onPressed: busy ? null : () => perform(() async {
+                final result = await widget.account.requestPhoneVerification(phoneNumber.text);
+                if (!mounted) return;
+                if (result == 'already_verified') {
+                  phoneNumber.clear(); phoneCode.clear(); phoneChallengePending = false;
+                  profile = {...?profile, 'phone_verified': true};
+                  await loadProfile();
+                  message = 'Your phone number is already verified.';
+                } else {
+                  phoneChallengePending = true;
+                  phoneCode.clear();
+                  message = result == 'unknown'
+                    ? 'Delivery could not be confirmed. Check your phone before requesting another code.'
+                    : 'Verification message requested. Enter the code when it arrives.';
+                }
+              }), child: Text(phoneChallengePending ? 'Request another phone code' : 'Request phone code')),
+              if (!phoneChallengePending)
+                TextButton(onPressed: busy ? null : () => setState(() { phoneChallengePending = true; }), child: const Text('I already have a phone code')),
+              if (phoneChallengePending) ...[
+                TextField(controller: phoneCode, enabled: !busy, obscureText: true,
+                  maxLength: 5, textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(labelText: 'Phone verification code')),
+                FilledButton(onPressed: busy ? null : () => perform(() async {
+                  await widget.account.verifyPhoneCode(phoneCode.text);
+                  if (!mounted) return;
+                  phoneNumber.clear(); phoneCode.clear(); phoneChallengePending = false;
+                  profile = {...?profile, 'phone_verified': true};
+                  await loadProfile();
+                  message = 'Your phone number is verified.';
+                }), child: const Text('Verify phone number')),
+              ],
+            ] else
+              const Text('Phone verification is not available for this account at the moment.'),
+
+            const SizedBox(height: 20),
             Text('Private storage', style: Theme.of(context).textTheme.titleLarge),
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadStorage()), child: const Text('View stored records')),
             if (storage != null) ...[
@@ -518,3 +577,4 @@ class _CustomerHomeState extends State<CustomerHome> {
     );
   }
 }
+

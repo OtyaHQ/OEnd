@@ -79,6 +79,8 @@ interface Env {
   PRODUCTION_EMAIL_OTP?:    boolean
   RESEND_API_KEY?:           string
   OTYA_EMAIL_TRANSPORT?: Parameters<typeof sendResendEmail>[2]
+  EGOSMS_ENABLED?:          string | boolean
+  OID_SHARED_PHONE_VERIFICATION_ENABLED?: string | boolean
   AUTH_JWT_SECRET:          string
   GOOGLE_CLIENT_ID?:        string
   PREVERIFIED_GOOGLE_PAYLOAD?: GoogleTokenPayload
@@ -1258,6 +1260,11 @@ async function handleGetMe(req: Request, env: Env): Promise<Response> {
       name:        user.name,
       avatar_url:  user.avatar_url,
       is_verified: user.is_verified,
+      // Only the current authenticated user's verification state, never the phone number.
+      phone_verified: Boolean(user.phone_number && user.phone_verified_at),
+      phone_verification_available: user.is_verified === 1
+        && (env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === 'true')
+        && (env.OID_SHARED_PHONE_VERIFICATION_ENABLED === true || env.OID_SHARED_PHONE_VERIFICATION_ENABLED === 'true'),
       created_at:  user.created_at,
     },
   }, env)
@@ -1510,4 +1517,5 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>
+
 
