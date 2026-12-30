@@ -44,10 +44,9 @@ test('hero accent cannot reintroduce a background gradient behind the headline',
 test('public information retains three entry points and advertises only current business services', () => {
   const home = read('src/app/page.tsx')
   const directory = read('src/app/apps/page.tsx')
-  const start = read('src/components/HomeStart.tsx')
-  assert.match(home, /otya-welcome-panel/)
-  assert.match(home, /<HomeStart\s*\/>/)
-  for (const href of ['/help', '/apps', '/shop']) assert.ok(start.includes(href))
+  assert.match(home, /otya-landing-hero/)
+  assert.match(home, /What we do/)
+  for (const href of ['/help', '/apps', '/shop']) assert.ok(home.includes(`href="${href}"`))
   assert.match(directory, /App and shop information/)
   assert.doesNotMatch(home + directory, /otya-app-preview\.svg/)
   assert.doesNotMatch(home + directory, /Omy Play|\/omy-play/)
