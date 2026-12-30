@@ -1,5 +1,9 @@
 # OBackup — Otya ecosystem production D1 recovery and backups
 
+> **Current evidence — 30 December 2026:** Live Worker bindings and database inventory confirm six OBackup targets: OEnd, OID, O, Atlas, legacy core and legacy identity. The two retired non-business D1 databases are no longer listed. The 29 and 30 December daily batches each contain six completed instances; this verifies current scheduled bookmark capture, not SQL export or restore certification. The private dedicated export credential binding exists; scheduled exports remain disabled. Use the [current recovery runbook](OPERATIONS_RECOVERY_RUNBOOK.md) for the exact targets and approval gates.
+
+The November and earlier December eight-target observations below are historical evidence, not current provisioning, scheduling or deletion instructions. Do not use their old database names for active recovery.
+
 > **26 December 2026 retirement checkpoint:** The historical eight-database results below remain evidence, not the desired future inventory. After the six-target release, capture/export coverage is limited to OEnd, Otya ID, O, Atlas, legacy Core and legacy Auth. The retired Omy Worker has been deleted. Its two databases contained six seed/configuration rows each and no customer rows; do not delete either until the deployed dispatcher and OBackup have removed their bindings and recovery checks pass. Legacy Core/Auth audit history and private historical archives are retained. Native Time Travel was rehearsed on a disposable database in November; portable production archives remain uncertified.
 
 ## Recovery layers and current status

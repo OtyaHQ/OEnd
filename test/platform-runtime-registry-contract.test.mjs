@@ -153,3 +153,17 @@ test('retirement candidates resolve and currently bound historical records are r
   for (const d of ['otya-auth-db','otya-store-db','otya-player-releases']) assert.equal(review.candidates.find(c=>c.resource===d).state,'retain')
   assert.equal(review.candidates.find(c=>c.resource==='otya-assets').state,'retain')
 })
+
+test('latest runtime recheck records exact counts, isolation and bookmark-only evidence',()=>{
+  const check=cf.recheck
+  assert.equal(check.verified_at,'2026-12-30')
+  assert.equal(check.direct_worker_count,cf.workers.length)
+  assert.equal(check.production_worker_count,cf.workers.filter(w=>w.environment==='production').length)
+  assert.equal(check.staging_worker_count,cf.workers.filter(w=>w.environment==='staging').length)
+  assert.equal(check.d1_database_count,cf.data.d1.length)
+  assert.equal(check.all_d1_have_direct_binding,true)
+  assert.ok(cf.data.d1.every(d=>d.bound_workers.length>0))
+  assert.ok(Object.values(check.release_gates).every(v=>v===false))
+  assert.deepEqual(check.backup_daily_bookmark_runs.map(x=>x.complete),[6,6])
+  assert.equal(check.portable_restore_certified,false)
+})

@@ -656,6 +656,35 @@
         "Observe representative traffic and verify replacement functionality, fail-closed access and rollback.",
         "Obtain explicit resource-specific owner retirement approval before a destructive change."
       ]
+    },
+    "recheck": {
+      "verified_at": "2026-12-30",
+      "direct_worker_count": 9,
+      "production_worker_count": 5,
+      "staging_worker_count": 4,
+      "d1_database_count": 8,
+      "all_d1_have_direct_binding": true,
+      "scope": "Worker and D1 lists, direct D1/service/R2/KV/workflow bindings, release gates and recent backup workflow instance statuses; earlier domains, bucket inventory, edge, queue and provider observations retain their dates.",
+      "release_gates": {
+        "oid_sms_sending": false,
+        "oid_shared_phone_verification": false,
+        "atlas_production_phone_verification": false,
+        "atlas_staging_phone_verification": false,
+        "atlas_production_payment_execution": false,
+        "atlas_staging_payment_execution": false,
+        "quickteller_staging_ingress": false
+      },
+      "backup_daily_bookmark_runs": [
+        {
+          "date": "2026-12-29",
+          "complete": 6
+        },
+        {
+          "date": "2026-12-30",
+          "complete": 6
+        }
+      ],
+      "portable_restore_certified": false
     }
   },
   "resend": {
