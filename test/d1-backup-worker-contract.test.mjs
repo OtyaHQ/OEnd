@@ -168,3 +168,13 @@ test("SQL archive verification compares exact source and R2 read-back SHA-256", 
   assert.ok(worker.includes("R2_READBACK_SHA256_SIZE_ETAG_MATCH"));
   assert.ok(worker.includes("restoreCertified: false"));
 });
+
+test("current runbook names exact active and historical recovery targets, never mistakes legacy for primary",()=>{
+  const runbook=read("docs/OPERATIONS_RECOVERY_RUNBOOK.md");
+  for(const target of DATABASE_TARGETS) assert.ok(runbook.includes("\x60"+target.name+"\x60"),target.name);
+  assert.match(runbook,/\| OID \| `otya-id-db` \| Active production identity/);
+  assert.match(runbook,/\| Legacy identity \| `otya-auth-db` \| Historical recovery only/);
+  assert.match(runbook,/12 complete, zero incomplete/);
+  assert.match(runbook,/portable SQL archive and isolated production-data restore proof not yet certified/);
+  assert.doesNotMatch(runbook,/wrangler d1 time-travel restore/);
+});

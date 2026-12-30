@@ -1,6 +1,6 @@
 # Otya architecture and operations source of truth
 
-**Architecture decisions reviewed:** 2026-12-25
+**Architecture decisions reviewed:** 2026-12-30
 **Purpose:** One navigation point for product ownership, client access, runtime architecture, identity, website delivery and operational controls.
 
 This index is the authoritative entry point for Otya architecture documentation. It reduces conflicting plans by assigning one document to each decision area. It is not a production-readiness certificate. Live inventory evidence must be refreshed and dated separately.
@@ -15,7 +15,7 @@ This index is the authoritative entry point for Otya architecture documentation.
 4. Maintain one public API with product route groups; retain installed-client compatibility aliases until verified safe to retire.
 5. One identity, separate product permissions. Otya customer registration cannot grant access to company or owner operations.
 6. Retain independent service runtimes and data stores. Repository count is not a reason to merge security boundaries.
-7. Otya Client (`apps/otya-client`) is the customer application; the public corporate website provides information, support and approved downloads. OHub is documentation. Retired media remains compatibility/recovery only.
+7. Otya Client (`apps/otya-client`) is the customer application; the public corporate website provides information, support and approved downloads. OHub is documentation. Retired public media routes are excluded from v1.0.0; account support and historical recovery records remain protected.
 8. Production changes require targeted tests, recovery and post-change verification.
 
 
@@ -72,7 +72,7 @@ Native app
 
 ## 4. Runtime model
 
-The live inventory of 25 December records six production Workers (including the retired Omy compatibility Worker) and four staging Workers. The active production release target is Otya ID, O, OEnd, Atlas API and OBackup; Omy is excluded. Atlas Web staging already uses its isolated Worker and staging identity/API bindings. See the dated [runtime registry](platform-runtime-registry.json) for observed bindings, which must be rechecked after deployment. The corporate public site remains on the current OEnd asset path. The EC2 provider connector is a separate server process, not a new public API.
+The 29 December runtime registry and 30 December direct Worker/D1 binding recheck record five production Workers and four staging Workers. OID, OEnd, O, Atlas API and OBackup are the production runtime boundaries. Atlas Web staging uses separate API, identity and databases; Quickteller staging ingress remains gated. All eight databases have direct active or historical backup bindings. No standalone retired media Worker remains. The six OEnd production hostnames remain on the current asset path; the EC2 provider connector is a separate process, not a new public API.n Workers (including the retired Omy compatibility Worker) and four staging Workers. The active production release target is Otya ID, O, OEnd, Atlas API and OBackup; Omy is excluded. Atlas Web staging already uses its isolated Worker and staging identity/API bindings. See the dated [runtime registry](platform-runtime-registry.json) for observed bindings, which must be rechecked after deployment. The corporate public site remains on the current OEnd asset path. The EC2 provider connector is a separate server process, not a new public API.
 
 A separate source repository is not automatically another Worker. A Worker is justified by a distinct security, scaling or release boundary.
 
@@ -80,11 +80,11 @@ A separate source repository is not automatically another Worker. A Worker is ju
 
 Centralize API schemas, generated clients, error envelopes, request IDs, authentication patterns, dynamic content, notification orchestration, logging, metrics, runbooks and reusable GitHub workflows.
 
-Keep identity credentials in OID; company/financial ledgers in Opoint; retired Omy databases are recovery-only; privileged owner memory in O; backups and recovery controls in OBackup; and provider execution state in the private EC2 connector database. Central governance does not mean unrestricted cross-service database access.
+Keep identity credentials in OID; company/financial ledgers in Opoint; legacy core and identity databases are recovery-only; privileged owner memory in O; backups and recovery controls in OBackup; and provider execution state in the private EC2 connector database. Central governance does not mean unrestricted cross-service database access.
 
 ## 6. Current state and open gates
 
-For the latest read-only Cloudflare and browser-client comparison, see the [21 December web surface consolidation review](WEB_SURFACE_CONSOLIDATION_REVIEW_2026-12-21.md). It is a recommendation, not approval to move routes or merge public and private origins. The 25 December live topology is recorded in the runtime registry. The earlier evidence below is retained only as a historical snapshot, not current provisioning instructions.
+For the latest read-only Cloudflare and browser-client comparison, see the [21 December web surface consolidation review](WEB_SURFACE_CONSOLIDATION_REVIEW_2026-12-21.md). It is a recommendation, not approval to move routes or merge public and private origins. The current topology and its separately dated verification scope are recorded in the runtime registry. The earlier evidence below is retained only as a historical snapshot, not current provisioning instructions.
 
 As last checked on 2026-11-25:
 
