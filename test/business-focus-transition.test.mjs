@@ -34,3 +34,10 @@ test('public website does not offer customer account sign-in or session probing'
   assert.match(read('src/app/delete-account/page.tsx'), /Email deletion request/)
 })
 
+
+
+test('public website, footer, app information and sitemap never promote the staff workspace', () => {
+  for (const path of ['src/app/page.tsx','src/components/HomeStart.tsx','src/components/SiteNav.tsx','src/components/SiteFooter.tsx','src/app/apps/page.tsx','src/app/shop/page.tsx','src/app/help/page.tsx','src/app/company/page.tsx','src/app/sitemap.ts']) {
+    assert.doesNotMatch(read(path), /\bAtlas\b|atlas(?:-staging)?\.otya\.site|\/workspace\/invitations|\/workspace\/sign-in/i, path)
+  }
+})

@@ -1,4 +1,5 @@
 import { sendResendEmail } from './resend'
+import { atlasStaffWorkspaceLinks } from './opoint-staff-invitation'
 
 type SecretBinding = string | { get(): Promise<string> }
 interface Statement {
@@ -13,6 +14,7 @@ interface OpointAccountNotificationEnv {
   RESEND_API_KEY?: string
   OTYA_EMAIL_TRANSPORT?: Parameters<typeof sendResendEmail>[2]
   OPOINT_INVITE_SERVICE_TOKEN?: SecretBinding
+  ATLAS_WORKSPACE_ORIGIN?: string
 }
 
 const ACCOUNT_EVENT_PATH = '/internal/notifications/opoint/account-event'
@@ -155,6 +157,7 @@ export async function handleOpointStaffAccountEvent(
     }
 
     const name = cleanText(recipient?.name, 100).split(' ')[0] || 'there'
+    const workspaceLinks = atlasStaffWorkspaceLinks(env.ATLAS_WORKSPACE_ORIGIN)
     const emailId = await sendResendEmail(env.RESEND_API_KEY, {
       from: 'Otya <noreply@otya.site>',
       to: [email],
@@ -167,6 +170,7 @@ export async function handleOpointStaffAccountEvent(
         '',
         'Account role: ' + role + '.',
         'Membership status: ' + status + '.',
+        ...(status === 'ACTIVE' && workspaceLinks ? ['', 'Open your private Atlas workspace: ' + workspaceLinks.signIn, 'Bookmark this address on your work device.'] : []),
         '',
         'For help, contact your company administrator or Otya Support.',
         '— The Otya Team',

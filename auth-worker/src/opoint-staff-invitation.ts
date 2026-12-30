@@ -21,3 +21,13 @@ export function isAllowedOpointStaffInvitationRole(
 ): value is OpointStaffInvitationRole {
   return typeof value === 'string' && allowedRoles.has(value);
 }
+
+// Published only after the production workspace passes release acceptance.
+// Reject arbitrary origins, staging hosts, credentials, paths and query strings.
+export function atlasStaffWorkspaceLinks(configuredOrigin: unknown) {
+  if (configuredOrigin !== 'https://atlas.otya.site') return null;
+  return {
+    signIn: configuredOrigin + '/workspace/sign-in',
+    invitation: configuredOrigin + '/workspace/invitations/accept',
+  };
+}
