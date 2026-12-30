@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     url: 'https://otya.site/',
     title: 'Otya — Digital products and real-world services',
     description: 'Discover Otya shop services, app information and support in Mbirizi, Uganda.',
-    images: [{ url: '/brand/otya-master-mark.webp', width: 1024, height: 1024, alt: 'Otya' }],
+    images: [{ url: '/otya-release-card.jpg', width: 1200, height: 630, alt: 'Otya ecosystem' }],
   },
 }
 
@@ -49,7 +49,7 @@ export default function HomePage() {
 
       <section className="otya-shell otya-home-next" aria-label="App and support">
         <article className="otya-home-next-card">
-          <img src="/otya-app-icon.webp" width={56} height={56} alt="" loading="lazy"/>
+          <img src="/otya-app-icon-192.webp" width={56} height={56} alt="" loading="lazy"/>
           <div><h2>Otya app</h2><p>Find official information about the customer app and release availability.</p><Link href="/apps" className="otya-home-text-link">App information <span aria-hidden="true">→</span></Link></div>
         </article>
         <article className="otya-home-next-card">
