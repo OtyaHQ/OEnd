@@ -45,7 +45,7 @@ test('account workspace endpoint uses only verified identity, private binding an
   assert.match(view, /access\?\.owner \|\| access\?\.opoint === 'active'/)
   assert.match(view, /\(access\?\.owner \|\| access\?\.opoint === 'active'\) && <section aria-labelledby="company-tools-heading">/)
   assert.match(view, /<ProductCard product="opoint" title="Atlas"/)
-  assert.match(view, /action=\{access\.opoint === 'active' \? 'Use your installed company app' : undefined\}/)
+  assert.match(view, /action=\{access\.opoint === 'active' \? 'Use your administrator-issued Atlas link' : undefined\}/)
   assert.match(view, /channelNote="Browser \(OWeb\): not published yet/)
   assert.doesNotMatch(view, /title="OWeb"/)
   assert.doesNotMatch(view, /opoint\.otya\.site|\/admin\/ai/)
