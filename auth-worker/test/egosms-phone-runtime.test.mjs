@@ -118,7 +118,9 @@ test('private OPoint OTP request, delivery and verification execute end to end a
     assert.equal(f.sql.prepare('SELECT delivery_status FROM phone_verification_challenges').get().delivery_status, 'DELIVERED')
 
     const wrong = f.code() === 'A0000' ? 'A0001' : 'A0000'
-    assert.equal((await f.request('/internal/opoint/phone/verify', { otp: wrong })).status, 401)
+    const invalidOtp = await f.request('/internal/opoint/phone/verify', { otp: wrong })
+    assert.equal(invalidOtp.status, 401)
+    assert.equal((await invalidOtp.json()).code, 'PHONE_CODE_INVALID')
     assert.equal(f.sql.prepare('SELECT attempt_count FROM phone_verification_challenges').get().attempt_count, 1)
 
     const verified = await f.request('/internal/opoint/phone/verify', { otp: f.code() })
@@ -215,7 +217,9 @@ test('shared OID phone verification is opt-in, authenticated, normalized and use
     assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 429)
     assert.equal(f.sent.length, 1)
     assert.equal((await f.request(verifyPath, { otp: f.code() }, { 'x-otya-service': '', 'x-otya-service-token': '' })).status, 200)
-    assert.equal((await f.request(verifyPath, { otp: f.code() })).status, 401)
+    const consumed = await f.request(verifyPath, { otp: f.code() })
+    assert.equal(consumed.status, 401)
+    assert.equal((await consumed.json()).code, 'PHONE_CODE_INVALID')
     assert.equal(f.sql.prepare('SELECT phone_number FROM users').get().phone_number, f.recipient)
   } finally { f.close() }
 })
@@ -383,3 +387,4 @@ test('hourly cleanup bounds receipt retention without deleting recent receipts o
     assert.equal(f.sent.length, 0)
   } finally { f.close() }
 })
+

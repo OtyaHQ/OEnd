@@ -261,7 +261,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
 
     const existing = await env.AUTH_DB.prepare('SELECT id FROM users WHERE phone_number=? AND id<>? LIMIT 1')
       .bind(phone, user.id).first<{ id: string }>()
-    if (existing) return json({ error: 'This phone number cannot be used for this account.' }, 409)
+    if (existing) return json({ error: 'This phone number cannot be used for this account.', code: 'PHONE_NUMBER_UNAVAILABLE' }, 409)
 
     // Reserve a resend window before counting hourly sends or replacing the current code.
     // The database counter is atomic across Worker isolates.
@@ -348,7 +348,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
   const body = await readBoundedJsonObject(request, 4096)
   if (!body) return json({ error: 'Invalid JSON body' }, 400)
   const code = typeof body.otp === 'string' ? body.otp.trim().toUpperCase() : ''
-  if (!CODE_RE.test(code)) return json({ error: 'Invalid or expired verification code.' }, 401)
+  if (!CODE_RE.test(code)) return json({ error: 'Invalid or expired verification code.', code: 'PHONE_CODE_INVALID' }, 401)
   const challenge = await env.AUTH_DB.prepare(`
     SELECT challenge_id,phone_number,code_digest,attempt_count,status,expires_at
     FROM phone_verification_challenges WHERE user_id=? LIMIT 1
@@ -357,7 +357,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
     attempt_count: number; status: string; expires_at: string;
   }>()
   if (!challenge || challenge.status !== 'PENDING' || Date.parse(challenge.expires_at) <= Date.now()
-      || challenge.attempt_count >= MAX_ATTEMPTS) return json({ error: 'Invalid or expired verification code.' }, 401)
+      || challenge.attempt_count >= MAX_ATTEMPTS) return json({ error: 'Invalid or expired verification code.', code: 'PHONE_CODE_INVALID' }, 401)
 
   if (!(await bump(env, `phone-verify-user:${user.id}`, MAX_ATTEMPTS, 600))) {
     return json({ error: 'Too many verification attempts. Request a new code later.' }, 429)
@@ -369,7 +369,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
           status=CASE WHEN attempt_count+1>=? THEN 'LOCKED' ELSE status END
       WHERE user_id=? AND challenge_id=? AND status='PENDING' AND attempt_count<?`)
       .bind(MAX_ATTEMPTS, user.id, challenge.challenge_id, MAX_ATTEMPTS).run()
-    return json({ error: 'Invalid or expired verification code.' }, 401)
+    return json({ error: 'Invalid or expired verification code.', code: 'PHONE_CODE_INVALID' }, 401)
   }
 
   const batchDb = env.AUTH_DB as BatchDb
@@ -397,13 +397,13 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
         expected, MAX_ATTEMPTS, user.id, challenge.phone_number, verifiedAt),
     ])
     if (Number(results[1]?.meta?.changes ?? 0) !== 1) {
-      return json({ error: 'Phone verification could not be completed. Request a new code.' }, 409)
+      return json({ error: 'Phone verification could not be completed. Request a new code.', code: 'PHONE_VERIFICATION_CONFLICT' }, 409)
     }
     return json({ ok: true, status: 'verified' })
   } catch (error) {
     // The existing unique phone index prevents two accounts claiming one number.
     console.error('[auth/phone] Atomic phone verification failed:', error instanceof Error ? error.name : 'UnknownError')
-    return json({ error: 'Phone verification could not be completed safely.' }, 409)
+    return json({ error: 'Phone verification could not be completed safely.', code: 'PHONE_VERIFICATION_CONFLICT' }, 409)
   }
 }
 
@@ -446,3 +446,4 @@ export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneE
   // the request body is not: avoid buffering it before bounded parsing.
   return handleSecurePhoneRequest(request, env, targetPath)
 }
+

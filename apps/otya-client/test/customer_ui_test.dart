@@ -31,6 +31,8 @@ void main() {
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
         case CustomerOperation.receipts:
           return {'receipts': [{'receiptNumber':'TEST-001','totalAmount':150000,'completedAt':'2026-12-24','statusAtCapture':'COMPLETED'}]};
+        case CustomerOperation.requestPhone:
+        case CustomerOperation.verifyPhone:
         case CustomerOperation.readObject:
         case CustomerOperation.createObject:
         case CustomerOperation.deleteObject:
@@ -102,4 +104,50 @@ void main() {
     expect(find.text('TEST-001'), findsNothing);
     expect(find.text('Purchases'), findsNothing);
   });
+
+  testWidgets('phone verification is explicit and uses shared OID, with no automatic SMS', (tester) async {
+    var sent = 0, verified = false;
+    final account = CustomerAccount((operation, {body, token, after, recordId}) async {
+      if (operation == CustomerOperation.verifyCode) return {'ok': true, 'access_token': 'fixture', 'refresh_token': 'fixture-refresh'};
+      expect(token, 'fixture');
+      if (operation == CustomerOperation.profile) return {'ok': true, 'user': {
+        'email': 'customer@example.test', 'phone_verified': verified, 'phone_verification_available': true}};
+      if (operation == CustomerOperation.requestPhone) {
+        sent++;
+        expect(body, {'phone_number': '+256700000001'});
+        return {'ok': true, 'status': 'accepted'};
+      }
+      if (operation == CustomerOperation.verifyPhone) {
+        expect(body, {'otp': 'A1234'});
+        verified = true;
+        return {'ok': true, 'status': 'verified'};
+      }
+      throw StateError('Unexpected operation');
+    });
+    await account.signIn('customer@example.test', 'A1234');
+    await tester.pumpWidget(OtyaClient(account: account));
+    await tester.pumpAndSettle();
+    expect(sent, 0);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(sent, 0);
+    final number = find.widgetWithText(TextField, 'Ugandan mobile number');
+    await tester.ensureVisible(number);
+    await tester.enterText(number, '0700000001');
+    await tester.ensureVisible(find.text('Request phone code'));
+    await tester.tap(find.text('Request phone code'));
+    await tester.pumpAndSettle();
+    expect(sent, 1);
+    final code = find.widgetWithText(TextField, 'Phone verification code');
+    await tester.ensureVisible(code);
+    await tester.enterText(code, 'A1234');
+    await tester.ensureVisible(find.text('Verify phone number'));
+    await tester.tap(find.text('Verify phone number'));
+    await tester.pumpAndSettle();
+    expect(verified, true);
+    expect(sent, 1);
+    expect(find.text('Request another phone code'), findsNothing);
+    expect(find.text('Your phone number is verified.'), findsWidgets);
+  });
 }
+
