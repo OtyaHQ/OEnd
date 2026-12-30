@@ -9,7 +9,7 @@ test('shared root does not execute advertising on private routes',()=>{
 })
 test('home offers honest customer navigation and skip link',()=>{
   const page=read('src/app/page.tsx')
-  assert.match(page,/Otya Client information & downloads/)
+  assert.match(page,/href="\/apps"[^>]*>App information/)
   assert.doesNotMatch(page,/manage your Otya account|space\.otya\.site/)
   assert.doesNotMatch(page,/\/download\/omy-play/)
   assert.match(read('src/components/SiteNav.tsx'),/href="#main-content"/)
