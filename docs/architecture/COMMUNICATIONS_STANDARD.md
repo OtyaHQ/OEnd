@@ -18,6 +18,10 @@ OID is the sole SMS OTP authority. The existing Atlas membership-gated Opoint ro
 
 EgoSMS is a transport, not an identity provider. Keep the master send switch and shared-account rollout switch disabled until the selected account's credentials, approved sender, wallet, authenticated delivery callback, schema and controlled end-to-end delivery are proven. The shared 24-hour reservation limit defaults to 10; review it against the funded wallet and expected traffic before enabling it. It counts attempted sends, not guaranteed currency spend. Ambiguous sends consume a reservation and are not retried automatically. Provider acceptance is not delivery.
 
+Local credential, callback-format, sender and daily-limit validation precedes challenge replacement or spend reservations. Disabling outbound sends does not invalidate a previously dispatched, unexpired authenticated challenge; the separate shared-account rollout gate still controls shared verification. Only challenges whose submission was accepted or whose outcome was ambiguous can be consumed. A callback must carry exactly one token. These controls apply to both shared OID and private Atlas routes.
+
+**30 December 2026 production recheck (read-only):** recent OID scheduled readiness samples reported provider available, wallet low, callback secret format valid and sending disabled. The three expected database tables exist; no retained challenge or delivery receipt rows were observed. Retention means this is not a claim about all historical messages. The local-wallet response verifies the configured credentials can read the balance, not that the sender or authenticated callback is approved. Do not infer successful Otya-managed delivery from direct provider messages. No new SMS was sent during this inspection. Keep sending gated until the callback and owner-approved end-to-end acceptance are proven and wallet readiness is addressed.
+
 ## Email-first security delivery decision — 28 December 2026
 
 The owner prioritizes email OTPs and reserves paid SMS for serious or essential use. OID uses direct Resend for regular sign-in codes, account verification and password recovery. Ordinary purchase receipts and status updates belong in the authenticated Otya inbox; email may carry appropriate transactional notices. Direct FCM is an optional generic inbox-refresh hint. No routine receipt SMS, broadcast SMS, automatic fallback to SMS when email fails, or SMS sign-in/password recovery is enabled.
@@ -172,4 +176,5 @@ Before enabling a channel or message category in production, verify:
 8. A rollback and incident runbook exists, and monitoring alerts on delivery failures, complaints, queue age and unusual volume.
 
 A source change or passing unit test is not a production activation. Migrations, secret provisioning, provider enablement and live sends remain separate reviewed release steps.
+
 
