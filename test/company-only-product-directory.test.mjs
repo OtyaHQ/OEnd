@@ -20,7 +20,7 @@ test('company account prioritizes private tools without bypassing the membership
   assert.match(view, /access\?\.owner \|\| access\?\.opoint === 'active'/)
   assert.equal((view.match(/title="Atlas"/g) ?? []).length, 1)
   assert.doesNotMatch(view, /title="OWeb"/)
-  assert.match(view, /channelNote="Browser \(OWeb\): not published yet/)
+  assert.match(view, /Atlas is browser-only; no separate company app is required/)
   assert.match(view, /product="opoint" title="Atlas"/)
   assert.match(view, /ai=\{title === 'O'\}/)
   assert.doesNotMatch(view, /href="https:\/\/opoint\.otya\.site/)
