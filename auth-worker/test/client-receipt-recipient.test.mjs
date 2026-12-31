@@ -26,7 +26,7 @@ async function fixture(){
  const DB={prepare(q){let args=[];return {bind(...a){args=a;return this},async first(){return sql.prepare(q).get(...args)??null},async all(){return {results:sql.prepare(q).all(...args)}},async run(){return {meta:{changes:Number(sql.prepare(q).run(...args).changes)}}}}}}
  const env={AUTH_DB:DB,AUTH_JWT_SECRET:'local-synthetic-test-signing-secret',CLIENT_RECEIPT_SERVICE_TOKEN:'local-synthetic-receipt-service-secret',CLIENT_AUTOMATIC_RECEIPTS_ENABLED:'true'}
  const token=async sub=>signJwt({sub,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+600,email:null},env.AUTH_JWT_SECRET)
- const call=async(path,method,sub,body,headers={})=>route(new Request('https://oid.invalid'+path,{method,headers:{authorization:'Bearer '+await token(sub),'content-type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),env)
+ const call=async(path,method,sub,body,headers={},origin='https://oid')=>route(new Request(origin+path,{method,headers:{authorization:'Bearer '+await token(sub),'content-type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),env)
  const pref=(sub,body)=>call('/auth/client/receipts/preference',body===undefined?'GET':'PATCH',sub,body)
  const resolve=(phone,headers={})=>call('/internal/atlas/receipt-recipient','POST','staff',{phone_number:phone,branch_id:'branch'}, {'x-otya-service':'atlas-receipts','x-otya-service-token':env.CLIENT_RECEIPT_SERVICE_TOKEN,...headers})
  return {sql,env,pref,resolve,call}
@@ -103,5 +103,28 @@ test('receipt preference can be withdrawn while disabled and cannot enroll on an
   assert.equal(f.sql.prepare('SELECT enabled FROM client_receipt_preferences WHERE user_id=?').get('customer-a').enabled,0)
   assert.match(read('src/production-entrypoint.ts'),/handleClientReceiptRecipient\(request, env\)/)
   assert.match(read('wrangler.toml'),/CLIENT_AUTOMATIC_RECEIPTS_ENABLED = "false"/)
+ }finally{f.sql.close()}
+})
+
+test('recipient resolution requires the private service origin as well as the token and verified actor',async()=>{
+ const f=await fixture()
+ try{
+  await f.pref('customer-a',{enabled:true})
+  const headers={'x-otya-service':'atlas-receipts','x-otya-service-token':f.env.CLIENT_RECEIPT_SERVICE_TOKEN}
+  const body={phone_number:'+256700000001',branch_id:'branch'}
+  assert.equal((await f.call('/internal/atlas/receipt-recipient','POST','staff',body,headers,'https://otya.invalid')).status,403)
+  assert.equal((await f.call('/internal/atlas/receipt-recipient','POST','unverified',body,headers)).status,403)
+  assert.equal((await f.call('/internal/atlas/receipt-recipient','POST','staff',body,headers,'http://oid')).status,403)
+  assert.equal((await (await f.resolve('+256700000001')).json()).recipient_subject,'customer-a')
+ }finally{f.sql.close()}
+})
+test('opt-in writes are bounded and opt-out is always available even after exhaustion',async()=>{
+ const f=await fixture()
+ try{
+  for(let i=0;i<10;i++)assert.equal((await f.pref('customer-a',{enabled:true})).status,200)
+  assert.equal((await f.pref('customer-a',{enabled:true})).status,429)
+  assert.equal((await f.pref('customer-a',{enabled:false})).status,200)
+  assert.equal((await (await f.resolve('+256700000001')).json()).recipient_subject,null)
+  assert.equal((await f.pref('customer-b',{enabled:true})).status,200)
  }finally{f.sql.close()}
 })

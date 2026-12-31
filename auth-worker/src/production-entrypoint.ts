@@ -13,9 +13,11 @@ import { withAuthSecurityEvent } from './security-events'
 import { sendResendEmail } from './resend'
 import { handleOpointStaffAccountEvent } from './opoint-account-notifications'
 import { cleanupExpiredMcpOauth, handleMcpOauthRequest } from './mcp-oauth'
+import { McpBodyTooLargeError, readBoundedUtf8 } from '../../src/lib/mcp/transport.mjs'
 import {
   isAllowedOpointStaffInvitationRole,
   isOpointStaffInvitationPath,
+  atlasStaffWorkspaceLinks,
 } from './opoint-staff-invitation'
 
 interface GoogleTokenPayload {
@@ -34,6 +36,7 @@ type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & Secu
   GOOGLE_CLIENT_ID?: string
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
+  ATLAS_WORKSPACE_ORIGIN?: string
   OPOINT_INVITE_SERVICE_TOKEN?: string | { get(): Promise<string> }
   OTYA_O_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
   RESEND_WEBHOOK_SERVICE_TOKEN?: string | { get(): Promise<string> }
@@ -159,6 +162,7 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
     timeStyle: 'short',
     timeZone: 'Africa/Kampala',
   }).format(new Date(expiration)) + ' East Africa Time'
+  const workspaceLinks = atlasStaffWorkspaceLinks(env.ATLAS_WORKSPACE_ORIGIN)
   const tokenDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
   const digestHex = Array.from(tokenDigest).map(byte => byte.toString(16).padStart(2, '0')).join('')
   try {
@@ -166,22 +170,23 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
       from: 'Otya <noreply@otya.site>',
       to: [email],
       replyTo: 'support@otya.site',
-      subject: 'You have been invited to Opoint',
+      subject: 'Your private Atlas staff invitation',
       idempotencyKey: `opoint/staff-invitation/${invitationId}/${digestHex}`,
       text: [
         `Hi ${safeName},`,
         '',
-        'You have been invited to join the Opoint shop operations workspace.',
+        'You have been invited to join Atlas, the private Otya staff workspace.',
         `Your invitation role: ${role}.`,
         '',
-        'Sign in to your Otya Account, then enter this one-time invitation code in Opoint:',
+        ...(workspaceLinks ? ['Open the private Atlas invitation page: ' + workspaceLinks.invitation] : ['Ask your company administrator for the approved private Atlas address before accepting.']),
+        'Sign in with the verified Otya Account email that received this invitation. Then enter this one-time invitation code:',
         '',
         token,
         '',
         'This invitation expires on ' + expiryLabel + '.',
         'After you accept, the shop owner must activate your membership before you can access shop operations.',
         '',
-        'If you were not expecting this invitation, you can ignore this email.',
+        'Keep this code private. Do not forward the invitation. If you were not expecting it, ignore this email.',
         '— Otya',
       ].join('\n'),
     }, env.OTYA_EMAIL_TRANSPORT)
@@ -439,9 +444,13 @@ async function handleOtyaResendWebhook(request: Request, env: ProductionEnv): Pr
   const svixId = request.headers.get('svix-id')?.trim() ?? ''
   const svixTimestamp = request.headers.get('svix-timestamp')?.trim() ?? ''
   const svixSignature = request.headers.get('svix-signature')?.trim() ?? ''
-  if (!svixId || !svixTimestamp || !svixSignature || svixId.length > 256) return authError('Webhook signature required', 401)
-  const rawBody = await request.text()
-  if (new TextEncoder().encode(rawBody).byteLength > RESEND_WEBHOOK_MAX_BODY_BYTES) return authError('Webhook payload too large', 413)
+  if (!svixId || !svixTimestamp || !svixSignature || svixId.length > 256 || svixTimestamp.length > 32 || svixSignature.length > 4096) return authError('Webhook signature required', 401)
+  let rawBody: string
+  try { rawBody = await readBoundedUtf8(request, RESEND_WEBHOOK_MAX_BODY_BYTES, { preserveBom: true }) }
+  catch (error) {
+    if (error instanceof McpBodyTooLargeError) return authError('Webhook payload too large', 413)
+    return authError('Invalid webhook body', 400)
+  }
 
   let secret: string
   try { secret = await getResendWebhookSigningSecret(env) }

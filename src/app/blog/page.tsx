@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function BlogPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
     <SiteNav />
-    <main className="otya-shell flex-1 py-14 sm:py-20">
+    <main tabIndex={-1} id="main-content" className="scroll-mt-20 otya-shell flex-1 py-14 sm:py-20">
       <div className="max-w-3xl">
         <div className="otya-kicker">Otya</div>
         <h1 className="mt-4 text-4xl sm:text-6xl font-black tracking-[-.06em] leading-[1.03]">The Otya Journal.</h1>

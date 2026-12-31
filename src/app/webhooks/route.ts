@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { secureJson, errorJson } from '@/lib/response'
 import { getDB } from '@/lib/d1'
+import { McpBodyTooLargeError, readBoundedUtf8 } from '@/lib/mcp/transport.mjs'
 
 const MAX_BODY_BYTES = 256 * 1024
 const SIGNATURE_TOLERANCE_SECONDS = 5 * 60
@@ -251,13 +252,15 @@ export async function POST(req: NextRequest) {
   const svixId = req.headers.get('svix-id')?.trim() ?? ''
   const svixTimestamp = req.headers.get('svix-timestamp')?.trim() ?? ''
   const svixSignature = req.headers.get('svix-signature')?.trim() ?? ''
-  if (!svixId || !svixTimestamp || !svixSignature) {
+  if (!svixId || !svixTimestamp || !svixSignature || svixId.length > 256 || svixTimestamp.length > 32 || svixSignature.length > 4096) {
     return errorJson('Webhook signature required', 401)
   }
 
-  const rawBody = await req.text()
-  if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
-    return errorJson('Webhook payload too large', 413)
+  let rawBody: string
+  try { rawBody = await readBoundedUtf8(req, MAX_BODY_BYTES, { preserveBom: true }) }
+  catch (error) {
+    if (error instanceof McpBodyTooLargeError) return errorJson('Webhook payload too large', 413)
+    return errorJson('Invalid webhook body', 400)
   }
 
   const { env } = await getCloudflareContext({ async: true })
@@ -284,7 +287,9 @@ export async function POST(req: NextRequest) {
 
   let event: ResendWebhookEvent
   try {
-    event = JSON.parse(rawBody) as ResendWebhookEvent
+    const parsed = JSON.parse(rawBody)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return errorJson('Invalid webhook JSON', 400)
+    event = parsed as ResendWebhookEvent
   } catch {
     return errorJson('Invalid webhook JSON', 400)
   }

@@ -12,9 +12,8 @@ test('Firebase is not a production Otya authentication provider', () => {
 })
 
 test('approved Firebase capabilities remain platform services rather than account authority', () => {
-  assert.match(systemContract, /Identity\/security: `otya-auth` only/)
+  assert.match(systemContract, /OID is the canonical account\/session authority/)
   assert.match(systemContract, /FCM is transport only/)
-  assert.match(systemContract, /Firebase App Check uses Play Integrity/)
-  assert.match(systemContract, /Firebase Remote Config owns only approved client presentation\/experiment values/)
-  assert.match(systemContract, /Cloudflare remains the Otya control plane and canonical account\/session authority/)
+  assert.match(systemContract, /Remote Config cannot override identity, financial, or maintenance safety gates/)
+  assert.match(systemContract, /do not reuse retired product identities/)
 })

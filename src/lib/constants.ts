@@ -1,6 +1,7 @@
 export const OTYA = {
   name: 'Otya',
-  player: 'Omy Play',
+  client: 'Otya Client',
+  atlas: 'Atlas',
   ai: 'O',
   auth: 'OID',
   console: 'O',

@@ -38,9 +38,9 @@ export function WorkspaceDirectory() {
       {(access?.owner || access?.opoint === 'active') && <section aria-labelledby="company-tools-heading">
         <h3 id="company-tools-heading" className="mb-3 text-base font-bold">Company workspace</h3>
         <ProductCard product="opoint" title="Atlas" status={access.opoint === 'active' ? 'Company membership active' : access.opoint === 'unavailable' ? 'Membership status unavailable' : 'Membership required'}
-          detail={access.opoint === 'active' ? 'Retail, inventory, finance and workforce tools. Open your installed company app with the same account.' : 'Company business data remains restricted to active company members. Contact your company administrator if access is missing.'}
-          channelNote="Browser (OWeb): not published yet. Available only after the authenticated company browser release is verified."
-          action={access.opoint === 'active' ? 'Use your installed company app' : undefined} />
+          detail={access.opoint === 'active' ? 'Retail, inventory, finance and workforce tools in your private browser workspace.' : 'Company business data remains restricted to active company members. Contact your company administrator if access is missing.'}
+          channelNote="Your administrator supplies the private Atlas address through staff onboarding. Atlas is browser-only; no separate company app is required."
+          action={access.opoint === 'active' ? 'Use your administrator-issued Atlas link' : undefined} />
       </section>}
       {access?.owner && <section aria-labelledby="owner-tools-heading">
         <h3 id="owner-tools-heading" className="mb-3 text-base font-bold">Owner tools</h3>

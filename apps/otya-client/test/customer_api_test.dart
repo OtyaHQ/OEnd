@@ -101,6 +101,8 @@ void main() {
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
         case CustomerOperation.receipts:
           return {'receipts': []};
+        case CustomerOperation.requestPhone:
+        case CustomerOperation.verifyPhone:
         case CustomerOperation.readObject:
         case CustomerOperation.createObject:
         case CustomerOperation.deleteObject:
@@ -175,4 +177,48 @@ void main() {
     await failure;
     expect(account.signedIn, false);
   });
+
+  test('phone ownership uses only authenticated OID, no duplicate send or refresh on bad OTP', () async {
+    var sends = 0, checks = 0, refreshes = 0;
+    final account = CustomerAccount((operation, {body, token, after, recordId}) async {
+      if (operation == CustomerOperation.verifyCode) {
+        return {'ok': true, 'access_token': 'access', 'refresh_token': 'refresh'};
+      }
+      if (operation == CustomerOperation.refresh) {
+        refreshes++;
+        return {'ok': true, 'access_token': 'renewed'};
+      }
+      expect(token, 'access');
+      if (operation == CustomerOperation.requestPhone) {
+        sends++;
+        expect(body, {'phone_number': '+256700000001'});
+        return {'ok': true, 'status': 'unknown'};
+      }
+      if (operation == CustomerOperation.verifyPhone) {
+        checks++;
+        if (checks == 1) throw const CustomerFailure(401, 'PHONE_CODE_INVALID');
+        expect(body, {'otp': 'A1234'});
+        return {'ok': true, 'status': 'verified'};
+      }
+      throw StateError('Unexpected request');
+    });
+    await expectLater(account.requestPhoneVerification('0700000001'), throwsA(isA<CustomerFailure>()));
+    expect(sends, 0);
+    await account.signIn('customer@example.test', 'A1234');
+    await expectLater(account.requestPhoneVerification('invalid'), throwsA(isA<CustomerFailure>()));
+    expect(sends, 0);
+    expect(await account.requestPhoneVerification('0700 000 001'), 'unknown');
+    expect(sends, 1);
+    await expectLater(account.verifyPhoneCode('bad'), throwsA(isA<CustomerFailure>()));
+    expect(checks, 0);
+    await expectLater(account.verifyPhoneCode('B1234'),
+      throwsA(isA<CustomerFailure>().having((e) => e.code, 'code', 'PHONE_CODE_INVALID')));
+    expect(refreshes, 0);
+    expect(checks, 1);
+    await account.verifyPhoneCode('a1234');
+    expect(checks, 2);
+    expect(sends, 1);
+    expect(account.signedIn, true);
+  });
 }
+

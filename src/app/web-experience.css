@@ -78,3 +78,40 @@
 .otya-auth-page .otya-turnstile-shell { background: var(--cosmos-surface); box-shadow: none; padding: 10px; }
 .otya-auth-page .otya-security-badge { box-shadow: none; }
 .otya-auth-page input:not([type=checkbox]) { border-radius: 12px !important; background: var(--cosmos-surface); }
+
+/* Public home: a focused, information-only customer journey. */
+.otya-public-home .otya-landing-hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);align-items:center;gap:clamp(22px,5vw,72px);padding-block:clamp(36px,6vw,88px)}
+.otya-landing-copy{min-width:0}
+.otya-location-line{font-size:.84rem;font-weight:750;color:var(--cosmos-text-secondary);margin-bottom:16px}
+.otya-landing-copy h1{font-size:clamp(38px,5.6vw,76px);font-weight:780;line-height:1.02;letter-spacing:-.055em;color:var(--cosmos-text-primary)}
+.otya-landing-copy h1 span{color:var(--cosmos-primary)}
+.otya-landing-copy>p:not(.otya-location-line){font-size:clamp(16px,1.5vw,19px);line-height:1.7;max-width:55ch;margin-top:22px;color:var(--cosmos-text-secondary)}
+.otya-landing-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.otya-landing-actions a{gap:12px;min-height:50px;padding-inline:22px}
+.otya-landing-brand{background:linear-gradient(150deg,#06162f,#092b63);border-radius:24px;min-height:320px;padding:32px;display:grid;place-items:center;align-content:center;gap:20px;text-align:center;color:#fff}
+.otya-landing-brand img{width:min(240px,100%);height:auto;aspect-ratio:1;object-fit:contain;border-radius:18px}
+.otya-landing-brand p{font-size:clamp(16px,2vw,22px);font-weight:700;line-height:1.45;letter-spacing:-.02em}
+.otya-home-services{border-top:1px solid var(--cosmos-divider);padding-block:32px 38px}
+.otya-public-home h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.035em;font-weight:760;line-height:1.2}
+.otya-service-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:22px 0 12px}
+.otya-service-list article{padding:0 18px 10px 0;border-right:1px solid var(--cosmos-divider)}
+.otya-service-list article:last-child{border:0}
+.otya-service-list h3{font-size:17px;font-weight:750;margin-bottom:6px}
+.otya-service-list p,.otya-home-next-card p{font-size:15px;line-height:1.65;color:var(--cosmos-text-secondary)}
+.otya-home-text-link{display:inline-flex;min-height:44px;align-items:center;gap:8px;color:var(--cosmos-primary);font-size:14px;font-weight:750}
+.otya-home-text-link:hover{text-decoration:underline;text-underline-offset:3px}
+.otya-home-next{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-bottom:clamp(28px,5vw,60px)}
+.otya-home-next-card{display:flex;align-items:flex-start;gap:16px;border:1px solid var(--cosmos-divider);background:var(--cosmos-surface);border-radius:16px;padding:clamp(20px,3vw,32px);min-width:0}
+.otya-home-next-card h2{font-size:24px;margin-bottom:8px}
+.otya-home-next-card img{object-fit:contain;border-radius:12px;flex-shrink:0}
+.otya-public-home a:focus-visible{outline:2px solid var(--cosmos-primary);outline-offset:4px}
+@media(max-width:767px){
+ .otya-public-home .otya-landing-hero{grid-template-columns:1fr;padding-block:32px;gap:24px}
+ .otya-landing-brand{min-height:0;display:flex;justify-content:space-between;text-align:left;padding:18px;gap:18px}
+ .otya-landing-brand img{width:88px}
+ .otya-landing-brand p{flex:1}
+ .otya-service-list{grid-template-columns:1fr;gap:14px}
+ .otya-service-list article{border-right:0;border-bottom:1px solid var(--cosmos-divider);padding:0 0 14px}
+ .otya-home-next{grid-template-columns:1fr}
+}
+@media(max-width:390px){.otya-landing-actions{flex-direction:column}.otya-landing-actions>a{width:100%}.otya-landing-copy h1{font-size:38px}}

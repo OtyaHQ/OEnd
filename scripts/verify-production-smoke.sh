@@ -45,9 +45,26 @@ assert_redirect "https://otya.site/download/" "/apps/" 302
 check "https://otya.site/apps/" "^200$"
 check "https://api.otya.site/download" "^410$"
 check "https://otya.site/download?legacy=1" "^410$"
-check "https://otya.site/download/omy-play" "^(200|308)$"
-check "https://otya.site/omy-play/" "^200$"
-check "https://otya.site/download/omy-play/" "^200$"
+# Source changes and the live release are separate: require the precise expected
+# state, never accept both. Release review sets the independent live baseline
+# after a successful deployment (and resets it if rollback restores old pages).
+case "${OTYA_VERIFY_RETIRED_MEDIA_V1:-false}" in
+  true)
+    check "https://otya.site/download/omy-play" "^410$"
+    check "https://otya.site/omy-play/" "^410$"
+    check "https://otya.site/download/omy-play/" "^410$"
+    check "https://otya.site/docs/online-music/" "^410$"
+    ;;
+  false)
+    check "https://otya.site/download/omy-play" "^200$"
+    check "https://otya.site/omy-play/" "^200$"
+    check "https://otya.site/download/omy-play/" "^200$"
+    ;;
+  *)
+    echo "::error::Invalid retired-media release baseline"
+    exit 1
+    ;;
+esac
 check "https://otya.site/opoint" "^(200|301|302|307|308)$"
 
 check "https://api.otya.site/v1/auth/me" "^401$"

@@ -122,8 +122,9 @@ async function callEgoSms(
   env: EgoSmsEnv,
   method: "SendSms" | "Balance",
   extra: Record<string, unknown> = {},
+  resolvedAuth?: { username: string; password: string },
 ): Promise<Record<string, unknown>> {
-  const auth = await credentials(env);
+  const auth = resolvedAuth ?? await credentials(env);
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -172,25 +173,35 @@ async function callEgoSms(
   }
 }
 
-/** Send one live transactional SMS. No blind retry on ambiguous transport failures. */
-export async function sendEgoSms(
-  env: EgoSmsEnv,
-  recipientE164: string,
-  message: string,
-): Promise<EgoSmsAccepted> {
+async function sendConfiguration(env: EgoSmsEnv) {
   const enabled = env.EGOSMS_ENABLED === true || env.EGOSMS_ENABLED === "true";
   if (!enabled) throw new EgoSmsConfigurationError();
   // A send with an unusable callback credential would spend wallet credit
   // without a trustworthy delivery receipt. Keep this preflight fail-closed.
   const callbackToken = await resolveEgoSmsSecret(env.EGOSMS_WEBHOOK_PATH_TOKEN);
   if (!isEgoSmsCallbackToken(callbackToken)) throw new EgoSmsConfigurationError();
+  const senderId = env.EGOSMS_SENDER_ID?.trim() ?? "";
+  if (senderId && !/^[A-Za-z0-9]{1,11}$/.test(senderId)) {
+    throw new EgoSmsConfigurationError();
+  }
+  return { senderId, auth: await credentials(env) };
+}
+
+/** Verify local configuration before reserving a paid send. No provider call. */
+export async function assertEgoSmsSendConfigured(env: EgoSmsEnv): Promise<void> {
+  await sendConfiguration(env);
+}
+
+/** Send one live transactional SMS. No blind retry on ambiguous transport failures. */
+export async function sendEgoSms(
+  env: EgoSmsEnv,
+  recipientE164: string,
+  message: string,
+): Promise<EgoSmsAccepted> {
   if (!UGANDA_E164_PHONE_RE.test(recipientE164) || !message.trim() || message.length > 800) {
     throw new Error("Invalid Otya SMS request");
   }
-  const senderId = env.EGOSMS_SENDER_ID?.trim() ?? "";
-  if (senderId && !/^[A-Za-z0-9]{1,11}$/.test(senderId)) {
-    throw new Error("Invalid configured EgoSMS sender ID");
-  }
+  const { senderId, auth } = await sendConfiguration(env);
   const messageItem: Record<string, unknown> = {
     number: recipientE164.slice(1),
     message,
@@ -198,7 +209,7 @@ export async function sendEgoSms(
     // Omit senderid when blank so EgoSMS uses the approved account default.
     ...(senderId ? { senderid: senderId } : {}),
   };
-  const payload = await callEgoSms(env, "SendSms", { msgdata: [messageItem] });
+  const payload = await callEgoSms(env, "SendSms", { msgdata: [messageItem] }, auth);
   const trackingCode = typeof payload.MsgFollowUpUniqueCode === "string"
     ? payload.MsgFollowUpUniqueCode.trim()
     : "";
@@ -252,6 +263,7 @@ export async function inspectEgoSmsReadiness(env: EgoSmsEnv): Promise<{
     return { provider, wallet: "unknown", callbackFormat, callbackStatus, failureReason, ...(error instanceof EgoSmsOutcomeUnknownError ? { failureDetail: error.detail } : {}), sendingEnabled };
   }
 }
+
 
 
 

@@ -69,6 +69,8 @@ export async function handleClientReceiptRecipient(request:Request,env:ClientRec
   if(url.search) return json({error:'invalid_request'},400)
   if (resolve) {
     if(request.method!=='POST') return json({error:'method_not_allowed'},405)
+    // This capability is only called by Atlas's private OID service binding.
+    if(url.origin!=='https://oid') return json({error:'service_not_allowed'},403)
     // Separate service capability: never reuse an SMS/invitation credential.
     const secret=await resolveEgoSmsSecret(env.CLIENT_RECEIPT_SERVICE_TOKEN)
     const supplied=request.headers.get('x-otya-service-token')||''
@@ -110,6 +112,8 @@ export async function handleClientReceiptRecipient(request:Request,env:ClientRec
       // Withdrawal stays available even while the rollout is disabled.
       if(body.enabled && !enabled(env))return unavailable()
       if(body.enabled && !eligible)return json({error:'verification_required'},403)
+      // Bound authenticated opt-in mutations without ever rate-limiting withdrawal.
+      if(body.enabled && !(await reserve(env,['consent',user.id],10)))return json({error:'rate_limited'},429)
       const digest=body.enabled?await bindingDigest(env,user.id,user.phone_number!,user.phone_verified_at!):null
       const version=body.enabled?user.phone_verified_at:null
       // Guard against phone changes between reading identity and writing consent.

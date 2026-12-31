@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { isRetiredMediaPath, retiredMediaResponse } from '../src/lib/retired-media.mjs'
 const router = readFileSync(new URL('../src/production-router.mjs', import.meta.url), 'utf8')
 const wrangler = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
 const nextConfig = readFileSync(new URL('../next.config.mjs', import.meta.url), 'utf8')
@@ -30,9 +31,15 @@ test('Space root and signed-in account routes remain in the Space surface', () =
   assert.ok(router.includes("pathname === '/admin'"))
   assert.ok(router.includes("pathname.startsWith('/admin/')"))
 })
-test('the retired Otya Player download URL permanently redirects to Omy Play', () => {
-  assert.ok(router.includes("url.pathname === '/download/otya-player'"))
-  assert.ok(router.includes("redirectToHost(url, APP_HOST, '/download/omy-play', 308)"))
+test('retired media download paths stop with a neutral 410 and no redirect', async () => {
+  assert.ok(router.includes('if (isRetiredMediaPath(url.pathname)) return retiredMediaResponse(request)'))
+  for (const path of ['/download/otya-player', '/download/omy-play']) {
+    assert.equal(isRetiredMediaPath(path), true)
+    const response = retiredMediaResponse(new Request('https://otya.site' + path))
+    assert.equal(response.status, 410)
+    assert.equal(response.headers.get('location'), null)
+    assert.match(await response.text(), /Otya Client/)
+  }
 })
 test('the old O owner URL redirects into the private O console in Space', () => {
   assert.ok(router.includes("url.pathname === '/ask' || url.pathname === '/ask/'"))

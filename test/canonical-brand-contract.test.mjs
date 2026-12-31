@@ -25,7 +25,7 @@ test('website, admin wrappers and account email use one canonical Otya mark', ()
     assert.match(source, /assets\.otya\.site\/brand\/otya\/v4|otya-app-icon\.webp/, `${path} must resolve to an approved Otya artwork asset`)
   }
 
-  for (const path of ['src/app/omy-play/page.tsx', 'src/app/download/omy-play/page.tsx']) {
+  for (const path of ['src/app/apps/page.tsx', 'src/app/help/page.tsx']) {
     const page = read(path)
     assert.match(page, /<SiteNav \/>/)
     assert.match(page, /<SiteFooter \/>/)

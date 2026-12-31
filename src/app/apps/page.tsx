@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function ProductsPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
     <SiteNav />
-    <main id="main-content" className="flex-1">
+    <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1">
       <section className="otya-shell py-10 sm:py-14">
         <div className="max-w-[820px]">
           <OtyaBrandMark label="Otya" size={64}/>

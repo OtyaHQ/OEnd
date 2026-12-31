@@ -34,7 +34,7 @@ export default function OfficialLinksPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
     <SiteNav />
-    <main className="flex-1">
+    <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1">
       <section className="otya-reading py-12 sm:py-16">
         <header className="mb-8">
           <div className="inline-flex items-center gap-2"><OtyaBrandMark size={36}/><span className="text-[11px] font-black uppercase tracking-[.15em] otya-muted">Otya · Official identity</span></div>

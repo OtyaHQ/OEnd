@@ -24,3 +24,11 @@ test('one shared public probe runs after authorized deployment and independently
   assert.doesNotMatch(verify,/secrets\.|wrangler deploy|contents: write|id-token: write|pull_request_target/)
   assert.doesNotMatch(script,/wrangler|gh api|Authorization:|secrets\./)
 })
+
+test('independent probes use explicit deployed baseline; an authorized OEnd deployment requires 410',()=>{
+  assert.ok(script.includes('case "${OTYA_VERIFY_RETIRED_MEDIA_V1:-false}" in'))
+  assert.match(script,/true\)[\s\S]*?check "https:\/\/otya\.site\/download\/omy-play" "\^410\$"/)
+  assert.match(script,/false\)[\s\S]*?check "https:\/\/otya\.site\/download\/omy-play" "\^200\$"/)
+  assert.ok(deploy.includes("needs.deploy-oend.result == 'success' && 'true' || vars.OTYA_V1_MEDIA_RETIREMENT_DEPLOYED || 'false'"))
+  assert.ok(verify.includes("vars.OTYA_V1_MEDIA_RETIREMENT_DEPLOYED || 'false'"))
+})

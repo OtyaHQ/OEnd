@@ -1,0 +1,74 @@
+name: Deploy reviewed OID code only
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed OID main commit (full SHA)
+        required: true
+        type: string
+      expected_previous_version:
+        description: Exact currently active rollback Worker version
+        required: true
+        type: string
+      confirm:
+        description: Type DEPLOY-OID-CODE to authorize this code-only release
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-workflow_dispatch-refs/heads/main
+  cancel-in-progress: false
+jobs:
+  code-only:
+    if: github.ref == 'refs/heads/main'
+    name: Guard and deploy OID only
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: guard
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify explicit approval and reviewed main lineage
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          PREVIOUS: ${{ inputs.expected_previous_version }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          test "$CONFIRM" = 'DEPLOY-OID-CODE'
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$PREVIOUS" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]]
+          git -C guard merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA"
+          # Require the merged SMS integrity fix as a minimum reviewed source.
+          git -C guard merge-base --is-ancestor 5e72c37532febda64f23e8c901f3d0d01a5fa8af "$SOURCE_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: '22.23.4', package-manager-cache: false }
+      - name: Run source tests and build without deployment credentials
+        working-directory: candidate/auth-worker
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          npm ci --ignore-scripts
+          npm test
+          npm run typecheck
+          npx --no-install wrangler deploy --dry-run --outdir /tmp/oid-bundle --config wrangler.toml
+      - name: Upload candidate, compare live configuration, promote and verify
+        working-directory: candidate/auth-worker
+        env:
+          REVIEWED_SOURCE_SHA: ${{ inputs.source_sha }}
+          EXPECTED_PREVIOUS_VERSION: ${{ inputs.expected_previous_version }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node ../../guard/scripts/guarded-oid-code-deploy.mjs
+

@@ -18,6 +18,10 @@ OID is the sole SMS OTP authority. The existing Atlas membership-gated Opoint ro
 
 EgoSMS is a transport, not an identity provider. Keep the master send switch and shared-account rollout switch disabled until the selected account's credentials, approved sender, wallet, authenticated delivery callback, schema and controlled end-to-end delivery are proven. The shared 24-hour reservation limit defaults to 10; review it against the funded wallet and expected traffic before enabling it. It counts attempted sends, not guaranteed currency spend. Ambiguous sends consume a reservation and are not retried automatically. Provider acceptance is not delivery.
 
+Local credential, callback-format, sender and daily-limit validation precedes challenge replacement or spend reservations. Disabling outbound sends does not invalidate a previously dispatched, unexpired authenticated challenge; the separate shared-account rollout gate still controls shared verification. Only challenges whose submission was accepted or whose outcome was ambiguous can be consumed. A callback must carry exactly one token. These controls apply to both shared OID and private Atlas routes.
+
+**30 December 2026 production recheck (read-only):** recent OID scheduled readiness samples reported provider available, wallet low, callback secret format valid and sending disabled. The three expected database tables exist; no retained challenge or delivery receipt rows were observed. Retention means this is not a claim about all historical messages. The local-wallet response verifies the configured credentials can read the balance, not that the sender or authenticated callback is approved. Do not infer successful Otya-managed delivery from direct provider messages. No new SMS was sent during this inspection. Keep sending gated until the callback and owner-approved end-to-end acceptance are proven and wallet readiness is addressed.
+
 ## Email-first security delivery decision — 28 December 2026
 
 The owner prioritizes email OTPs and reserves paid SMS for serious or essential use. OID uses direct Resend for regular sign-in codes, account verification and password recovery. Ordinary purchase receipts and status updates belong in the authenticated Otya inbox; email may carry appropriate transactional notices. Direct FCM is an optional generic inbox-refresh hint. No routine receipt SMS, broadcast SMS, automatic fallback to SMS when email fails, or SMS sign-in/password recovery is enabled.
@@ -117,21 +121,18 @@ The release order for the pending staff/update email path is OID migration and p
 
 The next implementation stage must add these capabilities without storing raw OTPs or unnecessary message bodies in an outbox: durable event identity and recipient reference, category/channel classification, send-time consent/suppression checks, signed unsubscribe tokens, idempotent attempts, bounded retries for safe failures, dead-letter review, and delivery-state reconciliation from verified provider events. Ambiguous provider outcomes must be recorded as unknown rather than blindly resent.
 
-## 5. Existing Atlas SMS security contract (shared OID rollout is separately gated)
+## 5. Shared OID phone ownership security contract
 
-Phone SMS verification is an Opoint business-workspace capability. It is not an Omy Play feature, a public Otya ID sign-in method, a password-reset method or a Telegram replacement.
+Atlas and Otya Client use one OID verification authority. Phone ownership is not phone sign-in, a password-reset method or a general SMS facility.
 
-- Public clients use Opoint's product route: `/v1/opoint/account/phone/request` and `/v1/opoint/account/phone/verify`.
-- OEnd routes the request to the private Opoint Worker. Opoint validates the Otya ID bearer token and an active company membership before forwarding the request.
-- Opoint calls the private OID service-binding routes `/internal/opoint/phone/request` and `/internal/opoint/phone/verify` using the dedicated `OPOINT_PHONE_SERVICE_TOKEN`. This token is distinct from the staff-invitation token.
-- OID remains the verification authority: it creates the `A1234` code, stores only a keyed digest, enforces expiry, rate limits and one-time consumption, and records delivery receipts. EgoSMS transports the message only.
-- Uganda numbers use the approved `+256` format. A code expires after 10 minutes; sending is limited per account, phone and IP; verification attempts are bounded.
-- Phone verification does not create an account, enable phone login or authorize phone-based password recovery. It is only an Opoint phone-verification step.
-- SMS content identifies Opoint and Otya. Use a sender ID only when the exact value is approved by the provider; never assume a sender ID is approved.
-- No marketing SMS or bulk SMS is part of this feature. Send only after a user-initiated Opoint verification request.
-- Provider acceptance is not handset delivery. Use the authenticated delivery callback for receipt status and never treat an SMS notification as proof of business/payment completion.
+- Otya Client uses authenticated `POST /v1/auth/account/phone/request` and `POST /v1/auth/account/phone/verify`. The shared feature remains separately release-gated; the account screen offers it only when OID advertises availability.
+- Atlas retains the private membership-gated product route: `/v1/opoint/account/phone/request` and `/v1/opoint/account/phone/verify`. OEnd forwards to the private Atlas API, which verifies active company membership and calls OID through the internal service binding with the dedicated `OPOINT_PHONE_SERVICE_TOKEN`. Technical route names are retained for compatibility.
+- Both paths require an authenticated, email-verified account. OID creates the `A1234` code, stores only a keyed digest, enforces expiry, shared quotas and one-time consumption, and records delivery receipts. EgoSMS transports the message only.
+- Uganda numbers normalize to `+256` format. A code expires after 10 minutes. Sending is bounded per account, number, IP and provider-wide budget; verification attempts are bounded. A verified account number cannot be silently replaced.
+- No automatic send or resend, marketing SMS, bulk SMS, phone login or phone-based recovery. A failed phone-code check does not trigger authentication renewal or repeat the SMS.
+- SMS content identifies Otya. Use only provider-approved senders. Provider acceptance is not handset delivery; authenticated delivery callbacks reconcile to the challenge. SMS cannot prove payment completion.
 
-The generic public OID routes `/v1/auth/phone/request` and `/v1/auth/phone/verify` are retired and must remain unavailable. Omy Play must not add phone/SMS controls, provider dependencies or SMS permissions.
+The generic legacy public OID paths `/v1/auth/phone/request` and `/v1/auth/phone/verify` remain retired. No provider credentials are distributed to either application.
 
 ## 6. Templates, content and visual identity
 
@@ -175,3 +176,5 @@ Before enabling a channel or message category in production, verify:
 8. A rollback and incident runbook exists, and monitoring alerts on delivery failures, complaints, queue age and unusual volume.
 
 A source change or passing unit test is not a production activation. Migrations, secret provisioning, provider enablement and live sends remain separate reviewed release steps.
+
+

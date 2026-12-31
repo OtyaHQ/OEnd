@@ -18,7 +18,6 @@ const DEFAULT_ALLOWED_ORIGINS = new Set([
   'https://chat.openai.com',
   'https://otya.site',
   'https://space.otya.site',
-  'https://omy.otya.site',
 ])
 
 const MCP_TOOLS = Object.freeze([

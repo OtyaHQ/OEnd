@@ -107,17 +107,15 @@ test('website, install surfaces and build pipeline use one Otya mark and name', 
   assert.match(company, /Otya Holdings Limited is the intended parent entity/)
   assert.match(company, /registration process/)
   assert.doesNotMatch(layout, /Otya Transfer|Watch Together/)
-  assert.match(read('src/app/omy-play/page.tsx'), /retirement notice/)
+  assert.match(read('src/app/apps/page.tsx'), /Otya Client/)
   assert.doesNotMatch(component, /otya-mark-current\.png/)
 })
 
 
-test('public Omy Play recovery notices do not load or require Turnstile', () => {
-  const download = read('src/app/download/omy-play/page.tsx')
-
-  assert.match(download, /No public download is offered/)
-  assert.doesNotMatch(download, /turnstile/i)
-  assert.doesNotMatch(download, /api\/download\/verify/)
+test('public customer download information does not expose retired installers or require Turnstile', () => {
+  const page=read('src/app/apps/page.tsx')
+  assert.match(page,/verified Otya Client download is not available yet/)
+  assert.doesNotMatch(page,/turnstile|api\/download\/verify|\/download\/omy-play/i)
 })
 
 test('appearance control stays in existing website and Space chrome, outside the auth security logic', () => {

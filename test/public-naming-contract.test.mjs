@@ -2,18 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
-const constants=read('src/lib/constants.ts'), product=read('src/app/omy-play/page.tsx'), help=read('src/app/help/page.tsx'), admin=read('src/app/admin/ai/ConsoleClient.tsx')
+const constants=read('src/lib/constants.ts'), product=read('src/app/apps/page.tsx'), help=read('src/app/help/page.tsx'), admin=read('src/app/admin/ai/ConsoleClient.tsx')
 const publicVisible=constants+'\n'+product+'\n'+help
 test('public brand uses Otya and historical media terminology stays outside help', () => {
   assert.match(constants,/name: 'Otya'/)
-  assert.match(constants,/player: 'Omy Play'/)
+  assert.match(constants,/client: 'Otya Client'/)
+  assert.match(constants,/atlas: 'Atlas'/)
+  assert.doesNotMatch(constants,/Omy Play/)
   assert.match(constants,/auth: 'OID'/)
   assert.match(constants,/description: 'Otya connects customers to shop services, account security and support/)
   assert.doesNotMatch(constants,/description: [^\n]*(?:Omy Play|retirement)/)
-  assert.match(product,/Omy Play/)
-  assert.doesNotMatch(product,/\['Send'|Download Omy Play/)
-  assert.match(product,/>Get support</)
-  assert.match(product,/discontinued/)
+  assert.match(product,/Otya Client/)
+  assert.doesNotMatch(product,/Omy Play|Download Omy Play/)
   assert.doesNotMatch(help,/Send is not connecting|Download Omy Play/)
   assert.match(help,/>Account support</)
   assert.doesNotMatch(help,/space\.otya\.site/)

@@ -118,7 +118,9 @@ test('private OPoint OTP request, delivery and verification execute end to end a
     assert.equal(f.sql.prepare('SELECT delivery_status FROM phone_verification_challenges').get().delivery_status, 'DELIVERED')
 
     const wrong = f.code() === 'A0000' ? 'A0001' : 'A0000'
-    assert.equal((await f.request('/internal/opoint/phone/verify', { otp: wrong })).status, 401)
+    const invalidOtp = await f.request('/internal/opoint/phone/verify', { otp: wrong })
+    assert.equal(invalidOtp.status, 401)
+    assert.equal((await invalidOtp.json()).code, 'PHONE_CODE_INVALID')
     assert.equal(f.sql.prepare('SELECT attempt_count FROM phone_verification_challenges').get().attempt_count, 1)
 
     const verified = await f.request('/internal/opoint/phone/verify', { otp: f.code() })
@@ -155,6 +157,53 @@ test('disabled transport fails closed and send limit prevents excess provider us
     assert.equal(hourly.status, 429)
     assert.notEqual((await hourly.json()).code, 'PHONE_RESEND_COOLDOWN')
     assert.equal(f.sent.length, 3)
+  } finally { f.close() }
+})
+
+test('invalid local send configuration never creates a challenge or consumes a quota', async () => {
+  const f = await fixture()
+  try {
+    const original = {...f.env}
+    for (const change of [{EGOSMS_WEBHOOK_PATH_TOKEN:'invalid'}, {EGOSMS_USERNAME:''}, {EGOSMS_PASSWORD:{get:async()=>{throw Error('unavailable')}}}, {EGOSMS_SENDER_ID:'invalid sender'}, {EGOSMS_DAILY_SEND_LIMIT:'0'}]) {
+      Object.assign(f.env, original, change)
+      assert.equal((await f.request('/internal/opoint/phone/request',{phone_number:f.recipient})).status,503)
+      assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM phone_verification_challenges').get().n,0)
+      assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM auth_otp_rate_limits').get().n,0)
+      assert.equal(f.sent.length,0)
+      for(const name of Object.keys(change)) if(!(name in original)) delete f.env[name]
+    }
+    Object.assign(f.env,original)
+    assert.equal((await f.request('/internal/opoint/phone/request',{phone_number:f.recipient})).status,202)
+    assert.equal(f.sent.length,1)
+  } finally { f.close() }
+})
+
+test('stopping outbound SMS does not invalidate an already dispatched OTP; undispatched challenges cannot verify', async () => {
+  const f = await fixture()
+  try {
+    f.env.OID_SHARED_PHONE_VERIFICATION_ENABLED='true'
+    assert.equal((await f.request('/auth/account/phone/request',{phone_number:f.recipient})).status,202)
+    f.sql.exec("UPDATE phone_verification_challenges SET provider_status='NOT_SENT'")
+    assert.equal((await f.request('/auth/account/phone/verify',{otp:f.code()})).status,401)
+    assert.equal(f.sql.prepare('SELECT phone_verified_at FROM users').get().phone_verified_at,null)
+    f.sql.exec("UPDATE phone_verification_challenges SET provider_status='UNKNOWN'")
+    f.env.EGOSMS_ENABLED='false'
+    assert.equal((await f.request('/auth/account/phone/request',{phone_number:f.recipient})).status,503)
+    f.env.OID_SHARED_PHONE_VERIFICATION_ENABLED='false'
+    assert.equal((await f.request('/auth/account/phone/verify',{otp:f.code()})).status,503)
+    f.env.OID_SHARED_PHONE_VERIFICATION_ENABLED='true'
+    assert.equal((await f.request('/auth/account/phone/verify',{otp:f.code()})).status,200)
+    assert.equal(f.sent.length,1)
+  } finally { f.close() }
+})
+
+test('ambiguous duplicate callback token parameters are rejected without persisting a receipt', async () => {
+  const f = await fixture()
+  try {
+    const url='https://synthetic.invalid/internal/webhooks/egosms?token='+f.env.EGOSMS_WEBHOOK_PATH_TOKEN+'&token='+f.env.EGOSMS_WEBHOOK_PATH_TOKEN
+    const response=await phone.handleEgoSmsDeliveryWebhook(new Request(url,{method:'POST',body:JSON.stringify({MsgFollowUpUniqueCode:'synthetic-tracking',number:f.recipient.slice(1),Status:'Delivered'})}),f.env)
+    assert.equal(response.status,401)
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM egosms_delivery_receipts').get().n,0)
   } finally { f.close() }
 })
 
@@ -215,7 +264,9 @@ test('shared OID phone verification is opt-in, authenticated, normalized and use
     assert.equal((await f.request('/internal/opoint/phone/request', { phone_number: f.recipient })).status, 429)
     assert.equal(f.sent.length, 1)
     assert.equal((await f.request(verifyPath, { otp: f.code() }, { 'x-otya-service': '', 'x-otya-service-token': '' })).status, 200)
-    assert.equal((await f.request(verifyPath, { otp: f.code() })).status, 401)
+    const consumed = await f.request(verifyPath, { otp: f.code() })
+    assert.equal(consumed.status, 401)
+    assert.equal((await consumed.json()).code, 'PHONE_CODE_INVALID')
     assert.equal(f.sql.prepare('SELECT phone_number FROM users').get().phone_number, f.recipient)
   } finally { f.close() }
 })
@@ -383,3 +434,5 @@ test('hourly cleanup bounds receipt retention without deleting recent receipts o
     assert.equal(f.sent.length, 0)
   } finally { f.close() }
 })
+
+

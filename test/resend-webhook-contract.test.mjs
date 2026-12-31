@@ -18,10 +18,10 @@ test('Resend webhook verifies the exact raw Svix message before JSON parsing', (
   assert.match(route, /req\.headers\.get\('svix-timestamp'\)/)
   assert.match(route, /req\.headers\.get\('svix-signature'\)/)
   assert.match(route, /SIGNATURE_TOLERANCE_SECONDS = 5 \* 60/)
-  assert.match(route, /const rawBody = await req\.text\(\)/)
+  assert.match(route, /rawBody = await readBoundedUtf8\(req, MAX_BODY_BYTES, \{ preserveBom: true \}\)/)
   assert.match(route, /`\$\{svixId\}\.\$\{svixTimestamp\}\.\$\{rawBody\}`/)
   assert.match(route, /HMAC', hash: 'SHA-256'/)
-  assert.ok(route.indexOf('const rawBody = await req.text()') < route.indexOf('JSON.parse(rawBody)'))
+  assert.ok(route.indexOf('rawBody = await readBoundedUtf8(req, MAX_BODY_BYTES') < route.indexOf('JSON.parse(rawBody)'))
 })
 
 test('Resend signing secret stays out of source and is resolved server-side', () => {
