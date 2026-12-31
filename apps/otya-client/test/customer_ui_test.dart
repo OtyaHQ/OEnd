@@ -99,6 +99,7 @@ void main() {
     expect(find.text('Atlas'), findsNothing);
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Sign out'), 200);
     await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
