@@ -1,0 +1,70 @@
+name: Deploy reviewed OID staging code only
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed OID main commit
+        required: true
+        type: string
+      expected_previous_version:
+        description: Exact active oid-staging rollback version
+        required: true
+        type: string
+      confirm:
+        description: Type DEPLOY-OID-STAGING-CODE
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: oid-staging-code-release
+  cancel-in-progress: false
+jobs:
+  code-only:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: guard
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify main lineage and explicit staging approval
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          PREVIOUS: ${{ inputs.expected_previous_version }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          test "$CONFIRM" = DEPLOY-OID-STAGING-CODE
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$PREVIOUS" =~ ^[a-f0-9-]{36}$ ]]
+          git -C guard merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA"
+          git -C guard merge-base --is-ancestor 6b9236cf361cbd45627b06e14182da9836c98f26 "$SOURCE_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22.23.4'
+          package-manager-cache: false
+      - name: Test staging identity and build without credentials
+        working-directory: candidate/auth-worker
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm test
+          npm run typecheck
+          npx --no-install wrangler deploy --dry-run --outdir /tmp/oid-staging-bundle --config wrangler.staging.toml
+      - name: Verify isolated version, upload, compare surface and promote
+        working-directory: candidate/auth-worker
+        env:
+          REVIEWED_SOURCE_SHA: ${{ inputs.source_sha }}
+          EXPECTED_PREVIOUS_VERSION: ${{ inputs.expected_previous_version }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OID_STAGING_DEPLOY_TOKEN }}
+        run: node ../../guard/scripts/guarded-oid-staging-code-deploy.mjs
