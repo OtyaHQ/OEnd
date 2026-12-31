@@ -35,6 +35,7 @@ export function externalServiceHeaders(input) {
   for (const name of [
     'x-otya-service',
     'x-otya-service-token',
+    'x-otya-guest-receipt-token',
     'x-otya-session-refresh',
     'x-otya-internal-secret',
     'x-internal-secret',
@@ -57,4 +58,5 @@ export async function dispatchLegacyPublicAuth(request, binding, forward) {
   }
   return forward(binding, new Request(request, { headers: externalServiceHeaders(request.headers) }), 'Authentication service unavailable')
 }
+
 

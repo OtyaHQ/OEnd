@@ -1,6 +1,7 @@
 import openNextWorker from '../.open-next/worker.js'
 import backendWorker from './telegram-entrypoint.mjs'
 import { handleTogetherControl } from './together-control.mjs'
+import { handleGuestReceiptPortal } from './lib/guest-receipt-portal.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
 import { handleOtyaMcpAuthorizationServerMetadataRequest, handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
 import { isPublicClientDownloadPage, isRetiredMediaPath, retiredMediaResponse } from './lib/retired-media.mjs'
@@ -197,6 +198,9 @@ async function routeOtyaRequest(request, env, ctx) {
       return redirectToHost(url, APP_HOST, canonicalPath, 308)
     }
 
+    // Guest receipt access is isolated from the public website and its analytics.
+    if (host === APP_HOST && url.pathname === '/receipts') return handleGuestReceiptPortal(request, env)
+
     // Public MCP is a separately scoped OEnd capability. It must not be
     // routed through the product API gateway or the private Admin AI surface.
     if (host === API_HOST && url.pathname === '/.well-known/oauth-authorization-server') {
@@ -290,6 +294,7 @@ function withRequestSecurityHeaders(response, requestId, url) {
   headers.set('X-Otya-Request-Id', requestId)
   headers.set('X-Content-Type-Options', 'nosniff')
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  if (url.hostname === APP_HOST && pathname === '/receipts') headers.set('Referrer-Policy', 'no-referrer')
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
   headers.set('Strict-Transport-Security', 'max-age=31536000')
   headers.set('X-Frame-Options', 'DENY')
@@ -335,4 +340,5 @@ export default {
     }
   },
 }
+
 

@@ -41,7 +41,7 @@ test('both public API aliases enforce the same private identity boundary', async
 })
 
 test('supported authentication and public OAuth endpoints retain their existing mapping', async () => {
-  for (const path of ['/auth/me', '/auth/account/phone/request', '/auth/account/phone/verify', '/auth/login/otp/request', '/auth/refresh', '/auth/mcp/authorize', '/auth/mcp/token', '/auth/mcp/revoke']) {
+  for (const path of ['/auth/me', '/auth/client/receipts/preference', '/auth/account/phone/request', '/auth/account/phone/verify', '/auth/login/otp/request', '/auth/refresh', '/auth/mcp/authorize', '/auth/mcp/token', '/auth/mcp/revoke']) {
     let forwarded
     const echo = { async fetch(req) { forwarded = req; return new Response(null, { status: 204 }) } }
     assert.equal(restrictedPublicAuthPath(path), false)
@@ -53,7 +53,7 @@ test('supported authentication and public OAuth endpoints retain their existing 
 })
 
 test('external callers cannot transfer reserved service proof but request data remains intact', async () => {
-  for (const path of ['/auth/login', '/v1/auth/login', '/v1/opoint/products']) {
+  for (const path of ['/auth/login', '/v1/auth/login', '/v1/opoint/products', '/v1/atlas/client/receipts']) {
     let forwarded
     const echo = { async fetch(req) { forwarded = req; return new Response(null, { status: 204 }) } }
     const original = new Request('https://api.otya.site' + path + '?source=fixture', {
@@ -61,6 +61,7 @@ test('external callers cannot transfer reserved service proof but request data r
       headers: {
         Authorization: 'Bearer fixture', 'Content-Type': 'application/json',
         'X-Otya-Service': 'fixture', 'X-Otya-Service-Token': 'fixture',
+        'X-Otya-Guest-Receipt-Token': 'fixture',
         'X-Otya-Session-Refresh': 'fixture', 'X-Otya-Internal-Secret': 'fixture',
         'X-Internal-Secret': 'fixture', 'X-Otya-Admin-Action': 'fixture',
         'Idempotency-Key': 'fixture-key',
@@ -71,7 +72,7 @@ test('external callers cannot transfer reserved service proof but request data r
       ? await dispatchVersionedApiRequest(original, { AUTH: echo, OPOINT_API: echo })
       : await dispatchLegacyPublicAuth(original, echo, forward)
     assert.equal(response.status, 204)
-    for (const name of ['x-otya-service','x-otya-service-token','x-otya-session-refresh','x-otya-internal-secret','x-internal-secret','x-otya-admin-action']) {
+    for (const name of ['x-otya-service','x-otya-service-token','x-otya-guest-receipt-token','x-otya-session-refresh','x-otya-internal-secret','x-internal-secret','x-otya-admin-action']) {
       assert.equal(forwarded.headers.get(name), null, name)
     }
     assert.equal(forwarded.headers.get('authorization'), 'Bearer fixture')
@@ -97,3 +98,4 @@ test('production legacy forwarding cannot skip the shared route policy', () => {
   assert.match(gateway, /restrictedPublicAuthPath\(pathname\.slice/)
   assert.match(gateway, /externalServiceHeaders\(request\.headers\)/)
 })
+
