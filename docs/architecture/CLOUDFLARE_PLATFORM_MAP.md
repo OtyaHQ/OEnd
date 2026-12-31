@@ -22,16 +22,15 @@
 | Otya ID — Staging | `oid-staging` | Staging | Isolated identity |
 | Atlas API — Staging | `atlas-api-staging` | Staging | Isolated business API |
 | Atlas Web — Staging | `atlas-dashboard-staging` | Staging | Browser workspace |
-| Atlas Quickteller ingress — Staging | `atlas-quickteller-staging-ingress` | Staging | Provider-test ingress |
 
-All ten Workers have observability enabled. Six Atlas/OID Worker public-preview settings were rechecked and disabled; other preview settings retain their previous verification date. Atlas Web staging uses sampled diagnostics and redacted query strings, with raw invocation logs disabled. The staging Atlas API binds only its staging D1 and staging Otya ID service; Atlas Web staging binds staging Atlas API and staging Otya ID. No production business database is bound to a staging Worker in the inspected settings. The registry records exact current bindings, including backup bindings and any resources that do not appear in those bindings.
+All nine Workers have observability enabled. Six Atlas/OID Worker public-preview settings were rechecked and disabled; other preview settings retain their previous verification date. Atlas Web staging uses sampled diagnostics and redacted query strings, with raw invocation logs disabled. The staging Atlas API binds only its staging D1 and staging Otya ID service; Atlas Web staging binds staging Atlas API and staging Otya ID. No production business database is bound to a staging Worker in the inspected settings. The registry records exact current bindings, including backup bindings and any resources that do not appear in those bindings.
 
 Atlas staging uses `atlas-staging.otya.site` under Cloudflare Access, restricted to owner acceptance until native staging OID is validated. This is not production staff access. The custom-domain API reports Cloudflare's deployment environment as `production`; the bound service, identity and database are staging-only. The live D1 catalogue contains eight databases; OBackup binds six production/legacy identity and core databases. The retired media databases and their bindings are absent from this inventory; nothing here authorizes additional deletion.
 
 ## Lean V1 environment contract
 
 - Retain one reviewed product source and design; use separate runtime settings and data only where required for safe acceptance.
-- Production has six Workers; staging has four, of which three form the minimum identity/API/dashboard stack. The fourth is a provider-test ingress and a retirement candidate after callback dependency and replacement validation.
+- Production has six Workers; staging has three: identity, API and dashboard. The disabled Quickteller ingress was retired with owner approval and verified absent. Its source is retained; future provider sandbox testing uses the existing Atlas staging services and isolated data.
 - The only dedicated staging data resources are two D1 databases and one KV namespace. Do not add duplicate R2, queues, public website, backup service or owner runtime by default.
 - Keep all production and staging identity secrets, sessions, data and provider execution isolated. Staging uses synthetic records, never production customer or employee data.
 - Prioritize historical archive and unused-resource retirement over collapsing safe release boundaries. The two legacy databases still bind to OBackup, the historical release bucket still binds to OEnd, and live shared assets and queue dead-letter relationships must be preserved.
