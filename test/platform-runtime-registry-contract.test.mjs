@@ -12,7 +12,7 @@ const sorted = values => [...values].sort()
 
 test('registry records a dated, sanitized topology and separately dated historical evidence', () => {
   assert.equal(registry.schema_version, 2)
-  assert.equal(registry.verified_at, '2026-12-29')
+  assert.equal(registry.verified_at, '2027-01-01')
   assert.equal(cf.zone.name, 'otya.site')
   assert.equal(cf.zone.status, 'active')
   assert.equal(cf.edge_security.verified_at, '2026-11-24')
@@ -28,12 +28,12 @@ test('canonical product and service names are distinct from immutable runtime id
   assert.equal(new Set(cf.workers.map(w => w.display_name)).size, cf.workers.length)
 })
 
-test('all nine live workers have direct public previews disabled', () => {
+test('all ten recorded live workers have direct public previews disabled', () => {
   assert.deepEqual(sorted(cf.workers.map(w => w.name)), sorted([
     'o', 'obackup', 'oend', 'oid', 'opoint', 'oid-staging',
-    'atlas-api-staging', 'atlas-dashboard-staging', 'atlas-quickteller-staging-ingress',
+    'atlas-api-staging', 'atlas-dashboard-staging', 'atlas-quickteller-staging-ingress', 'atlas-dashboard',
   ]))
-  assert.equal(cf.workers.filter(w => w.environment === 'production').length, 5)
+  assert.equal(cf.workers.filter(w => w.environment === 'production').length, 6)
   assert.equal(cf.workers.filter(w => w.environment === 'staging').length, 4)
   for (const w of cf.workers) {
     assert.equal(w.workers_dev, false, w.name)
@@ -82,13 +82,15 @@ test('every listed service, D1, KV, R2, queue and workflow binding resolves', ()
   }
 })
 
-test('six public domains route to OEnd; Atlas staging has a separate restricted hostname', () => {
+test('six public domains route to OEnd; Atlas has two separate environment hostnames', () => {
   assert.deepEqual(sorted(cf.custom_domains.filter(x => x.worker === 'oend').map(x => x.hostname)), sorted([
     'otya.site','www.otya.site','api.otya.site','space.otya.site','docs.otya.site','status.otya.site',
   ]))
-  const staging = cf.custom_domains.filter(x => x.worker !== 'oend')
+  const staging = cf.custom_domains.filter(x => x.environment === 'staging')
   assert.deepEqual(staging, [{hostname:'atlas-staging.otya.site', worker:'atlas-dashboard-staging', environment:'staging', access:'owner-restricted staging'}])
   assert.equal(worker(staging[0].worker).environment, 'staging')
+  assert.equal(cf.custom_domains.find(x => x.hostname === 'atlas.otya.site').worker, 'atlas-dashboard')
+  assert.deepEqual(sorted(resources('atlas-dashboard','service')), sorted(['oid','opoint']))
   assert.equal(cf.data.d1.length, 8)
   assert.ok(cf.data.d1.every(db => !['omy-prod-db','omy-play-prod-db'].includes(db.name)))
   assert.equal(resources('obackup', 'd1').length, 6)
@@ -154,16 +156,34 @@ test('retirement candidates resolve and currently bound historical records are r
   assert.equal(review.candidates.find(c=>c.resource==='otya-assets').state,'retain')
 })
 
-test('latest runtime recheck records exact counts, isolation and bookmark-only evidence',()=>{
+test('historical runtime recheck records prior counts, isolation and bookmark-only evidence',()=>{
   const check=cf.recheck
   assert.equal(check.verified_at,'2026-12-30')
-  assert.equal(check.direct_worker_count,cf.workers.length)
-  assert.equal(check.production_worker_count,cf.workers.filter(w=>w.environment==='production').length)
-  assert.equal(check.staging_worker_count,cf.workers.filter(w=>w.environment==='staging').length)
+  assert.equal(check.direct_worker_count,9)
+  assert.equal(check.production_worker_count,5)
+  assert.equal(check.staging_worker_count,4)
   assert.equal(check.d1_database_count,cf.data.d1.length)
   assert.equal(check.all_d1_have_direct_binding,true)
   assert.ok(cf.data.d1.every(d=>d.bound_workers.length>0))
   assert.ok(Object.values(check.release_gates).every(v=>v===false))
   assert.deepEqual(check.backup_daily_bookmark_runs.map(x=>x.complete),[6,6])
   assert.equal(check.portable_restore_certified,false)
+})
+
+
+test('lean staging uses only isolated identity, API and dashboard resources with explicit provider exception', () => {
+  const c=cf.consolidation
+  assert.equal(c.verified_at,registry.verified_at)
+  assert.equal(c.inventory.workers,cf.workers.length)
+  assert.equal(c.inventory.production_workers,cf.workers.filter(w=>w.environment==='production').length)
+  assert.equal(c.inventory.staging_workers,cf.workers.filter(w=>w.environment==='staging').length)
+  assert.equal(c.inventory.worker_custom_domains,cf.custom_domains.length)
+  assert.deepEqual(sorted(cf.workers.filter(w=>w.environment==='staging').map(w=>w.name)),sorted([...c.minimum_staging.workers,c.minimum_staging.optional_worker]))
+  assert.deepEqual(sorted(cf.data.d1.filter(d=>d.environment==='staging').map(d=>d.name)),sorted(c.minimum_staging.d1))
+  assert.deepEqual(sorted(cf.data.kv.filter(d=>d.environment==='staging').map(d=>d.name)),sorted(c.minimum_staging.kv))
+  for (const w of cf.workers.filter(w=>w.environment==='staging')) {
+    assert.ok(w.bindings.every(b=>!['r2_bucket','queue','workflow'].includes(b.type)),w.name)
+  }
+  assert.equal(c.release_evidence.native_staging_oid_live,false)
+  assert.equal(c.release_evidence.full_v1_certified,false)
 })
