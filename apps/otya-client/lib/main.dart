@@ -62,7 +62,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   final phoneNumber = TextEditingController();
   final phoneCode = TextEditingController();
   bool phoneChallengePending = false;
-  bool linkedReceiptView = false;
+  bool linkedReceiptView = true;
   Map<String, dynamic>? receiptPreference;
   int section = 0;
   bool sent = false;
@@ -75,6 +75,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   List<Map<String,dynamic>>? receipts;
   List<Map<String,dynamic>>? storage;
   String? noticeCursor, receiptCursor, storageCursor;
+  final receiptPageCursors = <String?>[null];
   String? openedRecord;
   String? openedText;
   final receiptSearch = TextEditingController();
@@ -83,9 +84,10 @@ class _CustomerHomeState extends State<CustomerHome> {
 
   void clearRecords() {
     section = 0;
-    linkedReceiptView = false; receiptPreference = null;
+    linkedReceiptView = true; receiptPreference = null;
     profile = null; notices = null; receipts = null; storage = null;
     noticeCursor = receiptCursor = storageCursor = null;
+    receiptPageCursors..clear()..add(null);
     openedRecord = openedText = null;
     receiptSearch.clear();
     phoneNumber.clear(); phoneCode.clear(); phoneChallengePending = false;
@@ -192,14 +194,28 @@ class _CustomerHomeState extends State<CustomerHome> {
     noticeCursor = cursor(data);
   }
 
-  Future<void> loadReceipts({String? after}) async {
+  Future<void> loadReceipts({String? after, bool previous = false}) async {
     final data = linkedReceiptView
         ? await widget.account.atlasReceipts(after: after)
         : await widget.account.receipts(after: after);
     if (!mounted) return;
-    receipts = page(data, 'receipts');
+    final items = page(data, 'receipts');
+    final next = cursor(data);
+    // Reject a looping or previously visited cursor and leave the existing page
+    // intact if validation fails. Never mix shared copies with linked purchases.
+    if (next != null && (next == after || receiptPageCursors.contains(next) && !previous && after != null)) {
+      throw const CustomerFailure(503);
+    }
+    if (previous) {
+      receiptPageCursors.removeLast();
+    } else if (after == null) {
+      receiptPageCursors..clear()..add(null);
+    } else {
+      receiptPageCursors.add(after);
+    }
+    receipts = items;
     receiptSearch.clear();
-    receiptCursor = cursor(data);
+    receiptCursor = next;
   }
 
   Future<void> changeReceiptView(bool linked) async {
@@ -207,6 +223,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     linkedReceiptView = linked;
     receipts = null;
     receiptCursor = null;
+    receiptPageCursors..clear()..add(null);
     receiptSearch.clear();
     await loadReceipts();
   }
@@ -503,14 +520,14 @@ class _CustomerHomeState extends State<CustomerHome> {
             const Text('Find your recorded shop purchases. Select a purchase for its details and receipt.'),
             const SizedBox(height: 12),
             Wrap(spacing: 8, children: [
-              ChoiceChip(label: const Text('Receipt copies'), selected: !linkedReceiptView,
-                onSelected: busy ? null : (_) => perform(() => changeReceiptView(false))),
-              ChoiceChip(label: const Text('Linked receipts'), selected: linkedReceiptView,
+              ChoiceChip(label: const Text('My purchases'), selected: linkedReceiptView,
                 onSelected: busy ? null : (_) => perform(() => changeReceiptView(true))),
+              ChoiceChip(label: const Text('Shared copies'), selected: !linkedReceiptView,
+                onSelected: busy ? null : (_) => perform(() => changeReceiptView(false))),
             ]),
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('Refresh purchases')),
             if (receipts != null) ...[
-              if (receipts!.isEmpty) Text(linkedReceiptView ? 'No linked purchases found.' : 'No shared receipts found.'),
+              if (receipts!.isEmpty) Text(linkedReceiptView ? 'No linked purchases yet. Purchases from participating shops appear here when account receipt linking is enabled.' : 'No shared receipt copies found.'),
               if (receipts!.isNotEmpty) ...[
                 TextField(controller: receiptSearch, enabled: !busy,
                   onChanged: (_) => setState(() {}),
@@ -530,7 +547,15 @@ class _CustomerHomeState extends State<CustomerHome> {
                   onTap: receipt['receiptNumber'] is String ? () => openReceipt(receipt) : null,
                 ),
               ),
-              if (receiptCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)), child: const Text('Next purchases')),
+              Wrap(spacing: 8, children: [
+                if (receiptPageCursors.length > 1) TextButton(
+                  onPressed: busy ? null : () => perform(() => loadReceipts(
+                    after: receiptPageCursors[receiptPageCursors.length - 2], previous: true)),
+                  child: const Text('Previous page')),
+                if (receiptCursor != null) TextButton(
+                  onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)),
+                  child: const Text('Next page')),
+              ]),
               const Text('Receipt copies reflect the sale at capture, not current refund or settlement status.'),
             ],
             ],
