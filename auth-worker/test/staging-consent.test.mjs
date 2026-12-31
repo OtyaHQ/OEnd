@@ -148,6 +148,37 @@ test('private OID staging consent routes isolate accounts and block provider act
     const eventCount = db.prepare("SELECT COUNT(*) AS n FROM consent_events WHERE user_id='oid-fixture-2'").get().n
     await stage.scheduled({}, env)
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM consent_events WHERE user_id='oid-fixture-2'").get().n, eventCount)
+
+    // Exercise the real OID handlers and D1 challenge state via a fake email
+    // transport. The random one-time code never leaves this test process.
+    let deliveredCode;
+    let deliveries=0;
+    globalThis.fetch=async (url,init) => {
+      assert.equal(String(url),'https://api.resend.com/emails');
+      const message=JSON.parse(init.body);
+      assert.deepEqual(message.to,['owner@example.test']);
+      assert.match(message.subject,/^\[Atlas staging\]/);
+      if(message.tags?.some(tag=>tag.name==='purpose'&&tag.value==='sign-in-otp')){
+        deliveries++;
+        deliveredCode=message.text.match(/\b[A-Z][0-9]{4}\b/)?.[0];
+      }
+      return Response.json({id:'synthetic-delivery'});
+    };
+    assert.equal((await dashboard('/auth/login/otp/request','POST',{email:'owner@example.test'})).status,202);
+    assert.equal(deliveries,1);
+    assert.match(deliveredCode,/^[A-Z][0-9]{4}$/);
+    assert.equal((await dashboard('/auth/login/otp/request','POST',{email:'owner@example.test'})).status,202);
+    assert.equal(deliveries,1,'resend cooldown must prevent duplicate delivery');
+    const login=await dashboard('/auth/login/otp/verify','POST',{email:'owner@example.test',code:deliveredCode});
+    assert.equal(login.status,200);
+    const session=await login.json();
+    assert.equal(session.user.id,'synthetic-owner');
+    assert.equal((await dashboard('/auth/login/otp/verify','POST',{email:'owner@example.test',code:deliveredCode})).status,401);
+    assert.equal((await dashboard('/auth/verify','GET',undefined,session.access_token)).status,200);
+    assert.equal((await dashboard('/auth/refresh','POST',{refresh_token:session.refresh_token})).status,200);
+    assert.equal((await dashboard('/auth/logout','POST',{refresh_token:session.refresh_token})).status,200);
+    assert.equal((await dashboard('/auth/refresh','POST',{refresh_token:session.refresh_token})).status,401);
+
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0)
   } finally {
     globalThis.fetch = savedFetch
