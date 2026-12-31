@@ -112,3 +112,18 @@ test('the welcome panel and product card follow shared light and dark surface to
   assert.match(css, /\.otya-start-card:focus-visible/)
   assert.match(css, /max-width: 479px/)
 })
+
+
+test('public home prioritizes the real shop location, services and contact without staff access', () => {
+  const home=read('src/app/page.tsx'), css=read('src/app/web-experience.css'), nav=read('src/components/SiteNav.tsx');
+  assert.match(home,/id="visit-heading">Find our shop/);
+  assert.match(home,/Old Market area/);
+  assert.match(home,/href="\/shop"/);
+  assert.match(home,/href="\/contact"/);
+  assert.doesNotMatch(home,/atlas\.otya\.site|\/workspace|checkout|sign-in/i);
+  assert.match(css,/\.otya-visit-panel\{/);
+  assert.match(css,/@media\(max-width:767px\)[\s\S]*\.otya-landing-hero\{grid-template-columns:1fr/);
+  assert.match(nav,/min-width: 1024px/);
+  assert.match(nav,/lg:hidden/);
+  assert.match(nav,/lg:flex/);
+});
