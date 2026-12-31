@@ -10,7 +10,7 @@ export default function NotFound() {
   return (
     <div className="min-h-screen flex flex-col otya-ambient" style={{ color: 'var(--cosmos-text-primary)' }}>
       <SiteNav />
-      <main className="flex-1 grid place-items-center px-6 py-16 text-center">
+      <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1 grid place-items-center px-6 py-16 text-center">
         <section className="max-w-lg">
           <div className="flex justify-center"><OtyaBrandMark size={56} label="Otya" /></div>
           <div className="mt-6 text-7xl sm:text-8xl font-black" style={{ color: 'var(--cosmos-primary)' }}>404</div>

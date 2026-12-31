@@ -17,11 +17,11 @@ test('Atlas uses existing membership response and hides private company tools fr
   assert.match(workspace, /\/api\/account-session\/workspace-access/)
   assert.doesNotMatch(workspace, /href="https:\/\/opoint\.otya\.site/)
 })
-test('legacy media recovery is discoverable only as support, without reactivating its APIs', () => {
+test('legacy media is absent from public navigation and all old paths fail closed', () => {
   const footer = read('src/components/SiteFooter.tsx')
-  assert.match(footer, /title: 'Support'[^\n]*\['Legacy app support', '\/omy-play'\]/)
+  assert.doesNotMatch(footer, /Legacy app support|\/omy-play/)
   assert.doesNotMatch(footer, /\/download\/omy-play|title: 'Services'[^\n]*Omy Play/)
-  assert.match(read('src/production-router.mjs'), /isRetiredMediaPath\(url\.pathname\) && !isPublicLegacyMediaPage\(request\)/)
+  assert.match(read('src/production-router.mjs'), /isRetiredMediaPath\(url\.pathname\)/)
 })
 
 
@@ -34,3 +34,10 @@ test('public website does not offer customer account sign-in or session probing'
   assert.match(read('src/app/delete-account/page.tsx'), /Email deletion request/)
 })
 
+
+
+test('public website, footer, app information and sitemap never promote the staff workspace', () => {
+  for (const path of ['src/app/page.tsx','src/components/HomeStart.tsx','src/components/SiteNav.tsx','src/components/SiteFooter.tsx','src/app/apps/page.tsx','src/app/shop/page.tsx','src/app/help/page.tsx','src/app/company/page.tsx','src/app/sitemap.ts']) {
+    assert.doesNotMatch(read(path), /\bAtlas\b|atlas(?:-staging)?\.otya\.site|\/workspace\/invitations|\/workspace\/sign-in/i, path)
+  }
+})

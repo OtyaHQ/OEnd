@@ -1,139 +1,47 @@
 # Otya production recovery runbook
 
-This runbook covers Otya Core (`otya-store-db`) and Otya Auth (`otya-auth-db`). It is an operator procedure, not an automatic recovery workflow.
+**Current operational targets — 30 December 2026.** This is an operator procedure, not automatic recovery or approval to mutate production. The [runtime registry](architecture/platform-runtime-registry.json) and [backup automation](D1_BACKUP_AUTOMATION.md) own the dated evidence. Older runbook examples that treated the legacy core/auth databases as active are superseded.
 
-## Principles
+| Recovery domain | Exact database | Retention role |
+|---|---|---|
+| OEnd | `otya-end-db` | Active production gateway and shared records |
+| OID | `otya-id-db` | Active production identity and account security |
+| O | `o-prod-db` | Active private intelligence state |
+| Atlas | `opoint-prod-db` | Active private company and financial records |
+| Legacy core | `otya-store-db` | Historical recovery only |
+| Legacy identity | `otya-auth-db` | Historical recovery only |
 
-- Prefer diagnosis and rollback of application code before restoring data.
-- A D1 Time Travel restore overwrites the selected production database in place and is destructive.
-- Never restore both databases merely because one service is unhealthy.
-- Never restore R2, KV, queues, secrets, DNS, Firebase, Resend or Telegram as part of a D1 recovery unless separate evidence shows those resources are affected.
-- Preserve the Otya architecture boundary: Core data and Auth data are separate recovery domains.
-- Record the incident time, affected service, last known-good time and operator before any destructive action.
-- Do not put credentials, OTPs, JWTs, API tokens or private keys into incident notes.
+Staging uses `oid-staging-db` and `opoint-staging-db`; never substitute these for production targets or expose production data in staging. OBackup has six production/legacy D1 bindings and three private R2 destinations. All six daily instances completed on both 29 and 30 December 2026 (12 complete, zero incomplete in the two-day query). These captures are bookmark evidence, not restore certification.
 
-## Routine readiness check
+## Incident triage and safe decision gates
 
-The `Otya Operations Readiness` GitHub workflow is intentionally read-only. It checks:
+1. Identify affected service, exact database (if any), time, recent deployed version and operator. Separate code, credentials, queues/provider availability, asset delivery and database corruption.
+2. Prefer a code rollback or scoped configuration repair for code/config regressions. Do not restore data merely because a service is unavailable.
+3. For confirmed corruption, stop or fence the affected writers and record the last known-good bookmark/time, data-loss window, schema compatibility, recovery point, rollback/forward plan and post-restore invariants.
+4. Require explicit target-specific approval before any destructive restore or remote schema change. Preserve account IDs, audit records, payment ledgers and ownership.
+5. Never restore multiple databases together merely for convenience. Recovery of identity, financial, shared records, private AI, R2, queues, KV or providers must be separately justified.
 
-1. repository migration discipline;
-2. whether Core has unapplied D1 migrations;
-3. Auth migration visibility without applying Auth migrations;
-4. whether Time Travel information can be retrieved for both production databases.
-
-It never performs `d1 time-travel restore`.
-
-## Before a production deployment
-
-1. Confirm the target commit passed Core/Web, Auth and Next validation.
-2. Confirm Security passed.
-3. Review the migration diff. Destructive SQL requires explicit review and the repository approval marker.
-4. Confirm the deployment is an explicit `workflow_dispatch` on `main` with the intended component and exact `DEPLOY` confirmation.
-5. For Core deployments, the deploy path applies pending Core migrations before Worker promotion. A migration failure must stop the deployment.
-6. Do not automatically apply Auth migrations while the preserved-schema repair path remains in service.
-
-## Incident triage
-
-Before considering a database restore, determine which class of failure is present:
-
-- **Worker/code regression:** roll back the Worker/version; do not restore D1.
-- **Bad configuration/secret:** repair the binding/secret; do not restore D1.
-- **Queue backlog/provider outage:** stop or drain the affected producer; do not restore D1.
-- **R2 release artifact issue:** repair/re-publish the release object; do not restore D1.
-- **D1 schema/data corruption or accidental destructive write:** Time Travel may be appropriate.
-
-Capture evidence from Admin operational stats, Cloudflare logs/metrics, workflow runs and the affected endpoint before changing state.
-
-## Inspect current recovery points
-
-Core:
-
-```bash
-npx wrangler d1 time-travel info otya-store-db --json
-```
-
-Auth:
-
-```bash
-npx wrangler d1 time-travel info otya-auth-db --config auth-worker/wrangler.toml --json
-```
-
-To inspect a past timestamp, use an explicit UTC/RFC3339 timestamp with `--timestamp`.
-
-## Restore decision gate
-
-A production D1 restore should happen only when all of these are true:
-
-- the incident is confirmed to be data/schema corruption rather than application/configuration failure;
-- the affected database is identified;
-- a last known-good timestamp/bookmark is identified;
-- the expected data loss window is understood;
-- the current application version is compatible with the restored schema;
-- the operator has captured the current incident evidence;
-- a post-restore validation plan is ready.
-
-If any item is unknown, stop and investigate rather than guessing.
-
-## Destructive restore commands
-
-These commands are examples only. Replace the placeholder with the reviewed bookmark or timestamp.
-
-Core:
-
-```bash
-npx wrangler d1 time-travel restore otya-store-db --bookmark=<REVIEWED_BOOKMARK>
-```
-
-Auth:
-
-```bash
-npx wrangler d1 time-travel restore otya-auth-db --config auth-worker/wrangler.toml --bookmark=<REVIEWED_BOOKMARK>
-```
-
-Never put either command in an unattended scheduled workflow.
+For routine read-only Time Travel inspection, use the exact approved active database name and its actual Wrangler configuration. Do not perform a production restore to test a bookmark.
 
 ## Recovery evidence: native Time Travel versus portable SQL
 
-These are separate procedures and must not be described as interchangeable.
+**Native Time Travel** restores the selected source D1 database in place. It overwrites data to the reviewed point. A native bookmark is not a portable archive and cannot certify a restore into another database.
 
-**Native Time Travel** restores the selected source D1 database in place. It overwrites that database to the reviewed point in time. It is the fast, short-retention incident recovery path; it is not a way to clone a production database into a disposable database. Never run the destructive restore command as a routine test or certification exercise.
+**Portable SQL recovery** requires a verified SQL export stored in private R2. The private OBackup Worker has the dedicated `D1_BACKUP_API_TOKEN` Secrets Store binding provisioned on 27 December; the credential has account-wide D1 Write scope and was issued with expiry on 26 January 2027. This observation confirms the binding, not credential usability or an export. Scheduled runs remain bookmark-only. Manual export must name exactly one approved target and use `mode: "sql-export"`, `confirm: "EXPORT"`. An export may temporarily make that source database unavailable, so schedule a separate approved maintenance window. Never log or export the credential.
 
-**Portable SQL recovery** requires a verified SQL export stored in private R2. A portable archive can be imported into a newly created disposable D1 for an independent restore rehearsal. The current OBackup SQL-export implementation requires Cloudflare's account-wide D1 Write permission, which is not database-scoped. The dedicated OBackup token is deliberately unprovisioned and the export workflow is manual-only. Do not create or store that credential unless the account owner separately accepts the broad permission and export-time database unavailability.
+For each separately approved portable recovery rehearsal:
+1. Capture an SQL export for the exact source database and record source identity, time, byte count and SHA-256.
+2. Store it only in the specified private backup destination; verify exact byte count and SHA-256 after read-back.
+3. Import the verified SQL into a new, separately provisioned disposable database, never the live source. Use restricted infrastructure and preserve data confidentiality.
+4. Verify migration ledger, schema objects, row counts and application-specific invariants without emitting personal data. For Atlas, reconcile ledger and payment totals and verify write fencing; for OID, verify account/session integrity without disclosing secrets.
+5. Record source archive digest, target identity, elapsed restore time, tested application commit and validation outcome. Certify only that exact archive, never every database from one successful restore.
 
-Before a portable SQL workflow can be called certified, it must complete all of the following for each source database:
-1. Export one database at a time and record the source database ID, export bookmark/time and format.
-2. Write the SQL file to the correct private R2 backup destination and verify byte count plus SHA-256 on read-back.
-3. Import the verified archive into a separate disposable D1 using `wrangler d1 execute <disposable-database> --remote --file=<verified-archive.sql>`.
-4. Verify schema/migration objects, representative row counts and critical application invariants without logging production personal data.
-5. Record archive digest, disposable database ID, restore duration, application version and validation results.
+Current status: daily native bookmark capture verified; portable SQL archive and isolated production-data restore proof not yet certified. An older disposable fixture Time Travel test does not certify these six datasets.
 
-A successful native bookmark capture or a successful restore rehearsal on a newly created fixture database does not certify the eight production datasets. Do not change their manifests from `restoreCertified: false` on that basis. Until a portable archive has been imported and validated, describe the production recovery posture accurately as: daily native bookmark capture verified; portable SQL archive and isolated production-data restore proof not yet certified.
+## Production deployment and post-recovery acceptance
 
+Use the approved release plan, exact candidate commit, exact rollback version and verified CI. The standard dependency-aware OEnd deployment also selects other services, so a code-only approval cannot be used to authorize that broader workflow. Review the live deploy plan and any repair/migration or credential steps before dispatch.
 
-## Post-restore checks
+After an approved restore, test the affected domain first, then identity, role authorization, gateway/service bindings, Atlas membership/business invariants, public website, queues and notifications. Keep payment and SMS execution gated until reconciliation confirms no duplicate or ambiguous actions. Record the final evidence and release the writer fence only after acceptance.
 
-After a restore, validate only the affected recovery domain first, then the ecosystem:
-
-1. D1 responds and expected migration/schema objects exist.
-2. Core public read endpoints respond if Core was restored.
-3. Auth verification/sign-in boundaries respond if Auth was restored.
-4. Core → Auth and Core → Next private service checks pass.
-5. Admin stats load without schema errors.
-6. Telegram webhook/Next readiness remains healthy.
-7. Push, email and release metadata are inspected for duplicate/replayed work before producers are resumed.
-8. Run the normal live Otya smoke checks.
-9. Record the restore bookmark/timestamp, reason and verification result in the incident record.
-
-## Long-retention recovery
-
-D1 Time Travel is the first-line point-in-time recovery system. If Otya later requires recovery beyond the plan's Time Travel window, introduce a separately reviewed D1 export-to-R2 retention policy. Do not mix long-retention database exports with the public APK/release namespace, and encrypt/restrict any export that can contain user or authentication data.
-
-## Things this runbook never authorizes
-
-- deleting a D1 database or KV namespace;
-- resetting all users;
-- deleting R2 release artifacts;
-- rotating production secrets without a specific incident reason;
-- restoring both Core and Auth merely for convenience;
-- bypassing the explicit production deployment gate;
-- publishing incident details containing user/private operational data.
+This runbook does not authorize data export, destructive restore, database or bucket deletion, owner reset, credential rotation, financial execution or production migration.

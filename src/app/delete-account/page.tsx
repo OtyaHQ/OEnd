@@ -14,7 +14,7 @@ const deletionEmail = 'mailto:support@otya.site?subject=Otya%20account%20deletio
 export default function DeleteAccountPage() {
   return <div className="min-h-screen flex flex-col otya-ambient" style={{ color: 'var(--cosmos-text-primary)' }}>
     <SiteNav />
-    <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
       <header className="mb-7">
         <div className="otya-kicker mb-2">Otya · Account deletion</div>
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-[-.04em]">Delete your Otya account</h1>

@@ -1,7 +1,7 @@
 name: otya_client
-description: Otya customer application, separate from Atlas Web.
+description: Otya Client, the customer application for Otya's business.
 publish_to: none
-version: 0.1.0+1
+version: 1.0.0+2
 environment:
   sdk: '>=3.14.0 <4.0.0'
   flutter: '3.50.0'

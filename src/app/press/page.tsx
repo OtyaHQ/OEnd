@@ -36,7 +36,7 @@ const productPoints = [
 export default function PressPage() {
   return <div className="min-h-screen flex flex-col bg-[color:var(--cosmos-scaffold)] text-[color:var(--cosmos-text-primary)]">
     <SiteNav />
-    <main className="flex-1">
+    <main tabIndex={-1} id="main-content" className="scroll-mt-20 flex-1">
       <section className="otya-reading py-12 sm:py-16">
         <header data-otya-enter className="mb-10">
           <div className="inline-flex items-center gap-2"><OtyaBrandMark size={36}/><span className="text-[11px] font-black uppercase tracking-[.15em] otya-muted">Otya · Press & Media</span></div>

@@ -8,6 +8,8 @@ enum CustomerOperation {
   requestCode('POST', '/v1/auth/login/otp/request'),
   verifyCode('POST', '/v1/auth/login/otp/verify'),
   profile('GET', '/v1/auth/me'),
+  requestPhone('POST', '/v1/auth/account/phone/request'),
+  verifyPhone('POST', '/v1/auth/account/phone/verify'),
   refresh('POST', '/v1/auth/refresh'),
   logout('POST', '/v1/auth/logout'),
   notices('GET', '/v1/customer/notices'),
@@ -205,6 +207,38 @@ class CustomerAccount {
   }
 
   Future<Map<String, dynamic>> profile() => _authorized(CustomerOperation.profile);
+
+  // Phone ownership is separate from sign-in and never sends automatically.
+  Future<String> requestPhoneVerification(String value) async {
+    var phone = value.trim().replaceAll(RegExp(r'[ ()-]'), '');
+    if (RegExp(r'^0[0-9]{9}$').hasMatch(phone)) {
+      phone = '+256${phone.substring(1)}';
+    } else if (RegExp(r'^256[0-9]{9}$').hasMatch(phone)) {
+      phone = '+$phone';
+    }
+    if (!RegExp(r'^\+256[0-9]{9}$').hasMatch(phone)) {
+      throw const CustomerFailure(400, 'PHONE_NUMBER_INVALID');
+    }
+    final result = await _authorized(CustomerOperation.requestPhone,
+        body: {'phone_number': phone});
+    final state = result['status'];
+    if (result['ok'] != true || state is! String ||
+        !['accepted', 'unknown', 'already_verified'].contains(state)) {
+      throw const CustomerFailure(503, 'PHONE_VERIFICATION_UNAVAILABLE');
+    }
+    return state;
+  }
+
+  Future<void> verifyPhoneCode(String value) async {
+    final otp = value.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z][0-9]{4}$').hasMatch(otp)) {
+      throw const CustomerFailure(400, 'PHONE_CODE_INVALID');
+    }
+    final result = await _authorized(CustomerOperation.verifyPhone, body: {'otp': otp});
+    if (result['ok'] != true || result['status'] != 'verified') {
+      throw const CustomerFailure(503, 'PHONE_VERIFICATION_UNAVAILABLE');
+    }
+  }
   Future<Map<String, dynamic>> notices({String? after}) => _authorized(CustomerOperation.notices, after: after);
   Future<Map<String, dynamic>> receipts({String? after}) => _authorized(CustomerOperation.receipts, after: after);
   Future<Map<String, dynamic>> storage({String? after}) => _authorized(CustomerOperation.storage, after: after);
@@ -276,10 +310,15 @@ class CustomerAccount {
       if (_generation != generation) throw const CustomerFailure(401);
       return result;
     } on CustomerFailure catch (error) {
+      // A bad phone OTP is not a bearer-token failure. Do not refresh or replay it.
+      if (operation == CustomerOperation.verifyPhone && error.code == 'PHONE_CODE_INVALID') rethrow;
       if (error.status != 401 || _generation != generation) rethrow;
       // Renew but never automatically replay a mutation.
       if (operation.method != 'GET') {
         await _renewOnce(generation, refresh);
+        if (operation == CustomerOperation.requestPhone || operation == CustomerOperation.verifyPhone) {
+          throw const CustomerFailure(409, 'PHONE_RETRY_EXPLICITLY');
+        }
         throw const CustomerFailure(409, 'RETRY_EXPLICITLY');
       }
       final renewed = _access != access ? _access! : await _renewOnce(generation, refresh);

@@ -8,9 +8,9 @@ export function releaseAnnouncementText(release) {
     .filter(line => line && !/https?:\/\/|@[\w]+|^co-authored-by:|^contributors?:/i.test(line))
     .slice(0, 3).map(line => `• ${Array.from(line).slice(0, 130).join('')}`).join('\n') : ''
   return [
-    `Otya ${String(release.version).slice(0, 30)} · New update`,
+    `Otya Client ${String(release.version).slice(0, 30)} · New update`,
     notes,
-    'See the full release notes and get the Android download below.',
+    'View official Otya Client release information and availability below.',
     'Otya · Made with care in Uganda',
   ].filter(Boolean).join('\n\n')
 }

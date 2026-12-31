@@ -71,7 +71,7 @@ test('Opoint gateway forwards bearer auth, strips browser cookies and maps the s
 })
 
 test('retired media requests never reach a service even when a legacy binding exists', async () => {
-  assert.match(productionRouter, /isRetiredMediaPath\(url\.pathname\) && !isPublicLegacyMediaPage\(request\)/)
+  assert.match(productionRouter, /isRetiredMediaPath\(url\.pathname\)/)
   let calls = 0
   const binding = { async fetch() { calls++; return new Response('unexpected') } }
   for (const path of ['/v1/omy/health', '/v1/omy-play/releases/latest', '/omy-play/api/device', '/v1/omy/apk/arm64', '/api/omy-play/latest', '/api/bookmarks', '/api/equalizer']) {
@@ -118,7 +118,7 @@ test('CORS preflight permits only approved Otya origins and headers', async () =
   assert.equal(badHeader.status, 403)
 })
 
-test('Omy public consumer origin can use the OID bearer API without cookie credentials', async () => {
+test('retired consumer origin cannot access the OID bearer API', async () => {
   let forwarded
   const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/auth/register', {
     method: 'OPTIONS',
@@ -130,8 +130,8 @@ test('Omy public consumer origin can use the OID bearer API without cookie crede
   }), {
     AUTH: { async fetch(request) { forwarded = request; return new Response('unexpected') } },
   })
-  assert.equal(response.status, 204)
-  assert.equal(response.headers.get('access-control-allow-origin'), 'https://omy.otya.site')
+  assert.equal(response.status, 403)
+  assert.equal(response.headers.get('access-control-allow-origin'), null)
   assert.equal(response.headers.get('access-control-allow-credentials'), null)
   assert.equal(forwarded, undefined)
 })
@@ -139,13 +139,13 @@ test('Omy public consumer origin can use the OID bearer API without cookie crede
 test('upstream binding failures return a stable 503 with approved CORS headers', async () => {
   const response = await dispatchVersionedApiRequest(
     new Request('https://api.otya.site/v1/opoint/products', {
-      headers: { Origin: 'https://omy.otya.site' },
+      headers: { Origin: 'https://otya.site' },
     }),
     { OPOINT_API: { async fetch() { throw new Error('private service unavailable') } } },
   )
   assert.equal(response.status, 503)
   assert.deepEqual(await response.json(), { error: 'upstream_unavailable' })
-  assert.equal(response.headers.get('access-control-allow-origin'), 'https://omy.otya.site')
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://otya.site')
   assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
 })
@@ -217,7 +217,7 @@ test('gateway owns response CORS and strips service cookies without replacing ex
     'set-cookie': 'upstream_session=example; Secure; HttpOnly',
     'vary': 'Accept-Encoding, origin',
   } }) } } }
-  for (const origin of ['https://omy.otya.site', '']) {
+  for (const origin of ['https://otya.site', '']) {
     const response = await dispatchVersionedApiRequest(new Request('https://api.otya.site/v1/opoint/products', {
       headers: origin ? { Origin: origin } : {},
     }), env)

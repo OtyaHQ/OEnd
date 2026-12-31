@@ -4,7 +4,7 @@ import { handleTogetherControl } from './together-control.mjs'
 import { handleGuestReceiptPortal } from './lib/guest-receipt-portal.mjs'
 import { dispatchVersionedApiRequest } from './lib/api-gateway.mjs'
 import { handleOtyaMcpAuthorizationServerMetadataRequest, handleOtyaMcpMetadataRequest, handleOtyaMcpRequest } from './lib/mcp/otya-mcp.mjs'
-import { isPublicClientDownloadPage, isPublicLegacyMediaPage, isRetiredMediaPath, retiredMediaResponse } from './lib/retired-media.mjs'
+import { isPublicClientDownloadPage, isRetiredMediaPath, retiredMediaResponse } from './lib/retired-media.mjs'
 import { isSensitiveArtifactProbePath } from './lib/sensitive-artifact-probe.mjs'
 import { applyPrivateWebPolicy, privateSpaceRobotsResponse } from './lib/private-web-policy.mjs'
 export { OtyaReleaseWorkflow } from './telegram-entrypoint.mjs'
@@ -150,7 +150,6 @@ function applyCanonicalBrowserPolicy(response) {
   headers.set('Content-Security-Policy', CANONICAL_CSP)
   headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
-  if (url.hostname === APP_HOST && pathname === '/receipts') headers.set('Referrer-Policy', 'no-referrer')
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
   headers.set('Strict-Transport-Security', 'max-age=31536000')
   headers.set('X-Frame-Options', 'DENY')
@@ -185,7 +184,7 @@ async function routeOtyaRequest(request, env, ctx) {
     // Only an exact public website page read redirects to Otya Client information.
     if (isPublicClientDownloadPage(request)) return redirectToHost(url, APP_HOST, '/apps/', 302)
 
-    if (isRetiredMediaPath(url.pathname) && !isPublicLegacyMediaPage(request)) return retiredMediaResponse(request)
+    if (isRetiredMediaPath(url.pathname)) return retiredMediaResponse(request)
 
     // Canonical website origin: www, Docs and Status remain compatibility
     // hostnames but redirect permanently to paths on the apex.
@@ -221,10 +220,6 @@ async function routeOtyaRequest(request, env, ctx) {
     if (host === API_HOST && (
       url.pathname === '/v1'
       || url.pathname.startsWith('/v1/')
-      // Legacy Omy mobile paths are temporarily kept behind OEnd.
-      // The compatibility alias forwards through the same private OMY binding.
-      || url.pathname === '/omy-play'
-      || url.pathname.startsWith('/omy-play/')
     )) {
       return dispatchVersionedApiRequest(request, env)
     }
@@ -279,7 +274,6 @@ async function routeOtyaRequest(request, env, ctx) {
       if (host === APP_HOST && url.pathname === '/developer-connections') return redirectToHost(url, SPACE_HOST, '/developer-connections')
       if (host === APP_HOST && (url.pathname === '/admin' || url.pathname.startsWith('/admin/'))) return redirectToHost(url, SPACE_HOST, url.pathname)
       if (host === APP_HOST && (url.pathname === '/ask' || url.pathname === '/ask/')) return redirectToHost(url, SPACE_HOST, '/admin/ai/')
-      if (host === APP_HOST && url.pathname === '/download/otya-player') return redirectToHost(url, APP_HOST, '/download/omy-play', 308)
       if (host === APP_HOST && (url.pathname === '/help' || url.pathname === '/help/')) return dispatchSurface(request, url, env, ctx, '/help/')
       if (host === APP_HOST && (url.pathname === '/docs' || url.pathname === '/docs/')) return dispatchSurface(request, url, env, ctx, '/docs/')
       if (host === APP_HOST && (url.pathname === '/status' || url.pathname === '/status/')) return dispatchSurface(request, url, env, ctx, '/status/')

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {handleGuestReceiptPortal} from '../src/lib/guest-receipt-portal.mjs';
 const url='https://otya.site/receipts',token='a'.repeat(32),reference='OTY-FIXTURE',credential='fixture-credential-'.repeat(3);
 const receipt={reference,companyName:'Example Shop',branchName:'Main',issuedAt:'2026-12-29 12:30:00',currency:'UGX',paymentMethod:'CASH',subtotal:3000,discount:0,tax:0,total:3000,items:[{name:'Cable <demo>',quantity:2,unitPrice:1500,discount:0,total:3000,internalCost:500}],privatePhone:'private',actor:'private'};
@@ -16,3 +17,16 @@ test('wrong origin, query credentials, malformed body, disabled access and missi
  const f=fixture();for(const req of [post({token,reference},{headers:{origin:'https://other.invalid'}}),post({token,reference},{url:url+'?token=x'}),post('null'),post({token,reference,other:'x'}),post({token:'bad',reference})])assert.equal((await handleGuestReceiptPortal(req,f.env)).status,404);assert.equal((await handleGuestReceiptPortal(post('x'.repeat(1025)),f.env)).status,413);assert.equal((await handleGuestReceiptPortal(post(),{...f.env,RATE_LIMITER:null})).status,404);assert.equal((await handleGuestReceiptPortal(post(),{...f.env,RATE_LIMITER:{limit:async()=>({success:false})}})).status,429);assert.equal(f.seen.length,0);
 });
 test('gateway exposes only the exact apex receipt path and preserves its no-referrer headers',()=>{const router=readFileSync(new URL('../src/production-router.mjs',import.meta.url),'utf8');assert.match(router,/host === APP_HOST && url.pathname === '\/receipts'\) return handleGuestReceiptPortal/);assert.match(router,/pathname === '\/receipts'\) headers.set\('Referrer-Policy', 'no-referrer'\)/);});
+
+test('normal OpenNext HTML still receives canonical browser security policy without request scope',async()=>{
+ const router=readFileSync(new URL('../src/production-router.mjs',import.meta.url),'utf8');
+ const start=router.indexOf('function applyCanonicalBrowserPolicy(response) {');
+ const end=router.indexOf('async function dispatchOpenNext',start);
+ assert.ok(start>=0&&end>start);
+ const apply=runInNewContext(router.slice(start,end)+'\napplyCanonicalBrowserPolicy',{Response,Headers,CANONICAL_CSP:"default-src 'self'"});
+ const result=apply(new Response('<html>ordinary page</html>',{headers:{'content-type':'text/html'}}));
+ assert.equal(result.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
+ assert.equal(result.headers.get('content-security-policy'),"default-src 'self'");
+ assert.equal(result.headers.get('x-frame-options'),'DENY');
+ assert.equal(await result.text(),'<html>ordinary page</html>');
+});

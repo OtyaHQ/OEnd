@@ -16,6 +16,7 @@ import { McpBodyTooLargeError, readBoundedUtf8 } from '../../src/lib/mcp/transpo
 import {
   isAllowedOpointStaffInvitationRole,
   isOpointStaffInvitationPath,
+  atlasStaffWorkspaceLinks,
 } from './opoint-staff-invitation'
 
 interface GoogleTokenPayload {
@@ -34,6 +35,7 @@ type ProductionEnv = Record<string, unknown> & AdminMfaEnv & SecureOtpEnv & Secu
   GOOGLE_CLIENT_ID?: string
   GOOGLE_WEB_CLIENT_ID?: string
   RESEND_API_KEY?: string
+  ATLAS_WORKSPACE_ORIGIN?: string
   OPOINT_INVITE_SERVICE_TOKEN?: string | { get(): Promise<string> }
   OTYA_O_MAIL_SERVICE_TOKEN?: string | { get(): Promise<string> }
   RESEND_WEBHOOK_SERVICE_TOKEN?: string | { get(): Promise<string> }
@@ -159,6 +161,7 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
     timeStyle: 'short',
     timeZone: 'Africa/Kampala',
   }).format(new Date(expiration)) + ' East Africa Time'
+  const workspaceLinks = atlasStaffWorkspaceLinks(env.ATLAS_WORKSPACE_ORIGIN)
   const tokenDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
   const digestHex = Array.from(tokenDigest).map(byte => byte.toString(16).padStart(2, '0')).join('')
   try {
@@ -166,22 +169,23 @@ async function handleOpointStaffInvitation(request: Request, env: ProductionEnv)
       from: 'Otya <noreply@otya.site>',
       to: [email],
       replyTo: 'support@otya.site',
-      subject: 'You have been invited to Opoint',
+      subject: 'Your private Atlas staff invitation',
       idempotencyKey: `opoint/staff-invitation/${invitationId}/${digestHex}`,
       text: [
         `Hi ${safeName},`,
         '',
-        'You have been invited to join the Opoint shop operations workspace.',
+        'You have been invited to join Atlas, the private Otya staff workspace.',
         `Your invitation role: ${role}.`,
         '',
-        'Sign in to your Otya Account, then enter this one-time invitation code in Opoint:',
+        ...(workspaceLinks ? ['Open the private Atlas invitation page: ' + workspaceLinks.invitation] : ['Ask your company administrator for the approved private Atlas address before accepting.']),
+        'Sign in with the verified Otya Account email that received this invitation. Then enter this one-time invitation code:',
         '',
         token,
         '',
         'This invitation expires on ' + expiryLabel + '.',
         'After you accept, the shop owner must activate your membership before you can access shop operations.',
         '',
-        'If you were not expecting this invitation, you can ignore this email.',
+        'Keep this code private. Do not forward the invitation. If you were not expecting it, ignore this email.',
         '— Otya',
       ].join('\n'),
     }, env.OTYA_EMAIL_TRANSPORT)
