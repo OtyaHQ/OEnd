@@ -62,6 +62,8 @@ class _CustomerHomeState extends State<CustomerHome> {
   final phoneNumber = TextEditingController();
   final phoneCode = TextEditingController();
   bool phoneChallengePending = false;
+  bool linkedReceiptView = false;
+  Map<String, dynamic>? receiptPreference;
   int section = 0;
   bool sent = false;
   bool mfa = false;
@@ -81,6 +83,7 @@ class _CustomerHomeState extends State<CustomerHome> {
 
   void clearRecords() {
     section = 0;
+    linkedReceiptView = false; receiptPreference = null;
     profile = null; notices = null; receipts = null; storage = null;
     noticeCursor = receiptCursor = storageCursor = null;
     openedRecord = openedText = null;
@@ -190,11 +193,41 @@ class _CustomerHomeState extends State<CustomerHome> {
   }
 
   Future<void> loadReceipts({String? after}) async {
-    final data = await widget.account.receipts(after: after);
+    final data = linkedReceiptView
+        ? await widget.account.atlasReceipts(after: after)
+        : await widget.account.receipts(after: after);
     if (!mounted) return;
     receipts = page(data, 'receipts');
     receiptSearch.clear();
     receiptCursor = cursor(data);
+  }
+
+  Future<void> changeReceiptView(bool linked) async {
+    if (linkedReceiptView == linked) return;
+    linkedReceiptView = linked;
+    receipts = null;
+    receiptCursor = null;
+    receiptSearch.clear();
+    await loadReceipts();
+  }
+
+  Future<void> loadReceiptPreference() async {
+    final result = await widget.account.receiptPreference();
+    if (mounted) receiptPreference = result;
+  }
+
+  Future<void> changeReceiptPreference(bool enabled) async {
+    // Consent is explicit. Verification and delivery are never requested here.
+    receiptPreference = null;
+    final result = await widget.account.setReceiptPreference(enabled);
+    if (!mounted) return;
+    receiptPreference = result;
+    if (result['enabled'] != enabled) {
+      message = 'The requested preference was not confirmed. Refresh your account.';
+      return;
+    }
+    message = enabled ? 'Automatic account receipts enabled.'
+        : 'Automatic receipt linking disabled for future purchases.';
   }
 
   Future<void> loadStorage({String? after}) async {
@@ -277,6 +310,8 @@ class _CustomerHomeState extends State<CustomerHome> {
   // Receipt copies are historical records; no live payment/settlement state is
   // inferred from statusAtCapture. Atlas remains the operational authority.
   String receiptCaptureLabel(Map<String, dynamic> receipt) {
+    if (receipt['receiptStatus'] == 'VOIDED') return 'Voided receipt';
+    if (receipt['receiptStatus'] == 'ISSUED') return 'Issued receipt';
     return receipt['statusAtCapture'] == 'COMPLETED'
         ? 'Completed when recorded' : 'Recorded status unavailable';
   }
@@ -309,6 +344,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               Text(formatReceiptAmount(receipt['totalAmount']), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 28, color: Color(0xff08265c))),
               const SizedBox(height: 12),
               Text(receiptCaptureLabel(receipt)),
+              if (receipt['issuedAt'] is String) Text("Issued: ${receipt['issuedAt']}"),
               if (receipt['completedAt'] is String) Text("Recorded: ${receipt['completedAt']}"),
               const SizedBox(height: 20),
               const Text('Historical receipt only. Current payment, refund, settlement and pickup status must be confirmed by Otya.'),
@@ -441,9 +477,9 @@ class _CustomerHomeState extends State<CustomerHome> {
               Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Shopping & payments', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Color(0xff08265c))),
+                  const Text('In-person purchases', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   const SizedBox(height: 6),
-                  const Text('In-app catalogue and payment collection are not available in this build. You can buy in person and obtain a shop receipt.'),
+                  const Text('Shop with participating Otya businesses. Ask for a printed receipt or enable automatic receipts in your account.'),
                 ],
               ))),
             ],
@@ -466,9 +502,15 @@ class _CustomerHomeState extends State<CustomerHome> {
             if (section == 1) ...[
             const Text('Find your recorded shop purchases and digital receipts.'),
             const SizedBox(height: 12),
+            Wrap(spacing: 8, children: [
+              ChoiceChip(label: const Text('Receipt copies'), selected: !linkedReceiptView,
+                onSelected: busy ? null : (_) => perform(() => changeReceiptView(false))),
+              ChoiceChip(label: const Text('Linked receipts'), selected: linkedReceiptView,
+                onSelected: busy ? null : (_) => perform(() => changeReceiptView(true))),
+            ]),
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('Refresh receipts')),
             if (receipts != null) ...[
-              if (receipts!.isEmpty) const Text('No shared receipts found.'),
+              if (receipts!.isEmpty) Text(linkedReceiptView ? 'No linked purchases found.' : 'No shared receipts found.'),
               if (receipts!.isNotEmpty) ...[
                 TextField(controller: receiptSearch, enabled: !busy,
                   onChanged: (_) => setState(() {}),
@@ -538,6 +580,24 @@ class _CustomerHomeState extends State<CustomerHome> {
               const Text('Phone verification is not available for this account at the moment.'),
 
             const SizedBox(height: 20),
+            Text('Automatic purchase receipts', style: Theme.of(context).textTheme.titleLarge),
+            const Text('With your permission, receipts from participating shops can appear in your account when you provide your verified phone number. You can withdraw permission at any time.'),
+            OutlinedButton(onPressed: busy ? null : () => perform(loadReceiptPreference),
+              child: const Text('Check receipt preference')),
+            if (receiptPreference != null) ...[
+              Text(receiptPreference!['enabled'] == true ? 'Automatic linking is on.' : 'Automatic linking is off.'),
+              if (receiptPreference!['available'] != true)
+                const Text('New automatic receipt linking is currently unavailable.'),
+              if (receiptPreference!['eligible'] != true)
+                const Text('Verify your account and phone ownership before enabling this option.'),
+              if (receiptPreference!['enabled'] == true)
+                OutlinedButton(onPressed: busy ? null : () => perform(() => changeReceiptPreference(false)),
+                  child: const Text('Turn off automatic receipts'))
+              else if (receiptPreference!['available'] == true && receiptPreference!['eligible'] == true)
+                FilledButton(onPressed: busy ? null : () => perform(() => changeReceiptPreference(true)),
+                  child: const Text('Enable automatic receipts')),
+            ],
+            const SizedBox(height: 20),
             Text('Private storage', style: Theme.of(context).textTheme.titleLarge),
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadStorage()), child: const Text('View stored records')),
             if (storage != null) ...[
@@ -577,4 +637,5 @@ class _CustomerHomeState extends State<CustomerHome> {
     );
   }
 }
+
 

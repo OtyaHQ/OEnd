@@ -31,6 +31,9 @@ void main() {
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
         case CustomerOperation.receipts:
           return {'receipts': [{'receiptNumber':'TEST-001','totalAmount':150000,'completedAt':'2026-12-24','statusAtCapture':'COMPLETED'}]};
+        case CustomerOperation.receiptPreference:
+        case CustomerOperation.setReceiptPreference:
+        case CustomerOperation.atlasReceipts:
         case CustomerOperation.requestPhone:
         case CustomerOperation.verifyPhone:
         case CustomerOperation.readObject:
@@ -150,4 +153,5 @@ void main() {
     expect(find.text('Your phone number is verified.'), findsWidgets);
   });
 }
+
 

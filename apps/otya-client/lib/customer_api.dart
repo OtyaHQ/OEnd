@@ -14,6 +14,9 @@ enum CustomerOperation {
   logout('POST', '/v1/auth/logout'),
   notices('GET', '/v1/customer/notices'),
   receipts('GET', '/v1/customer/receipts'),
+  receiptPreference('GET', '/v1/auth/client/receipts/preference'),
+  setReceiptPreference('PATCH', '/v1/auth/client/receipts/preference'),
+  atlasReceipts('GET', '/v1/atlas/client/receipts'),
   storage('GET', '/v1/customer/objects'),
   readObject('GET', '/v1/customer/objects'),
   createObject('POST', '/v1/customer/objects'),
@@ -26,7 +29,7 @@ enum CustomerOperation {
 
   Uri target(Uri origin, {String? after, String? recordId}) {
     final item = [readObject, createObject, deleteObject, markNotice].contains(this);
-    final list = [notices, receipts, storage].contains(this);
+    final list = [notices, receipts, atlasReceipts, storage].contains(this);
     final valid = RegExp(r'^[a-zA-Z0-9_-]{1,96}$');
     if (item != (recordId != null) ||
         (recordId != null && !valid.hasMatch(recordId)) ||
@@ -46,7 +49,7 @@ class CustomerFailure implements Exception {
 
 typedef CustomerTransport = Future<Map<String, dynamic>> Function(
   CustomerOperation operation, {
-  Map<String, String>? body,
+  Map<String, dynamic>? body,
   String? token,
   String? after,
   String? recordId,
@@ -68,7 +71,7 @@ class CustomerHttp {
 
   Future<Map<String, dynamic>> call(
     CustomerOperation operation, {
-    Map<String, String>? body,
+    Map<String, dynamic>? body,
     String? token,
     String? after,
     String? recordId,
@@ -95,7 +98,7 @@ class CustomerHttp {
   Future<Map<String, dynamic>> _perform(
     HttpClient client,
     CustomerOperation operation,
-    Map<String, String>? body,
+    Map<String, dynamic>? body,
     String? token,
     String? after,
     String? recordId,
@@ -241,6 +244,49 @@ class CustomerAccount {
   }
   Future<Map<String, dynamic>> notices({String? after}) => _authorized(CustomerOperation.notices, after: after);
   Future<Map<String, dynamic>> receipts({String? after}) => _authorized(CustomerOperation.receipts, after: after);
+  Future<Map<String, dynamic>> receiptPreference() async =>
+      _preference(await _authorized(CustomerOperation.receiptPreference));
+
+  Future<Map<String, dynamic>> setReceiptPreference(bool enabled) async =>
+      _preference(await _authorized(CustomerOperation.setReceiptPreference,
+          body: {'enabled': enabled}));
+
+  Map<String, dynamic> _preference(Map<String, dynamic> value) {
+    if (value['ok'] != true || value['enabled'] is! bool ||
+        value['eligible'] is! bool || value['available'] is! bool) {
+      throw const CustomerFailure(503, 'RECEIPT_SERVICE_UNAVAILABLE');
+    }
+    return {'enabled': value['enabled'], 'eligible': value['eligible'],
+      'available': value['available']};
+  }
+
+  Future<Map<String, dynamic>> atlasReceipts({String? after}) async {
+    final value = await _authorized(CustomerOperation.atlasReceipts, after: after);
+    final records = value['receipts'], cursor = value['nextCursor'];
+    if (records is! List || records.length > 100 ||
+        (cursor != null && (cursor is! String ||
+        !RegExp(r'^[a-zA-Z0-9_-]{1,96}$').hasMatch(cursor)))) {
+      throw const CustomerFailure(503, 'RECEIPT_SERVICE_UNAVAILABLE');
+    }
+    final projected = <Map<String, dynamic>>[];
+    for (final row in records) {
+      if (row is! Map<String, dynamic> ||
+          row['receiptNumber'] is! String ||
+          (row['receiptNumber'] as String).isEmpty ||
+          (row['receiptNumber'] as String).length > 80 ||
+          row['kind'] != 'RETAIL_SALE' || row['currency'] != 'UGX' ||
+          row['totalAmount'] is! int || (row['totalAmount'] as int) < 0 ||
+          row['issuedAt'] is! String ||
+          DateTime.tryParse(row['issuedAt'] as String) == null ||
+          !['ISSUED', 'VOIDED'].contains(row['receiptStatus'])) {
+        throw const CustomerFailure(503, 'RECEIPT_SERVICE_UNAVAILABLE');
+      }
+      projected.add({for (final key in ['receiptNumber', 'kind', 'currency',
+        'totalAmount', 'issuedAt', 'receiptStatus']) key: row[key]});
+    }
+    return {'receipts': projected, 'nextCursor': cursor};
+  }
+
   Future<Map<String, dynamic>> storage({String? after}) => _authorized(CustomerOperation.storage, after: after);
   Future<Map<String, dynamic>> readObject(String id) => _authorized(CustomerOperation.readObject, recordId: id);
   Future<Map<String, dynamic>> createObject(String id, String text) {
@@ -299,7 +345,7 @@ class CustomerAccount {
     }
   }
 
-  Future<Map<String, dynamic>> _authorized(CustomerOperation operation, {String? after, String? recordId, Map<String, String>? body}) async {
+  Future<Map<String, dynamic>> _authorized(CustomerOperation operation, {String? after, String? recordId, Map<String, dynamic>? body}) async {
     operation.target(Uri.parse("https://placeholder.invalid"), after: after, recordId: recordId);
     final access = _access;
     final refresh = _refresh;
@@ -359,3 +405,4 @@ class CustomerAccount {
     if (!localCleared) throw const CustomerFailure(503, 'SECURE_STORAGE_UNAVAILABLE');
   }
 }
+
