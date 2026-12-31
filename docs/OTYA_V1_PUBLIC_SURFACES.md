@@ -1,240 +1,90 @@
-# OTYA v1 Public Surface Architecture
+# Otya V1 public and private surface contract
 
-Status: canonical public-information map
+Status: canonical scope for V1 stabilization (2026-12-31). This document defines
+intended release boundaries, not proof that a feature has been deployed or
+certified. Verify actual availability against the current release evidence.
 
-The Otya ecosystem must feel like one organized platform with clear product boundaries, not a collection of internal services or unrelated landing pages.
+## 1. Public information website — https://otya.site
 
-## 1. Main site — petersmartlink.com
+Otya is the public brand. OtyaHQ is the developer/organization identity.
+Use the approved Otya master brand assets and consistent accessible design.
+The site explains the physical shop, services, customer application
+availability, company/operator information and support. It is **information
+only**: no online store, customer authentication, account workspace, private
+staff link, wallet, or transaction initiation on the website.
 
-Purpose: **Otya brand + product discovery**.
+Primary customer navigation: Otya app, Otya shop, Company, Support.
+Additional informational resources (Developers, Journal, Docs, Status,
+Privacy, Terms, account deletion/contact information) are available when
+appropriate. The public site must not publish private service names, routes,
+hostnames, database details, staff access procedures or unfinished product
+claims. Maintain canonical URLs, readable mobile layout, keyboard navigation,
+and useful empty/error states. Keep public indexing limited to appropriate
+information pages; never treat a robots rule as authorization.
 
-Primary navigation:
-- Products
-- Otya
-- Developers
-- Company
-- Support
+## 2. Otya customer application
 
-Account/resource actions:
-- Docs
-- Sign in / Space
+The customer-facing application is separate from the public website and
+the private staff workspace. Customer sign-in and verified ownership of
+their own records belong in the application. Display release availability
+truthfully: no download button without a verified signed release. Purchases,
+receipts, messages and other customer features must be individually connected,
+authorized and tested before being presented as available. Do not expose staff
+roles, inventory control, provider credentials, company balances or another
+customer's records. No in-house wallet or payment-processing platform.
 
-Secondary/footer links:
-- Documentation
-- Status
-- Privacy
-- Terms
-- Contact
-- Delete account
+## 3. Atlas — private staff workspace
 
-The homepage must quickly explain:
-1. Otya is the public umbrella brand.
-2. What products currently exist.
-3. Where Otya Media belongs in that portfolio.
-4. How to reach Docs, Status and Space.
-5. A clear product discovery action.
+Atlas is the one company-operated retail and agency operations workspace,
+not a service sold to unrelated companies. It is a distinct, access-controlled
+web origin, with an isolated staging deployment using the same application
+source as production. No public website or customer app link to Atlas.
+Management gives each employee the private entry address through the company's
+onboarding process, verifies their identity, assigns their branch and work
+role, and activates or suspends the individual account as appropriate.
+Invitations are not the normal employment onboarding mechanism.
 
-Otya Media has its own product page. Do not make the Otya homepage look like the company and a single Android app are the same entity.
+Use OID for identity, and the authoritative Atlas API for active membership,
+branch, role, and business authorization. Server-side authorization must be
+enforced on every read and mutation, independent of displayed menu items.
+Do not share credentials between staff, leak secrets into frontend bundles,
+or connect a browser directly to a database. Keep staging synthetic and
+isolated; no production business data or credentials in staging.
+Provider transactions are handled through approved external provider
+channels; Atlas records and reconciles business operations. Do not turn Atlas
+into a payment switch or independent wallet.
 
-Do not expose internal infrastructure or unfinished product claims.
+## 4. Infrastructure and release ownership
 
-## 2. Docs — docs.petersmartlink.com
+OEnd is the backend/edge integration layer; OID is the identity service.
+Prefer existing Cloudflare infrastructure and canonical GitHub repositories.
+Do not add a service, database, repository, duplicate dashboard, alternate
+identity stack or external vendor without a verified unmet requirement.
+Keep historical compatibility identifiers until dependencies, data recovery,
+and rollback are proven; they must not dictate customer-facing naming.
 
-Purpose: public product guidance and user documentation.
+The existing public website, private Atlas workspace and customer app have
+separate trust boundaries. Shared typography, brand mark and accessibility
+do not imply shared login cookies, broad access, or shared environment data.
 
-Top-level structure:
+## 5. Release acceptance
 
-- Get started
-  - Otya Media overview
-  - Install safely
-  - First launch
-  - Media permissions
-- Playback & local media
-  - Video controls
-  - Music library
-  - Background playback
-  - Picture-in-picture
-  - Search
-- Transfer
-  - Nearby devices
-  - Send / receive
-  - Security/privacy
-  - Troubleshooting
-- Private
-  - Protect media
-  - Import/export/restore
-  - Uninstall/data implications
-- Media Tools
-  - Trim
-  - Extract audio
-  - Supported formats
-  - Output location
-- Next
-  - What Next can do
-  - Current information
-  - Otya guidance
-  - Limitations
-  - Privacy
-- Account & Space
-  - Create/sign in
-  - Google sign-in
-  - Multiple sign-in methods / one Otya identity
-  - Recovery
-  - Delete account
-  - Backups/sync only when live
-  - Role-aware Admin behavior at a safe user level
-- Troubleshooting
-- Contact support
+- Verify the public information site on mobile and desktop, navigation,
+  canonical metadata, support links, and absence of private staff access.
+- Verify the real customer application's signed release, sign-in,
+  authorization, account-linked receipts, and privacy controls when enabled.
+- Verify the live Atlas staging owner and staff journeys (including denial,
+  session expiry, revocation, branch permissions and business workflows)
+  before production promotion. Deploy only the tested revision, using
+  distinct private production dependencies and verified backup/recovery gates.
+- Never claim full recovery from a checksum or local SQL rehearsal alone;
+  record application-level restore and reconciliation evidence separately.
+- Use real test and deployment results. No invented user count, legal
+  registration status, provider agreements, release availability or metrics.
+- Preserve historical records and current business data. Disable or retire
+  legacy paths only after evidence of non-use, migration and rollback.
 
-Forbidden in public Docs:
-- Cloudflare Worker names/topology
-- D1/KV/R2 identifiers
-- queue identifiers/topology
-- secrets or credentials
-- internal authorization implementation details
-- raw logs
-- private API routes
-- internal model-routing policy
-- release-control internals
-- incident playbooks
-
-## 3. Status — status.petersmartlink.com
-
-Purpose: safe operational transparency.
-
-Public components:
-- OTYA Accounts
-- Next
-- OTYA Web
-- Downloads & Updates
-- OTYA Space
-
-States:
-- Operational
-- Degraded performance
-- Partial outage
-- Major outage
-- Maintenance
-
-Incident stages:
-- Investigating
-- Identified
-- Monitoring
-- Resolved
-
-Never expose stack traces, internal service names, database details or security-sensitive diagnostics.
-
-## 4. Space — space.petersmartlink.com
-
-Purpose: one signed-in environment for one Otya identity.
-
-Signed out:
-- Sign in
-- Create Otya Account
-- Google sign-in
-- Telegram sign-in where supported
-- Recover account
-- Concise explanation of Space
-
-Signed in:
-- Space home
-- account summary
-- sign-in methods
-- security
-- devices & sessions
-- activity
-- preferences
-- data/recovery
-- notifications
-- Next
-- Telegram
-- role-authorized Admin entry point
-- sign out
-
-### Admin inside Space
-
-Admin is not a separate account or a second username/password system.
-
-The server resolves the signed-in Otya identity to roles. If the account is eligible for Admin and fresh owner verification is required, that verification is completed through the normal Otya sign-in journey or as step-up verification for a high-impact action. Once authorized, Admin appears as part of the same Space environment.
-
-Normal users must never gain Admin capability by entering an Admin URL. UI visibility never replaces backend authorization.
-
-Do not show raw infrastructure, deployment secrets, logs or owner-only implementation details to normal users.
-
-## 5. Products — petersmartlink.com/apps
-
-Purpose: portfolio view of current Otya products and connected surfaces.
-
-Current product presentation may include:
-- Otya Media
-- Next
-- Space
-
-Do not fill the portfolio with speculative or placeholder products merely to look larger.
-
-## 6. Developers — petersmartlink.com/developers
-
-Purpose: safe developer-facing resources.
-
-May link to:
-- public documentation
-- service status
-- security reporting
-- contact
-- explicitly supported public interfaces
-
-Do not expose private production topology as though it were a public developer API.
-
-## 7. Company — petersmartlink.com/company
-
-Purpose: explain the Otya ecosystem, intended parent company and product principles. Otya Holdings Limited is in the process of URSB registration; do not claim it is already incorporated.
-
-Keep this factual. Do not fabricate company size, customers, awards, offices, partnerships or metrics.
-
-## 8. Support
-
-User-facing support categories:
-- Help Center / Docs
-- Report a problem
-- Account help
-- Privacy request
-- Security report
-- General contact
-
-Categories may initially share backend/mail infrastructure, but the user-facing intake should remain organized.
-
-## 9. Privacy / Terms / Security
-
-Privacy must reflect actual Otya behavior, including:
-- local vs server-processed data
-- Otya Account data
-- Next prompts/conversations and retrieval
-- Transfer behavior
-- Private media behavior
-- analytics/crash reporting
-- retention/deletion
-- user rights/request path
-
-Security guidance should provide safe commitments and a responsible reporting path without publishing exploitable architecture.
-
-Terms should describe actual supported services and responsibilities, not speculative features.
-
-## 10. Changelog
-
-Use user-language grouped as New / Improved / Fixed.
-
-Do not mix current incidents into the changelog. Do not publish internal deployment notes as customer-facing release notes.
-
-## 11. SEO / crawler policy
-
-- Normal public search indexing: allowed.
-- `/api/`: disallowed from search crawling.
-- AI training: disallowed (`ai-train=no`).
-- Do not enable broad AI crawlers merely to fix AI Search ingestion.
-- AI Search crawler exceptions must be deliberate and narrow enough to preserve the public content policy.
-
-## 12. Canonical public/private boundary
-
-The web gateway remains the only public application entry point. Private identity and assistant services must not become public endpoints merely for convenience.
-
-Internal physical compatibility identifiers may remain unchanged during v1 unless an explicit migration is separately approved and tested. Public documentation describes user-facing behavior, not internal service topology.
+Privacy, terms and company/operator statements must describe actual
+services and legal status. The public site must never imply that the company
+is incorporated or licensed without verified evidence. Keep security reporting
+and assistance links usable without exposing privileged implementation details.
