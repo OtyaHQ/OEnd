@@ -28,13 +28,13 @@ test('canonical product and service names are distinct from immutable runtime id
   assert.equal(new Set(cf.workers.map(w => w.display_name)).size, cf.workers.length)
 })
 
-test('all ten recorded live workers have direct public previews disabled', () => {
+test('all nine recorded live workers have direct public previews disabled', () => {
   assert.deepEqual(sorted(cf.workers.map(w => w.name)), sorted([
     'o', 'obackup', 'oend', 'oid', 'opoint', 'oid-staging',
-    'atlas-api-staging', 'atlas-dashboard-staging', 'atlas-quickteller-staging-ingress', 'atlas-dashboard',
+    'atlas-api-staging', 'atlas-dashboard-staging', 'atlas-dashboard',
   ]))
   assert.equal(cf.workers.filter(w => w.environment === 'production').length, 6)
-  assert.equal(cf.workers.filter(w => w.environment === 'staging').length, 4)
+  assert.equal(cf.workers.filter(w => w.environment === 'staging').length, 3)
   for (const w of cf.workers) {
     assert.equal(w.workers_dev, false, w.name)
     assert.equal(w.preview_urls, false, w.name)
@@ -171,19 +171,21 @@ test('historical runtime recheck records prior counts, isolation and bookmark-on
 })
 
 
-test('lean staging uses only isolated identity, API and dashboard resources with explicit provider exception', () => {
+test('lean staging uses only isolated identity, API and dashboard resources without a duplicate provider environment', () => {
   const c=cf.consolidation
   assert.equal(c.verified_at,registry.verified_at)
   assert.equal(c.inventory.workers,cf.workers.length)
   assert.equal(c.inventory.production_workers,cf.workers.filter(w=>w.environment==='production').length)
   assert.equal(c.inventory.staging_workers,cf.workers.filter(w=>w.environment==='staging').length)
   assert.equal(c.inventory.worker_custom_domains,cf.custom_domains.length)
-  assert.deepEqual(sorted(cf.workers.filter(w=>w.environment==='staging').map(w=>w.name)),sorted([...c.minimum_staging.workers,c.minimum_staging.optional_worker]))
+  assert.deepEqual(sorted(cf.workers.filter(w=>w.environment==='staging').map(w=>w.name)),sorted(c.minimum_staging.workers))
   assert.deepEqual(sorted(cf.data.d1.filter(d=>d.environment==='staging').map(d=>d.name)),sorted(c.minimum_staging.d1))
   assert.deepEqual(sorted(cf.data.kv.filter(d=>d.environment==='staging').map(d=>d.name)),sorted(c.minimum_staging.kv))
   for (const w of cf.workers.filter(w=>w.environment==='staging')) {
     assert.ok(w.bindings.every(b=>!['r2_bucket','queue','workflow'].includes(b.type)),w.name)
   }
+  assert.equal(worker('atlas-quickteller-staging-ingress'),undefined)
+  assert.ok(cf.retirement_review.retired.some(x=>x.resource==='atlas-quickteller-staging-ingress'&&x.state==='retired'))
   assert.equal(c.release_evidence.native_staging_oid_live,false)
   assert.equal(c.release_evidence.full_v1_certified,false)
 })
