@@ -387,7 +387,7 @@ class _CustomerHomeState extends State<CustomerHome> {
         onDestinationSelected: openSection,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Purchases'),
+          NavigationDestination(icon: Icon(Icons.shopping_bag_outlined), selectedIcon: Icon(Icons.shopping_bag), label: 'Purchases'),
           NavigationDestination(icon: Icon(Icons.mail_outline), selectedIcon: Icon(Icons.mail), label: 'Messages'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Account'),
         ],
@@ -404,7 +404,7 @@ class _CustomerHomeState extends State<CustomerHome> {
             Align(alignment: Alignment.centerLeft, child: Image.asset('assets/brand/otya-master-icon.png', width: 68, height: 68, semanticLabel: 'Otya logo')),
             const SizedBox(height: 16),
           ],
-          Text(signedIn ? const ['Your Otya', 'Purchase receipts', 'Messages', 'Your account'][section] : 'Welcome to Otya Client', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: const Color(0xff08265c))),
+          Text(signedIn ? const ['Your Otya', 'Purchase history', 'Messages', 'Your account'][section] : 'Welcome to Otya Client', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: const Color(0xff08265c))),
           const SizedBox(height: 12),
           if (busy) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator(semanticsLabel: 'Connecting to Otya')),
           if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(message, semanticsLabel: message)),
@@ -456,30 +456,30 @@ class _CustomerHomeState extends State<CustomerHome> {
               Card(
                 color: const Color(0xff102e60),
                 margin: EdgeInsets.zero,
-                child: Padding(padding: const EdgeInsets.all(20), child: Column(
+                child: Padding(padding: const EdgeInsets.all(22), child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Your customer account', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+                    const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 32),
+                    const SizedBox(height: 14),
+                    const Text('Welcome to Otya', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     if (profile != null) Text((profile!['email'] ?? '').toString(), style: const TextStyle(color: Colors.white)),
                     const SizedBox(height: 16),
-                    const Text('Your purchases, receipts and messages in one place.', style: TextStyle(color: Colors.white)),
+                    const Text('Your shopping activity and updates from participating Otya businesses.', style: TextStyle(color: Colors.white)),
                   ],
                 )),
               ),
-              const SizedBox(height: 20),
-              Text('Your services', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: const Color(0xff08265c))),
+              const SizedBox(height: 24),
+              Text('Your activity', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: const Color(0xff08265c))),
               const SizedBox(height: 10),
-              serviceTile(Icons.receipt_long_outlined, 'View receipts', 'Your recorded purchases and receipt copies', () => openSection(1)),
-              serviceTile(Icons.mail_outline, 'Check messages', 'Updates and notices from Otya', () => openSection(2)),
-              serviceTile(Icons.person_outline, 'Manage account', 'Account information and private records', () => openSection(3)),
+              serviceTile(Icons.shopping_bag_outlined, 'View purchase history', 'Review your recorded shopping activity', () => openSection(1)),
               const SizedBox(height: 16),
               Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('In-person purchases', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  const Text('Shopping with Otya businesses', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   const SizedBox(height: 6),
-                  const Text('Shop with participating Otya businesses. Ask for a printed receipt or enable automatic receipts in your account.'),
+                  const Text('Shop in person at participating businesses. Use Purchases for your recorded activity and Messages for updates from Otya.'),
                 ],
               ))),
             ],
@@ -500,7 +500,7 @@ class _CustomerHomeState extends State<CustomerHome> {
             ],
             ],
             if (section == 1) ...[
-            const Text('Find your recorded shop purchases and digital receipts.'),
+            const Text('Find your recorded shop purchases. Select a purchase for its details and receipt.'),
             const SizedBox(height: 12),
             Wrap(spacing: 8, children: [
               ChoiceChip(label: const Text('Receipt copies'), selected: !linkedReceiptView,
@@ -508,7 +508,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               ChoiceChip(label: const Text('Linked receipts'), selected: linkedReceiptView,
                 onSelected: busy ? null : (_) => perform(() => changeReceiptView(true))),
             ]),
-            OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('Refresh receipts')),
+            OutlinedButton(onPressed: busy ? null : () => perform(() => loadReceipts()), child: const Text('Refresh purchases')),
             if (receipts != null) ...[
               if (receipts!.isEmpty) Text(linkedReceiptView ? 'No linked purchases found.' : 'No shared receipts found.'),
               if (receipts!.isNotEmpty) ...[
@@ -530,7 +530,7 @@ class _CustomerHomeState extends State<CustomerHome> {
                   onTap: receipt['receiptNumber'] is String ? () => openReceipt(receipt) : null,
                 ),
               ),
-              if (receiptCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)), child: const Text('Next receipts')),
+              if (receiptCursor != null) TextButton(onPressed: busy ? null : () => perform(() => loadReceipts(after: receiptCursor)), child: const Text('Next purchases')),
               const Text('Receipt copies reflect the sale at capture, not current refund or settlement status.'),
             ],
             ],
@@ -538,7 +538,13 @@ class _CustomerHomeState extends State<CustomerHome> {
             if (profile != null) Text((profile!['email'] ?? '').toString()),
             OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
             const SizedBox(height: 20),
-            Text('Phone verification', style: Theme.of(context).textTheme.titleLarge),
+            ExpansionTile(
+              key: const PageStorageKey('customer-phone'),
+              title: const Text('Phone verification'),
+              subtitle: Text(profile?['phone_verified'] == true ? 'Verified' : 'Optional account verification'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              children: [
             if (profile?['phone_verified'] == true)
               const Text('Your phone number is verified.')
             else if (profile?['phone_verification_available'] == true) ...[
@@ -578,9 +584,15 @@ class _CustomerHomeState extends State<CustomerHome> {
               ],
             ] else
               const Text('Phone verification is not available for this account at the moment.'),
-
-            const SizedBox(height: 20),
-            Text('Automatic purchase receipts', style: Theme.of(context).textTheme.titleLarge),
+              ],
+            ),
+            ExpansionTile(
+              key: const PageStorageKey('customer-receipt-preference'),
+              title: const Text('Purchase receipt preferences'),
+              subtitle: Text(receiptPreference?['enabled'] == true ? 'Automatic linking enabled' : 'Manage delivery and consent'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              children: [
             const Text('With your permission, receipts from participating shops can appear in your account when you provide your verified phone number. You can withdraw permission at any time.'),
             OutlinedButton(onPressed: busy ? null : () => perform(loadReceiptPreference),
               child: const Text('Check receipt preference')),
@@ -597,8 +609,15 @@ class _CustomerHomeState extends State<CustomerHome> {
                 FilledButton(onPressed: busy ? null : () => perform(() => changeReceiptPreference(true)),
                   child: const Text('Enable automatic receipts')),
             ],
-            const SizedBox(height: 20),
-            Text('Private storage', style: Theme.of(context).textTheme.titleLarge),
+              ],
+            ),
+            ExpansionTile(
+              key: const PageStorageKey('customer-storage'),
+              title: const Text('Private storage'),
+              subtitle: const Text('Manage your saved records'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              children: [
             OutlinedButton(onPressed: busy ? null : () => perform(() => loadStorage()), child: const Text('View stored records')),
             if (storage != null) ...[
               if(storage!.isEmpty) const Text('No stored records found.'),
@@ -625,6 +644,9 @@ class _CustomerHomeState extends State<CustomerHome> {
                 message = 'Private record saved.';
               }), child: const Text('Save private text')),
             ],
+              ],
+            ),
+            const SizedBox(height: 20),
             FilledButton(onPressed: busy ? null : () => perform(() async {
               clearRecords();
               try { await widget.account.signOut(); }
