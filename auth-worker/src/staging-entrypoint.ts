@@ -1,13 +1,17 @@
 import oid from './production-entrypoint-miniapp'
 import { signJwt } from './crypto'
+import { readBoundedJsonObject } from './bounded-json'
+import { sendResendEmail } from './resend'
 
 type StagingEnv = Parameters<typeof oid.fetch>[1] & {
   OID_STAGING_ACCESS_TOKEN?: string
+  OID_STAGING_DASHBOARD_AUTH_ENABLED?: string
+  OID_STAGING_DASHBOARD_TOKEN?: string
+  OID_STAGING_OWNER_EMAIL?: string
+  OID_STAGING_EMAIL_API_KEY?: string
 }
 
-async function authorized(request: Request, env: StagingEnv): Promise<boolean> {
-  const provided = request.headers.get('x-oid-staging-token') ?? ''
-  const expected = env.OID_STAGING_ACCESS_TOKEN ?? ''
+async function matchesSecret(provided: string, expected: string): Promise<boolean> {
   if (provided.length < 32 || provided.length > 128 || expected.length < 32 || expected.length > 128) return false
   const encoder = new TextEncoder()
   const [a, b] = await Promise.all([
@@ -21,12 +25,96 @@ async function authorized(request: Request, env: StagingEnv): Promise<boolean> {
   return diff === 0
 }
 
+async function authorized(request: Request, env: StagingEnv): Promise<boolean> {
+  return matchesSecret(request.headers.get('x-oid-staging-token') ?? '', env.OID_STAGING_ACCESS_TOKEN ?? '')
+}
+
 function json(body: unknown, status: number): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
 }
 
+
+const DASHBOARD_OWNER_ID = 'synthetic-owner'
+const GENERIC_OTP = { ok: true, message: 'If an Otya account exists for that email, a sign-in code has been sent.' }
+
+// Dedicated, opt-in dashboard broker. It can never create identities or call
+// provider/account-management routes. Both old rehearsal and new sign-in remain
+// isolated from production; only this one synthetic owner can obtain a session.
+async function dashboardAuth(request: Request, env: StagingEnv): Promise<Response> {
+  const key = env.OID_STAGING_DASHBOARD_TOKEN ?? ''
+  if (env.OID_STAGING_DASHBOARD_AUTH_ENABLED !== 'true' ||
+      key === env.OID_STAGING_ACCESS_TOKEN ||
+      !await matchesSecret(request.headers.get('x-oid-staging-dashboard-token') ?? '', key)) return json({error:'not_found'},404)
+  const email = (env.OID_STAGING_OWNER_EMAIL ?? '').trim().toLowerCase()
+  const emailKey = env.OID_STAGING_EMAIL_API_KEY ?? ''
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) || email.length > 254 ||
+      emailKey.length < 20 || env.RESEND_API_KEY || env.OTYA_EMAIL_TRANSPORT || env.EMAIL || !env.AUTH_DB) {
+    return json({error:'staging_identity_unavailable'},503)
+  }
+  // Require the exact pre-provisioned staging account, not a customer account,
+  // auto-registration, public email input, or a production identity copy.
+  try {
+    const row = await env.AUTH_DB.prepare('SELECT id,email FROM users WHERE id=? LIMIT 1')
+      .bind(DASHBOARD_OWNER_ID).first<{id:string,email:string}>()
+    if (row?.id !== DASHBOARD_OWNER_ID || row.email?.trim().toLowerCase() !== email)
+      return json({error:'staging_identity_unavailable'},503)
+  } catch { return json({error:'staging_identity_unavailable'},503) }
+
+  const path = new URL(request.url).pathname
+  const otp = path === '/auth/login/otp/request' || path === '/auth/login/otp/verify'
+  const refresh = path === '/auth/refresh'
+  const logout = path === '/auth/logout'
+  const verify = path === '/auth/verify'
+  if (!(verify && request.method === 'GET') && !((otp || refresh || logout) && request.method === 'POST'))
+    return json({error:'not_found'},404)
+
+  let body: Record<string,unknown> | null = null
+  if (!verify) {
+    body = await readBoundedJsonObject(request,2048)
+    if (!body) return json({error:'invalid_request'},400)
+    if (otp && (typeof body.email !== 'string' || body.email.trim().toLowerCase() !== email))
+      return path.endsWith('/request') ? json(GENERIC_OTP,202) : json({error:'invalid_or_expired_sign_in_code'},401)
+    if ((refresh || logout) && (typeof body.refresh_token !== 'string' || body.refresh_token.length > 256 || !body.refresh_token))
+      return json({error:'invalid_request'},400)
+  }
+
+  const headers = new Headers()
+  headers.set('accept','application/json')
+  if (body) headers.set('content-type','application/json')
+  if (verify) headers.set('authorization',request.headers.get('authorization') ?? '')
+  headers.set('cf-connecting-ip',request.headers.get('cf-connecting-ip') ?? 'unknown')
+  const call = (route: string, method: string, payload?: Record<string,unknown>) => oid.fetch(new Request('https://oid-staging.invalid'+route,{
+    method,headers, ...(payload ? {body:JSON.stringify(payload)} : {}),
+  }), {
+    ...env,
+    RESEND_API_KEY: undefined,
+    EMAIL: undefined,
+    OTYA_EMAIL_TRANSPORT: {
+      async send(message: Parameters<typeof sendResendEmail>[1]) {
+        if (message.to.length !== 1 || message.to[0].trim().toLowerCase() !== email)
+          throw new Error('staging_recipient_denied')
+        return sendResendEmail(emailKey,{...message,subject:'[Atlas staging] '+message.subject,skipTemplate:true})
+      },
+    },
+  })
+  try {
+    // Before revoking a token, confirm it belongs to the staging dashboard
+    // identity. A token from another synthetic fixture is never accepted here.
+    const response = await call(logout ? '/auth/refresh' : path, request.method,body ?? undefined)
+    if (!response.ok || path.endsWith('/request')) return response
+    const data = await response.clone().json() as {user_id?:string,email?:string,email_verified?:boolean,user?:{id?:string,email?:string}}
+    const valid = verify
+      ? data.user_id === DASHBOARD_OWNER_ID && data.email?.trim().toLowerCase() === email && data.email_verified === true
+      : data.user?.id === DASHBOARD_OWNER_ID && data.user.email?.trim().toLowerCase() === email
+    if (!valid) return json({error:'invalid_or_expired_session'},401)
+    if (logout) return call(path,'POST',body ?? undefined)
+    return response
+  } catch {return json({error:'staging_identity_unavailable'},503)}
+}
+
 const staging = {
   async fetch(request: Request, env: StagingEnv): Promise<Response> {
+    if (request.headers.has('x-oid-staging-dashboard-token')) return dashboardAuth(request, env)
     if (!(await authorized(request, env))) return json({ error: 'not_found' }, 404)
     const path = new URL(request.url).pathname
     if (path === '/health' && request.method === 'GET') {

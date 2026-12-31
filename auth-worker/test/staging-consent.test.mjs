@@ -104,6 +104,38 @@ test('private OID staging consent routes isolate accounts and block provider act
     body = await res.json()
     assert.equal(body.consent.marketing_consent, 0)
     assert.ok(body.history.some(x => x.action === 'withdrawn'))
+
+    // Dashboard broker stays disabled by default and cannot reuse the
+    // consent/API gate. Its only eligible account is a separate owner fixture.
+    db.exec("INSERT INTO users (id,email,is_verified) VALUES ('synthetic-owner','owner@example.test',1)")
+    const dashboardEnv = {
+      ...env, OID_STAGING_DASHBOARD_AUTH_ENABLED: 'true',
+      OID_STAGING_DASHBOARD_TOKEN: 'z'.repeat(64),
+      OID_STAGING_OWNER_EMAIL: 'owner@example.test',
+      OID_STAGING_EMAIL_API_KEY: 'test-not-a-real-provider-key',
+    }
+    const dashboard = (path, method = 'GET', body, token, overrides = {}) =>
+      stage.fetch(new Request('https://oid-staging.invalid'+path, {
+        method, headers: {
+          'x-oid-staging-dashboard-token': dashboardEnv.OID_STAGING_DASHBOARD_TOKEN,
+          ...(token ? {Authorization:'Bearer '+token} : {}),
+          ...(body ? {'Content-Type':'application/json'} : {}),
+        }, ...(body ? {body:JSON.stringify(body)} : {}),
+      }), {...dashboardEnv,...overrides})
+    assert.equal((await dashboard('/auth/verify','GET',undefined,a,{OID_STAGING_DASHBOARD_AUTH_ENABLED:'false'})).status,404)
+    assert.equal((await dashboard('/auth/verify','GET',undefined,a,{OID_STAGING_DASHBOARD_TOKEN:env.OID_STAGING_ACCESS_TOKEN})).status,404)
+    assert.equal((await dashboard('/auth/verify','GET',undefined,a,{RESEND_API_KEY:'not-allowed'})).status,503)
+    assert.equal((await dashboard('/auth/verify','GET',undefined,a,{OID_STAGING_OWNER_EMAIL:'not-owner@example.test'})).status,503)
+    assert.equal((await dashboard('/auth/register','POST',{})).status,404)
+    assert.equal((await dashboard('/auth/consent','GET')).status,404)
+    assert.equal((await dashboard('/auth/login/otp/request','POST',{email:'fixture-a@example.test'})).status,202)
+    assert.equal((await dashboard('/auth/login/otp/verify','POST',{email:'fixture-a@example.test',code:'A1234'})).status,401)
+    assert.equal((await dashboard('/auth/verify','GET',undefined,a)).status,401)
+    const ownerJwt = await signJwt({sub:'synthetic-owner',email:'owner@example.test',iat:now,exp:now+600},env.AUTH_JWT_SECRET)
+    assert.equal((await dashboard('/auth/verify','GET',undefined,ownerJwt)).status,200)
+    assert.equal((await dashboard('/auth/refresh','POST',{refresh_token:'not-issued'})).status,401)
+    assert.equal((await dashboard('/auth/logout','POST',{refresh_token:'not-issued'})).status,401)
+
     await stage.scheduled({}, env)
     assert.equal(kv.size, 0, 'unarmed scheduled smoke must perform no writes')
     const nonce = 'a'.repeat(32)
@@ -116,6 +148,37 @@ test('private OID staging consent routes isolate accounts and block provider act
     const eventCount = db.prepare("SELECT COUNT(*) AS n FROM consent_events WHERE user_id='oid-fixture-2'").get().n
     await stage.scheduled({}, env)
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM consent_events WHERE user_id='oid-fixture-2'").get().n, eventCount)
+
+    // Exercise the real OID handlers and D1 challenge state via a fake email
+    // transport. The random one-time code never leaves this test process.
+    let deliveredCode;
+    let deliveries=0;
+    globalThis.fetch=async (url,init) => {
+      assert.equal(String(url),'https://api.resend.com/emails');
+      const message=JSON.parse(init.body);
+      assert.deepEqual(message.to,['owner@example.test']);
+      assert.match(message.subject,/^\[Atlas staging\]/);
+      if(message.tags?.some(tag=>tag.name==='purpose'&&tag.value==='sign-in-otp')){
+        deliveries++;
+        deliveredCode=message.text.match(/\b[A-Z][0-9]{4}\b/)?.[0];
+      }
+      return Response.json({id:'synthetic-delivery'});
+    };
+    assert.equal((await dashboard('/auth/login/otp/request','POST',{email:'owner@example.test'})).status,202);
+    assert.equal(deliveries,1);
+    assert.match(deliveredCode,/^[A-Z][0-9]{4}$/);
+    assert.equal((await dashboard('/auth/login/otp/request','POST',{email:'owner@example.test'})).status,202);
+    assert.equal(deliveries,1,'resend cooldown must prevent duplicate delivery');
+    const login=await dashboard('/auth/login/otp/verify','POST',{email:'owner@example.test',code:deliveredCode});
+    assert.equal(login.status,200);
+    const session=await login.json();
+    assert.equal(session.user.id,'synthetic-owner');
+    assert.equal((await dashboard('/auth/login/otp/verify','POST',{email:'owner@example.test',code:deliveredCode})).status,401);
+    assert.equal((await dashboard('/auth/verify','GET',undefined,session.access_token)).status,200);
+    assert.equal((await dashboard('/auth/refresh','POST',{refresh_token:session.refresh_token})).status,200);
+    assert.equal((await dashboard('/auth/logout','POST',{refresh_token:session.refresh_token})).status,200);
+    assert.equal((await dashboard('/auth/refresh','POST',{refresh_token:session.refresh_token})).status,401);
+
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0)
   } finally {
     globalThis.fetch = savedFetch
