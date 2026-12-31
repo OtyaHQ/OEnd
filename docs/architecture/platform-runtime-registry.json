@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "verified_at": "2027-01-01",
-  "scope": "Cloudflare topology rechecked 1 January 2027 (Africa/Kampala): ten Workers, eight D1 databases, five R2 buckets, four KV namespaces, four queues, eight Worker custom domains, direct service/data/queue bindings and observability. Six Atlas/OID public preview settings rechecked; other preview, edge, provider, retention and workflow evidence retains its prior scope. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses.",
+  "scope": "Cloudflare topology rechecked 1 January 2027 (Africa/Kampala): nine Workers, eight D1 databases, five R2 buckets, four KV namespaces, four queues, eight Worker custom domains, direct service/data/queue bindings and observability. Six Atlas/OID public preview settings rechecked; other preview, edge, provider, retention and workflow evidence retains its prior scope. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses.",
   "cloudflare": {
     "zone": {
       "name": "otya.site",
@@ -290,23 +290,6 @@
             "name": "OTYA_ID",
             "type": "service",
             "resource": "oid-staging"
-          }
-        ]
-      },
-      {
-        "name": "atlas-quickteller-staging-ingress",
-        "display_name": "Atlas Quickteller ingress — Staging",
-        "role": "Provider test ingress",
-        "environment": "staging",
-        "workers_dev": false,
-        "preview_urls": false,
-        "observability_enabled": true,
-        "tags": [],
-        "bindings": [
-          {
-            "name": "OPOINT_STAGING",
-            "type": "service",
-            "resource": "atlas-api-staging"
           }
         ]
       },
@@ -670,12 +653,6 @@
           "evidence": "Still bound to OBackup for historical core recovery."
         },
         {
-          "resource": "atlas-quickteller-staging-ingress",
-          "type": "worker",
-          "state": "investigate",
-          "evidence": "Private provider test ingress still references the isolated Atlas API; confirm callback and route dependencies before merging or retiring."
-        },
-        {
           "resource": "otya-player-releases",
           "type": "r2",
           "state": "retain",
@@ -687,6 +664,15 @@
         "Record retention, backups and independently tested recovery where applicable.",
         "Observe representative traffic and verify replacement functionality, fail-closed access and rollback.",
         "Obtain explicit resource-specific owner retirement approval before a destructive change."
+      ],
+      "retired": [
+        {
+          "resource": "atlas-quickteller-staging-ingress",
+          "type": "worker",
+          "state": "retired",
+          "verified_at": "2027-01-01",
+          "evidence": "Owner explicitly approved retirement. Live preflight: disabled ingress, no preview, route, custom domain, schedule, incoming binding or secret; deletion without force succeeded and inventory confirmed absence. GitHub source retained for provider testing in existing Atlas staging only."
+        }
       ]
     },
     "recheck": {
@@ -722,9 +708,9 @@
       "verified_at": "2027-01-01",
       "decision": "One codebase and release contract per product; two isolated environments. No production credentials, identity state, business records or mutable provider state in staging.",
       "inventory": {
-        "workers": 10,
+        "workers": 9,
         "production_workers": 6,
-        "staging_workers": 4,
+        "staging_workers": 3,
         "d1": 8,
         "staging_d1": 2,
         "r2": 5,
@@ -747,8 +733,7 @@
         "kv": [
           "otya-id-staging-kv"
         ],
-        "optional_worker": "atlas-quickteller-staging-ingress",
-        "optional_worker_gate": "Keep until provider callback and rehearsal dependencies are independently verified and a replacement or retirement is approved."
+        "provider_sandbox_rule": "Use existing Atlas staging services and isolated staging data. No standalone deployed ingress or duplicate provider environment. A real callback exposure requires separately reviewed authentication, routing and provider test configuration."
       },
       "rules": [
         "Reuse production source and design; do not copy live data into staging.",
