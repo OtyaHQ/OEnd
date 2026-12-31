@@ -707,7 +707,7 @@ export default {
     if (clientReceiptResponse) return clientReceiptResponse
 
     const securePhoneResponse = await handleSecurePhoneRoute(request, env)
-    if (securePhoneResponse) return audited(request, securePhoneResponse, env)
+    if (securePhoneResponse) return url.pathname === '/internal/atlas/guest-receipt-notice' ? securePhoneResponse : audited(request, securePhoneResponse, env)
 
     if (
       request.method === 'POST'

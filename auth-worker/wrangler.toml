@@ -91,6 +91,7 @@ FIREBASE_PROJECT_ID = "otya-player"
 APP_NAME = "OID"
 ADMIN_EMAILS = "otyahq@gmail.com"
 EGOSMS_ENABLED = "false"
+OID_GUEST_RECEIPT_SMS_ENABLED = "false"
 # Email-first: initial shared 24-hour SMS budget for essential phone ownership verification.
 # Increase only after reviewing funded wallet, provider pricing and actual demand.
 EGOSMS_DAILY_SEND_LIMIT = "10"

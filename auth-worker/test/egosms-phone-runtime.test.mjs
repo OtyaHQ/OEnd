@@ -435,4 +435,52 @@ test('hourly cleanup bounds receipt retention without deleting recent receipts o
   } finally { f.close() }
 })
 
-
+test('private guest notice has fixed content, verified staff, durable retry reservation and shared SMS cap', async () => {
+  const f = await fixture()
+  const firstFetch = globalThis.fetch
+  try {
+    f.sql.exec("ALTER TABLE users ADD COLUMN email TEXT; UPDATE users SET email='staff@example.invalid'")
+    f.env.OID_GUEST_RECEIPT_SMS_ENABLED = 'true'
+    f.env.ATLAS_GUEST_NOTICE_SERVICE_TOKEN = 'synthetic-guest-notice-service-token-only'
+    f.env.EGOSMS_DAILY_SEND_LIMIT = '1'
+    const token = 'a'.repeat(32)
+    const body = {company_id:'company-a',branch_id:'branch-a',receipt_id:'receipt-a',
+      phone_number:f.recipient,link_token:token,consent:true}
+    let calls = 0
+    globalThis.fetch = async (url,options) => {
+      calls++
+      const payload=JSON.parse(options.body)
+      assert.equal(payload.method,'SendSms')
+      assert.equal(payload.msgdata.length,1)
+      assert.equal(payload.msgdata[0].number,f.recipient.slice(1))
+      assert.equal(payload.msgdata[0].message,
+        'Otya: Transaction recorded. Keep your printed receipt. View your copy: https://otya.site/receipts#'+token)
+      return Response.json({Status:'OK',MsgFollowUpUniqueCode:'synthetic-guest-tracking',Cost:35})
+    }
+    const now=Math.floor(Date.now()/1000)
+    const jwt=await cryptoModule.signJwt({sub:'synthetic-user',email:'staff@example.invalid',iat:now,exp:now+600},f.env.AUTH_JWT_SECRET)
+    const request=(value=body,headers={},origin='https://oid')=>phone.handleSecurePhoneRoute(new Request(origin+'/internal/atlas/guest-receipt-notice',{
+      method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+jwt,
+        'x-otya-service':'atlas-guest-notices','x-otya-service-token':f.env.ATLAS_GUEST_NOTICE_SERVICE_TOKEN,...headers},
+      body:JSON.stringify(value)}),f.env)
+    assert.equal((await request(body,{},'https://external.invalid')).status,403)
+    assert.equal((await request(body,{'x-otya-service-token':'wrong'})).status,403)
+    assert.equal((await request({...body,consent:false})).status,400)
+    assert.equal((await request({...body,message:'arbitrary'})).status,400)
+    f.env.OID_GUEST_RECEIPT_SMS_ENABLED='false'
+    assert.equal((await request()).status,503)
+    f.env.OID_GUEST_RECEIPT_SMS_ENABLED='true'
+    assert.equal(calls,0)
+    const sent=await request()
+    assert.equal(sent.status,202)
+    assert.deepEqual(await sent.json(),{ok:true,status:'accepted'})
+    assert.equal((await request()).status,409)
+    assert.equal((await request({...body,receipt_id:'receipt-b'})).status,429)
+    assert.equal((await f.request('/internal/opoint/phone/request',{phone_number:f.recipient})).status,429)
+    assert.equal(calls,1)
+    const row=f.sql.prepare('SELECT recipient_digest,provider_status FROM egosms_delivery_receipts').get()
+    assert.match(row.recipient_digest,/^hmac-sha256:[0-9a-f]{64}$/)
+    assert.equal(row.provider_status,'UNKNOWN')
+    assert.equal(f.sql.prepare('SELECT count(*) AS n FROM auth_otp_rate_limits WHERE bucket_key LIKE ?').get('%'+f.recipient+'%').n,0)
+  } finally {globalThis.fetch=firstFetch;f.close()}
+})

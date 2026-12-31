@@ -14,6 +14,8 @@ export interface SecurePhoneEnv extends EgoSmsEnv {
   OID_SHARED_PHONE_VERIFICATION_ENABLED?: string | boolean
   EGOSMS_DAILY_SEND_LIMIT?: string
   OPOINT_PHONE_SERVICE_TOKEN?: string | { get(): Promise<string> }
+  OID_GUEST_RECEIPT_SMS_ENABLED?: string | boolean
+  ATLAS_GUEST_NOTICE_SERVICE_TOKEN?: string | { get(): Promise<string> }
 }
 
 const OTP_TTL_SECONDS = 10 * 60
@@ -413,6 +415,74 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
   }
 }
 
+// The transaction notice has a dedicated private capability, not a general
+// SMS endpoint. Atlas must authorize the staff duty and reserve the issued
+// document first. OID independently verifies the actor and shared spend cap.
+async function handleGuestReceiptNotice(request: Request, env: SecurePhoneEnv): Promise<Response> {
+  const url = new URL(request.url)
+  const unavailable = () => json({error: 'receipt_notice_unavailable'}, 503)
+  if (url.origin !== 'https://oid' || url.search || request.method !== 'POST') {
+    return json({error: 'service_not_allowed'}, 403)
+  }
+  const secret = await resolveEgoSmsSecret(env.ATLAS_GUEST_NOTICE_SERVICE_TOKEN)
+  const supplied = request.headers.get('x-otya-service-token') || ''
+  if (request.headers.get('x-otya-service') !== 'atlas-guest-notices' ||
+      secret.length < 32 || secret.length > 512 || !constantTimeEqual(secret, supplied)) {
+    return json({error: 'service_not_allowed'}, 403)
+  }
+  if (!(env.OID_GUEST_RECEIPT_SMS_ENABLED === 'true' || env.OID_GUEST_RECEIPT_SMS_ENABLED === true) ||
+      !(env.EGOSMS_ENABLED === 'true' || env.EGOSMS_ENABLED === true)) return unavailable()
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') || '')) {
+    return json({error: 'invalid_request'}, 400)
+  }
+  try {
+    const actor = await userForRequest(request, env)
+    if (!actor || actor.is_verified !== 1 || typeof actor.email !== 'string' || !actor.email.trim()) {
+      return json({error: 'verification_required'}, 403)
+    }
+    const v = await readBoundedJsonObject(request, 1024)
+    const id = /^[A-Za-z0-9._:-]{1,128}$/
+    if (!v || Object.keys(v).length !== 6 || v.consent !== true ||
+        typeof v.company_id !== 'string' || !id.test(v.company_id) ||
+        typeof v.branch_id !== 'string' || !id.test(v.branch_id) ||
+        typeof v.receipt_id !== 'string' || !id.test(v.receipt_id) ||
+        typeof v.phone_number !== 'string' || !/^\+2567\d{8}$/.test(v.phone_number) ||
+        typeof v.link_token !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(v.link_token)) {
+      return json({error: 'invalid_request'}, 400)
+    }
+    const limit = dailySendLimit(env)
+    if (limit === null) return unavailable()
+    await assertEgoSmsSendConfigured(env)
+    // No raw phone, link or receipt identifier is stored in rate limits. The
+    // separate receipt reservation lasts at least as long as the guest link.
+    // Even an ambiguous outcome consumes the reservation and shared budget.
+    if (!(await bump(env, 'guest-receipt-once:' + JSON.stringify([v.company_id, v.receipt_id]), 1, 604800))) {
+      return json({error: 'notice_already_reserved'}, 409)
+    }
+    const [number, staff] = await Promise.all([
+      bump(env, 'guest-receipt-recipient:' + v.phone_number, 3, DAILY_WINDOW_SECONDS),
+      bump(env, 'guest-receipt-staff:' + actor.id, 20, DAILY_WINDOW_SECONDS),
+    ])
+    if (!number || !staff || !(await bump(env, 'egosms-provider-send-budget', limit, DAILY_WINDOW_SECONDS))) {
+      return json({error: 'notice_rate_limited'}, 429)
+    }
+    const message = 'Otya: Transaction recorded. Keep your printed receipt. View your copy: https://otya.site/receipts#' + v.link_token
+    const accepted = await sendEgoSms(env, v.phone_number, message)
+    // Correlate using the existing delivery ledger. An early callback is
+    // authoritative; do not replace a previously received delivery report.
+    const recipient = await hmac(env, 'egosms-delivery-recipient:' + v.phone_number.slice(1))
+    await env.AUTH_DB.prepare(`
+      INSERT INTO egosms_delivery_receipts (tracking_code,recipient_digest,provider_status)
+      VALUES (?,?,'UNKNOWN') ON CONFLICT(tracking_code) DO NOTHING
+    `).bind(accepted.trackingCode, recipient).run()
+    return json({ok: true, status: 'accepted'}, 202)
+  } catch {
+    // No retry, no arbitrary message, and no phone/token/provider metadata in
+    // responses or logs. Acceptance is not a delivery confirmation.
+    return unavailable()
+  }
+}
+
 /**
  * Account-owned phone verification is shared by authenticated Otya products.
  * Legacy Atlas private routes retain their company membership and service proof.
@@ -420,6 +490,7 @@ async function handleSecurePhoneRequest(request: Request, env: SecurePhoneEnv, p
  */
 export async function handleSecurePhoneRoute(request: Request, env: SecurePhoneEnv): Promise<Response | null> {
   const url = new URL(request.url)
+  if (url.pathname === '/internal/atlas/guest-receipt-notice') return handleGuestReceiptNotice(request, env)
   const sharedPaths = new Map([
     ['/auth/account/phone/request', '/auth/phone/request'],
     ['/auth/account/phone/verify', '/auth/phone/verify'],
