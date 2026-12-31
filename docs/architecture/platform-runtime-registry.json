@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "verified_at": "2026-12-29",
-  "scope": "Cloudflare topology and direct Worker service, D1 and R2 bindings rechecked 29 December 2026: nine Workers, eight D1 databases, five R2 buckets, six OEnd domains and the restricted Atlas staging custom domain. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses. Historical edge, Resend, queue, KV and workflow evidence retains its previous verification scope.",
+  "verified_at": "2027-01-01",
+  "scope": "Cloudflare topology rechecked 1 January 2027 (Africa/Kampala): nine Workers, eight D1 databases, five R2 buckets, four KV namespaces, four queues, eight Worker custom domains, direct service/data/queue bindings and observability. Six Atlas/OID public preview settings rechecked; other preview, edge, provider, retention and workflow evidence retains its prior scope. Names and routing only; no account identifiers, resource UUIDs, secret values, customer data or personal addresses.",
   "cloudflare": {
     "zone": {
       "name": "otya.site",
@@ -294,19 +294,28 @@
         ]
       },
       {
-        "name": "atlas-quickteller-staging-ingress",
-        "display_name": "Atlas Quickteller ingress — Staging",
-        "role": "Provider test ingress",
-        "environment": "staging",
+        "name": "atlas-dashboard",
+        "display_name": "Atlas Web",
+        "role": "Private staff browser workspace using production OID and Atlas API",
+        "environment": "production",
         "workers_dev": false,
         "preview_urls": false,
         "observability_enabled": true,
         "tags": [],
         "bindings": [
           {
-            "name": "OPOINT_STAGING",
+            "name": "ASSETS",
+            "type": "assets"
+          },
+          {
+            "name": "OPOINT_API",
             "type": "service",
-            "resource": "atlas-api-staging"
+            "resource": "opoint"
+          },
+          {
+            "name": "OTYA_ID",
+            "type": "service",
+            "resource": "oid"
           }
         ]
       }
@@ -347,6 +356,12 @@
         "worker": "atlas-dashboard-staging",
         "environment": "staging",
         "access": "owner-restricted staging"
+      },
+      {
+        "hostname": "atlas.otya.site",
+        "worker": "atlas-dashboard",
+        "environment": "production",
+        "access": "native OID and Atlas authorization; authenticated acceptance pending"
       }
     ],
     "routes": [],
@@ -548,10 +563,10 @@
     },
     "known_gaps": [
       "The six OEnd custom domains are live; no zone Worker route override was returned.",
-      "Atlas production remains the opoint service identifier; Atlas Web staging has a separate Worker and private API/identity bindings. Production browser ingress and acceptance have not been established by this inventory.",
+      "Atlas production uses the compatible opoint service identifier and atlas-dashboard Worker at atlas.otya.site. Atlas staging has separate Worker, API and identity bindings; production authenticated business acceptance and staging native OTP cutover are pending.",
       "No standalone Omy Worker or media D1 was returned. Preserve public recovery and compatibility routes. Existing legacy identity and core databases are still directly bound to OBackup and must not be deleted without retention reconciliation and verified isolated restore.",
       "Worker, D1, R2 and queue identifiers remain compatibility names pending a verified migration. All four KV titles were updated in place; namespace IDs were preserved.",
-      "The 24 November disposable source-only Time Travel rehearsal passed; portable archive recovery remains unproven. Workflow instance counts do not certify portable restore.",
+      "Atlas production portable backup and isolated recovery workflow completed successfully on 31 December; this does not certify portable recovery of all ecosystem databases. Historical source-only Time Travel and workflow instance counts do not themselves establish portable restore.",
       "No Firebase project registration or FCM credential provisioning is established by this inventory."
     ],
     "edge_security": {
@@ -638,12 +653,6 @@
           "evidence": "Still bound to OBackup for historical core recovery."
         },
         {
-          "resource": "atlas-quickteller-staging-ingress",
-          "type": "worker",
-          "state": "investigate",
-          "evidence": "Private provider test ingress still references the isolated Atlas API; confirm callback and route dependencies before merging or retiring."
-        },
-        {
           "resource": "otya-player-releases",
           "type": "r2",
           "state": "retain",
@@ -655,6 +664,15 @@
         "Record retention, backups and independently tested recovery where applicable.",
         "Observe representative traffic and verify replacement functionality, fail-closed access and rollback.",
         "Obtain explicit resource-specific owner retirement approval before a destructive change."
+      ],
+      "retired": [
+        {
+          "resource": "atlas-quickteller-staging-ingress",
+          "type": "worker",
+          "state": "retired",
+          "verified_at": "2027-01-01",
+          "evidence": "Owner explicitly approved retirement. Live preflight: disabled ingress, no preview, route, custom domain, schedule, incoming binding or secret; deletion without force succeeded and inventory confirmed absence. GitHub source retained for provider testing in existing Atlas staging only."
+        }
       ]
     },
     "recheck": {
@@ -664,7 +682,7 @@
       "staging_worker_count": 4,
       "d1_database_count": 8,
       "all_d1_have_direct_binding": true,
-      "scope": "Worker and D1 lists, direct D1/service/R2/KV/workflow bindings, release gates and recent backup workflow instance statuses; earlier domains, bucket inventory, edge, queue and provider observations retain their dates.",
+      "scope": "Historical 30 December release-gate, topology and backup bookmark evidence; superseded for current topology counts by the 1 January environment review.",
       "release_gates": {
         "oid_sms_sending": false,
         "oid_shared_phone_verification": false,
@@ -685,6 +703,51 @@
         }
       ],
       "portable_restore_certified": false
+    },
+    "consolidation": {
+      "verified_at": "2027-01-01",
+      "decision": "One codebase and release contract per product; two isolated environments. No production credentials, identity state, business records or mutable provider state in staging.",
+      "inventory": {
+        "workers": 9,
+        "production_workers": 6,
+        "staging_workers": 3,
+        "d1": 8,
+        "staging_d1": 2,
+        "r2": 5,
+        "kv": 4,
+        "staging_kv": 1,
+        "queues": 4,
+        "pages_projects": 0,
+        "worker_custom_domains": 8
+      },
+      "minimum_staging": {
+        "workers": [
+          "oid-staging",
+          "atlas-api-staging",
+          "atlas-dashboard-staging"
+        ],
+        "d1": [
+          "oid-staging-db",
+          "opoint-staging-db"
+        ],
+        "kv": [
+          "otya-id-staging-kv"
+        ],
+        "provider_sandbox_rule": "Use existing Atlas staging services and isolated staging data. No standalone deployed ingress or duplicate provider environment. A real callback exposure requires separately reviewed authentication, routing and provider test configuration."
+      },
+      "rules": [
+        "Reuse production source and design; do not copy live data into staging.",
+        "Do not allocate duplicate staging R2, queues, backup services, customer website or O owner runtime unless a documented test requirement requires it.",
+        "Keep primary queues with dead-letter queues, public assets with live access, and backup-bound archives until retention and recovery gates are met.",
+        "Prioritize removal of verified historical or inactive resources over removing environment isolation."
+      ],
+      "release_evidence": {
+        "atlas_staging_api_run": "https://github.com/OtyaHQ/Atlas-Otya/actions/runs/53044267296",
+        "atlas_staging_dashboard_run": "https://github.com/OtyaHQ/Atlas-Otya/actions/runs/53044407426",
+        "atlas_production_backup_run": "https://github.com/OtyaHQ/Atlas-Otya/actions/runs/52963235265",
+        "native_staging_oid_live": false,
+        "full_v1_certified": false
+      }
     }
   },
   "resend": {
