@@ -539,7 +539,7 @@ class _CustomerHomeState extends State<CustomerHome> {
             OutlinedButton(onPressed: busy ? null : () => perform(loadProfile), child: const Text('Refresh account')),
             const SizedBox(height: 20),
             ExpansionTile(
-              key: const PageStorageKey('customer-phone'),
+              key: const ValueKey('customer-phone'),
               title: const Text('Phone verification'),
               subtitle: Text(profile?['phone_verified'] == true ? 'Verified' : 'Optional account verification'),
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
@@ -587,7 +587,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               ],
             ),
             ExpansionTile(
-              key: const PageStorageKey('customer-receipt-preference'),
+              key: const ValueKey('customer-receipt-preference'),
               title: const Text('Purchase receipt preferences'),
               subtitle: Text(receiptPreference?['enabled'] == true ? 'Automatic linking enabled' : 'Manage delivery and consent'),
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
@@ -612,7 +612,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               ],
             ),
             ExpansionTile(
-              key: const PageStorageKey('customer-storage'),
+              key: const ValueKey('customer-storage'),
               title: const Text('Private storage'),
               subtitle: const Text('Manage your saved records'),
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
