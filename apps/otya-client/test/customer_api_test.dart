@@ -14,6 +14,45 @@ class MemorySessionStore implements CustomerSessionStore {
 }
 
 void main() {
+  test('linked receipt records and explicit consent use only client scope', () async {
+    var writes = 0;
+    final account = CustomerAccount((operation, {body, token, after, recordId}) async {
+      if (operation == CustomerOperation.verifyCode) {
+        return {'ok': true, 'access_token': 'access', 'refresh_token': 'refresh'};
+      }
+      expect(token, 'access');
+      expect(recordId, isNull);
+      if (operation == CustomerOperation.receiptPreference) {
+        expect(body, isNull);
+        return {'ok': true, 'enabled': false, 'eligible': true, 'available': true};
+      }
+      if (operation == CustomerOperation.setReceiptPreference) {
+        writes++;
+        expect(body, {'enabled': true});
+        return {'ok': true, 'enabled': true, 'eligible': true, 'available': true};
+      }
+      expect(operation, CustomerOperation.atlasReceipts);
+      expect(after, 'receipt-001');
+      return {'receipts': [{
+        'receiptNumber': 'R-001', 'kind': 'RETAIL_SALE', 'currency': 'UGX',
+        'totalAmount': 2500, 'issuedAt': '2026-12-31T08:00:00Z',
+        'receiptStatus': 'VOIDED', 'customerPhone': 'private'
+      }], 'nextCursor': null};
+    });
+    await account.signIn('customer@example.test', 'A1234');
+    expect((await account.receiptPreference())['enabled'], false);
+    expect(writes, 0);
+    expect((await account.setReceiptPreference(true))['enabled'], true);
+    expect(writes, 1);
+    final result = await account.atlasReceipts(after: 'receipt-001');
+    final record = (result['receipts'] as List).single as Map;
+    expect(record['receiptStatus'], 'VOIDED');
+    expect(record.containsKey('customerPhone'), false);
+    expect(() => CustomerOperation.receiptPreference.target(
+        Uri.parse('https://gateway.example'), after: 'receipt-001'),
+        throwsA(isA<CustomerFailure>()));
+  });
+
   test('record selectors cannot escape the allowlist and writes are never replayed', () async {
     final origin = Uri.parse('https://gateway.example');
     expect(CustomerOperation.receipts.target(origin, after: 'next-1').toString(), 'https://gateway.example/v1/customer/receipts?after=next-1');
@@ -45,7 +84,7 @@ void main() {
 
   test('persist only refresh, restore through OID and clear on logout or invalid token', () async {
     final store = MemorySessionStore();
-    Future<Map<String, dynamic>> transport(CustomerOperation operation, {Map<String, String>? body, String? token, String? after, String? recordId}) async {
+    Future<Map<String, dynamic>> transport(CustomerOperation operation, {Map<String, dynamic>? body, String? token, String? after, String? recordId}) async {
       if (operation == CustomerOperation.verifyCode) {
         return {'ok': true, 'access_token': 'access', 'refresh_token': 'refresh'};
       }
@@ -73,7 +112,7 @@ void main() {
 
   test('customer operations never include business or owner routes', () {
     expect(CustomerOperation.values.every((o) =>
-        o.path.startsWith('/v1/auth/') || o.path.startsWith('/v1/customer/')), isTrue);
+        o.path.startsWith('/v1/auth/') || o.path.startsWith('/v1/customer/') || o.path == '/v1/atlas/client/receipts'), isTrue);
     expect(() => CustomerHttp('http://api.otya.site'), throwsArgumentError);
     expect(() => CustomerHttp('https://api.otya.site@other.example'), throwsArgumentError);
     expect(() => CustomerHttp('https://api.otya.site/v1'), throwsArgumentError);
@@ -101,6 +140,9 @@ void main() {
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
         case CustomerOperation.receipts:
           return {'receipts': []};
+        case CustomerOperation.receiptPreference:
+        case CustomerOperation.setReceiptPreference:
+        case CustomerOperation.atlasReceipts:
         case CustomerOperation.requestPhone:
         case CustomerOperation.verifyPhone:
         case CustomerOperation.readObject:
@@ -221,4 +263,5 @@ void main() {
     expect(account.signedIn, true);
   });
 }
+
 

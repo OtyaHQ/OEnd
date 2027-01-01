@@ -91,11 +91,15 @@ FIREBASE_PROJECT_ID = "otya-player"
 APP_NAME = "OID"
 ADMIN_EMAILS = "otyahq@gmail.com"
 EGOSMS_ENABLED = "false"
+OID_GUEST_RECEIPT_SMS_ENABLED = "false"
 # Email-first: initial shared 24-hour SMS budget for essential phone ownership verification.
 # Increase only after reviewing funded wallet, provider pricing and actual demand.
 EGOSMS_DAILY_SEND_LIMIT = "10"
 # Independent rollout gate for the common OID account route.
 OID_SHARED_PHONE_VERIFICATION_ENABLED = "false"
+# Activate only after the dedicated Atlas receipt service and consent path
+# pass coordinated staging authorization and immutable-issuance acceptance.
+CLIENT_AUTOMATIC_RECEIPTS_ENABLED = "false"
 # Read-only hourly balance check; does not authorize SMS sends.
 EGOSMS_MONITOR_ENABLED = "true"
 EGOSMS_SENDER_ID = ""

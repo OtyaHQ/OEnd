@@ -19,6 +19,7 @@ void main() {
   });
 
   testWidgets('customer sign-in, own profile and messages; no staff workspace', (tester) async {
+    var receiptReads = 0, sharedReads = 0;
     final account = CustomerAccount((operation, {body, token, after, recordId}) async {
       switch (operation) {
         case CustomerOperation.requestCode:
@@ -30,7 +31,15 @@ void main() {
         case CustomerOperation.profile:
           return {'ok': true, 'user': {'email': 'customer@example.test'}};
         case CustomerOperation.receipts:
-          return {'receipts': [{'receiptNumber':'TEST-001','totalAmount':150000,'completedAt':'2026-12-24','statusAtCapture':'COMPLETED'}]};
+          sharedReads++;
+          return {'receipts': []};
+        case CustomerOperation.atlasReceipts:
+          receiptReads++;
+          return after == 'page-two'
+              ? {'receipts': [{'receiptNumber':'TEST-002','totalAmount':160000,'kind':'RETAIL_SALE','currency':'UGX','issuedAt':'2026-12-23T08:00:00Z','receiptStatus':'ISSUED'}]}
+              : {'receipts': [{'receiptNumber':'TEST-001','totalAmount':150000,'kind':'RETAIL_SALE','currency':'UGX','issuedAt':'2026-12-24T08:00:00Z','receiptStatus':'ISSUED'}], 'nextCursor': 'page-two'};
+        case CustomerOperation.receiptPreference:
+        case CustomerOperation.setReceiptPreference:
         case CustomerOperation.requestPhone:
         case CustomerOperation.verifyPhone:
         case CustomerOperation.readObject:
@@ -60,15 +69,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('customer@example.test'), findsOneWidget);
     expect(find.text('Your Otya'), findsOneWidget);
-    expect(find.text('Your services'), findsOneWidget);
-    expect(find.text('View receipts'), findsOneWidget);
-    expect(find.text('Check messages'), findsOneWidget);
-    expect(find.text('Manage account'), findsOneWidget);
+    expect(find.text('Your activity'), findsOneWidget);
+    expect(find.text('View purchase history'), findsOneWidget);
+    expect(find.text('View receipts'), findsNothing);
+    expect(find.text('Purchase receipt'), findsNothing);
+    expect(find.text('TEST-001'), findsNothing);
+    expect(find.text('Mobile Money'), findsNothing);
+    expect(find.text('Wallet'), findsNothing);
+    expect(receiptReads, 0);
     await tester.tap(find.text('Purchases'));
     await tester.pumpAndSettle();
+    expect(receiptReads, 1);
+    expect(sharedReads, 0);
     expect(find.text('TEST-001'), findsOneWidget);
+    expect(find.text('Purchase receipt'), findsNothing);
     expect(find.textContaining('UGX 150,000'), findsOneWidget);
-    expect(find.textContaining('Completed when recorded'), findsOneWidget);
+    expect(find.textContaining('Issued receipt'), findsOneWidget);
     await tester.tap(find.text('TEST-001'));
     await tester.pumpAndSettle();
     expect(find.text('Purchase receipt'), findsOneWidget);
@@ -90,12 +106,35 @@ void main() {
     expect(find.textContaining('recorded shop purchases'), findsOneWidget);
     tester.testTextInput.hide();
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Next page'));
+    await tester.tap(find.text('Next page'));
+    await tester.pumpAndSettle();
+    expect(find.text('TEST-002'), findsOneWidget);
+    expect(find.text('TEST-001'), findsNothing);
+    await tester.ensureVisible(find.text('Previous page'));
+    await tester.tap(find.text('Previous page'));
+    await tester.pumpAndSettle();
+    expect(find.text('TEST-001'), findsOneWidget);
+    expect(find.text('TEST-002'), findsNothing);
+    await tester.ensureVisible(find.text('Shared copies'));
+    await tester.tap(find.text('Shared copies'));
+    await tester.pumpAndSettle();
+    expect(sharedReads, 1);
+    expect(find.text('TEST-001'), findsNothing);
+    await tester.ensureVisible(find.text('My purchases'));
+    await tester.tap(find.text('My purchases'));
+    await tester.pumpAndSettle();
+    expect(find.text('TEST-001'), findsOneWidget);
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
     expect(find.text('Your customer notice'), findsOneWidget);
     expect(find.text('Atlas'), findsNothing);
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
+    expect(find.text('Purchase receipt preferences'), findsOneWidget);
+    expect(find.text('Check receipt preference'), findsNothing);
+    expect(find.text('View stored records'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Sign out'), 200);
     await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
@@ -131,6 +170,9 @@ void main() {
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     expect(sent, 0);
+    expect(find.widgetWithText(TextField, 'Ugandan mobile number'), findsNothing);
+    await tester.tap(find.text('Phone verification'));
+    await tester.pumpAndSettle();
     final number = find.widgetWithText(TextField, 'Ugandan mobile number');
     await tester.ensureVisible(number);
     await tester.enterText(number, '0700000001');
@@ -150,4 +192,5 @@ void main() {
     expect(find.text('Your phone number is verified.'), findsWidgets);
   });
 }
+
 
